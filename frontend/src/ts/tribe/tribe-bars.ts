@@ -1,4 +1,4 @@
-import * as TribeState from "./tribe-state";
+import { getRoom, getSelf } from "../states/tribe";
 import { Config } from "../config/store";
 import tribeSocket from "./tribe-socket";
 import { isConfigInfinite } from "./tribe-config";
@@ -19,7 +19,7 @@ export function init(page: string): void {
     el = null;
   }
 
-  const room = TribeState.getRoom();
+  const room = getRoom();
 
   if (!el) return;
   if (!room) return;
@@ -61,7 +61,7 @@ export function init(page: string): void {
       `;
     }
   }
-  const tribeSelf = TribeState.getSelf();
+  const tribeSelf = getSelf();
   if (tribeSelf?.isTyping) {
     html += `
       <tr class="player me" id="${tribeSelf?.id}">
@@ -127,7 +127,7 @@ export function reset(page?: string): void {
 }
 
 export function update(page: string, userId: string): void {
-  const room = TribeState.getRoom();
+  const room = getRoom();
   if (!room) return;
   if (page === undefined) {
     update("test", userId);
@@ -159,7 +159,7 @@ export function update(page: string, userId: string): void {
       Config.mode === "time" || isConfigInfinite(room.config)
         ? `${user.progress?.wpmProgress}%`
         : `${user.progress?.progress}%`,
-    duration: SlowTimer.get() ? 0 : (TribeState.getRoom()?.updateRate ?? 500),
+    duration: SlowTimer.get() ? 0 : (getRoom()?.updateRate ?? 500),
     ease: "linear",
   });
 }

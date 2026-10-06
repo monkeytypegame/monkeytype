@@ -17,7 +17,7 @@ import {
 } from "../state";
 import { getActiveFunboxesWithFunction } from "../../test/funbox/list";
 import { Keycode } from "../../constants/keys";
-import * as TribeState from "../../tribe/tribe-state";
+import { isInARoom, isRaceActive } from "../../states/tribe";
 import { __nonReactive, setBailedOut, wordsHaveTab } from "../../states/test";
 
 import { getCustomTextIndicator } from "../../states/core";
@@ -121,7 +121,7 @@ export async function onKeydown(event: KeyboardEvent): Promise<void> {
     return;
   }
 
-  if (TribeState.isInARoom() && !TribeState.isRaceActive()) {
+  if (isInARoom() && !isRaceActive()) {
     event.preventDefault();
     return;
   }

@@ -1,4 +1,4 @@
-import * as TribeState from "../tribe/tribe-state";
+import { getAutoReady, getRoom, getSelf, setAutoReady } from "../states/tribe";
 import { ElementsWithUtils, qs, qsa } from "../utils/dom";
 import tribeSocket from "./tribe-socket";
 import { ROOM_STATE } from "./types";
@@ -72,8 +72,8 @@ export function enableStartButton(): void {
 }
 
 export function update(): void {
-  const self = TribeState.getSelf();
-  const room = TribeState.getRoom();
+  const self = getSelf();
+  const room = getRoom();
   if (!self || !room) return;
 
   buttons.leave.show();
@@ -90,7 +90,7 @@ export function update(): void {
     buttons.afk.show();
   }
 
-  buttons.autoReady.setActive(TribeState.getAutoReady());
+  buttons.autoReady.setActive(getAutoReady());
 
   if (self.isAfk || self.isReady) {
     buttons.ready.disable();
@@ -138,7 +138,7 @@ function onButtonClick(query: string, handler: () => void): void {
 }
 
 onButtonClick(".userAfkButton", () => {
-  const self = TribeState.getSelf();
+  const self = getSelf();
   if (!self) return;
   tribeSocket.out.room.afkUpdate(!self.isAfk);
 });
@@ -156,16 +156,16 @@ onButtonClick(".backToLobbyButton", () => {
 });
 
 onButtonClick(".autoReadyButton", () => {
-  TribeState.setAutoReady(!TribeState.getAutoReady());
+  setAutoReady(!getAutoReady());
 
-  const tribeRoomState = TribeState.getRoom()?.state;
+  const tribeRoomState = getRoom()?.state;
   if (
-    TribeState.getAutoReady() &&
+    getAutoReady() &&
     tribeRoomState !== undefined &&
     ["LOBBY", "SHOWING_RESULTS", "READY_TO_CONTINUE"].includes(
       tribeRoomState,
     ) &&
-    TribeState.getSelf()?.isReady !== true
+    getSelf()?.isReady !== true
   ) {
     tribeSocket.out.room.readyUpdate();
   }

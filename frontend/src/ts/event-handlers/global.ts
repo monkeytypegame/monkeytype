@@ -8,7 +8,7 @@ import { focusWords } from "../test/test-ui";
 import { isInputElementFocused } from "../input/input-element";
 import { getResultVisible } from "../states/test";
 import { isDevEnvironment } from "../utils/env";
-import * as TribeState from "../tribe/tribe-state";
+import { isInARoom, isRaceActive } from "../states/tribe";
 
 document.addEventListener("keydown", (e) => {
   if (PageTransition.get()) return;
@@ -37,10 +37,7 @@ document.addEventListener("keydown", (e) => {
     ) {
       //autofocus
       focusWords();
-      if (
-        Config.showOutOfFocusWarning ||
-        (TribeState.isInARoom() && !TribeState.isRaceActive())
-      ) {
+      if (Config.showOutOfFocusWarning || (isInARoom() && !isRaceActive())) {
         e.preventDefault();
       }
     }

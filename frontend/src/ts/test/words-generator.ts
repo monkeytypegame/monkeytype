@@ -14,7 +14,7 @@ import * as Misc from "../utils/misc";
 import * as Strings from "../utils/strings";
 import * as Arrays from "../utils/arrays";
 import * as Random from "../utils/random";
-import * as TribeState from "../tribe/tribe-state";
+import { isInARoom } from "../states/tribe";
 import * as GetText from "../utils/generate";
 import { FunboxWordOrder } from "../utils/json-data";
 import {
@@ -528,7 +528,7 @@ async function getQuoteWordList(
   const quotesCollection = await QuotesController.getQuotes(
     languageToGet,
     Config.quoteLength,
-    TribeState.isInARoom(),
+    isInARoom(),
   );
   hideLoaderBar();
 
@@ -559,7 +559,7 @@ async function getQuoteWordList(
     }
     rq = randomQuote;
   } else {
-    const randomQuote = QuotesController.getRandomQuote(TribeState.isInARoom());
+    const randomQuote = QuotesController.getRandomQuote(isInARoom());
     if (randomQuote === null) {
       setQuoteLengthAll();
       throw new WordGenError("No quotes found for selected quote length");

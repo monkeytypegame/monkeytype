@@ -1,9 +1,8 @@
 import { JSXElement } from "solid-js";
 
 import { hideModal } from "../../states/modals";
-import { getTribeUserSettingsUserId } from "../../states/tribe";
+import { getRoom, getTribeUserSettingsUserId } from "../../states/tribe";
 import tribeSocket from "../../tribe/tribe-socket";
-import * as TribeState from "../../tribe/tribe-state";
 import { AnimatedModal } from "../common/AnimatedModal";
 import { Button } from "../common/Button";
 
@@ -13,7 +12,7 @@ export function TribeUserSettingsModal(): JSXElement {
   const userName = (): string | undefined => {
     const userId = getTribeUserSettingsUserId();
     if (userId === null) return undefined;
-    return TribeState.getRoom()?.users[userId]?.name;
+    return getRoom()?.users[userId]?.name;
   };
 
   const run = (action: (userId: string) => void): void => {

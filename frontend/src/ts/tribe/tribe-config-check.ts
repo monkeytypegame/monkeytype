@@ -1,4 +1,4 @@
-import { getRoom, getSelf } from "./tribe-state";
+import { getRoom, getSelf } from "../states/tribe";
 
 export function canChangeConfig(override: boolean): boolean {
   const room = getRoom();

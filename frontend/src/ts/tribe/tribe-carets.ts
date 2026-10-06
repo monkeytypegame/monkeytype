@@ -1,4 +1,4 @@
-import { getRoom } from "./tribe-state";
+import { getRoom } from "../states/tribe";
 import tribeSocket from "./tribe-socket";
 import * as TribeTypes from "./types";
 import { createElementWithUtils, qsr } from "../utils/dom";

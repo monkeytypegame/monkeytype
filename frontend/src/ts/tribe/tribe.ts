@@ -15,7 +15,33 @@ import * as TribeChartController from "./tribe-chart-controller";
 import * as TribeDelta from "./tribe-delta";
 import * as Random from "../utils/random";
 import TribeSocket from "./tribe-socket";
-import * as TribeState from "./tribe-state";
+import {
+  addUser,
+  clearReadyFlags,
+  getAutoReady,
+  getRoom,
+  getSelf,
+  getClientState,
+  isInARoom,
+  isRaceActive,
+  removeUser,
+  resetUsersForRace,
+  setAutoReady,
+  setLeader,
+  setRoom,
+  setRoomConfig,
+  setRoomIsPrivate,
+  setRoomMinMax,
+  setRoomName,
+  setRoomSeed,
+  setRoomState,
+  setSocketId,
+  setClientState,
+  setUserPoints,
+  setUserProgress,
+  setUserResult,
+  updateUser,
+} from "../states/tribe";
 import { escapeRegExp, escapeHTML } from "../utils/misc";
 import { getTribeMode } from "../utils/tribe";
 import * as TestWords from "../test/test-words";
@@ -60,24 +86,20 @@ let name = "Guest";
 export const expectedVersion = isDevEnvironment() ? "dev" : "25.12.4";
 
 function updateClientState(state: TribeTypes.ClientState): void {
-  TribeState.setState(state);
+  setClientState(state);
 
   qs("#tribeStateDisplay")?.setText(
-    `${TribeState.getState()} - ${TribeState.getRoom()?.state}`,
+    `${getClientState()} - ${getRoom()?.state}`,
   );
 }
 
 function updateRoomState(state: TribeTypes.RoomState): void {
-  const room = TribeState.getRoom();
-  if (room) {
-    room.state = state;
-  } else {
-    return;
-  }
+  if (!isInARoom()) return;
+  setRoomState(state);
 
   TribeButtons.update();
   qs("#tribeStateDisplay")?.setText(
-    `${TribeState.getState()} - ${TribeState.getRoom()?.state}`,
+    `${getClientState()} - ${getRoom()?.state}`,
   );
 
   if (state === TribeTypes.ROOM_STATE.LOBBY) {
@@ -87,32 +109,19 @@ function updateRoomState(state: TribeTypes.RoomState): void {
   } else if (state === TribeTypes.ROOM_STATE.RACE_INIT) {
     TribePageLobby.disableConfigButtons();
     TribePageLobby.disableNameVisibilityButtons();
-    const self = TribeState.getSelf();
+    const self = getSelf();
     if (self && (self.isReady || self.isLeader)) {
       showSuccessNotification("Race is starting...", {
         customTitle: "Tribe",
       });
     }
   } else if (state === TribeTypes.ROOM_STATE.RACE_COUNTDOWN) {
-    for (const user of Object.values(room.users)) {
-      delete user.result;
-      delete user.progress;
-      delete user.isFinished;
-      delete user.isTyping;
-      if ((user.isReady || user.isLeader) && !user.isAfk) {
-        user.isTyping = true;
-        user.isFinished = false;
-      }
-    }
+    resetUsersForRace();
     qs("#tribeMiniChartCustomTooltip")?.remove();
     TribeUserList.update("lobby");
     TribeChartController.destroyAllCharts();
   } else if (state === TribeTypes.ROOM_STATE.RACE_ONGOING) {
-    for (const user of Object.values(room.users)) {
-      if (user.isReady) {
-        user.isReady = false;
-      }
-    }
+    clearReadyFlags();
   } else if (state === TribeTypes.ROOM_STATE.RACE_ONE_FINISHED) {
     if (isTestActive()) {
       TribeCountdown.update("");
@@ -126,7 +135,7 @@ function updateRoomState(state: TribeTypes.RoomState): void {
     TribeCountdown.hide();
     TribeResults.updateTimerText("Time left for everyone to get ready");
     void TribeChartController.drawAllCharts();
-    if (TribeState.getAutoReady()) {
+    if (getAutoReady()) {
       TribeSocket.out.room.readyUpdate();
     }
   } else if (state === TribeTypes.ROOM_STATE.READY_TO_CONTINUE) {
@@ -181,7 +190,7 @@ async function reset(): Promise<void> {
 }
 
 async function onRoomJoined(room: TribeTypes.Room): Promise<void> {
-  TribeState.setRoom(room);
+  setRoom(room);
   updateClientState(TribeTypes.CLIENT_STATE.IN_ROOM);
   updateRoomState(room.state);
   await TribePageLobby.init();
@@ -189,7 +198,7 @@ async function onRoomJoined(room: TribeTypes.Room): Promise<void> {
   void TribePages.change("lobby");
   TribeSound.play("join");
   TribeChat.updateSuggestionData();
-  TribeState.setAutoReady(false);
+  setAutoReady(false);
   history.replaceState(null, "", `/tribe/${room.id}`);
 }
 
@@ -211,7 +220,7 @@ export function joinRoom(roomId: string, fromBrowser = false): void {
 
 export function initRace(): void {
   let everyoneReady = true;
-  const room = TribeState.getRoom();
+  const room = getRoom();
   if (room?.users) {
     for (const user of Object.values(room.users)) {
       if (user.isLeader || user.isAfk) continue;
@@ -244,7 +253,7 @@ export function readyUp(): void {
 }
 
 async function connect(): Promise<void> {
-  TribeState.setSocketId(TribeSocket.getId());
+  setSocketId(TribeSocket.getId());
   const versionCheck =
     await TribeSocket.out.system.versionCheck(expectedVersion);
 
@@ -299,12 +308,12 @@ TribeSocket.in.user.updateName((e) => {
 });
 
 TribeSocket.in.system.disconnect((reason, details) => {
-  const roomId = TribeState.getRoom()?.id;
+  const roomId = getRoom()?.id;
   if (roomId !== undefined) {
     TribeAutoJoin.setAutoJoin(roomId);
   }
-  TribeState.setRoom(undefined);
-  TribeState.setSocketId(undefined);
+  setRoom(undefined);
+  setSocketId(undefined);
   updateClientState(TribeTypes.CLIENT_STATE.DISCONNECTED);
   TribeDelta.hide();
   TribeCountdown.hide();
@@ -343,8 +352,8 @@ TribeSocket.in.system.connectFailed((err) => {
     });
   }
   Result.updateTribeElements();
-  TribeState.setSocketId(undefined);
-  TribeState.setRoom(undefined);
+  setSocketId(undefined);
+  setRoom(undefined);
   TribeDelta.hide();
   TribeCountdown.hide();
   void TribePages.change("preloader");
@@ -366,8 +375,8 @@ TribeSocket.in.system.connectError((err) => {
   Result.updateTribeElements();
   TribeDelta.hide();
   TribeCountdown.hide();
-  TribeState.setSocketId(undefined);
-  TribeState.setRoom(undefined);
+  setSocketId(undefined);
+  setRoom(undefined);
   void TribePages.change("preloader");
   TribePagePreloader.updateIcon("times");
   TribePagePreloader.updateText(`Connection error`);
@@ -413,10 +422,8 @@ TribeSocket.in.room.joined((data) => {
 });
 
 TribeSocket.in.room.playerJoined((data) => {
-  const room = TribeState.getRoom();
-  if (room?.users) {
-    room.users[data.user.id] = data.user;
-    room.size = Object.keys(room.users).length;
+  if (isInARoom()) {
+    addUser(data.user);
     TribeUserList.update();
     TribeSound.play("join");
     TribeChat.updateSuggestionData();
@@ -425,11 +432,8 @@ TribeSocket.in.room.playerJoined((data) => {
 });
 
 TribeSocket.in.room.playerLeft((data) => {
-  const room = TribeState.getRoom();
-  if (room?.users) {
-    // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
-    delete room.users[data.userId];
-    room.size = Object.keys(room.users).length;
+  if (isInARoom()) {
+    removeUser(data.userId);
     TribeUserList.update();
     TribeSound.play("leave");
     TribeButtons.update();
@@ -443,7 +447,7 @@ TribeSocket.in.room.playerLeft((data) => {
 });
 
 TribeSocket.in.room.left(() => {
-  TribeState.setRoom(undefined);
+  setRoom(undefined);
   updateClientState(TribeTypes.CLIENT_STATE.CONNECTED);
   TribePageMenu.enableButtons();
   if (!qs(".pageTribe")?.hasClass("active")) {
@@ -460,49 +464,34 @@ TribeSocket.in.room.left(() => {
 });
 
 TribeSocket.in.room.visibilityChanged((data) => {
-  const room = TribeState.getRoom();
-  if (!room) return;
-  room.isPrivate = data.isPrivate;
+  if (!isInARoom()) return;
+  setRoomIsPrivate(data.isPrivate);
   TribePageLobby.updateVisibility();
 });
 
 TribeSocket.in.room.nameChanged((data) => {
-  const room = TribeState.getRoom();
-  if (!room) return;
-  room.name = data.name;
+  if (!isInARoom()) return;
+  setRoomName(data.name);
   TribePageLobby.updateRoomName();
 });
 
 TribeSocket.in.room.userIsReady((data) => {
-  const room = TribeState.getRoom();
-  if (!room) return;
-  (room.users[data.userId] as TribeTypes.User).isReady = true;
+  if (!isInARoom()) return;
+  updateUser(data.userId, { isReady: true });
   TribeUserList.update();
   TribeButtons.update();
 });
 
 TribeSocket.in.room.userAfkUpdate((data) => {
-  const room = TribeState.getRoom();
-  if (!room) return;
-  const user = room.users[data.userId];
-  if (!user) return;
-  user.isAfk = data.isAfk;
+  if (getRoom()?.users[data.userId] === undefined) return;
+  updateUser(data.userId, { isAfk: data.isAfk });
   TribeUserList.update();
   TribeButtons.update();
 });
 
 TribeSocket.in.room.leaderChanged((data) => {
-  const room = TribeState.getRoom();
-  if (!room) return;
-  const user = room.users[data.userId];
-  if (!user) return;
-  for (const userId of Object.keys(room.users)) {
-    delete room.users[userId]?.isLeader;
-  }
-
-  user.isLeader = true;
-  user.isAfk = false;
-  user.isReady = false;
+  if (getRoom()?.users[data.userId] === undefined) return;
+  setLeader(data.userId);
   TribeUserList.update();
   TribeButtons.update();
   TribePageLobby.updateVisibility();
@@ -510,11 +499,8 @@ TribeSocket.in.room.leaderChanged((data) => {
 });
 
 TribeSocket.in.room.chattingChanged((data) => {
-  const room = TribeState.getRoom();
-  if (!room) return;
-  const user = room.users[data.userId];
-  if (!user) return;
-  user.isChatting = data.isChatting;
+  if (getRoom()?.users[data.userId] === undefined) return;
+  updateUser(data.userId, { isChatting: data.isChatting });
   TribeChat.updateIsTyping();
 });
 
@@ -550,9 +536,8 @@ TribeSocket.in.room.chatMessage((data) => {
 
 // socket.on("room_config_changed", (e) => {
 TribeSocket.in.room.configChanged(async (data, callback) => {
-  const room = TribeState.getRoom();
-  if (!room) return;
-  room.config = data.config;
+  if (!isInARoom()) return;
+  setRoomConfig(data.config);
   // for (const user of Object.values(room.users)) {
   //   if (user.isReady) {
   //     user.isReady = false;
@@ -568,9 +553,8 @@ TribeSocket.in.room.configChanged(async (data, callback) => {
 
 // socket.on("room_init_race", (e) => {
 TribeSocket.in.room.initRace((data) => {
-  const room = TribeState.getRoom();
   updateRoomState(TribeTypes.ROOM_STATE.RACE_INIT);
-  if (TribeState.getSelf()?.isTyping) {
+  if (getSelf()?.isTyping) {
     TribeResults.init("result");
     TribeBars.init("test");
     TribeBars.show("test");
@@ -586,8 +570,8 @@ TribeSocket.in.room.initRace((data) => {
     TribeBars.show("tribe");
     return;
   }
-  if (room) room.seed = data.seed;
-  Random.setSeed(TribeState.getRoom()?.seed.toString() ?? "");
+  setRoomSeed(data.seed);
+  Random.setSeed(getRoom()?.seed.toString() ?? "");
   navigationEvent.dispatch({
     url: "/",
     options: { tribeOverride: true, force: true },
@@ -609,21 +593,17 @@ TribeSocket.in.room.countdown((data) => {
 });
 
 TribeSocket.in.room.usersUpdate((data) => {
-  const room = TribeState.getRoom();
-  if (!room) return;
+  if (!isInARoom()) return;
 
   let isChattingChanged = false;
   for (const [userId, user] of Object.entries(data)) {
-    const roomUser = room.users[userId] as TribeTypes.User;
-    if (user.isTyping !== undefined) {
-      roomUser.isTyping = user.isTyping;
-    }
-    if (user.isAfk !== undefined) roomUser.isAfk = user.isAfk;
-    if (user.isReady !== undefined) roomUser.isReady = user.isReady;
-    if (user.isChatting !== undefined) {
-      isChattingChanged = true;
-      roomUser.isChatting = user.isChatting;
-    }
+    if (user.isChatting !== undefined) isChattingChanged = true;
+    updateUser(userId, {
+      isTyping: user.isTyping,
+      isAfk: user.isAfk,
+      isReady: user.isReady,
+      isChatting: user.isChatting,
+    });
   }
   TribeUserList.update("lobby");
   TribeUserList.update("result");
@@ -635,7 +615,7 @@ TribeSocket.in.room.usersUpdate((data) => {
 
 TribeSocket.in.room.raceStarted(() => {
   updateRoomState(TribeTypes.ROOM_STATE.RACE_ONGOING);
-  if (!TribeState.getSelf()?.isTyping) return;
+  if (!getSelf()?.isTyping) return;
   TribeSound.play("cd_go");
   TribeCountdown.hide2();
   setTimeout(() => {
@@ -647,17 +627,19 @@ TribeSocket.in.room.raceStarted(() => {
 
 // socket.on("room_progress_update", (e) => {
 TribeSocket.in.room.progressUpdate((data) => {
-  const room = TribeState.getRoom();
+  const room = getRoom();
   if (!room) return;
 
   const now = performance.now();
 
-  room.maxWpm = data.roomMaxWpm;
-  room.maxRaw = data.roomMaxRaw;
-  room.minWpm = data.roomMinWpm;
-  room.minRaw = data.roomMinRaw;
+  setRoomMinMax({
+    maxWpm: data.roomMaxWpm,
+    maxRaw: data.roomMaxRaw,
+    minWpm: data.roomMinWpm,
+    minRaw: data.roomMinRaw,
+  });
 
-  if (TribeState.isRaceActive() && isTestActive()) {
+  if (isRaceActive() && isTestActive()) {
     const eventLog = buildEventLog();
 
     const chars = getChars(eventLog, true);
@@ -724,7 +706,7 @@ TribeSocket.in.room.progressUpdate((data) => {
 
   for (const [userId, userProgress] of Object.entries(data.users)) {
     if (room.users[userId] === undefined) continue;
-    room.users[userId].progress = userProgress;
+    setUserProgress(userId, userProgress);
     if (userId === TribeSocket.getId()) {
       TribeDelta.update();
     }
@@ -745,13 +727,10 @@ TribeSocket.in.room.progressUpdate((data) => {
 
 // socket.on("room_user_result", (e) => {
 TribeSocket.in.room.userResult((data) => {
-  const room = TribeState.getRoom();
+  const room = getRoom();
   if (!room) return;
-  const user = room.users[data.userId];
-  if (!user) return;
-  user.result = data.result;
-  user.isFinished = true;
-  user.isTyping = false;
+  if (room.users[data.userId] === undefined) return;
+  setUserResult(data.userId, data.result);
   const resolve = data.result?.resolve;
   if (
     resolve === undefined ||
@@ -792,7 +771,7 @@ TribeSocket.in.room.userResult((data) => {
       void TribeChartController.updateChartMaxValues();
     });
 
-    // const s = TribeState.getRoom()?.state;
+    // const s = getRoom()?.state;
 
     // if (
     //   s === TribeTypes.ROOM_STATE.SHOWING_RESULTS ||
@@ -835,14 +814,13 @@ TribeSocket.in.room.readyTimerOver(() => {
 // });
 
 TribeSocket.in.room.finalPositions((data) => {
-  const room = TribeState.getRoom();
+  const room = getRoom();
   if (!room) return;
   TribeResults.updatePositions("result", data.positions, true);
   TribeResults.updateMiniCrowns("result", data.miniCrowns);
   for (const userArray of Object.values(data.positions)) {
     for (const user of userArray) {
-      const u = room.users[user.id] as TribeTypes.User;
-      u.points = user.newPointsTotal;
+      setUserPoints(user.id, user.newPointsTotal);
     }
   }
   TribeUserList.update();
@@ -938,7 +916,7 @@ qs(".pageTribe .menu .customRooms #enterRoomCode")?.on("click", (e) => {
 });
 
 window.addEventListener("beforeunload", () => {
-  if (TribeState.getState() !== TribeTypes.CLIENT_STATE.DISCONNECTED) {
+  if (getClientState() !== TribeTypes.CLIENT_STATE.DISCONNECTED) {
     TribeSocket.disconnect();
   }
 });

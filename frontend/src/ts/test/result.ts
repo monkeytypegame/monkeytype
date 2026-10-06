@@ -29,7 +29,7 @@ import * as PbCrown from "./pb-crown";
 import * as TestUI from "./test-ui";
 import * as TodayTracker from "./today-tracker";
 import Ape from "../ape";
-import * as TribeState from "../tribe/tribe-state";
+import { getRoom, getSelf, isInARoom, isLeader } from "../states/tribe";
 import * as TribeResults from "../tribe/tribe-results";
 import * as TribeUserList from "../tribe/tribe-user-list";
 import * as TribeButtons from "../tribe/tribe-buttons";
@@ -1110,10 +1110,10 @@ export async function update(
     TribeChat.scrollChat();
   });
 
-  const room = TribeState.getRoom();
+  const room = getRoom();
   if (room?.users) {
     for (const userId of Object.keys(room.users)) {
-      if (userId === TribeState.getSelf()?.id) continue;
+      if (userId === getSelf()?.id) continue;
       if (room.users[userId]?.isFinished) {
         void TribeChartController.drawChart(userId);
       }
@@ -1144,12 +1144,12 @@ export async function update(
 }
 
 export function updateTribeElements(): void {
-  if (TribeState.isInARoom()) {
+  if (isInARoom()) {
     qs("#result #tribeResultBottom")?.show();
     qs("#result #restartTestButtonWithSameWordset")?.hide();
     qs("#result #practiseWordsButton")?.hide();
 
-    if (TribeState.isLeader()) {
+    if (isLeader()) {
       qs("#result #nextTestButton")?.show();
       qs("#result #backToLobbyButton")?.show();
       qs("#result #readyButton")?.hide();

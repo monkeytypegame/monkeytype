@@ -1,4 +1,4 @@
-import * as TribeState from "../tribe/tribe-state";
+import { getRoom, getRoomState, isInARoom } from "../states/tribe";
 import * as Misc from "../utils/misc";
 import tribeSocket from "./tribe-socket";
 import {
@@ -87,7 +87,7 @@ void getEmojiList().then((emojis) => {
 });
 
 export function updateSuggestionData(): void {
-  const users = TribeState.getRoom()?.users;
+  const users = getRoom()?.users;
   if (!users) return;
   const dataToSet: Record<string, InputSuggestionEntry> = {};
   for (const user of Object.values(users)) {
@@ -146,7 +146,7 @@ export function scrollChat(): void {
 }
 
 export function updateIsTyping(): void {
-  const room = TribeState.getRoom();
+  const room = getRoom();
   if (!room) {
     qs(".pageTribe .lobby .chat .whoIsTyping")?.setHtml("");
     qs(".pageTest #result #tribeResultBottom .chat .whoIsTyping")?.setHtml("");
@@ -250,9 +250,7 @@ export async function displayMessage(
   let cls = "message";
   let author = "";
   const fromName =
-    socketId !== undefined
-      ? TribeState.getRoom()?.users[socketId]?.name
-      : undefined;
+    socketId !== undefined ? getRoom()?.users[socketId]?.name : undefined;
   if (isSystem) {
     cls = "systemMessage";
   } else {
@@ -332,9 +330,9 @@ qs(".pageTest")?.onChild(
 );
 
 qs("html")?.on("keydown", (e) => {
-  if (!TribeState.isInARoom()) return;
+  if (!isInARoom()) return;
 
-  if (TribeState.getRoomState() === TribeTypes.ROOM_STATE.LOBBY) {
+  if (getRoomState() === TribeTypes.ROOM_STATE.LOBBY) {
     if (
       e.key === "/" &&
       !qs<HTMLInputElement>(".pageTribe .lobby .chat .input input")?.isFocused()
@@ -344,11 +342,10 @@ qs("html")?.on("keydown", (e) => {
     }
   } else if (
     getActivePage() === "test" &&
-    (TribeState.getRoomState() === TribeTypes.ROOM_STATE.RACE_ONE_FINISHED ||
-      TribeState.getRoomState() ===
-        TribeTypes.ROOM_STATE.RACE_AWAITING_RESULTS ||
-      TribeState.getRoomState() === TribeTypes.ROOM_STATE.SHOWING_RESULTS ||
-      TribeState.getRoomState() === TribeTypes.ROOM_STATE.READY_TO_CONTINUE)
+    (getRoomState() === TribeTypes.ROOM_STATE.RACE_ONE_FINISHED ||
+      getRoomState() === TribeTypes.ROOM_STATE.RACE_AWAITING_RESULTS ||
+      getRoomState() === TribeTypes.ROOM_STATE.SHOWING_RESULTS ||
+      getRoomState() === TribeTypes.ROOM_STATE.READY_TO_CONTINUE)
   ) {
     if (
       e.key === "/" &&

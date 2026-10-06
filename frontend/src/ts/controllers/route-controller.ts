@@ -1,5 +1,5 @@
 import * as PageController from "./page-controller";
-import * as TribeState from "../tribe/tribe-state";
+import { getRoomState, getSelf, isInARoom } from "../states/tribe";
 import * as PageTransition from "../legacy-states/page-transition";
 import { isAuthAvailable } from "../firebase";
 import { isAuthenticated } from "../states/core";
@@ -65,10 +65,10 @@ const routes: Route[] = [
         return;
       }
 
-      if (getTribeMode() !== "disabled" && TribeState.isInARoom()) {
+      if (getTribeMode() !== "disabled" && isInARoom()) {
         if (
-          TribeState.getSelf()?.isLeader &&
-          TribeState.getRoomState() === ROOM_STATE.READY_TO_CONTINUE
+          getSelf()?.isLeader &&
+          getRoomState() === ROOM_STATE.READY_TO_CONTINUE
         ) {
           tribeSocket.out.room.backToLobby();
         } else {
@@ -200,8 +200,8 @@ const routes: Route[] = [
       }
 
       if (
-        TribeState.getSelf()?.isLeader &&
-        TribeState.getRoomState() === ROOM_STATE.READY_TO_CONTINUE
+        getSelf()?.isLeader &&
+        getRoomState() === ROOM_STATE.READY_TO_CONTINUE
       ) {
         tribeSocket.out.room.backToLobby();
       } else {
@@ -238,9 +238,9 @@ export async function navigate(
 ): Promise<void> {
   if (
     getTribeMode() !== "disabled" &&
-    TribeState.isInARoom() &&
-    TribeState.getRoomState() !== ROOM_STATE.LOBBY &&
-    TribeState.getRoomState() !== ROOM_STATE.READY_TO_CONTINUE &&
+    isInARoom() &&
+    getRoomState() !== ROOM_STATE.LOBBY &&
+    getRoomState() !== ROOM_STATE.READY_TO_CONTINUE &&
     !options?.tribeOverride
   ) {
     return;

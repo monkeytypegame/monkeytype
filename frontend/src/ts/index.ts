@@ -17,7 +17,7 @@ import { Config } from "./config/store";
 import * as TestTimer from "./test/test-timer";
 import * as Result from "./test/result";
 import * as Tribe from "./tribe/tribe";
-import * as TribeState from "./tribe/tribe-state";
+import * as TribeState from "./states/tribe";
 import * as TribeCarets from "./tribe/tribe-carets";
 import * as TribeSocket from "./tribe/tribe-socket";
 

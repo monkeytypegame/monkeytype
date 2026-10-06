@@ -1,6 +1,6 @@
 import * as TribeConfigSyncEvent from "../observables/tribe-config-sync-event";
 import * as TribeButtons from "./tribe-buttons";
-import * as TribeState from "../tribe/tribe-state";
+import { getSelf, isInARoom } from "../states/tribe";
 import tribeSocket from "./tribe-socket";
 import * as TribeTypes from "./types";
 import { debounce } from "throttle-debounce";
@@ -118,8 +118,8 @@ export function setLoadingIndicator(bool: boolean): void {
 }
 
 function sync(): void {
-  if (!TribeState.isInARoom()) return;
-  if (!TribeState.getSelf()?.isLeader) return;
+  if (!isInARoom()) return;
+  if (!getSelf()?.isLeader) return;
   setLoadingIndicator(true);
   TribeButtons.disableStartButton();
   debouncedSync();

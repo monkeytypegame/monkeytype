@@ -1,6 +1,6 @@
 import Page from "./page";
 import * as Tribe from "../tribe/tribe";
-import * as TribeState from "../tribe/tribe-state";
+import { getClientState, isInARoom } from "../states/tribe";
 import * as TribeChat from "../tribe/tribe-chat";
 import { qsr } from "../utils/dom";
 import { CLIENT_STATE } from "../tribe/types";
@@ -17,20 +17,20 @@ export const page = new Page({
   afterHide: async () => {
     // TODO: Fill it up later
     TribeChat.reset("lobby");
-    if (!TribeState.isInARoom()) {
+    if (!isInARoom()) {
       tribeSocket.disconnect();
       TribePagePreloader.reset();
     }
   },
   beforeShow: async () => {
-    if (TribeState.isInARoom()) {
+    if (isInARoom()) {
       void TribeChat.fill("lobby").then(() => {
         TribeChat.scrollChat();
       });
     }
   },
   afterShow: async () => {
-    if (TribeState.getState() === CLIENT_STATE.DISCONNECTED) {
+    if (getClientState() === CLIENT_STATE.DISCONNECTED) {
       void Tribe.init();
     }
   },

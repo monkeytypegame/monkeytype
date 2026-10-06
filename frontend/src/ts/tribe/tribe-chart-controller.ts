@@ -1,5 +1,5 @@
 import { Chart, ChartConfiguration, ChartDataset } from "chart.js";
-import * as TribeState from "./tribe-state";
+import { getRoom } from "../states/tribe";
 import { createErrorMessage } from "../utils/error";
 import tribeSocket from "./tribe-socket";
 import { blendTwoHexColors } from "../utils/colors";
@@ -272,7 +272,7 @@ function getSettings(): ChartConfiguration {
 
 async function fillData(chart: Chart, userId: string): Promise<void> {
   const labels: number[] = [];
-  const room = TribeState.getRoom();
+  const room = getRoom();
   if (!room) return;
   const result = room.users[userId]?.result;
   if (!result) return;
@@ -375,7 +375,7 @@ export async function drawChart(userId: string): Promise<void> {
       `.pageTest #result #tribeResults table tbody tr[id="${userId}"] .minichart canvas`,
     )[0];
 
-    const room = TribeState.getRoom();
+    const room = getRoom();
     if (!room?.users[userId]?.result || element === undefined) {
       return;
     }
@@ -399,7 +399,7 @@ export async function drawChart(userId: string): Promise<void> {
 }
 
 export async function drawAllCharts(): Promise<void> {
-  const room = TribeState.getRoom();
+  const room = getRoom();
   if (!room) return;
   const list = Object.keys(room.users);
   for (const userId of list) {
@@ -410,7 +410,7 @@ export async function drawAllCharts(): Promise<void> {
 }
 
 export async function updateChartMaxValues(): Promise<void> {
-  const room = TribeState.getRoom();
+  const room = getRoom();
   if (!room) return;
 
   let maxWpm = 0;

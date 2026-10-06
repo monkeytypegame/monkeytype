@@ -13,7 +13,7 @@ import {
   getFocus,
   isTestRestarting,
 } from "../../../states/test";
-import { getIsInARoom } from "../../../states/tribe";
+import { isInARoom } from "../../../states/tribe";
 import { FaObject } from "../../../types/font-awesome";
 import { areUnsortedArraysEqual } from "../../../utils/arrays";
 import { cn } from "../../../utils/cn";
@@ -39,7 +39,7 @@ export function TestConfig(): JSXElement {
           variables,
           "group relative mb-8 hidden w-max grid-cols-[1fr_auto_1fr] justify-center place-self-center [font-size:var(--font-size)] md:grid",
           "mx-auto transition-opacity duration-125",
-          getFocus() || getResultVisible() || getIsInARoom()
+          getFocus() || getResultVisible() || isInARoom()
             ? "pointer-events-none opacity-0"
             : "",
         )}

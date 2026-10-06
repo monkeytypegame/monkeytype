@@ -1,10 +1,9 @@
-import * as TribeState from "./tribe-state";
+import { getRoom, getSelf, setTribeUserSettingsUserId } from "../states/tribe";
 import tribeSocket from "./tribe-socket";
 import { User } from "./types";
 import { getAvatarElement } from "../utils/discord-avatar";
 import { qs } from "../utils/dom";
 import { showModal } from "../states/modals";
-import { setTribeUserSettingsUserId } from "../states/tribe";
 
 export function reset(page?: string): void {
   if (page === undefined) {
@@ -18,7 +17,7 @@ export function reset(page?: string): void {
 }
 
 export function update(page?: string): void {
-  const room = TribeState.getRoom();
+  const room = getRoom();
   if (!room) return;
   if (page === undefined) {
     update("lobby");
@@ -73,7 +72,7 @@ export function update(page?: string): void {
       ${icons}
       </div>
       ${
-        TribeState.getSelf()?.isLeader && user.id !== tribeSocket.getId()
+        getSelf()?.isLeader && user.id !== tribeSocket.getId()
           ? `<div class='userSettings' userid='${
               user.id
             }' ><div class="icon"><i class="fas fa-fw fa-cog"></i></div></div>`

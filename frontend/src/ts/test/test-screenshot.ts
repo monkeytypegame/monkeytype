@@ -8,7 +8,7 @@ import {
 import { getActiveFunboxesWithFunction } from "./funbox/list";
 import * as DB from "../db";
 import { format } from "date-fns/format";
-import * as TribeState from "../tribe/tribe-state";
+import { isInARoom } from "../states/tribe";
 import { getHtmlByUserFlags } from "../controllers/user-flag-controller";
 import {
   showNoticeNotification,
@@ -45,7 +45,7 @@ function revert(): void {
     fb.functions.applyGlobalCSS();
   }
 
-  if (TribeState.isInARoom()) {
+  if (isInARoom()) {
     qs(".pageTest #result .inviteLink")?.removeClass("hidden");
     qs(".pageTest #result #tribeResultBottom")?.removeClass("hidden");
   }

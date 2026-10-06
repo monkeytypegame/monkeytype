@@ -1,4 +1,4 @@
-import * as TribeState from "../tribe-state";
+import { getRoom, getSelf } from "../../states/tribe";
 import * as TribeUserList from "../tribe-user-list";
 import * as TribeButtons from "../tribe-buttons";
 import tribeSocket from "../tribe-socket";
@@ -62,12 +62,12 @@ export function enableNameVisibilityButtons(): void {
 }
 
 export function updateVisibility(): void {
-  if (TribeState.getSelf()?.isLeader) {
+  if (getSelf()?.isLeader) {
     visibilityButtonEl.show();
   } else {
     visibilityButtonEl.hide();
   }
-  if (TribeState.getRoom()?.isPrivate) {
+  if (getRoom()?.isPrivate) {
     visibilityTextEl.setText("private");
     visibilityButtonEl.setHtml(`<i class="fa fa-fw fa-lock"></i>`);
   } else {
@@ -77,12 +77,12 @@ export function updateVisibility(): void {
 }
 
 export function updateRoomName(): void {
-  if (TribeState.getSelf()?.isLeader) {
+  if (getSelf()?.isLeader) {
     roomNameButtonEl.show();
   } else {
     roomNameButtonEl.hide();
   }
-  roomNameTextEl.setText(TribeState.getRoom()?.name ?? "");
+  roomNameTextEl.setText(getRoom()?.name ?? "");
 }
 
 type RoomConfigToDisplay = Omit<
@@ -253,7 +253,7 @@ const configOrder: Record<
 } as const;
 
 export function updateRoomConfig(): void {
-  const room = TribeState.getRoom();
+  const room = getRoom();
   if (!room) return;
   currentConfigGroupEls.empty();
 
@@ -276,7 +276,7 @@ export function updateRoomConfig(): void {
 }
 
 export async function init(): Promise<void> {
-  const room = TribeState.getRoom();
+  const room = getRoom();
   if (!room) return;
   reset();
   const link = `${location.origin}/tribe/${room.id}`;

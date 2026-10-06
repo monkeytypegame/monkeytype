@@ -7,7 +7,7 @@ import { hotkeys, quickRestartHotkeyMap } from "../../states/hotkeys";
 import { createHotkey } from "./utils";
 import { getConfig } from "../../config/store";
 import { isLongTest, wordsHaveNewline, wordsHaveTab } from "../../states/test";
-import * as TribeState from "../../tribe/tribe-state";
+import { isInARoom, isLeader, isRaceActive } from "../../states/tribe";
 import * as Tribe from "../../tribe/tribe";
 import { isAnyChatSuggestionVisible } from "../../tribe/tribe-chat";
 
@@ -18,12 +18,12 @@ function quickRestart(e: KeyboardEvent): void {
 
   e.preventDefault();
 
-  if (TribeState.isInARoom()) {
+  if (isInARoom()) {
     const page = getActivePage();
     if (page === "tribe" || page === "test") {
-      if (TribeState.isRaceActive()) return;
+      if (isRaceActive()) return;
       if (isAnyChatSuggestionVisible()) return;
-      if (TribeState.isLeader()) {
+      if (isLeader()) {
         Tribe.initRace();
       } else {
         Tribe.readyUp();

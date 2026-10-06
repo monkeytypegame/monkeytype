@@ -1,5 +1,5 @@
 import { Howl } from "howler";
-import * as TribeState from "../tribe/tribe-state";
+import { getSelf } from "../states/tribe";
 
 const sounds: Record<string, Howl> = {
   join: new Howl({ src: "/sound/tribe-sounds/join.wav" }),
@@ -16,12 +16,12 @@ const sounds: Record<string, Howl> = {
 
 export function play(name: string): void {
   if (
-    TribeState.getSelf()?.isTyping === true &&
+    getSelf()?.isTyping === true &&
     ["join", "leave", "chat", "chat_mention"].includes(name)
   ) {
     return;
   }
-  if (!TribeState.getSelf()?.isTyping && ["cd", "cd_go"].includes(name)) {
+  if (!getSelf()?.isTyping && ["cd", "cd_go"].includes(name)) {
     return;
   }
   sounds[name]?.seek(0);

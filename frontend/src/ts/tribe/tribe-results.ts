@@ -1,4 +1,4 @@
-import * as TribeState from "./tribe-state";
+import { getRoom } from "../states/tribe";
 import { Config } from "../config/store";
 import * as SlowTimer from "../legacy-states/slow-timer";
 import tribeSocket from "./tribe-socket";
@@ -30,7 +30,7 @@ export function init(page: string): void {
 
     const el = qs(".pageTest #result #tribeResults table tbody");
 
-    const room = TribeState.getRoom();
+    const room = getRoom();
     if (!room) return;
 
     for (const [userId, user] of Object.entries(room.users)) {
@@ -99,7 +99,7 @@ export function updateBar(
   userId: string,
   percentOverride?: number,
 ): void {
-  const room = TribeState.getRoom();
+  const room = getRoom();
   if (!room) return;
   if (page === "result") {
     const el = qs(
@@ -128,7 +128,7 @@ export function updateWpmAndAcc(
   wpm: number,
   acc: number,
 ): void {
-  const room = TribeState.getRoom();
+  const room = getRoom();
   if (!room) return;
   if (page === "result") {
     const el = qs(
@@ -235,7 +235,7 @@ export function showCrown(
 }
 
 function updateUser(page: string, userId: string): void {
-  const room = TribeState.getRoom();
+  const room = getRoom();
   if (!room) return;
   if (page === "result") {
     const userEl = qs(
@@ -287,7 +287,7 @@ function updateUser(page: string, userId: string): void {
 }
 
 export function update(page: string, userId?: string): void {
-  const room = TribeState.getRoom();
+  const room = getRoom();
   if (!room) return;
   if (initialised[page] === undefined) init(page);
   if (userId !== undefined) {

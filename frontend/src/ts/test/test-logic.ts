@@ -72,7 +72,7 @@ import * as AnalyticsController from "../controllers/analytics-controller";
 import { getAuthenticatedUser } from "../firebase";
 import * as TribeResults from "../tribe/tribe-results";
 import * as Random from "../utils/random";
-import * as TribeState from "../tribe/tribe-state";
+import { getRoom, isInARoom, setAutoReady } from "../states/tribe";
 import * as Tribe from "../tribe/tribe";
 import * as TribeTypes from "../tribe/types";
 import * as ConnectionState from "../legacy-states/connection";
@@ -213,7 +213,7 @@ export async function restart(options = {} as RestartOptions): Promise<void> {
     return;
   }
 
-  if (TribeState.isInARoom() && !options.tribeOverride) {
+  if (isInARoom() && !options.tribeOverride) {
     options.event?.preventDefault();
     if (isTestActive()) {
       fail("give up");
@@ -372,8 +372,8 @@ let testReinitCount = 0;
 
 async function init(): Promise<boolean> {
   console.debug("Initializing test");
-  if (TribeState.isInARoom() && TribeState.getRoom()) {
-    Random.setSeed(TribeState.getRoom()?.seed.toString() ?? "");
+  if (isInARoom() && getRoom()) {
+    Random.setSeed(getRoom()?.seed.toString() ?? "");
   }
 
   testReinitCount++;
@@ -970,7 +970,7 @@ export async function finish(difficultyFailed = false): Promise<void> {
     setIsTestInvalid(true);
     dontSave = true;
     invalidReason = "afk detected";
-    TribeState.setAutoReady(false);
+    setAutoReady(false);
   } else if (isRepeated()) {
     showNoticeNotification("Test invalid - repeated");
     setIsTestInvalid(true);
@@ -1246,7 +1246,7 @@ async function saveResult(
     //only allow retry if status is not in this list
     if (
       ![460, 461, 463, 464, 465, 466].includes(response.status) &&
-      !TribeState.isInARoom()
+      !isInARoom()
     ) {
       retrySaving.canRetry = true;
       qs("#retrySavingResultButton")?.show();
@@ -1417,7 +1417,7 @@ qs(".pageTest")?.onChild(
 );
 
 qs(".pageTest")?.onChild("click", "#nextTestButton", () => {
-  if (TribeState.getRoom()) {
+  if (getRoom()) {
     Tribe.initRace();
   } else {
     void restart();
@@ -1425,7 +1425,7 @@ qs(".pageTest")?.onChild("click", "#nextTestButton", () => {
 });
 
 qs(".pageTest")?.onChild("click", "#readyButton", () => {
-  if (TribeState.getRoom()) {
+  if (getRoom()) {
     Tribe.readyUp();
   }
 });

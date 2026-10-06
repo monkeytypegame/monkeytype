@@ -1,4 +1,4 @@
-import * as TribeState from "./tribe-state";
+import { getRoom, getSelf, isInARoom } from "../states/tribe";
 import { Config } from "../config/store";
 import { mapRange } from "@monkeytype/util/numbers";
 import { ElementWithUtils, qs } from "../utils/dom";
@@ -19,7 +19,7 @@ let lastState = 0;
 let state = 0;
 
 export function update(): void {
-  const room = TribeState.getRoom();
+  const room = getRoom();
   if (!room) return;
 
   const orderedUsers = Object.values(room.users).sort((a, b) => {
@@ -30,7 +30,7 @@ export function update(): void {
     // }
   });
 
-  const self = TribeState.getSelf();
+  const self = getSelf();
   const userIsLeading = orderedUsers[0]?.id === self?.id;
   const user = orderedUsers.find((u) => u.id === self?.id);
   if (!user) return;
@@ -150,7 +150,7 @@ export function reset(): void {
 
 export function show(): void {
   if (!isTestActive()) return;
-  if (!TribeState.isInARoom()) return;
+  if (!isInARoom()) return;
   if (Config.tribeDelta !== "text") return;
 
   getTextEl()?.show();
@@ -161,7 +161,7 @@ export function hide(): void {
 }
 
 export function showBar(): void {
-  if (!TribeState.isInARoom()) return;
+  if (!isInARoom()) return;
   if (Config.tribeDelta !== "bar") return;
 
   getBarEl()?.show();

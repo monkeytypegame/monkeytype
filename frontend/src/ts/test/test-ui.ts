@@ -56,7 +56,7 @@ import {
 import { getTheme } from "../states/theme";
 import { skipBreakdownEvent } from "../states/header";
 import * as TribeDelta from "../tribe/tribe-delta";
-import * as TribeState from "../tribe/tribe-state";
+import { isInARoom } from "../states/tribe";
 import * as TribeCarets from "../tribe/tribe-carets";
 import {
   isDirectionReversed,
@@ -1876,7 +1876,7 @@ export function onTestRestart(source: "testPage" | "resultPage"): void {
   getInputElement().style.left = "0";
 
   if (getActivePage() === "test") {
-    if (TribeState.isInARoom()) {
+    if (isInARoom()) {
       Focus.set(true);
     } else {
       Focus.set(false);
