@@ -46,7 +46,7 @@ let resultChatSuggestions: [InputSuggestions, InputSuggestions] | undefined;
 function getResultChatSuggestions(): [InputSuggestions, InputSuggestions] {
   if (resultChatSuggestions === undefined) {
     const input = qsr<HTMLInputElement>(
-      ".pageTest #result #tribeResultBottom .chat .input input",
+      ".pageTest #tribeResultBottom .chat .input input",
     );
     resultChatSuggestions = [
       new InputSuggestions(input, "@", "", 3, 0, "top", ["Enter", "Tab"]),
@@ -107,7 +107,7 @@ export function reset(where: "lobby" | "result"): void {
     lobbyChatSuggestions1.destroy();
     lobbyChatSuggestions2.destroy();
   } else if (where === "result") {
-    qs(".pageTest #result #tribeResultBottom .chat .messages")?.empty();
+    qs(".pageTest #tribeResultBottom .chat .messages")?.empty();
     getResultChatSuggestions()[0].destroy();
     getResultChatSuggestions()[1].destroy();
   }
@@ -130,9 +130,7 @@ function sendChattingUpdate(bool: boolean): void {
 
 export function scrollChat(): void {
   const chatEl = qsa(".pageTribe .lobby .chat .messages")[0];
-  const chatEl2 = qsa(
-    ".pageTest #result #tribeResultBottom .chat .messages",
-  )[0];
+  const chatEl2 = qsa(".pageTest #tribeResultBottom .chat .messages")[0];
 
   if (chatEl === undefined || chatEl2 === undefined) {
     return;
@@ -149,7 +147,7 @@ export function updateIsTyping(): void {
   const room = getRoom();
   if (!room) {
     qs(".pageTribe .lobby .chat .whoIsTyping")?.setHtml("");
-    qs(".pageTest #result #tribeResultBottom .chat .whoIsTyping")?.setHtml("");
+    qs(".pageTest #tribeResultBottom .chat .whoIsTyping")?.setHtml("");
     return;
   }
   let string = "";
@@ -186,9 +184,7 @@ export function updateIsTyping(): void {
   }
 
   qs(".pageTribe .lobby .chat .whoIsTyping")?.setHtml(string);
-  qs(".pageTest #result #tribeResultBottom .chat .whoIsTyping")?.setHtml(
-    string,
-  );
+  qs(".pageTest #tribeResultBottom .chat .whoIsTyping")?.setHtml(string);
 }
 
 async function insertImageEmoji(text: string): Promise<string> {
@@ -279,7 +275,7 @@ export async function displayMessage(
     <div class="${cls}">${author}<div class="text">${message}</div></div>
   `);
   } else if (where === "result") {
-    qs(".pageTest #result #tribeResultBottom .chat .messages")?.appendHtml(`
+    qs(".pageTest #tribeResultBottom .chat .messages")?.appendHtml(`
     <div class="${cls}">${author}<div class="text">${message}</div></div>
   `);
   }
@@ -301,7 +297,7 @@ function sendMessage(msg: string): void {
   shouldScrollChat = true;
   qs<HTMLInputElement>(".pageTribe .lobby .chat .input input")?.setValue("");
   qs<HTMLInputElement>(
-    ".pageTest #result #tribeResultBottom .chat .input input",
+    ".pageTest #tribeResultBottom .chat .input input",
   )?.setValue("");
 }
 
@@ -317,12 +313,12 @@ qs(".pageTribe .tribePage.lobby .chat .input input")?.on("keyup", (e) => {
 
 qs(".pageTest")?.onChild(
   "keyup",
-  "#result #tribeResultBottom .chat .input input",
+  "#tribeResultBottom .chat .input input",
   (e) => {
     if (e.key === "Enter") {
       if (isAnyChatSuggestionVisible()) return;
       const msg = qs<HTMLInputElement>(
-        ".pageTest #result #tribeResultBottom .chat .input input",
+        ".pageTest #tribeResultBottom .chat .input input",
       )?.getValue();
       sendMessage(msg as string);
     }
@@ -350,11 +346,11 @@ qs("html")?.on("keydown", (e) => {
     if (
       e.key === "/" &&
       !qs<HTMLInputElement>(
-        ".pageTest #result #tribeResultBottom .chat .input input",
+        ".pageTest #tribeResultBottom .chat .input input",
       )?.isFocused()
     ) {
       qs<HTMLInputElement>(
-        ".pageTest #result #tribeResultBottom .chat .input input",
+        ".pageTest #tribeResultBottom .chat .input input",
       )?.focus();
       e.preventDefault();
     }
@@ -366,7 +362,7 @@ qs(".pageTribe .tribePage.lobby .chat .input input")?.on("input", (_e) => {
     ".pageTribe .tribePage.lobby .chat .input input",
   )?.getValue() as string;
   qs<HTMLInputElement>(
-    ".pageTest #result #tribeResultBottom .chat .input input",
+    ".pageTest #tribeResultBottom .chat .input input",
   )?.setValue(val);
   const vallen = val.length;
   if (vallen === 1) {
@@ -378,10 +374,10 @@ qs(".pageTribe .tribePage.lobby .chat .input input")?.on("input", (_e) => {
 
 qs(".pageTest")?.onChild(
   "input",
-  "#result #tribeResultBottom .chat .input input",
+  "#tribeResultBottom .chat .input input",
   (_e) => {
     const val = qs<HTMLInputElement>(
-      ".pageTest #result #tribeResultBottom .chat .input input",
+      ".pageTest #tribeResultBottom .chat .input input",
     )?.getValue() as string;
     qs<HTMLInputElement>(
       ".pageTribe .tribePage.lobby .chat .input input",
@@ -414,12 +410,12 @@ qs(".pageTest")?.native.addEventListener(
   (e) => {
     if (
       !(e.target as HTMLElement | null)?.matches?.(
-        "#result #tribeResultBottom .chat .messages",
+        "#tribeResultBottom .chat .messages",
       )
     ) {
       return;
     }
-    const el = qsa(".pageTest #result #tribeResultBottom .chat .messages")[0];
+    const el = qsa(".pageTest #tribeResultBottom .chat .messages")[0];
     if (el === undefined) return;
     const scrollHeight = el.native.scrollHeight;
     const scrollTop = el.native.scrollTop;
@@ -437,7 +433,7 @@ lobbyChatSuggestions1.applyEventListeners();
 lobbyChatSuggestions2.applyEventListeners();
 qs(".pageTest")?.onChild(
   "focusin",
-  "#result #tribeResultBottom .chat .input input",
+  "#tribeResultBottom .chat .input input",
   () => {
     getResultChatSuggestions();
   },

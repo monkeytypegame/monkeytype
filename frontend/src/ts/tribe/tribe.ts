@@ -49,7 +49,6 @@ import * as TribeCarets from "./tribe-carets";
 import * as TribeTypes from "./types";
 import * as TribeAutoJoin from "./tribe-auto-join";
 import { authPromise } from "../firebase";
-import * as Result from "../test/result";
 import { qs } from "../utils/dom";
 
 import { ColorName } from "../constants/themes";
@@ -178,7 +177,6 @@ export async function init(): Promise<void> {
 }
 
 async function reset(): Promise<void> {
-  qs("#result #tribeResultBottom")?.addClass("hidden");
   TribeUserList.reset();
   TribeResults.reset();
   TribeChat.clearHistory();
@@ -200,6 +198,30 @@ async function onRoomJoined(room: TribeTypes.Room): Promise<void> {
   TribeChat.updateSuggestionData();
   setAutoReady(false);
   history.replaceState(null, "", `/tribe/${room.id}`);
+}
+
+/**
+ * Fills the tribe parts of the result screen. Called when the result is shown.
+ */
+export function updateResultScreen(): void {
+  if (!isInARoom()) return;
+
+  TribeResults.update("result");
+  TribeUserList.update("result");
+  TribeButtons.update();
+
+  void TribeChat.fill("result").then(() => {
+    TribeChat.scrollChat();
+  });
+
+  const room = getRoom();
+  if (room === undefined) return;
+  for (const userId of Object.keys(room.users)) {
+    if (userId === getSelf()?.id) continue;
+    if (room.users[userId]?.isFinished) {
+      void TribeChartController.drawChart(userId);
+    }
+  }
 }
 
 export function joinRoom(roomId: string, fromBrowser = false): void {
@@ -317,7 +339,6 @@ TribeSocket.in.system.disconnect((reason, details) => {
   updateClientState(TribeTypes.CLIENT_STATE.DISCONNECTED);
   TribeDelta.hide();
   TribeCountdown.hide();
-  Result.updateTribeElements();
 
   if (!qs(".pageTribe")?.hasClass("active")) {
     showErrorNotification(
@@ -351,7 +372,6 @@ TribeSocket.in.system.connectFailed((err) => {
       customTitle: "Tribe",
     });
   }
-  Result.updateTribeElements();
   setSocketId(undefined);
   setRoom(undefined);
   TribeDelta.hide();
@@ -372,7 +392,6 @@ TribeSocket.in.system.connectError((err) => {
       customTitle: "Tribe",
     });
   }
-  Result.updateTribeElements();
   TribeDelta.hide();
   TribeCountdown.hide();
   setSocketId(undefined);

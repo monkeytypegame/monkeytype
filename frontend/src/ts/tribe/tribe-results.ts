@@ -19,8 +19,8 @@ export function reset(page?: string): void {
     reset("result");
   } else if (page === "result") {
     initialised[page] = {};
-    qs(".pageTest #result #tribeResults table tbody")?.empty();
-    qs(".pageTest #result #tribeResults")?.addClass("hidden");
+    qs(".pageTest #tribeResults table tbody")?.empty();
+    qs(".pageTest #tribeResults")?.addClass("hidden");
   }
 }
 
@@ -28,7 +28,7 @@ export function init(page: string): void {
   if (page === "result") {
     reset(page);
 
-    const el = qs(".pageTest #result #tribeResults table tbody");
+    const el = qs(".pageTest #tribeResults table tbody");
 
     const room = getRoom();
     if (!room) return;
@@ -89,7 +89,7 @@ export function init(page: string): void {
       `);
     }
 
-    qs(".pageTest #result #tribeResults")?.removeClass("hidden");
+    qs(".pageTest #tribeResults")?.removeClass("hidden");
     initialised[page] = true;
   }
 }
@@ -103,7 +103,7 @@ export function updateBar(
   if (!room) return;
   if (page === "result") {
     const el = qs(
-      `.pageTest #result #tribeResults table tbody tr[id="${userId}"] .progress .bar`,
+      `.pageTest #tribeResults table tbody tr[id="${userId}"] .progress .bar`,
     );
     const user = room.users[userId];
     if (!user) return;
@@ -131,9 +131,7 @@ export function updateWpmAndAcc(
   const room = getRoom();
   if (!room) return;
   if (page === "result") {
-    const el = qs(
-      `.pageTest #result #tribeResults table tbody tr[id="${userId}"]`,
-    );
+    const el = qs(`.pageTest #tribeResults table tbody tr[id="${userId}"]`);
     const user = room.users[userId];
     if (!user) return;
     el?.qs(".wpm .text")?.setText(`${wpm}`);
@@ -150,7 +148,7 @@ export function updatePositions(
     for (const [position, users] of Object.entries(positions)) {
       for (const user of users) {
         const userEl = qs(
-          `.pageTest #result #tribeResults table tbody tr.user[id="${user.id}"]`,
+          `.pageTest #tribeResults table tbody tr.user[id="${user.id}"]`,
         );
         const string = getOrdinalNumberString(parseInt(position));
         userEl?.qs(".pos")?.setText(string);
@@ -164,7 +162,7 @@ export function updatePositions(
     //reorder table rows based on the ordered list
     if (reorder) {
       const elements: Record<string, ElementWithUtils> = {};
-      const el = qs(".pageTest #result #tribeResults table tbody");
+      const el = qs(".pageTest #tribeResults table tbody");
       for (const user of el?.qsa("tr.user") ?? []) {
         const id = user.getAttribute("id");
         if (id !== null) {
@@ -204,7 +202,7 @@ export function updateMiniCrowns(
       const userIds = miniCrowns[crown as keyof typeof miniCrowns];
       for (const userId of userIds) {
         const userEl = qs(
-          `.pageTest #result #tribeResults table tbody tr.user[id="${userId}"]`,
+          `.pageTest #tribeResults table tbody tr.user[id="${userId}"]`,
         );
         userEl?.qs(`.${crown}`)?.appendHtml(`
         <div class="miniCrown">
@@ -223,7 +221,7 @@ export function showCrown(
 ): void {
   if (page === "result") {
     const userEl = qs(
-      `.pageTest #result #tribeResults table tbody tr.user[id="${userId}"]`,
+      `.pageTest #tribeResults table tbody tr.user[id="${userId}"]`,
     );
     userEl?.qs(`.crown .icon`)?.removeClass("invisible");
     if (isGlowing) {
@@ -239,7 +237,7 @@ function updateUser(page: string, userId: string): void {
   if (!room) return;
   if (page === "result") {
     const userEl = qs(
-      `.pageTest #result #tribeResults table tbody tr.user[id="${userId}"]`,
+      `.pageTest #tribeResults table tbody tr.user[id="${userId}"]`,
     );
     const user = room.users[userId];
     if (!user) {
@@ -302,7 +300,7 @@ export function update(page: string, userId?: string): void {
 export function fadeUser(page: string, userId: string): void {
   if (page === "result") {
     const userEl = qs(
-      `.pageTest #result #tribeResults table tbody tr.user[id="${userId}"]`,
+      `.pageTest #tribeResults table tbody tr.user[id="${userId}"]`,
     );
     userEl?.addClass("faded");
   }
@@ -317,14 +315,12 @@ export function updateTimerText(text: string): void {
 
 export function updateTimer(value: string): void {
   if (!timerVisible) showTimer();
-  qs(".pageTest #result #tribeResults .timer")?.setText(
-    `${timerText}: ${value}s`,
-  );
+  qs(".pageTest #tribeResults .timer")?.setText(`${timerText}: ${value}s`);
 }
 
 function showTimer(): void {
   timerVisible = true;
-  qs(".pageTest #result #tribeResults .timer")
+  qs(".pageTest #tribeResults .timer")
     ?.removeClass("invisible")
     .setStyle({ opacity: "0" })
     .animate({ opacity: 1, duration: 125 });
@@ -332,13 +328,13 @@ function showTimer(): void {
 
 export function hideTimer(): void {
   timerVisible = false;
-  qs(".pageTest #result #tribeResults .timer")
+  qs(".pageTest #tribeResults .timer")
     ?.setStyle({ opacity: "1" })
     .animate({
       opacity: 0,
       duration: 125,
       onComplete: () => {
-        qs(".pageTest #result #tribeResults .timer")?.addClass("invisible");
+        qs(".pageTest #tribeResults .timer")?.addClass("invisible");
       },
     });
 }

@@ -5,7 +5,6 @@ import "./dev/signal-tracker";
 import "solid-devtools";
 
 import "./event-handlers/global";
-import "./event-handlers/test";
 import "./event-handlers/tribe";
 
 import { init } from "./firebase";
@@ -15,12 +14,11 @@ import "./ui";
 import "./controllers/ad-controller";
 import { Config } from "./config/store";
 import * as TestTimer from "./test/test-timer";
-import * as Result from "./test/result";
+import { toggleSmoothedBurst } from "./states/result";
 import * as Tribe from "./tribe/tribe";
 import * as TribeState from "./states/tribe";
 import * as TribeCarets from "./tribe/tribe-carets";
 import * as TribeSocket from "./tribe/tribe-socket";
-
 import { onAuthStateChanged } from "./auth";
 import "./controllers/route-controller";
 import "./elements/no-css";
@@ -96,7 +94,7 @@ addToGlobal({
   },
   enableTimerDebug: TestTimer.enableTimerDebug,
   getTimerStats: TestTimer.getTimerStats,
-  toggleSmoothedBurst: Result.toggleSmoothedBurst,
+  toggleSmoothedBurst,
   egVideoListener: egVideoListener,
   toggleDebugLogs: Logger.toggleDebugLogs,
   toggleSentryDebug: Sentry.toggleDebug,

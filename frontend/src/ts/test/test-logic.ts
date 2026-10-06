@@ -1,4 +1,5 @@
 import Ape from "../ape";
+import { batch } from "solid-js";
 import * as TestUI from "./test-ui";
 import * as Strings from "../utils/strings";
 import * as Misc from "../utils/misc";
@@ -15,12 +16,25 @@ import * as Funbox from "./funbox/funbox";
 import * as PaceCaret from "./pace-caret";
 import * as TestTimer from "./test-timer";
 import * as DB from "../db";
-import * as Replay from "./replay-ui";
+import * as Replay from "../components/pages/test/result/replay";
 import { __nonReactive } from "../collections/tags";
 import * as TodayTracker from "./today-tracker";
 import * as ChallengeContoller from "../controllers/challenge-controller";
 import { clearQuoteStats } from "../states/quote-rate";
-import * as Result from "./result";
+import {
+  getPbEligibility,
+  getResultTags,
+  showErrorCrownIfNeeded,
+  updateCrown,
+} from "./result-pb";
+import { showConfetti } from "../elements/confetti";
+import * as AdController from "../controllers/ad-controller";
+import * as ConnectionState from "../legacy-states/connection";
+import * as Focus from "./focus";
+import * as Arrays from "../utils/arrays";
+import { getGlarsesMode } from "../states/glarses-mode";
+import { getSarcasticResultMessage } from "../states/sarcastic-result-message";
+import { closeResultWords, toggleResultWords } from "./words-history";
 import {
   getActivePage,
   getCustomTextIndicator,
@@ -60,6 +74,7 @@ import {
   setWordsHaveNumbers,
   setWordsHaveTab,
   getResultVisible,
+  CompletedResult,
 } from "../states/test";
 import { restartTestEvent } from "../events/test";
 import * as TestWords from "./test-words";
@@ -73,12 +88,10 @@ import { getAuthenticatedUser } from "../firebase";
 import * as TribeResults from "../tribe/tribe-results";
 import * as Random from "../utils/random";
 import { getRoom, isInARoom, setAutoReady } from "../states/tribe";
-import * as Tribe from "../tribe/tribe";
+import { updateResultScreen as updateTribeResultScreen } from "../tribe/tribe";
 import * as TribeTypes from "../tribe/types";
-import * as ConnectionState from "../legacy-states/connection";
 import { highlight } from "../events/keymap";
 import * as LazyModeState from "../legacy-states/remember-lazy-mode";
-import Format from "../singletons/format";
 import { Mode } from "@monkeytype/schemas/shared";
 import {
   ChartData,
@@ -102,8 +115,14 @@ import * as Sentry from "../sentry";
 import { showLoaderBar, hideLoaderBar } from "../states/loader-bar";
 import * as TestInitFailed from "../elements/test-init-failed";
 import { canQuickRestart } from "../utils/quick-restart";
-import { animate } from "animejs";
-import { setInputElementValue } from "../input/input-element";
+import {
+  ResultDetails,
+  setShowResult,
+  resultState,
+  setResultState,
+  setCrownType,
+} from "../states/result";
+import { blurInputElement, setInputElementValue } from "../input/input-element";
 import { debounce } from "throttle-debounce";
 import { qs } from "../utils/dom";
 import { setAccountButtonSpinner } from "../states/header";
@@ -681,18 +700,10 @@ export async function addWord(): Promise<void> {
   }
 }
 
-type RetrySaving = {
-  completedEvent: CompletedEvent | null;
-  canRetry: boolean;
-};
-
-const retrySaving: RetrySaving = {
-  completedEvent: null,
-  canRetry: false,
-};
+let retrySavingEvent: CompletedEvent | null = null;
 
 export async function retrySavingResult(): Promise<void> {
-  const { completedEvent } = retrySaving;
+  const completedEvent = retrySavingEvent;
 
   if (completedEvent === null) {
     showNoticeNotification(
@@ -706,12 +717,11 @@ export async function retrySavingResult(): Promise<void> {
     return;
   }
 
-  if (!retrySaving.canRetry) {
+  if (!resultState.canRetrySaving) {
     return;
   }
 
-  retrySaving.canRetry = false;
-  qs("#retrySavingResultButton")?.hide();
+  setResultState("canRetrySaving", false);
 
   showNoticeNotification("Retrying to save...");
 
@@ -726,9 +736,7 @@ const {
 
 // window.ce2 = buildCompletedEvent2;
 
-function buildCompletedEvent(
-  eventLog: EventLog,
-): Omit<CompletedEvent, "hash" | "uid"> {
+function buildCompletedEvent(eventLog: EventLog): CompletedResult {
   const chars = getChars(eventLog);
 
   //tags
@@ -792,7 +800,7 @@ function buildCompletedEvent(
   };
 
   const currentQuote = getCurrentQuote();
-  const completedEvent: Omit<CompletedEvent, "hash" | "uid"> = {
+  const completedEvent: CompletedResult = {
     wpm: Numbers.roundTo2(calculateWpm(chars.correctWord, duration)),
     rawWpm: Numbers.roundTo2(
       calculateWpm(chars.allCorrect + chars.incorrect + chars.extra, duration),
@@ -908,8 +916,10 @@ export async function finish(difficultyFailed = false): Promise<void> {
 
   const completedEvent = structuredClone(ce) as CompletedEvent;
 
-  setLastEventLog(eventLog);
-  setLastResult(structuredClone(completedEvent));
+  batch(() => {
+    setLastEventLog(eventLog);
+    setLastResult(structuredClone(completedEvent));
+  });
 
   ///////// completed event ready
 
@@ -1078,7 +1088,7 @@ export async function finish(difficultyFailed = false): Promise<void> {
   TodayTracker.addSeconds(
     completedEvent.testDuration - completedEvent.afkDuration,
   );
-  Result.updateTodayTracker();
+  setResultState("timeToday", TodayTracker.getString());
 
   const tribeChartData = {
     wpm: [...(completedEvent.chartData as ChartData).wpm],
@@ -1159,16 +1169,17 @@ export async function finish(difficultyFailed = false): Promise<void> {
     dontSave = true;
   }
 
-  const resultUpdatePromise = Result.update(
-    completedEvent,
+  const resultUpdatePromise = showResult(completedEvent, dontSave, {
     difficultyFailed,
     failReason,
     afkDetected,
-    isRepeated(),
+    isRepeated: isRepeated(),
     tooShort,
-    getCurrentQuote(),
-    dontSave,
-  );
+    invalid: isTestInvalid(),
+    stopOnError: Config.stopOnError,
+    deleteOnError: Config.deleteOnError,
+    quote: Config.mode === "quote" ? getCurrentQuote() : null,
+  });
 
   void TribeResults.send({
     wpm: completedEvent.wpm,
@@ -1189,6 +1200,107 @@ type SaveResultResponse = {
   message: string;
   response: Awaited<ReturnType<typeof Ape.results.add>> | null;
 };
+
+const sarcasticMessages = [
+  "Congratulations. You just wasted {time} seconds of your life by typing nothing. Be proud of yourself.",
+  "Bravo! You've managed to waste {time} seconds and accomplish exactly zero. A true productivity icon.",
+  "That was {time} seconds of absolutely legendary idleness. History will remember this moment.",
+  "Wow, {time} seconds of typing... nothing. Bold. Mysterious. Completely useless.",
+  "Thank you for those {time} seconds of utter nothingness. The keyboard needed the break.",
+  "A breathtaking display of inactivity. {time} seconds of absolutely nothing. Powerful.",
+  "You just gave {time} seconds of your life to the void. And the void says thanks.",
+  "Stunning. {time} seconds of intense... whatever that wasn't. Keep it up, champ.",
+  "Is it performance art? A protest? Or just {time} seconds of glorious nothing? We may never know.",
+  "You typed nothing for {time} seconds. And in that moment, you became legend.",
+];
+
+async function showResult(
+  result: CompletedEvent,
+  dontSave: boolean,
+  details: ResultDetails,
+): Promise<void> {
+  closeResultWords();
+  Replay.resetReplay();
+  blurInputElement();
+
+  if (!ConnectionState.get()) {
+    ConnectionState.showOfflineBanner();
+  }
+
+  const pbEligibility = getPbEligibility(result, dontSave);
+  updateCrown(result, pbEligibility);
+  setResultState({
+    details,
+    tags: getResultTags(result, pbEligibility),
+    resultId: "",
+    dailyLeaderboardRank: undefined,
+    canRetrySaving: false,
+  });
+
+  if (getGlarsesMode()) {
+    console.log(
+      `Test Completed: ${result.wpm} wpm ${result.acc}% acc ${result.rawWpm} raw ${result.consistency}% consistency`,
+    );
+  }
+
+  if (
+    result.wpm === 0 &&
+    !details.difficultyFailed &&
+    result.testDuration >= 5 &&
+    getSarcasticResultMessage()
+  ) {
+    const message = Arrays.randomElementFromArray(sarcasticMessages).replace(
+      "{time}",
+      Math.round(result.testDuration).toString(),
+    );
+    showConfetti();
+    showNoticeNotification(message, {
+      customTitle: "Nice",
+      durationMs: 15000,
+      important: true,
+    });
+  }
+
+  Focus.set(false);
+
+  const canQuickRestartTest = canQuickRestart(
+    Config.mode,
+    Config.words,
+    Config.time,
+    CustomText.getData(),
+    getCustomTextIndicator()?.isLong ?? false,
+  );
+  if (
+    Config.alwaysShowWordsHistory &&
+    canQuickRestartTest &&
+    !getGlarsesMode()
+  ) {
+    toggleResultWords(true);
+  }
+
+  updateTribeResultScreen();
+
+  AdController.updateFooterAndVerticalAds(true);
+  void Funbox.clear();
+
+  qs(".pageTest .loading")?.hide();
+  setShowResult(true);
+
+  const resultPrefocusTarget = qs("#resultButtonsPrefocusTarget");
+  resultPrefocusTarget?.focus({ preventScroll: true });
+
+  const resultEl = qs("#result");
+
+  void resultEl?.promiseAnimate?.({
+    opacity: [0, 1],
+    duration: Misc.applyReducedMotion(125),
+  });
+
+  Misc.scrollToCenterOrTop(resultEl?.native ?? null);
+  void AdController.renderResult();
+  setResultCalculating(false);
+  TestUI.clearWords();
+}
 
 async function saveResult(
   completedEvent: CompletedEvent,
@@ -1213,10 +1325,9 @@ async function saveResult(
       customTitle: "Notice",
       important: true,
     });
-    retrySaving.canRetry = true;
-    qs("#retrySavingResultButton")?.removeClass("hidden");
+    setResultState("canRetrySaving", true);
     if (!isRetrying) {
-      retrySaving.completedEvent = completedEvent;
+      retrySavingEvent = completedEvent;
     }
     return {
       saved: false,
@@ -1248,10 +1359,9 @@ async function saveResult(
       ![460, 461, 463, 464, 465, 466].includes(response.status) &&
       !isInARoom()
     ) {
-      retrySaving.canRetry = true;
-      qs("#retrySavingResultButton")?.show();
+      setResultState("canRetrySaving", true);
       if (!isRetrying) {
-        retrySaving.completedEvent = result;
+        retrySavingEvent = result;
       }
     }
     console.log("Error saving result", result);
@@ -1274,11 +1384,7 @@ async function saveResult(
   }
 
   const data = response.body.data;
-  qs("#result .stats .tags .editTagsButton")?.setAttribute(
-    "data-result-id",
-    data.insertedId,
-  );
-  qs("#result .stats .tags .editTagsButton")?.removeClass("invisible");
+  setResultState("resultId", data.insertedId);
 
   const localDataToSave: DB.SaveLocalResultData = {};
 
@@ -1321,36 +1427,19 @@ async function saveResult(
     );
 
     if (localPb !== undefined) {
-      Result.showConfetti();
+      showConfetti();
     }
-    Result.showCrown("normal");
+    setCrownType("normal");
 
     localDataToSave.isPb = true;
   } else {
-    Result.showErrorCrownIfNeeded();
+    showErrorCrownIfNeeded();
   }
 
-  const dailyLeaderboardEl = document.querySelector(
-    "#result .stats .dailyLeaderboard",
-  ) as HTMLElement;
-
-  if (data.dailyLeaderboardRank === undefined) {
-    dailyLeaderboardEl.classList.add("hidden");
-  } else {
-    dailyLeaderboardEl.classList.remove("hidden");
-    dailyLeaderboardEl.style.maxWidth = "13rem";
-
-    animate(dailyLeaderboardEl, {
-      opacity: [0, 1],
-      duration: Misc.applyReducedMotion(250),
-    });
-
-    qs("#result .stats .dailyLeaderboard .bottom")?.setHtml(
-      Format.rank(data.dailyLeaderboardRank, { fallback: "" }),
-    );
-  }
-
-  qs("#retrySavingResultButton")?.hide();
+  setResultState({
+    dailyLeaderboardRank: data.dailyLeaderboardRank,
+    canRetrySaving: false,
+  });
   if (isRetrying) {
     showSuccessNotification("Result saved", { important: true });
   }
@@ -1410,27 +1499,7 @@ qs(".pageTest")?.onChild("click", "#restartTestButton", () => {
   }
 });
 
-qs(".pageTest")?.onChild(
-  "click",
-  "#retrySavingResultButton",
-  retrySavingResult,
-);
-
-qs(".pageTest")?.onChild("click", "#nextTestButton", () => {
-  if (getRoom()) {
-    Tribe.initRace();
-  } else {
-    void restart();
-  }
-});
-
-qs(".pageTest")?.onChild("click", "#readyButton", () => {
-  if (getRoom()) {
-    Tribe.readyUp();
-  }
-});
-
-qs(".pageTest")?.onChild("click", "#restartTestButtonWithSameWordset", () => {
+export function repeatTest(): void {
   if (Config.mode === "zen") {
     showNoticeNotification("Repeat test disabled in zen mode");
     return;
@@ -1438,7 +1507,7 @@ qs(".pageTest")?.onChild("click", "#restartTestButtonWithSameWordset", () => {
   void restart({
     withSameWordset: true,
   });
-});
+}
 
 // little roadblock for basic cheating
 window.addEventListener("focus", () => {

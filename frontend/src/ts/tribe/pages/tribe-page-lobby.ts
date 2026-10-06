@@ -17,9 +17,9 @@ const configButtonEls = qsa(
 );
 // queried lazily - the result screen elements are rendered after module load
 const roomCodeSelector =
-  ".pageTribe .tribePage.lobby .inviteLink .code .text, .pageTest #result #tribeResultBottom .inviteLink .code .text";
+  ".pageTribe .tribePage.lobby .inviteLink .code .text, .pageTest #tribeResultBottom .inviteLink .code .text";
 const roomLinkSelector =
-  ".pageTribe .tribePage.lobby .inviteLink .link, .pageTest #result #tribeResultBottom .inviteLink .link";
+  ".pageTribe .tribePage.lobby .inviteLink .link, .pageTest #tribeResultBottom .inviteLink .link";
 const roomCodeEls = (): ElementsWithUtils => qsa(roomCodeSelector);
 const roomLinkEls = (): ElementsWithUtils => qsa(roomLinkSelector);
 const visibilityButtonEl = qsr(

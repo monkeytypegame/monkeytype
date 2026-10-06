@@ -306,7 +306,7 @@
 }
 
 .pageTribe .tribePage.lobby,
-.pageTest #result {
+.pageTest #tribeResultBottom {
   .readyButtonGroup {
     display: grid;
     grid-template-columns: 1fr auto;
@@ -496,158 +496,155 @@
 }
 
 .pageTest {
-  #result {
-    #tribeResultBottom {
-      grid-area: tribeBottom;
-      display: grid;
-      grid-template-areas:
-        "chat buttons"
-        "chat users"
-        "inviteLink inviteLink";
-      gap: 1rem;
-      grid-template-columns: 3fr 1fr;
-      grid-template-rows: auto 1fr;
-      .chat {
-        grid-area: chat;
-      }
-      .buttons {
-        grid-area: buttons;
-        gap: 0.5rem;
-        display: grid;
-        grid-auto-flow: unset;
-        justify-content: unset;
-      }
-      .userlist {
-        grid-area: users;
-      }
-      .inviteLink {
-        grid-area: inviteLink;
-      }
+  #tribeResultBottom {
+    margin-top: 2rem;
+    display: grid;
+    grid-template-areas:
+      "chat buttons"
+      "chat users"
+      "inviteLink inviteLink";
+    gap: 1rem;
+    grid-template-columns: 3fr 1fr;
+    grid-template-rows: auto 1fr;
+    .chat {
+      grid-area: chat;
     }
-    #tribeResults {
-      grid-area: tribeResults;
+    .buttons {
+      grid-area: buttons;
+      gap: 0.5rem;
       display: grid;
-      .timer {
-        justify-self: center;
-        margin-top: 2rem;
-        margin-bottom: 1rem;
+      grid-auto-flow: unset;
+      justify-content: unset;
+    }
+    .userlist {
+      grid-area: users;
+    }
+    .inviteLink {
+      grid-area: inviteLink;
+    }
+  }
+  #tribeResults {
+    display: grid;
+    .timer {
+      justify-self: center;
+      margin-top: 2rem;
+      margin-bottom: 1rem;
+    }
+    table {
+      thead {
+        color: var(--sub-color);
+        font-size: 0.75rem;
+        span {
+          opacity: 0.5;
+        }
       }
-      table {
-        thead {
-          color: var(--sub-color);
-          font-size: 0.75rem;
-          span {
-            opacity: 0.5;
-          }
-        }
-        td {
-          text-align: right;
-          padding: 0 0.5rem;
-        }
-        tr td:first-child {
-          text-align: left;
-          padding: 0 0.5rem 0 0;
-        }
-        tr td:last-child {
-          padding: 0 0 0 0.5rem;
-        }
+      td {
+        text-align: right;
+        padding: 0 0.5rem;
+      }
+      tr td:first-child {
+        text-align: left;
+        padding: 0 0.5rem 0 0;
+      }
+      tr td:last-child {
+        padding: 0 0 0 0.5rem;
+      }
 
-        tbody tr {
-          color: var(--text-color);
-          transition: 0.25s opacity;
-          &.me {
-            color: var(--main-color);
-            .crown .glow {
-              box-shadow: 0 0 1rem 0.2rem var(--main-color);
-            }
+      tbody tr {
+        color: var(--text-color);
+        transition: 0.25s opacity;
+        &.me {
+          color: var(--main-color);
+          .crown .glow {
+            box-shadow: 0 0 1rem 0.2rem var(--main-color);
           }
-          &.faded {
-            opacity: 0.25;
-          }
-          .progressAndGraph {
-            width: 25%;
-          }
-          .minichart {
-            width: 100%;
-            max-height: 75px;
-            height: 75px;
-          }
-          .wpm,
-          .acc,
-          .raw,
-          .consistency {
-            .miniCrown {
-              margin-left: 0.25rem;
-            }
-            display: grid;
-            grid-template-columns: 1fr auto;
-            align-items: center;
-          }
-          .acc .text,
-          .consistency .text,
-          .other .text,
-          .points .text {
-            opacity: 0.5;
-          }
-          .crown {
-            width: 1.25rem;
-            .glow {
-              width: 5px;
-              height: 5px;
-              position: absolute;
-              margin-left: 0.45rem;
-              margin-top: -0.7rem;
-              box-shadow: 0 0 1rem 0.2rem var(--text-color);
-            }
-          }
-          .text {
-            display: inline-block;
-          }
+        }
+        &.faded {
+          opacity: 0.25;
+        }
+        .progressAndGraph {
+          width: 25%;
+        }
+        .minichart {
+          width: 100%;
+          max-height: 75px;
+          height: 75px;
+        }
+        .wpm,
+        .acc,
+        .raw,
+        .consistency {
           .miniCrown {
-            display: inline-block;
-            width: 0;
-            font-size: 0.5rem;
-            vertical-align: super;
+            margin-left: 0.25rem;
           }
-          .pos {
-            // margin-right: 0.5rem;
-            font-size: 1.4rem;
-            display: block;
-            line-height: 1.4rem;
-            margin-top: 0.4rem;
+          display: grid;
+          grid-template-columns: 1fr auto;
+          align-items: center;
+        }
+        .acc .text,
+        .consistency .text,
+        .other .text,
+        .points .text {
+          opacity: 0.5;
+        }
+        .crown {
+          width: 1.25rem;
+          .glow {
+            width: 5px;
+            height: 5px;
+            position: absolute;
+            margin-left: 0.45rem;
+            margin-top: -0.7rem;
+            box-shadow: 0 0 1rem 0.2rem var(--text-color);
           }
-          .points {
-            opacity: 0.5;
-            font-size: 0.6rem;
-            vertical-align: super;
-          }
-          .progress {
+        }
+        .text {
+          display: inline-block;
+        }
+        .miniCrown {
+          display: inline-block;
+          width: 0;
+          font-size: 0.5rem;
+          vertical-align: super;
+        }
+        .pos {
+          // margin-right: 0.5rem;
+          font-size: 1.4rem;
+          display: block;
+          line-height: 1.4rem;
+          margin-top: 0.4rem;
+        }
+        .points {
+          opacity: 0.5;
+          font-size: 0.6rem;
+          vertical-align: super;
+        }
+        .progress {
+          width: 100%;
+          height: 75px;
+          display: grid;
+          align-items: center;
+          .barBg {
             width: 100%;
-            height: 75px;
-            display: grid;
-            align-items: center;
-            .barBg {
-              width: 100%;
+            height: 0.25rem;
+            background: rgba(0, 0, 0, 0.1);
+            border-radius: var(--roundness);
+            .bar {
               height: 0.25rem;
-              background: rgba(0, 0, 0, 0.1);
+              background: var(--sub-color);
+              left: 0;
               border-radius: var(--roundness);
-              .bar {
-                height: 0.25rem;
-                background: var(--sub-color);
-                left: 0;
-                border-radius: var(--roundness);
-              }
             }
           }
-          td:nth-child(2) {
-            width: 4rem;
-          }
-          td:nth-child(7) {
-            width: 33%;
-          }
-          &:hover {
-            opacity: 1;
-          }
+        }
+        td:nth-child(2) {
+          width: 4rem;
+        }
+        td:nth-child(7) {
+          width: 33%;
+        }
+        &:hover {
+          opacity: 1;
         }
       }
     }

@@ -8,11 +8,11 @@ import { showModal } from "../states/modals";
 export function reset(page?: string): void {
   if (page === undefined) {
     qs(".pageTribe .tribePage.lobby .userlist .list")?.empty();
-    qs(".pageTest #result #tribeResultBottom .userlist .list")?.empty();
+    qs(".pageTest #tribeResultBottom .userlist .list")?.empty();
   } else if (page === "lobby") {
     qs(".pageTribe .tribePage.lobby .userlist .list")?.empty();
   } else if (page === "result") {
-    qs(".pageTest #result #tribeResultBottom .userlist .list")?.empty();
+    qs(".pageTest #tribeResultBottom .userlist .list")?.empty();
   }
 }
 
@@ -85,7 +85,7 @@ export function update(page?: string): void {
     if (page === "lobby") {
       qs(".pageTribe .lobby .userlist .list")?.appendHtml(appendData);
     } else if (page === "result") {
-      qs(".pageTest #result #tribeResultBottom .userlist .list")?.appendHtml(
+      qs(".pageTest #tribeResultBottom .userlist .list")?.appendHtml(
         appendData,
       );
     }
@@ -94,7 +94,7 @@ export function update(page?: string): void {
 
 qs("html")?.onChild(
   "click",
-  ".pageTribe .lobby .userlist .list .user .userSettings, .pageTest #result #tribeResultBottom .userlist .list .user .userSettings",
+  ".pageTribe .lobby .userlist .list .user .userSettings, .pageTest #tribeResultBottom .userlist .list .user .userSettings",
   (e) => {
     const userId = (e.childTarget as HTMLElement | null)?.getAttribute(
       "userid",

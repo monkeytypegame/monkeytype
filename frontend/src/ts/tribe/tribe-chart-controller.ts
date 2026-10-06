@@ -372,7 +372,7 @@ export async function drawChart(userId: string): Promise<void> {
   try {
     if (charts[userId]) return;
     const element = qsa<HTMLCanvasElement>(
-      `.pageTest #result #tribeResults table tbody tr[id="${userId}"] .minichart canvas`,
+      `.pageTest #tribeResults table tbody tr[id="${userId}"] .minichart canvas`,
     )[0];
 
     const room = getRoom();
@@ -386,10 +386,10 @@ export async function drawChart(userId: string): Promise<void> {
 
     charts[userId] = chart;
     qsa(
-      `.pageTest #result #tribeResults table tbody tr[id="${userId}"] .minichart`,
+      `.pageTest #tribeResults table tbody tr[id="${userId}"] .minichart`,
     ).removeClass("hidden");
     qsa(
-      `.pageTest #result #tribeResults table tbody tr[id="${userId}"] .progress`,
+      `.pageTest #tribeResults table tbody tr[id="${userId}"] .progress`,
     ).addClass("hidden");
     return;
   } catch (e) {
