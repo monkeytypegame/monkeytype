@@ -25,11 +25,13 @@ import { ProfileSearchPage } from "./pages/profile/ProfileSearchPage";
 import { SettingsPage } from "./pages/settings/SettingsPage";
 import { BarTimerProgress } from "./pages/test/live-stats/BarTimerProgress";
 import { TestPage } from "./pages/test/TestPage";
+import { TribePage } from "./pages/tribe/TribePage";
 import { Popups } from "./popups/Popups";
 
 const components: Record<string, () => JSXElement> = {
   // first - other components and vanilla modules depend on its DOM
   testpage: () => <TestPage />,
+  tribepage: () => <TribePage />,
   footer: () => <Footer />,
   aboutpage: () => <AboutPage />,
   settingspage: () => <SettingsPage />,

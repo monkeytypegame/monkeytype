@@ -1,440 +1,135 @@
-import { getRoom, getRoomState, isInARoom } from "../states/tribe";
-import * as Misc from "../utils/misc";
-import tribeSocket from "./tribe-socket";
+import { createMemo, createSignal } from "solid-js";
+
 import {
   InputSuggestionEntry,
   InputSuggestions,
 } from "../elements/input-suggestions";
-import { getEmojiList } from "../utils/json-data";
-import * as TribeTypes from "./types";
-import { qs, qsa, qsr } from "../utils/dom";
-import { getActivePage } from "../states/core";
 import { showNoticeNotification } from "../states/notifications";
+import { addChatMessage, getRoom, getSocketId } from "../states/tribe";
+import { getEmojiList } from "../utils/json-data";
+import * as Misc from "../utils/misc";
+import tribeSocket from "./tribe-socket";
+
+const maxMessageLength = 512;
+const messageCooldownMs = 500;
 
 let lastMessageTimestamp = 0;
-let shouldScrollChat = true;
 
-const chatHistory: {
-  isSystem: boolean;
-  socketId: string | undefined;
-  message: string;
-}[] = [];
+// suggestion data
 
-const lobbyChatSuggestions1 = new InputSuggestions(
-  qsr(".pageTribe .lobby .chat .input input"),
-  "@",
-  "",
-  3,
-  0,
-  "top",
-  ["Enter", "Tab"],
-);
+const [emojiSuggestionData, setEmojiSuggestionData] = createSignal<
+  Record<string, InputSuggestionEntry>
+>({});
 
-const lobbyChatSuggestions2 = new InputSuggestions(
-  qsr(".pageTribe .lobby .chat .input input"),
-  ":",
-  ":",
-  3,
-  1,
-  "top",
-  ["Enter", "Tab"],
-);
-
-// created lazily - test page dom is rendered after module load
-let resultChatSuggestions: [InputSuggestions, InputSuggestions] | undefined;
-
-function getResultChatSuggestions(): [InputSuggestions, InputSuggestions] {
-  if (resultChatSuggestions === undefined) {
-    const input = qsr<HTMLInputElement>(
-      ".pageTest #tribeResultBottom .chat .input input",
-    );
-    resultChatSuggestions = [
-      new InputSuggestions(input, "@", "", 3, 0, "top", ["Enter", "Tab"]),
-      new InputSuggestions(input, ":", ":", 3, 1, "top", ["Enter", "Tab"]),
-    ];
-    resultChatSuggestions[0].applyEventListeners();
-    resultChatSuggestions[1].applyEventListeners();
+void getEmojiList().then((emojis) => {
+  const data: Record<string, InputSuggestionEntry> = {};
+  for (const emoji of emojis) {
+    data[emoji.from] =
+      emoji.type === "emoji"
+        ? { display: emoji.from, textIcon: emoji.to }
+        : { display: emoji.from, imageIcon: emoji.to };
   }
-  return resultChatSuggestions;
+  setEmojiSuggestionData(data);
+});
+
+export { emojiSuggestionData };
+
+export const userSuggestionData = createMemo(
+  (): Record<string, InputSuggestionEntry> => {
+    const data: Record<string, InputSuggestionEntry> = {};
+    for (const user of Object.values(getRoom()?.users ?? {})) {
+      if (user.id === getSocketId()) continue;
+      data[user.name] = { display: user.name, faIcon: "fa-user" };
+    }
+    return data;
+  },
+);
+
+// suggestion lists of mounted chat inputs - quick restart must not fire while one is open
+const activeSuggestions = new Set<InputSuggestions>();
+
+/**
+ * @returns cleanup function
+ */
+export function registerChatSuggestions(
+  suggestions: InputSuggestions,
+): () => void {
+  activeSuggestions.add(suggestions);
+  return () => {
+    suggestions.destroy();
+    activeSuggestions.delete(suggestions);
+  };
 }
 
 export function isAnyChatSuggestionVisible(): boolean {
-  return (
-    lobbyChatSuggestions1.isVisible() ||
-    lobbyChatSuggestions2.isVisible() ||
-    getResultChatSuggestions()[0].isVisible() ||
-    getResultChatSuggestions()[1].isVisible()
-  );
+  return [...activeSuggestions].some((s) => s.isVisible());
 }
 
-void getEmojiList().then((emojis) => {
-  const dataToSet: Record<string, InputSuggestionEntry> = {};
-  for (const emoji of emojis) {
-    if (emoji.type === "emoji") {
-      dataToSet[emoji.from] = {
-        display: emoji.from,
-        textIcon: emoji.to,
-      };
-    } else {
-      dataToSet[emoji.from] = {
-        display: emoji.from,
-        imageIcon: emoji.to,
-      };
-    }
-  }
-  lobbyChatSuggestions2.setData(dataToSet);
-  getResultChatSuggestions()[1].setData(dataToSet);
-});
-
-export function updateSuggestionData(): void {
-  const users = getRoom()?.users;
-  if (!users) return;
-  const dataToSet: Record<string, InputSuggestionEntry> = {};
-  for (const user of Object.values(users)) {
-    if (user.id === tribeSocket.getId()) continue;
-    dataToSet[user.name] = {
-      display: user.name,
-      faIcon: "fa-user",
-    };
-  }
-  lobbyChatSuggestions1.setData(dataToSet);
-  getResultChatSuggestions()[0].setData(dataToSet);
-}
-
-export function reset(where: "lobby" | "result"): void {
-  if (where === "lobby") {
-    qs(".pageTribe .lobby .chat .messages")?.empty();
-    lobbyChatSuggestions1.destroy();
-    lobbyChatSuggestions2.destroy();
-  } else if (where === "result") {
-    qs(".pageTest #tribeResultBottom .chat .messages")?.empty();
-    getResultChatSuggestions()[0].destroy();
-    getResultChatSuggestions()[1].destroy();
-  }
-}
-
-export function clearHistory(): void {
-  chatHistory.length = 0;
-}
-
-export async function fill(where: "lobby" | "result"): Promise<void> {
-  reset(where);
-  for (let i = 0; i < chatHistory.length; i++) {
-    await displayMessage(i, where);
-  }
-}
-
-function sendChattingUpdate(bool: boolean): void {
-  tribeSocket.out.room.chattingUpdate(bool);
-}
-
-export function scrollChat(): void {
-  const chatEl = qsa(".pageTribe .lobby .chat .messages")[0];
-  const chatEl2 = qsa(".pageTest #tribeResultBottom .chat .messages")[0];
-
-  if (chatEl === undefined || chatEl2 === undefined) {
-    return;
-  }
-
-  if (shouldScrollChat) {
-    chatEl.native.scrollTop = chatEl?.native.scrollHeight;
-    chatEl2.native.scrollTop = chatEl2?.native.scrollHeight;
-    shouldScrollChat = true;
-  }
-}
-
-export function updateIsTyping(): void {
-  const room = getRoom();
-  if (!room) {
-    qs(".pageTribe .lobby .chat .whoIsTyping")?.setHtml("");
-    qs(".pageTest #tribeResultBottom .chat .whoIsTyping")?.setHtml("");
-    return;
-  }
-  let string = "";
-
-  const names: string[] = [];
-
-  for (const userId of Object.keys(room.users)) {
-    const user = room.users[userId] as TribeTypes.User;
-    if (user.isChatting && userId !== tribeSocket.getId()) {
-      names.push(user.name);
-    }
-  }
-  if (names.length > 0) {
-    for (let i = 0; i < names.length; i++) {
-      if (i === 0) {
-        string += `<span class="who">${Misc.escapeHTML(names[i] ?? "")}</span>`;
-      } else if (i === names.length - 1) {
-        string += ` and <span class="who">${Misc.escapeHTML(
-          names[i] ?? "",
-        )}</span>`;
-      } else {
-        string += `, <span class="who">${Misc.escapeHTML(
-          names[i] ?? "",
-        )}</span>`;
-      }
-    }
-    if (names.length === 1) {
-      string += " is typing...";
-    } else {
-      string += " are typing...";
-    }
-  } else {
-    string = " ";
-  }
-
-  qs(".pageTribe .lobby .chat .whoIsTyping")?.setHtml(string);
-  qs(".pageTest #tribeResultBottom .chat .whoIsTyping")?.setHtml(string);
-}
+// messages
 
 async function insertImageEmoji(text: string): Promise<string> {
-  const textSplit = text.trim().split(" ");
-  let big = "";
-  if (textSplit.length === 1) big = "big";
-  for (let i = 0; i < textSplit.length; i++) {
-    if (/&#58;.+&#58;/g.test(textSplit[i] as string)) {
-      const emoji = await getEmojiList();
-      const result = emoji.find(
-        (e) =>
-          Misc.escapeHTML(e.from).toLowerCase() ===
-          textSplit[i]?.replace(/&#58;/g, "").toLowerCase(),
-      );
-      if (result !== undefined) {
-        if (result.type === "image") {
-          textSplit[i] =
-            `<div class="imageemoji ${big}" style="background-image: url('${result.to}')"></div>`;
-        } else if (result.type === "emoji") {
-          textSplit[i] = `<div class="emoji ${big}">${result.to}</div>`;
-        }
-      }
+  const words = text.trim().split(" ");
+  const big = words.length === 1;
+  const emojis = await getEmojiList();
+  for (let i = 0; i < words.length; i++) {
+    if (!/&#58;.+&#58;/g.test(words[i] as string)) continue;
+    const emoji = emojis.find(
+      (e) =>
+        Misc.escapeHTML(e.from).toLowerCase() ===
+        words[i]?.replace(/&#58;/g, "").toLowerCase(),
+    );
+    if (emoji === undefined) continue;
+    if (emoji.type === "image") {
+      words[i] =
+        `<div class="inline-block bg-contain bg-center bg-no-repeat ${big ? "size-9" : "size-5"}" style="background-image: url('${emoji.to}')"></div>`;
+    } else {
+      words[i] =
+        `<div class="${big ? "text-[2.25rem]" : ""}">${emoji.to}</div>`;
     }
   }
-  return textSplit.join(" ");
+  return words.join(" ");
 }
 
-export function appendMessage(
+/**
+ * @param html message escaped by the server, may contain mention markup
+ */
+export async function receiveMessage(
   isSystem: boolean,
   socketId: string | undefined,
-  message: string,
-): void {
-  chatHistory.push({
+  html: string,
+): Promise<void> {
+  // resolved now - the author might leave before the message is rendered again
+  const author =
+    socketId !== undefined ? getRoom()?.users[socketId]?.name : undefined;
+  addChatMessage({
     isSystem,
     socketId,
-    message,
+    author,
+    html: await insertImageEmoji(html),
   });
-
-  if (chatHistory.length > 100) {
-    chatHistory.splice(0, chatHistory.length - 100);
-  }
-
-  void displayMessage(
-    chatHistory.length - 1,
-    getActivePage() === "test" ? "result" : "lobby",
-  );
 }
 
-export async function displayMessage(
-  index: number,
-  where: "lobby" | "result",
-): Promise<void> {
-  const entry = chatHistory[index];
-
-  if (!entry) return;
-
-  let { message, socketId, isSystem } = entry;
-
-  let cls = "message";
-  let author = "";
-  const fromName =
-    socketId !== undefined ? getRoom()?.users[socketId]?.name : undefined;
-  if (isSystem) {
-    cls = "systemMessage";
-  } else {
-    let me = false;
-    if (socketId === tribeSocket.getId()) me = true;
-    author = `<div class="author ${me ? "me" : ""}">${fromName}:</div>`;
+/**
+ * @returns true if the message was sent
+ */
+export function sendMessage(message: string): boolean {
+  const msg = message.trim();
+  if (msg === "") return false;
+  if (msg.length > maxMessageLength) {
+    showNoticeNotification(
+      `Message cannot be longer than ${maxMessageLength} characters.`,
+    );
+    return false;
   }
-  message = await insertImageEmoji(message);
-
-  const previousMessage = chatHistory[index - 1];
-  let isNewAuthor = true;
-  if (
-    previousMessage &&
-    (previousMessage.socketId === socketId ||
-      (previousMessage.isSystem && isSystem))
-  ) {
-    isNewAuthor = false;
+  if (performance.now() < lastMessageTimestamp + messageCooldownMs) {
+    return false;
   }
-
-  if (isNewAuthor) {
-    cls += " newAuthor";
-  }
-
-  if (where === "lobby") {
-    qs(".pageTribe .lobby .chat .messages")?.appendHtml(`
-    <div class="${cls}">${author}<div class="text">${message}</div></div>
-  `);
-  } else if (where === "result") {
-    qs(".pageTest #tribeResultBottom .chat .messages")?.appendHtml(`
-    <div class="${cls}">${author}<div class="text">${message}</div></div>
-  `);
-  }
-  // limitChatMessages();
-  scrollChat();
-}
-
-function sendMessage(msg: string): void {
-  msg = msg.trim();
-  if (msg === "") return;
-  if (msg.length > 512) {
-    showNoticeNotification("Message cannot be longer than 512 characters.");
-    return;
-  }
-  if (performance.now() < lastMessageTimestamp + 500) return;
   lastMessageTimestamp = performance.now();
   sendChattingUpdate(false);
   tribeSocket.out.room.chatMessage(msg);
-  shouldScrollChat = true;
-  qs<HTMLInputElement>(".pageTribe .lobby .chat .input input")?.setValue("");
-  qs<HTMLInputElement>(
-    ".pageTest #tribeResultBottom .chat .input input",
-  )?.setValue("");
+  return true;
 }
 
-qs(".pageTribe .tribePage.lobby .chat .input input")?.on("keyup", (e) => {
-  if (e.key === "Enter") {
-    if (isAnyChatSuggestionVisible()) return;
-    const msg = qs<HTMLInputElement>(
-      ".pageTribe .lobby .chat .input input",
-    )?.getValue();
-    sendMessage(msg as string);
-  }
-});
-
-qs(".pageTest")?.onChild(
-  "keyup",
-  "#tribeResultBottom .chat .input input",
-  (e) => {
-    if (e.key === "Enter") {
-      if (isAnyChatSuggestionVisible()) return;
-      const msg = qs<HTMLInputElement>(
-        ".pageTest #tribeResultBottom .chat .input input",
-      )?.getValue();
-      sendMessage(msg as string);
-    }
-  },
-);
-
-qs("html")?.on("keydown", (e) => {
-  if (!isInARoom()) return;
-
-  if (getRoomState() === TribeTypes.ROOM_STATE.LOBBY) {
-    if (
-      e.key === "/" &&
-      !qs<HTMLInputElement>(".pageTribe .lobby .chat .input input")?.isFocused()
-    ) {
-      qs<HTMLInputElement>(".pageTribe .lobby .chat .input input")?.focus();
-      e.preventDefault();
-    }
-  } else if (
-    getActivePage() === "test" &&
-    (getRoomState() === TribeTypes.ROOM_STATE.RACE_ONE_FINISHED ||
-      getRoomState() === TribeTypes.ROOM_STATE.RACE_AWAITING_RESULTS ||
-      getRoomState() === TribeTypes.ROOM_STATE.SHOWING_RESULTS ||
-      getRoomState() === TribeTypes.ROOM_STATE.READY_TO_CONTINUE)
-  ) {
-    if (
-      e.key === "/" &&
-      !qs<HTMLInputElement>(
-        ".pageTest #tribeResultBottom .chat .input input",
-      )?.isFocused()
-    ) {
-      qs<HTMLInputElement>(
-        ".pageTest #tribeResultBottom .chat .input input",
-      )?.focus();
-      e.preventDefault();
-    }
-  }
-});
-
-qs(".pageTribe .tribePage.lobby .chat .input input")?.on("input", (_e) => {
-  const val = qs<HTMLInputElement>(
-    ".pageTribe .tribePage.lobby .chat .input input",
-  )?.getValue() as string;
-  qs<HTMLInputElement>(
-    ".pageTest #tribeResultBottom .chat .input input",
-  )?.setValue(val);
-  const vallen = val.length;
-  if (vallen === 1) {
-    sendChattingUpdate(true);
-  } else if (vallen === 0) {
-    sendChattingUpdate(false);
-  }
-});
-
-qs(".pageTest")?.onChild(
-  "input",
-  "#tribeResultBottom .chat .input input",
-  (_e) => {
-    const val = qs<HTMLInputElement>(
-      ".pageTest #tribeResultBottom .chat .input input",
-    )?.getValue() as string;
-    qs<HTMLInputElement>(
-      ".pageTribe .tribePage.lobby .chat .input input",
-    )?.setValue(val);
-    const vallen = val.length;
-    if (vallen === 1) {
-      sendChattingUpdate(true);
-    } else if (vallen === 0) {
-      sendChattingUpdate(false);
-    }
-  },
-);
-
-qs(".pageTribe .lobby .chat .messages")?.on("scroll", (_e) => {
-  const el = qsa(".pageTribe .lobby .chat .messages")[0];
-  if (el === undefined) return;
-  const scrollHeight = el.native.scrollHeight;
-  const scrollTop = el.native.scrollTop;
-  const height = el.native.clientHeight;
-  if (height + scrollTop < scrollHeight - 20) {
-    shouldScrollChat = false;
-  } else {
-    shouldScrollChat = true;
-  }
-});
-
-// scroll doesn't bubble - listen in capture phase on the static page element
-qs(".pageTest")?.native.addEventListener(
-  "scroll",
-  (e) => {
-    if (
-      !(e.target as HTMLElement | null)?.matches?.(
-        "#tribeResultBottom .chat .messages",
-      )
-    ) {
-      return;
-    }
-    const el = qsa(".pageTest #tribeResultBottom .chat .messages")[0];
-    if (el === undefined) return;
-    const scrollHeight = el.native.scrollHeight;
-    const scrollTop = el.native.scrollTop;
-    const height = el.native.clientHeight;
-    if (height + scrollTop < scrollHeight - 20) {
-      shouldScrollChat = false;
-    } else {
-      shouldScrollChat = true;
-    }
-  },
-  true,
-);
-
-lobbyChatSuggestions1.applyEventListeners();
-lobbyChatSuggestions2.applyEventListeners();
-qs(".pageTest")?.onChild(
-  "focusin",
-  "#tribeResultBottom .chat .input input",
-  () => {
-    getResultChatSuggestions();
-  },
-);
+export function sendChattingUpdate(isChatting: boolean): void {
+  tribeSocket.out.room.chattingUpdate(isChatting);
+}

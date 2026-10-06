@@ -1,6 +1,7 @@
 import { createMemo, createSignal } from "solid-js";
 import { createStore, produce } from "solid-js/store";
 import * as TribeTypes from "../tribe/types";
+import type { FaSolidIcon } from "../types/font-awesome";
 
 export const [getTribeUserSettingsUserId, setTribeUserSettingsUserId] =
   createSignal<string | null>(null);
@@ -14,9 +15,77 @@ const [getAutoReady, setAutoReady] = createSignal(false);
 export { getSocketId, setSocketId, getClientState, setClientState };
 export { getAutoReady, setAutoReady };
 
-const [store, setStore] = createStore<{ room: TribeTypes.Room | undefined }>({
+// true while auto-joining a room right after connecting, keeps the preloader visible
+const [getIsJoiningRoom, setIsJoiningRoom] = createSignal(false);
+
+export { getIsJoiningRoom, setIsJoiningRoom };
+
+export type RaceParticipant = { id: string; name: string };
+
+export type RacePosition = { position: number; newPoints: number };
+
+type Race = {
+  // users that started the current/last race, kept after they leave the room
+  participants: RaceParticipant[];
+  positions: Record<string, RacePosition>;
+  miniCrowns: TribeTypes.MiniCrowns | undefined;
+};
+
+function emptyRace(): Race {
+  return { participants: [], positions: {}, miniCrowns: undefined };
+}
+
+const [store, setStore] = createStore<{
+  room: TribeTypes.Room | undefined;
+  race: Race;
+}>({
   room: undefined,
+  race: emptyRace(),
 });
+
+export type TribeView = "preloader" | "menu" | "lobby";
+
+export const getTribeView = createMemo((): TribeView => {
+  const state = getClientState();
+  if (state === TribeTypes.CLIENT_STATE.IN_ROOM) return "lobby";
+  if (state === TribeTypes.CLIENT_STATE.CONNECTED && !getIsJoiningRoom()) {
+    return "menu";
+  }
+  return "preloader";
+});
+
+// preloader
+
+export type TribePreloader = {
+  icon: FaSolidIcon;
+  spin: boolean;
+  text: string;
+  subtext: string;
+  showReconnectButton: boolean;
+};
+
+function defaultPreloader(): TribePreloader {
+  return {
+    icon: "fa-circle-notch",
+    spin: true,
+    text: "Connecting to Tribe",
+    subtext: "Please wait...",
+    showReconnectButton: false,
+  };
+}
+
+const [preloader, setPreloaderStore] =
+  createStore<TribePreloader>(defaultPreloader());
+
+export { preloader };
+
+export function setPreloader(data: Partial<TribePreloader>): void {
+  setPreloaderStore(data);
+}
+
+export function resetPreloader(): void {
+  setPreloaderStore(defaultPreloader());
+}
 
 // getters
 
@@ -56,7 +125,7 @@ export function isDisconnected(): boolean {
 
 export function setRoom(room: TribeTypes.Room | undefined): void {
   // root-level set replaces the room instead of merging into the previous one
-  setStore({ room });
+  setStore({ room, race: emptyRace() });
 }
 
 function updateRoom(fn: (room: TribeTypes.Room) => void): void {
@@ -173,6 +242,10 @@ export function resetUsersForRace(): void {
       }
     }
   });
+  const participants = Object.values(store.room?.users ?? {})
+    .filter((user) => user.isTyping)
+    .map((user) => ({ id: user.id, name: user.name }));
+  setStore("race", { participants, positions: {}, miniCrowns: undefined });
 }
 
 export function clearReadyFlags(): void {
@@ -207,10 +280,129 @@ export function setUserResult(
   });
 }
 
-export function setUserPoints(userId: string, points: number): void {
+export function setFinalPositions(
+  positions: Record<
+    number,
+    { id: string; newPoints: number; newPointsTotal: number }[]
+  >,
+  miniCrowns: TribeTypes.MiniCrowns,
+): void {
+  const racePositions: Record<string, RacePosition> = {};
+  for (const [position, users] of Object.entries(positions)) {
+    for (const user of users) {
+      racePositions[user.id] = {
+        position: parseInt(position),
+        newPoints: user.newPoints,
+      };
+    }
+  }
   updateRoom((room) => {
-    const user = room.users[userId];
-    if (user === undefined) return;
-    user.points = points;
+    for (const users of Object.values(positions)) {
+      for (const { id, newPointsTotal } of users) {
+        const user = room.users[id];
+        if (user !== undefined) user.points = newPointsTotal;
+      }
+    }
   });
+  setStore("race", { positions: racePositions, miniCrowns });
 }
+
+// race getters
+
+export function getRaceParticipants(): RaceParticipant[] {
+  return store.race.participants;
+}
+
+export function getRacePosition(userId: string): RacePosition | undefined {
+  return store.race.positions[userId];
+}
+
+export function getMiniCrowns(): TribeTypes.MiniCrowns | undefined {
+  return store.race.miniCrowns;
+}
+
+export function isRaceParticipant(userId: string | undefined): boolean {
+  if (userId === undefined) return false;
+  return store.race.participants.some((p) => p.id === userId);
+}
+
+// room is idle - name, visibility and config can be changed
+export function canEditRoom(): boolean {
+  const state = store.room?.state;
+  return (
+    state === TribeTypes.ROOM_STATE.LOBBY ||
+    state === TribeTypes.ROOM_STATE.READY_TO_CONTINUE
+  );
+}
+
+// users sorted by points, highest first
+export const getSortedUsers = createMemo((): TribeTypes.User[] =>
+  Object.values(store.room?.users ?? {}).sort(
+    (a, b) => (b.points ?? 0) - (a.points ?? 0),
+  ),
+);
+
+// names of other users currently typing a chat message
+export const getChattingUserNames = createMemo((): string[] =>
+  Object.values(store.room?.users ?? {})
+    .filter((user) => user.isChatting && user.id !== getSocketId())
+    .map((user) => user.name),
+);
+
+// config sync - leader changed config, waiting for the server to confirm
+
+export const [isConfigSyncing, setIsConfigSyncing] = createSignal(false);
+
+// chat
+
+export type ChatMessage = {
+  id: number;
+  isSystem: boolean;
+  socketId: string | undefined;
+  author: string | undefined;
+  // escaped by the server, may contain mention and emoji markup
+  html: string;
+};
+
+const maxChatMessages = 100;
+let chatMessageId = 0;
+const [chatMessages, setChatMessages] = createStore<ChatMessage[]>([]);
+
+export function getChatMessages(): ChatMessage[] {
+  return chatMessages;
+}
+
+export function addChatMessage(message: Omit<ChatMessage, "id">): void {
+  setChatMessages((messages) =>
+    [...messages, { ...message, id: chatMessageId++ }].slice(-maxChatMessages),
+  );
+}
+
+export function clearChatMessages(): void {
+  setChatMessages([]);
+}
+
+// shared between the lobby and result screen chat inputs
+export const [getChatInput, setChatInput] = createSignal("");
+
+// countdowns
+
+// big countdown over the words, used by the finish and ready timers
+export type TestCountdown = { text: string; faded: boolean };
+
+export const [getTestCountdown, setTestCountdown] = createSignal<
+  TestCountdown | undefined
+>(undefined);
+
+// small countdown next to the live stats, before the race starts
+export const [getRaceCountdown, setRaceCountdown] = createSignal<
+  string | undefined
+>(undefined);
+
+// timer above the result table, value is undefined while hidden
+export type ResultsTimer = { label: string; value: string | undefined };
+
+export const [getResultsTimer, setResultsTimer] = createSignal<ResultsTimer>({
+  label: "Time left for everyone to finish",
+  value: undefined,
+});

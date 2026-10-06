@@ -2,10 +2,16 @@ import { JSXElement, onMount, Show } from "solid-js";
 
 import { initInputListeners } from "../../../input/listeners";
 import { getShowResult } from "../../../states/result";
+import {
+  getSocketId,
+  isInARoom,
+  isRaceParticipant,
+} from "../../../states/tribe";
 import * as Caret from "../../../test/caret";
 import * as PaceCaret from "../../../test/pace-caret";
 import * as TestUI from "../../../test/test-ui";
 import { ElementWithUtils } from "../../../utils/dom";
+import { TribeBars } from "../tribe/TribeBars";
 import { CapsWarning } from "./CapsWarning";
 import { CompositionDisplay } from "./CompositionDisplay";
 import { Keymap } from "./Keymap";
@@ -20,6 +26,8 @@ import { TestResult } from "./result/TestResult";
 import { TribeResultBottom } from "./result/TribeResultBottom";
 import { TribeResultTop } from "./result/TribeResultTop";
 import { TestConfig } from "./TestConfig";
+import { TribeDeltaBar } from "./tribe/TribeDeltaBar";
+import { TribeTestCountdown } from "./tribe/TribeTestCountdown";
 
 /**
  * Renders the children of the static `.page.pageTest` element.
@@ -77,7 +85,9 @@ export function TestPage(): JSXElement {
         </div>
       </div>
       <div id="typingTest" class="content-grid full-width-padding">
-        <table class="tribeBars hidden"></table>
+        <Show when={isInARoom() && isRaceParticipant(getSocketId())}>
+          <TribeBars class="mb-[1em] text-base" />
+        </Show>
         <div>
           <CapsWarning />
         </div>
@@ -93,7 +103,7 @@ export function TestPage(): JSXElement {
         <div class="full-width">
           <LiveStatsMini />
         </div>
-        <div class="tribeCountdown hidden"></div>
+        <TribeTestCountdown />
         <div
           id="wordsWrapper"
           ref={(el) => (wordsWrapperRef = el)}
@@ -138,14 +148,7 @@ export function TestPage(): JSXElement {
           ></div>
         </div>
 
-        <div id="tribeDeltaBar" class="hidden">
-          <div class="behind">
-            <div class="bar"></div>
-          </div>
-          <div class="ahead">
-            <div class="bar"></div>
-          </div>
-        </div>
+        <TribeDeltaBar />
 
         <div>
           <CompositionDisplay />

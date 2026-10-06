@@ -1,0 +1,143 @@
+import { createSignal, JSXElement, onCleanup, onMount, Show } from "solid-js";
+
+import { getActivePage } from "../../../states/core";
+import { showModal } from "../../../states/modals";
+import { promptChangeName, showEnterRoomCodeModal } from "../../../tribe/tribe";
+import { getTribeConfig } from "../../../tribe/tribe-config";
+import tribeSocket from "../../../tribe/tribe-socket";
+import { FaSolidIcon } from "../../../types/font-awesome";
+import { isDevEnvironment } from "../../../utils/env";
+import { Button } from "../../common/Button";
+import { Fa } from "../../common/Fa";
+
+type MenuStats = {
+  online: number;
+  version: string;
+  ping: number;
+  rooms: [number, number];
+};
+
+const statsRefreshMs = 15000;
+
+export function TribeMenu(): JSXElement {
+  const [stats, setStats] = createSignal<MenuStats | undefined>();
+  const [isLoadingStats, setIsLoadingStats] = createSignal(false);
+  // disabled until the room is joined - the menu unmounts then
+  const [isCreatingRoom, setIsCreatingRoom] = createSignal(false);
+
+  const refreshStats = async (): Promise<void> => {
+    setIsLoadingStats(true);
+    const start = performance.now();
+    const data = await tribeSocket.out.system.stats();
+    setIsLoadingStats(false);
+    setStats({
+      online: data.stats[0],
+      version: data.stats[3],
+      ping: Math.round(performance.now() - start),
+      rooms: data.stats[1].custom,
+    });
+  };
+
+  onMount(() => {
+    void refreshStats();
+    const interval = setInterval(() => {
+      if (getActivePage() === "tribe") void refreshStats();
+    }, statsRefreshMs);
+    onCleanup(() => clearInterval(interval));
+  });
+
+  return (
+    <div class="grid grid-cols-[3fr_1fr] gap-x-8 gap-y-2 select-none">
+      <div class="relative col-span-2 grid grid-cols-[2fr_1fr] items-center">
+        <div class="text-[2.5rem] text-text">
+          Welcome to <span class="text-main">Tribe</span>
+        </div>
+        <Show when={stats()}>
+          {(s) => (
+            <div class="justify-self-end text-right text-sub">
+              <div>
+                Online <span class="text-text">{s().online}</span>
+              </div>
+              <div class="text-[0.65rem]">Version {s().version}</div>
+              <div class="text-[0.65rem]">Ping {s().ping}ms</div>
+            </div>
+          )}
+        </Show>
+        <Show when={isLoadingStats()}>
+          <div class="absolute right-0 -mr-6 text-sub">
+            <Fa icon="fa-circle-notch" spin />
+          </div>
+        </Show>
+      </div>
+      <Show when={isDevEnvironment()}>
+        <Button
+          class="col-span-2"
+          text="dev room"
+          onClick={() => void tribeSocket.out.dev?.room()}
+        />
+      </Show>
+      <div class="col-span-2 grid grid-rows-[auto_8rem] gap-4">
+        <div class="text-sub">custom rooms</div>
+        <div class="grid grid-cols-3 gap-4">
+          <MenuButton
+            icon="fa-users"
+            text="Create room"
+            subtext={`Rooms: ${stats()?.rooms[0] ?? 0}`}
+            disabled={isCreatingRoom()}
+            onClick={() => {
+              setIsCreatingRoom(true);
+              tribeSocket.out.room.create(getTribeConfig());
+            }}
+          />
+          <MenuButton
+            icon="fa-list"
+            text="Browse public rooms"
+            subtext={`Rooms: ${stats()?.rooms[1] ?? 0}`}
+            disabled={isCreatingRoom()}
+            onClick={() => showModal("TribeBrowsePublicRooms")}
+          />
+          <MenuButton
+            icon="fa-code"
+            text="Enter code"
+            subtext="Join using a room code"
+            disabled={isCreatingRoom()}
+            onClick={showEnterRoomCodeModal}
+          />
+        </div>
+      </div>
+      <div class="col-span-2 mt-8 text-sub">
+        Remember: Things will break, the server will go down randomly. This is
+        using a different database with test saving disabled, so you cannot
+        access your live account including your personal bests. If you find a
+        problem please report it (ideally with steps on how to reproduce the
+        issue).
+      </div>
+      <div class="col-span-2 mt-8 text-sub">
+        Account system is disabled for now so click here to change your name{" "}
+        <Button text="Change name" onClick={promptChangeName} />
+      </div>
+    </div>
+  );
+}
+
+function MenuButton(props: {
+  icon: FaSolidIcon;
+  text: string;
+  subtext: string;
+  disabled: boolean;
+  onClick: () => void;
+}): JSXElement {
+  return (
+    <Button
+      class="grid h-full content-center gap-1 p-4"
+      disabled={props.disabled}
+      onClick={() => props.onClick()}
+    >
+      <div class="text-2xl leading-6">
+        <Fa icon={props.icon} />
+      </div>
+      <div>{props.text}</div>
+      <div class="text-xs leading-3 opacity-50">{props.subtext}</div>
+    </Button>
+  );
+}

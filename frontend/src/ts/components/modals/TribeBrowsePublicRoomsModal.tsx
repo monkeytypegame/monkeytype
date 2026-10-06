@@ -2,8 +2,8 @@ import { createSignal, For, JSXElement, Show } from "solid-js";
 
 import { hideLoaderBar, showLoaderBar } from "../../states/loader-bar";
 import { hideModal } from "../../states/modals";
-import * as Tribe from "../../tribe/tribe";
-import * as TribeConfig from "../../tribe/tribe-config";
+import { joinRoom } from "../../tribe/tribe";
+import { getConfigString } from "../../tribe/tribe-config";
 import TribeSocket from "../../tribe/tribe-socket";
 import * as TribeTypes from "../../tribe/types";
 import { AnimatedModal } from "../common/AnimatedModal";
@@ -47,7 +47,7 @@ export function TribeBrowsePublicRoomsModal(): JSXElement {
                 type="button"
                 class="grid grid-cols-[1fr_1fr_3fr_auto] gap-2 rounded p-4 text-left text-sub [grid-template-areas:'name_name_name_chevron''state_players_config_chevron'] hover:bg-sub-alt"
                 onClick={() => {
-                  Tribe.joinRoom(room.id, true);
+                  joinRoom(room.id, true);
                   hideModal(modalId);
                 }}
               >
@@ -61,7 +61,7 @@ export function TribeBrowsePublicRoomsModal(): JSXElement {
                   {room.size}
                 </Field>
                 <Field class="[grid-area:config]" title="config">
-                  {TribeConfig.getConfigString(room.config)}
+                  {getConfigString(room.config)}
                 </Field>
                 <div class="flex items-center text-3xl [grid-area:chevron]">
                   <Fa icon="fa-chevron-right" />

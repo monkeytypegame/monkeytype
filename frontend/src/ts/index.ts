@@ -5,7 +5,6 @@ import "./dev/signal-tracker";
 import "solid-devtools";
 
 import "./event-handlers/global";
-import "./event-handlers/tribe";
 
 import { init } from "./firebase";
 import * as Logger from "./utils/logger";

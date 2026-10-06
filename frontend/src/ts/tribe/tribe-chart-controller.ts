@@ -5,7 +5,6 @@ import tribeSocket from "./tribe-socket";
 import { blendTwoHexColors } from "../utils/colors";
 import { smoothWithValueWindow } from "../utils/arrays";
 import { Config } from "../config/store";
-import { qsa } from "../utils/dom";
 import { getTheme } from "../states/theme";
 import { showErrorNotification } from "../states/notifications";
 
@@ -368,45 +367,28 @@ async function fillData(chart: Chart, userId: string): Promise<void> {
   chart.update();
 }
 
-export async function drawChart(userId: string): Promise<void> {
+/**
+ * Draws the mini result chart of a user into the canvas.
+ * Call destroyMiniChart when the canvas is removed.
+ */
+export async function createMiniChart(
+  canvas: HTMLCanvasElement,
+  userId: string,
+): Promise<void> {
   try {
-    if (charts[userId]) return;
-    const element = qsa<HTMLCanvasElement>(
-      `.pageTest #tribeResults table tbody tr[id="${userId}"] .minichart canvas`,
-    )[0];
-
-    const room = getRoom();
-    if (!room?.users[userId]?.result || element === undefined) {
-      return;
-    }
-
-    const chart = new Chart(element.native, getSettings());
-
-    await fillData(chart, userId);
-
+    destroyMiniChart(userId);
+    const chart = new Chart(canvas, getSettings());
     charts[userId] = chart;
-    qsa(
-      `.pageTest #tribeResults table tbody tr[id="${userId}"] .minichart`,
-    ).removeClass("hidden");
-    qsa(
-      `.pageTest #tribeResults table tbody tr[id="${userId}"] .progress`,
-    ).addClass("hidden");
-    return;
+    await fillData(chart, userId);
   } catch (e) {
     showErrorNotification(createErrorMessage(e, "Error drawing mini chart"));
-    return;
   }
 }
 
-export async function drawAllCharts(): Promise<void> {
-  const room = getRoom();
-  if (!room) return;
-  const list = Object.keys(room.users);
-  for (const userId of list) {
-    if (!charts[userId]) {
-      await drawChart(userId);
-    }
-  }
+export function destroyMiniChart(userId: string): void {
+  charts[userId]?.destroy();
+  // oxlint-disable-next-line no-dynamic-delete
+  delete charts[userId];
 }
 
 export async function updateChartMaxValues(): Promise<void> {
@@ -464,13 +446,4 @@ export async function updateChartMaxValues(): Promise<void> {
       charts[userId].update();
     }
   }
-}
-
-export function destroyAllCharts(): void {
-  Object.keys(charts).forEach((userId) => {
-    charts[userId]?.clear();
-    charts[userId]?.destroy();
-    // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
-    delete charts[userId];
-  });
 }

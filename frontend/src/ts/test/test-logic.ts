@@ -85,10 +85,9 @@ import { timerEvent } from "../events/timer";
 import objectHash from "object-hash";
 import * as AnalyticsController from "../controllers/analytics-controller";
 import { getAuthenticatedUser } from "../firebase";
-import * as TribeResults from "../tribe/tribe-results";
 import * as Random from "../utils/random";
 import { getRoom, isInARoom, setAutoReady } from "../states/tribe";
-import { updateResultScreen as updateTribeResultScreen } from "../tribe/tribe";
+import { sendResult as sendTribeResult } from "../tribe/tribe";
 import * as TribeTypes from "../tribe/types";
 import { highlight } from "../events/keymap";
 import * as LazyModeState from "../legacy-states/remember-lazy-mode";
@@ -1181,7 +1180,7 @@ export async function finish(difficultyFailed = false): Promise<void> {
     quote: Config.mode === "quote" ? getCurrentQuote() : null,
   });
 
-  void TribeResults.send({
+  sendTribeResult({
     wpm: completedEvent.wpm,
     raw: completedEvent.rawWpm,
     acc: completedEvent.acc,
@@ -1277,8 +1276,6 @@ async function showResult(
   ) {
     toggleResultWords(true);
   }
-
-  updateTribeResultScreen();
 
   AdController.updateFooterAndVerticalAds(true);
   void Funbox.clear();

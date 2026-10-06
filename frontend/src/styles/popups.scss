@@ -74,30 +74,3 @@ body.darkMode {
     }
   }
 }
-
-#tribeRoomCodePopupWrapper {
-  #tribeRoomCodePopup {
-    color: var(--sub-color);
-    background: var(--bg-color);
-    border-radius: var(--roundness);
-    padding: 2rem;
-    display: grid;
-    gap: 1rem;
-    width: 300px;
-
-    input {
-      width: 100%;
-      font-size: 1.5rem;
-    }
-
-    .textButton {
-      position: absolute;
-      right: 0;
-      top: 0;
-      font-size: 1.5rem;
-      height: 100%;
-      display: flex;
-      align-items: center;
-    }
-  }
-}

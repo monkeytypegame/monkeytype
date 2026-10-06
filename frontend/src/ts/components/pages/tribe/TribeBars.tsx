@@ -1,0 +1,113 @@
+import { createMemo, For, JSXElement } from "solid-js";
+
+import * as SlowTimer from "../../../legacy-states/slow-timer";
+import {
+  getRaceParticipants,
+  getRoom,
+  getSocketId,
+  RaceParticipant,
+} from "../../../states/tribe";
+import {
+  getProgressPercent,
+  hasFailedResult,
+  hasGoodResult,
+} from "../../../tribe/race-status";
+import { cn } from "../../../utils/cn";
+import { Anime } from "../../common/anime";
+import { DiscordAvatar } from "../../common/DiscordAvatar";
+
+/**
+ * Live progress of every race participant - on the test page and for lobby spectators.
+ */
+export function TribeBars(props: { class?: string }): JSXElement {
+  // own bar goes last
+  const participants = (): RaceParticipant[] => {
+    const self = getSocketId();
+    const all = getRaceParticipants();
+    return [
+      ...all.filter((p) => p.id !== self),
+      ...all.filter((p) => p.id === self),
+    ];
+  };
+
+  return (
+    <table class={cn("w-full border-collapse", props.class)}>
+      <tbody>
+        <For each={participants()}>
+          {(participant) => <BarRow participant={participant} />}
+        </For>
+      </tbody>
+    </table>
+  );
+}
+
+function BarRow(props: { participant: RaceParticipant }): JSXElement {
+  const user = () => getRoom()?.users[props.participant.id];
+  const isMe = (): boolean => props.participant.id === getSocketId();
+  const isFaded = (): boolean => {
+    const u = user();
+    return u === undefined || (u.isFinished === true && !hasGoodResult(u));
+  };
+  // keeps the last value when the user leaves
+  const percent = createMemo((previous: number) => {
+    const u = user();
+    const config = getRoom()?.config;
+    if (u === undefined || config === undefined) return previous;
+    return getProgressPercent(u, config);
+  }, 0);
+  const isFailed = (): boolean => {
+    const u = user();
+    return u !== undefined && hasFailedResult(u);
+  };
+  const duration = (): number =>
+    SlowTimer.get() ? 0 : (getRoom()?.updateRate ?? 500);
+
+  return (
+    <tr
+      class={cn(
+        "text-sub transition-opacity",
+        isMe() && "text-text",
+        isFaded() && "opacity-25",
+      )}
+    >
+      <td class="pr-2">
+        <div class="flex items-center gap-1">
+          <DiscordAvatar
+            discordId={undefined}
+            discordAvatar={undefined}
+            class="h-[0.91em] w-[0.91em]"
+          />
+          <div class="max-w-[125px] overflow-hidden text-ellipsis whitespace-nowrap">
+            {props.participant.name}
+          </div>
+        </div>
+      </td>
+      <td class="w-full px-2 align-middle">
+        <div class="h-1 w-full rounded bg-sub-alt">
+          <Anime
+            class={cn(
+              "h-1 rounded bg-sub transition-colors duration-125",
+              isMe() && "bg-main",
+              isFailed() && "bg-colorful-error",
+            )}
+            animation={{
+              width: `${percent()}%`,
+              duration: duration(),
+              ease: "linear",
+            }}
+          />
+        </div>
+      </td>
+      <td class="w-[3ch] px-2 text-right">
+        {user()?.progress !== undefined
+          ? Math.round(user()?.progress?.wpm ?? 0)
+          : "-"}
+      </td>
+      <td class="w-[4ch] pl-2 text-right">
+        {user()?.progress !== undefined
+          ? `${Math.floor(user()?.progress?.acc ?? 0)}%`
+          : "-"}
+      </td>
+    </tr>
+  );
+}

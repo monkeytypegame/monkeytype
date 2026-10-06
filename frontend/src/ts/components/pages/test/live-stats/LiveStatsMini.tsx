@@ -1,3 +1,5 @@
+import { Show } from "solid-js";
+
 import { getConfig } from "../../../../config/store";
 import {
   getLiveAccText,
@@ -7,8 +9,10 @@ import {
   isTimerFlashHidden,
   showLiveStats,
 } from "../../../../states/live-stats";
+import { getRaceCountdown } from "../../../../states/tribe";
 import { cn } from "../../../../utils/cn";
 import { AnimeShow } from "../../../common/anime";
+import { TribeDeltaText } from "../tribe/TribeDeltaText";
 import { liveStatsTextColor } from "./styles";
 
 export function LiveStatsMini() {
@@ -28,7 +32,9 @@ export function LiveStatsMini() {
           "margin-left": isTape() ? `${getConfig.tapeMargin}%` : "0.25em",
         }}
       >
-        <div class="tribeCountdown2 hidden"></div>
+        <Show when={getRaceCountdown()}>
+          {(countdown) => <div>{countdown()}</div>}
+        </Show>
         <AnimeShow
           when={
             showLiveStats() &&
@@ -54,15 +60,7 @@ export function LiveStatsMini() {
           {getLiveBurstText()}
         </AnimeShow>
       </div>
-      <div
-        class="tribeDelta pointer-events-none absolute top-0 right-0 hidden leading-[1em]"
-        style={{
-          "font-size": `${getConfig.fontSize}rem`,
-          opacity: getConfig.timerOpacity,
-        }}
-      >
-        -
-      </div>
+      <TribeDeltaText />
     </div>
   );
 }

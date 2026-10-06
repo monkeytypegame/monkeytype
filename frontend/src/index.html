@@ -9,7 +9,7 @@
 
     <!-- theme component adds to the head element, don't move to head.html -->
     <mount data-component="theme"></mount>
-    <div id="tribeStateDisplay"></div>
+    <div id="tribeStateDisplay" class="fixed z-1000"></div>
     <mount data-component="bartimerprogress"></mount>
     <mount data-component="modals" id="solidmodals"></mount>
     <mount data-component="popups" id="solidpopups"></mount>
@@ -38,7 +38,10 @@
         <div class="page pageAbout hidden full-width" id="pageAbout">
           <mount data-component="aboutpage"></mount>
         </div>
-        <load src="html/pages/tribe.html" />
+        <div
+          class="page pageTribe hidden grid h-full items-center"
+          data-component="tribepage"
+        ></div>
 
         <div class="page pageSettings hidden" id="pageSettings">
           <mount data-component="settingspage"></mount>

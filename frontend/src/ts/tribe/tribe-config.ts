@@ -1,11 +1,9 @@
 import * as TribeConfigSyncEvent from "../observables/tribe-config-sync-event";
-import * as TribeButtons from "./tribe-buttons";
-import { getSelf, isInARoom } from "../states/tribe";
+import { getSelf, isInARoom, setIsConfigSyncing } from "../states/tribe";
 import tribeSocket from "./tribe-socket";
 import * as TribeTypes from "./types";
 import { debounce } from "throttle-debounce";
 import * as CustomText from "../test/custom-text";
-import { qs } from "../utils/dom";
 import { Config } from "../config/store";
 import { applyConfig } from "../config/lifecycle";
 import { configMetadata } from "../config/metadata";
@@ -105,23 +103,10 @@ export async function apply(config: TribeTypes.RoomConfig): Promise<void> {
   });
 }
 
-export function setLoadingIndicator(bool: boolean): void {
-  if (bool) {
-    qs(
-      ".pageTribe .tribePage.lobby .currentConfig .loadingIndicator",
-    )?.removeClass("hidden");
-  } else {
-    qs(
-      ".pageTribe .tribePage.lobby .currentConfig .loadingIndicator",
-    )?.addClass("hidden");
-  }
-}
-
 function sync(): void {
   if (!isInARoom()) return;
   if (!getSelf()?.isLeader) return;
-  setLoadingIndicator(true);
-  TribeButtons.disableStartButton();
+  setIsConfigSyncing(true);
   debouncedSync();
 }
 

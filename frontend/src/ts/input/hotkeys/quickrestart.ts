@@ -8,7 +8,7 @@ import { createHotkey } from "./utils";
 import { getConfig } from "../../config/store";
 import { isLongTest, wordsHaveNewline, wordsHaveTab } from "../../states/test";
 import { isInARoom, isLeader, isRaceActive } from "../../states/tribe";
-import * as Tribe from "../../tribe/tribe";
+import { initRace, readyUp } from "../../tribe/tribe";
 import { isAnyChatSuggestionVisible } from "../../tribe/tribe-chat";
 
 function quickRestart(e: KeyboardEvent): void {
@@ -24,9 +24,9 @@ function quickRestart(e: KeyboardEvent): void {
       if (isRaceActive()) return;
       if (isAnyChatSuggestionVisible()) return;
       if (isLeader()) {
-        Tribe.initRace();
+        initRace();
       } else {
-        Tribe.readyUp();
+        readyUp();
       }
     } else {
       void navigate("/tribe");

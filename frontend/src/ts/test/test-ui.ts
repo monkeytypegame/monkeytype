@@ -42,7 +42,6 @@ import {
   lazyQsr,
 } from "../utils/dom";
 import { skipBreakdownEvent } from "../states/header";
-import * as TribeDelta from "../tribe/tribe-delta";
 import { isInARoom } from "../states/tribe";
 import * as TribeCarets from "../tribe/tribe-carets";
 import {
@@ -1500,7 +1499,6 @@ export function onTestStart(): void {
     burst: 0,
     seconds: 0,
   });
-  TribeDelta.show();
 }
 
 function getRestartAnimationTime(noAnim: boolean): number {
@@ -1550,7 +1548,6 @@ export function onTestRestart(source: "testPage" | "resultPage"): void {
     burst: undefined,
     seconds: undefined,
   });
-  TribeDelta.hide();
   LayoutfluidFunboxTimer.instantHide();
   focusWords(true);
   ResultWordHighlight.destroy();
@@ -1594,8 +1591,6 @@ export function onTestFinish(): void {
   if (Config.playSoundOnClick === "16") {
     void SoundController.playFartReverb();
   }
-  TribeDelta.hide();
-  TribeDelta.hideBar();
 }
 
 /**
