@@ -500,12 +500,6 @@
       "text": "import osproc\n\ndiscard execCmd(\"espeak 'Hello world!'\")\n"
     },
     {
-      "id": 83,
-      "length": 86,
-      "source": "Rosetta Code",
-      "text": "block outer:\n\tfor i in 0..1000:\n\t\tfor j in 0..1000:\n\t\t\tif i + j == 3:\n\t\t\t\tbreak outer\n"
-    },
-    {
       "id": 84,
       "length": 56,
       "source": "Rosetta Code",
@@ -2508,12 +2502,6 @@
       "length": 328,
       "source": "Rosetta Code",
       "text": "template trySwap(): untyped =\n\tif a[i] < a[i-1]:\n\t\tswap a[i], a[i-1]\n\t\tt = false\n\nproc cocktailSort[T](a: var openarray[T]) =\n\tvar t = false\n\tvar l = a.len\n\twhile not t:\n\t\tt = true\n\t\tfor i in 1 ..< l: trySwap\n\t\tif t: break\n\t\tfor i in countdown(l-1, 1): trySwap\n\nvar a = @[4, 65, 2, -31, 0, 99, 2, 83, 782]\ncocktailSort a\necho a\n"
-    },
-    {
-      "id": 418,
-      "length": 338,
-      "source": "Rosetta Code",
-      "text": "import math\nimport strformat\n\nfunc f(x: float): float = x ^ 3 - 3 * x ^ 2 + 2 * x\n\nvar\n\tstep = 0.01\n\tstart = -1.0\n\tstop = 3.0\n\tsign = f(start) > 0\n\tx = start\n\nwhile x <= stop:\n\tvar value = f(x)\n\n\tif value == 0:\n\t\techo fmt\"Root found at {x:.5f}\"\n\telif (value > 0) != sign:\n\t\techo fmt\"Root found near {x:.5f}\"\n\n\tsign = value > 0\n\tx += step\n"
     },
     {
       "id": 419,
