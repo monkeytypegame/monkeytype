@@ -17,6 +17,7 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
 from yandex_music import ClientAsync
 from yandex_music.exceptions import NotFoundError, UnauthorizedError, YandexMusicError
 
@@ -26,6 +27,7 @@ log = logging.getLogger("karaoke-api")
 TOKEN = os.getenv("YANDEX_MUSIC_TOKEN", "").strip()
 CORS_ORIGINS = [o.strip() for o in os.getenv("CORS_ORIGINS", "*").split(",") if o.strip()]
 AUDIO_CACHE_SIZE = int(os.getenv("AUDIO_CACHE_SIZE", "4"))
+STATIC_DIR = os.getenv("STATIC_DIR", "")
 
 
 
@@ -220,3 +222,8 @@ async def track_audio(track_id: str):
         media_type=mime,
         headers={"X-Preview": "1" if preview else "0", "Cache-Control": "private, max-age=3600"},
     )
+
+
+# Mounted last so /api/* routes win over static files.
+if STATIC_DIR and Path(STATIC_DIR).is_dir():
+    app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="static")
