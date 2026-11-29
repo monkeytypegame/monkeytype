@@ -256,7 +256,7 @@ export async function downloadResultsCSV(array: Result<Mode>[]): Promise<void> {
       item.punctuation,
       item.numbers,
       item.language,
-      item.funbox,
+      item.funbox?.join(";"),
       item.difficulty,
       item.lazyMode,
       item.blindMode,
