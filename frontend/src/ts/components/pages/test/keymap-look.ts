@@ -7,7 +7,10 @@ import type { KeymapLook } from "../../common/keymap/Keymap";
  * size. Undefined while the layout loads.
  */
 export function getKeymapLookFromConfig(): KeymapLook | undefined {
-  const layout = keymapLayoutObject();
+  // .latest, not the accessor: a suspending read inside the router's
+  // Suspense would flip it to the fallback while the layout refetches (a
+  // layoutfluid switch), detaching the typing area and blurring the input
+  const layout = keymapLayoutObject.latest;
   if (layout === undefined) return undefined;
   return {
     layout,
