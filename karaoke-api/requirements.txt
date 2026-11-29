@@ -1,0 +1,5 @@
+fastapi>=0.115
+uvicorn[standard]>=0.30
+yandex-music==3.2.2
+aiohttp>=3.9
+python-dotenv>=1.0
