@@ -16,7 +16,7 @@ import httpx
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from yandex_music import ClientAsync
 from yandex_music.exceptions import NotFoundError, UnauthorizedError, YandexMusicError
 
@@ -25,6 +25,7 @@ load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 log = logging.getLogger("karaoke-api")
 TOKEN = os.getenv("YANDEX_MUSIC_TOKEN", "").strip()
 CORS_ORIGINS = [o.strip() for o in os.getenv("CORS_ORIGINS", "*").split(",") if o.strip()]
+AUDIO_CACHE_SIZE = int(os.getenv("AUDIO_CACHE_SIZE", "4"))
 
 
 
@@ -48,6 +49,7 @@ class LRU(OrderedDict):
             self.popitem(last=False)
 
 
+audio_cache: LRU = LRU(AUDIO_CACHE_SIZE)
 lyrics_cache: LRU = LRU(64)
 state: dict = {}
 
@@ -75,6 +77,7 @@ app.add_middleware(
     allow_origins=CORS_ORIGINS,
     allow_methods=["GET"],
     allow_headers=["*"],
+    expose_headers=["X-Preview", "Content-Length"],
 )
 
 
@@ -196,3 +199,24 @@ async def track_lrc(track_id: str):
         raise HTTPException(404, "no lyrics for this track")
     lyrics_cache.put(track_id, result)
     return result
+
+
+@app.get("/api/track/{track_id}/audio")
+async def track_audio(track_id: str):
+    """Whole audio file (for decodeAudioData). X-Preview: 1 if only a ~30 s preview is available."""
+    if not (hit := audio_cache.get_(track_id)):
+        infos = await (await get_track(track_id)).get_download_info_async()
+        if not infos:
+            raise HTTPException(404, "no download info")
+        mp3 = [i for i in infos if i.codec == "mp3"] or infos
+        best = max(mp3, key=lambda i: (not i.preview, i.bitrate_in_kbps))
+        data = await best.download_bytes_async()
+        mime = "audio/mpeg" if best.codec == "mp3" else "audio/aac" if "aac" in best.codec else "application/octet-stream"
+        hit = (data, mime, best.preview)
+        audio_cache.put(track_id, hit)
+    data, mime, preview = hit
+    return Response(
+        data,
+        media_type=mime,
+        headers={"X-Preview": "1" if preview else "0", "Cache-Control": "private, max-age=3600"},
+    )
