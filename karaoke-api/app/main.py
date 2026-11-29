@@ -1,16 +1,18 @@
 """karaoke-api: Yandex Music proxy for the karaoke typing mode.
 
-Nothing is persisted: data is fetched on demand for the user who runs the
-service with their own token.
+Nothing is persisted: data is fetched on demand and only lives in a small
+in-memory LRU for the lifetime of the process.
 """
 
 from __future__ import annotations
 
 import logging
 import os
+from collections import OrderedDict
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+import httpx
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -24,11 +26,35 @@ log = logging.getLogger("karaoke-api")
 TOKEN = os.getenv("YANDEX_MUSIC_TOKEN", "").strip()
 CORS_ORIGINS = [o.strip() for o in os.getenv("CORS_ORIGINS", "*").split(",") if o.strip()]
 
+
+
+class LRU(OrderedDict):
+    """Tiny bounded cache: lyrics and audio are kept in RAM only, never on disk."""
+
+    def __init__(self, size: int):
+        super().__init__()
+        self.size = size
+
+    def get_(self, key):
+        if key in self:
+            self.move_to_end(key)
+            return self[key]
+        return None
+
+    def put(self, key, value):
+        self[key] = value
+        self.move_to_end(key)
+        while len(self) > self.size:
+            self.popitem(last=False)
+
+
+lyrics_cache: LRU = LRU(64)
 state: dict = {}
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    state["http"] = httpx.AsyncClient(timeout=10, headers={"User-Agent": "karaoke-api (self-hosted)"})
     state["ym"] = None
     if TOKEN:
         try:
@@ -40,6 +66,7 @@ async def lifespan(_: FastAPI):
     else:
         log.warning("YANDEX_MUSIC_TOKEN is not set; Yandex endpoints will return 503")
     yield
+    await state["http"].aclose()
 
 
 app = FastAPI(title="karaoke-api", lifespan=lifespan)
@@ -115,3 +142,57 @@ async def search(q: str = Query(..., min_length=1, max_length=200), page: int = 
 @app.get("/api/track/{track_id}")
 async def track_meta(track_id: str):
     return track_json(await get_track(track_id))
+
+
+async def yandex_lyrics(track_id: str, fmt: str) -> str | None:
+    try:
+        lyr = await ym().tracks_lyrics(track_id, format_=fmt)
+        return await lyr.fetch_lyrics_async() if lyr else None
+    except YandexMusicError:
+        return None
+
+
+async def lrclib_lyrics(t) -> tuple[str | None, bool]:
+    """Exact match by artist/title/duration first, then a looser search."""
+    params = {"artist_name": ", ".join(a.name for a in t.artists), "track_name": t.title}
+    if t.duration_ms:
+        params["duration"] = round(t.duration_ms / 1000)
+    try:
+        r = await state["http"].get("https://lrclib.net/api/get", params=params)
+        if r.status_code == 200:
+            data = r.json()
+        else:
+            loose = {k: params[k] for k in ("artist_name", "track_name")}
+            r = await state["http"].get("https://lrclib.net/api/search", params=loose)
+            items = r.json() if r.status_code == 200 else []
+            data = next((i for i in items if i.get("syncedLyrics")), items[0] if items else None)
+        if not data:
+            return None, False
+        if data.get("syncedLyrics"):
+            return data["syncedLyrics"], True
+        return data.get("plainLyrics"), False
+    except (httpx.HTTPError, ValueError):
+        return None, False
+
+
+@app.get("/api/track/{track_id}/lrc")
+async def track_lrc(track_id: str):
+    """Returns {source, synced, lrc}. synced=false means plain text without timings."""
+    if cached := lyrics_cache.get_(track_id):
+        return cached
+    t = await get_track(track_id)
+    result = None
+    if text := await yandex_lyrics(track_id, "LRC"):
+        result = {"source": "yandex", "synced": True, "lrc": text}
+    else:
+        text, synced = await lrclib_lyrics(t)
+        if text and synced:
+            result = {"source": "lrclib", "synced": True, "lrc": text}
+        else:
+            plain = await yandex_lyrics(track_id, "TEXT")
+            if plain or text:
+                result = {"source": "yandex" if plain else "lrclib", "synced": False, "lrc": plain or text}
+    if not result:
+        raise HTTPException(404, "no lyrics for this track")
+    lyrics_cache.put(track_id, result)
+    return result
