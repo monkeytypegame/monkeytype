@@ -23,12 +23,12 @@ raw keystroke log  →  aligned keystrokes  →  mergeable stats  →  skill mod
 
 ## Raw keystroke log v1 (locked)
 
-One gzipped JSON file per test. R2 key: `logs/{userId}/{yyyy-mm}/{testId}.json.gz`.
+One gzipped JSON file per test. R2 key: `logs/{userId}/{yyyy-mm}/{testId}.json.gz`. `testId` is the result's own id (the 24 hex char `results.id`).
 
 ```jsonc
 {
   "v": 1,
-  "testId": "t_8f3a…", "startedAt": 1795900000000, "app": "0.1.0",
+  "testId": "6b0bb5c2c84887812381d504", "startedAt": 1795900000000, "app": "0.1.0",
   "goal": { "mode": "words", "length": 10, "wordlist": "english",
             "wordlistHash": "a1b2…", "punctuation": false, "numbers": false },
   "target": "the end",                                   // exact text shown
