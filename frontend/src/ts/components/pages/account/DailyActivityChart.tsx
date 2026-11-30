@@ -314,18 +314,12 @@ export function buildDailyActivityChartDefinition(
         fill: theme().sub,
         r: 3,
       }),
-      // chart.js' continuous-scale bar layout (72% of the smallest bar-or-
-      // tick gap): the built-in barY's data-gap-only inference ran bars into
-      // empty days
       continuousBarY(days, {
         id: "minutes",
         x: day,
         y: minutes,
         fill: theme().main,
       }),
-      // the plugin fits one line over the data and draws nothing under two
-      // days; its "dotted" lineStyle is setLineDash([2, 2]) at the dataset's
-      // 3 px border width, and ci: 0 keeps the old no-band look
       ...(days.length > 1
         ? [
             decorative(
@@ -357,9 +351,8 @@ export function buildDailyActivityChartDefinition(
               },
             }
           : {}),
-        grid: { stroke: theme().subAlt },
+        grid: true,
         axis: {
-          line: { stroke: theme().subAlt },
           ticks: {
             // day-grained like the old unit: "day" (the utc scale drops to
             // sub-day steps on short domains), thinning to 8 like the old
@@ -376,7 +369,6 @@ export function buildDailyActivityChartDefinition(
         grid: false,
         axis: {
           label: "Time typing (minutes)",
-          line: { stroke: theme().subAlt },
         },
       },
       avgWpm: {
@@ -390,7 +382,6 @@ export function buildDailyActivityChartDefinition(
         grid: false,
         axis: {
           label: `Average ${UNIT}`,
-          line: { stroke: theme().subAlt },
         },
       },
     },
