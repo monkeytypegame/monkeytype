@@ -135,12 +135,22 @@ describe("buildDailyActivityChartDefinition", () => {
       { width: 800, height: 200 },
     );
 
-  it("places each day on a utc x scale", () => {
+  it("pads the utc x domain half a day each end, like the old offset: true", () => {
     const { scales } = scene(false);
 
+    const firstDay = mockDays[0];
+    const lastDay = mockDays[2];
+    if (firstDay === undefined || lastDay === undefined) {
+      throw new Error("mockDays is missing entries");
+    }
+
     const domain = scales["x"]?.domain as [Date, Date] | undefined;
-    expect(domain?.[0]?.getTime()).toBe(mockDays[0]?.dayTimestamp);
-    expect(domain?.[1]?.getTime()).toBe(mockDays[2]?.dayTimestamp);
+    expect(domain?.[0]?.getTime()).toBe(
+      firstDay.dayTimestamp - 12 * 60 * 60 * 1000,
+    );
+    expect(domain?.[1]?.getTime()).toBe(
+      lastDay.dayTimestamp + 12 * 60 * 60 * 1000,
+    );
   });
 
   it("binds the minutes bars to the count scale and the speed line to the avgWpm scale", () => {
@@ -159,13 +169,66 @@ describe("buildDailyActivityChartDefinition", () => {
     // the bar pixels resolve through the count scale
     expect(minutes[0]?.y).toBe(minutesScale.map(60));
 
-    const speed = points.filter((it) => it.markId === "speed");
-    expect(speed).toHaveLength(mockDays.length);
-    expect(speed.map((it) => it.yValue)).toEqual([62, 74.5, 40]);
-    expect(speed.every((it) => it.color === "#444444")).toBe(true);
-    // the line pixels resolve through the avgWpm scale, not the count one
-    expect(speed[1]?.y).toBe(avgWpm.map(74.5));
-    expect(speed[1]?.y).not.toBe(minutesScale.map(74.5));
+    // decorative: the line never takes the pointer, as the old tooltip's
+    // bar-dataset filter kept only the bar item
+    expect(points.filter((it) => it.markId === "speed")).toHaveLength(0);
+
+    const dots = points.filter((it) => it.markId === "speed-points");
+    expect(dots).toHaveLength(mockDays.length);
+    expect(dots.map((it) => it.yValue)).toEqual([62, 74.5, 40]);
+    expect(dots.every((it) => it.color === "#444444")).toBe(true);
+    // the points sit on the avgWpm scale, not the count one
+    expect(dots[1]?.y).toBe(avgWpm.map(74.5));
+    expect(dots[1]?.y).not.toBe(minutesScale.map(74.5));
+  });
+
+  it("sizes the bars from the smallest bar-or-tick gap, centred on the day", () => {
+    const { scales, nodes } = scene(false);
+
+    const flatten = (node: SceneNode): SceneNode[] => [
+      node,
+      ...(node.kind === "group" ? node.children : []).flatMap(flatten),
+    ];
+    const bars = nodes
+      .flatMap(flatten)
+      .filter(
+        (it) =>
+          it.kind === "rect" &&
+          typeof it.key === "string" &&
+          it.key.startsWith("minutes"),
+      ) as { x: number; width: number }[];
+    expect(bars).toHaveLength(mockDays.length);
+
+    const xScale = scales["x"] as unknown as {
+      map: (value: Date) => number;
+      ticks: { position: number }[];
+    };
+    const positions = mockDays.map((it) =>
+      xScale.map(new Date(it.dayTimestamp)),
+    );
+    const gaps: number[] = [];
+    for (let i = 1; i < positions.length; i += 1) {
+      const prev = positions[i - 1];
+      const curr = positions[i];
+      if (prev !== undefined && curr !== undefined) gaps.push(curr - prev);
+    }
+    const tickPositions = xScale.ticks.map((it) => it.position);
+    for (let i = 1; i < tickPositions.length; i += 1) {
+      const prev = tickPositions[i - 1];
+      const curr = tickPositions[i];
+      if (prev !== undefined && curr !== undefined) gaps.push(curr - prev);
+    }
+
+    bars.forEach((bar, i) => {
+      const center = positions[i];
+      if (center === undefined) return;
+      // 72% of the smallest gap, like chart.js' categoryPercentage ×
+      // barPercentage - the built-in barY's data-gap-only inference ran bars
+      // into empty days
+      expect(bar.width).toBeCloseTo(Math.min(...gaps) * 0.72, 6);
+      // centred on the day
+      expect(bar.x + bar.width / 2).toBeCloseTo(center, 6);
+    });
   });
 
   it("follows beginAtZero on the speed scale", () => {
@@ -235,10 +298,9 @@ describe("buildDailyActivityChartDefinition", () => {
     ) as
       | { style?: { strokeDasharray?: string; strokeWidth?: number } }
       | undefined;
-    // the plugin's "dotted" lineStyle is setLineDash([2, 2]) and it reads
-    // the dataset borderWidth (3)
-    expect(line?.style?.strokeDasharray).toBe("2 2");
-    expect(line?.style?.strokeWidth).toBe(3);
+    // the old plugin drew at width 2
+    expect(line?.style?.strokeWidth).toBe(2);
+    expect(line?.style?.strokeDasharray).toBe("3 3");
     // ci: 0 hides the band area the plugin never drew
     expect(
       all.some(
@@ -287,9 +349,6 @@ describe("buildDailyActivityChartDefinition", () => {
       formatAccuracy(day.avgAcc, { showDecimalPlaces: true }),
       formatPercentage(day.avgConsistency, { showDecimalPlaces: true }),
     ]);
-    // the bar swatch on the first line only, like the old filtered index tooltip
-    expect(result?.rows[0]?.color).toBe("#222222");
-    expect(result?.rows[1]?.color).toBeUndefined();
   });
 });
 

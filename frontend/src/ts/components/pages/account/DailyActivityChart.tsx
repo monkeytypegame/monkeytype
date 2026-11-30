@@ -1,13 +1,13 @@
 import { TypingSpeedUnit } from "@monkeytype/schemas/configs";
 import { roundTo2 } from "@monkeytype/util/numbers";
 import {
-  barY,
   defineChart,
   dot,
   lineY,
   linearRegressionY,
   type ChartTooltipRow,
 } from "@tanstack/charts";
+import { decorative } from "@tanstack/charts/mark/decorative";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { scaleUtc } from "@tanstack/charts/scales/time";
 import { Chart } from "@tanstack/charts/solid";
@@ -31,6 +31,7 @@ import {
   formatTypingSpeed,
 } from "../../../utils/format";
 import { TypingSpeedUnitSettings } from "../../../utils/typing-speed-units";
+import { continuousBarY } from "../../charts/continuous-bar-y";
 import AsyncContent from "../../common/AsyncContent";
 import { ChartJs } from "../../common/ChartJs";
 
@@ -263,11 +264,15 @@ Average Consistency: ${formatPercentage(item.avgConsistency, { showDecimalPlaces
   );
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+const HALF_DAY_MS = DAY_MS / 2;
+
 /**
- * The TanStack definition of the daily activity chart: minutes bars over a
- * utc day x scale and a zero-based count scale, the average-speed line and
- * dots on a named right scale, and the trendline the old plugin drew over
- * the bars. Pure: asserted in
+ * The TanStack definition of the daily activity chart: the continuous-scale
+ * minutes bars (72% of the smallest bar-or-tick gap) over a utc day x scale
+ * padded half a day each end (the old `offset: true`) and a zero-based count
+ * scale, the average-speed line and dots on a named right scale, and the
+ * trendline the old plugin drew over the bars. Pure: asserted in
  * __tests__/components/pages/account/DailyActivityChart.spec.tsx.
  */
 export function buildDailyActivityChartDefinition(
@@ -283,27 +288,36 @@ export function buildDailyActivityChartDefinition(
   const maxSpeed = Math.max(0, ...days.map((it) => unit.fromWpm(it.avgWpm)));
   const formatDay = (value: Date) => dateFormat(value, "d MMM");
   const day = (it: DailyActivityDay) => new Date(it.dayTimestamp);
+  const firstTs =
+    days.length > 0 ? Math.min(...days.map((it) => it.dayTimestamp)) : 0;
+  const lastTs =
+    days.length > 0 ? Math.max(...days.map((it) => it.dayTimestamp)) : 0;
+  const daySpan = Math.max(1, Math.round((lastTs - firstTs) / DAY_MS));
 
   return defineChart({
     marks: [
-      // the old draw order: line (2) under the bars (3), the trendline last
-      lineY(days, {
-        id: "speed",
-        x: day,
-        y: speed,
-        yScale: "avgWpm",
-        stroke: theme().sub,
-        strokeWidth: 3,
-      }),
+      decorative(
+        lineY(days, {
+          id: "speed",
+          x: day,
+          y: speed,
+          yScale: "avgWpm",
+          stroke: theme().sub,
+          strokeWidth: 3,
+        }),
+      ),
       dot(days, {
         id: "speed-points",
         x: day,
         y: speed,
         yScale: "avgWpm",
-        color: () => theme().sub,
+        fill: theme().sub,
         r: 3,
       }),
-      barY(days, {
+      // chart.js' continuous-scale bar layout (72% of the smallest bar-or-
+      // tick gap): the built-in barY's data-gap-only inference ran bars into
+      // empty days
+      continuousBarY(days, {
         id: "minutes",
         x: day,
         y: minutes,
@@ -314,36 +328,47 @@ export function buildDailyActivityChartDefinition(
       // 3 px border width, and ci: 0 keeps the old no-band look
       ...(days.length > 1
         ? [
-            linearRegressionY(days, {
-              id: "trend",
-              x: day,
-              y: minutes,
-              stroke: theme().sub,
-              strokeWidth: 3,
-              strokeDasharray: "2 2",
-              ci: 0,
-            }),
+            decorative(
+              linearRegressionY(days, {
+                id: "trend",
+                x: day,
+                y: minutes,
+                stroke: theme().sub,
+                strokeWidth: 2,
+                strokeDasharray: "3 3",
+                ci: 0,
+              }),
+            ),
           ]
         : []),
     ],
     scales: {
       x: {
         scale: () => scaleUtc(),
+        // the old offset: true: half a day each side so the edge bars sit
+        // inside the plot
+        ...(days.length > 0
+          ? {
+              viewport: {
+                domain: [
+                  new Date(firstTs - HALF_DAY_MS),
+                  new Date(lastTs + HALF_DAY_MS),
+                ],
+              },
+            }
+          : {}),
         grid: { stroke: theme().subAlt },
         axis: {
           line: { stroke: theme().subAlt },
           ticks: {
-            // the old autoSkip + padding 20 with rotated labels. Chart.js' `maxTicksLimit: 20`
-            // packs the axis to ~20 ticks; the utc scale derives its interval from a
-            // *preferred* count, so a count of 8 resolves to the same ~3-month interval
-            // on a dense multi-month history (a raw limit would over-pack it to monthly).
-            count: 8,
+            // day-grained like the old unit: "day" (the utc scale drops to
+            // sub-day steps on short domains), thinning to 8 like the old
+            // autoSkip on long ones
+            count: Math.min(8, daySpan),
             format: (value: Date) => formatDay(value),
           },
         },
       },
-      // the old left axis (chart.js "count"): the reserved `y` id, read by
-      // the minutes bars and the trendline
       y: {
         channel: "y",
         scale: () => scaleLinear(),
@@ -359,9 +384,6 @@ export function buildDailyActivityChartDefinition(
         side: "right",
         scale: () => scaleLinear(),
         nice: true,
-        // the old scale: from zero when configured, else fitted to the line;
-        // the viewport only when the max is positive - the library rejects a
-        // [0, 0] domain, which all-zero days would produce
         ...(beginAtZero && maxSpeed > 0
           ? { viewport: { domain: [0, maxSpeed] } }
           : {}),
@@ -372,13 +394,8 @@ export function buildDailyActivityChartDefinition(
         },
       },
     },
-    // the old tooltip: a single (bar) body item whose beforeLabel carries all
-    // the day's stats; the group-x focus keeps the line and dots under the
-    // pointer, as the old index mode did
     tooltip: {
       use: tooltip,
-      // the old tooltip animated 250 ms between days
-      motion: { type: "tween", duration: 250, easing: "ease-out" },
       content: (
         points,
       ): {
@@ -387,7 +404,7 @@ export function buildDailyActivityChartDefinition(
       } => {
         const point = points[0];
         if (!point) return { rows: [] };
-        const it = point.datum as DailyActivityDay;
+        const it = point.datum;
         const formatSpeed = (wpm: number): string =>
           formatTypingSpeed(wpm, { showDecimalPlaces: true });
         return {
@@ -396,7 +413,6 @@ export function buildDailyActivityChartDefinition(
             {
               label: "Time Typing",
               value: secondsToString(Math.round(it.timeTyping), true, true),
-              color: point.color,
             },
             { label: "Tests Completed", value: it.completed.toString() },
             {
