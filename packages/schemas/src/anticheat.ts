@@ -48,4 +48,9 @@ export type AnticheatModule = {
     ctx: ResultContext,
   ) => AnticheatVerdict;
   validateKeys: (result: CompletedEvent, ctx: KeyContext) => AnticheatVerdict;
+  /** only called for a result that qualifies for the saved event log */
+  validateEventLog: (
+    result: CompletedEvent,
+    ctx: EventLogUploadContext,
+  ) => AnticheatVerdict;
 };

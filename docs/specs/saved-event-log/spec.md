@@ -2,7 +2,7 @@ Status: implemented (PR #8643, not yet merged)
 
 # Spec: saved event log
 
-Decisions were settled in a grilling session on 2026-12-01. Terms follow `GLOSSARY.md` (**Event log**, **Saved event log**). Validation logic lives in the private anticheat repo; its follow-up plan is `../monkeytype-anticheat/EVENT_LOG_PLAN.md`.
+Decisions were settled in a grilling session on 2026-12-01. Terms follow `GLOSSARY.md` (**Event log**, **Saved event log**). Validation logic lives in the private anticheat module (`backend/src/anticheat/private/`, gitignored); its follow-up plan is `backend/src/anticheat/private/EVENT_LOG_PLAN.md`.
 
 ## Problem Statement
 
@@ -62,8 +62,8 @@ For each user, keep one event log: the one from their fastest time 60 result at 
 
 16. Validation happens before any write, in this order relative to the existing checks:
     - a qualifying result (rules 1–3) with no `eventLog`, while `required` is on → reject `467 EVENT_LOG_MISSING` ("Event log required"); while it's off, the result is saved without a log,
-    - otherwise, when a qualifying result has a log, call anticheat `validateEventLog(completedEvent, eventLog, uid): boolean` → `false` rejects `468 EVENT_LOG_INVALID` ("Event log invalid"), whatever `required` is. A log sent with a non-qualifying result (or with `enabled` off) is ignored: neither validated nor stored. No autoban (unlike `validateKeys`): new checks will have false positives at first; revisit once trusted.
-17. **All** log checks live in anticheat: base64 decode, compressed and decompressed size caps (zip-bomb guard), gunzip, JSON parse, `version === 2`, and the content checks. The public stub (`backend/src/anticheat/index.ts`) gains `validateEventLog` returning `true`, so dev and self-hosted setups store without checks. The public backend does no decoding on this path.
+    - otherwise, when a qualifying result has a log, call anticheat `validateEventLog(completedEvent, { eventLog })` (in `AnticheatModule`, `@monkeytype/schemas/anticheat`) and write its verdict's `logs` → `pass: false` rejects `468 EVENT_LOG_INVALID` ("Event log invalid"), whatever `required` is. A log sent with a non-qualifying result (or with `enabled` off) is ignored: neither validated nor stored. No autoban (unlike `validateKeys`): new checks will have false positives at first; revisit once trusted.
+17. **All** log checks live in anticheat: base64 decode, compressed and decompressed size caps (zip-bomb guard), gunzip, JSON parse, `version === 2`, and the content checks. The public stub (`backend/src/anticheat/index.ts`) gains `validateEventLog` returning `{ pass: true, logs: [] }`, so dev and self-hosted setups store without checks. The public backend does no decoding on this path.
 18. Writes: insert the result first, then conditionally upsert the saved event log with the result's id. If the log write fails (a DB error), log the error and still return success: the result is saved without a saved log. With `required` on, validation already ran, so this is the only way a qualifying result ends up without one.
 19. New status codes in `backend/src/constants/monkey-status-codes.ts` (467 and 468 are free), listed in the add-result contract's responses.
 
@@ -93,7 +93,7 @@ For each user, keep one event log: the one from their fastest time 60 result at 
 ## Testing
 
 - `@monkeytype/event-log`: `convert` round trip v1 → v2 → v1 deep-equals the log (including a negative first `testMs`, composition and timer events, every optional flag); converting to the log's own version returns it as is; `deltaCentiMs` is always an integer; the zod schema accepts converted logs and rejects v1; `qualifiesForSavedEventLog` accepts and rejects per rules 1–3.
-- Backend add-result (existing controller tests): qualifying result without a log → 467 while `required`, saved without one while not; stub `validateEventLog` mocked to `false` → 468 and nothing written (also while not `required`); below threshold, non-time-60, not PB-eligible or `enabled: false` → no log required and none stored; log write failure still returns 200 with the result saved. Faster/slower/equal replacement is covered by the DAL tests.
+- Backend add-result (existing controller tests): qualifying result without a log → 467 while `required`, saved without one while not; stub `validateEventLog` mocked to `pass: false` → 468 with its logs written and nothing written (also while not `required`); below threshold, non-time-60, not PB-eligible or `enabled: false` → no log required and none stored; log write failure still returns 200 with the result saved. Faster/slower/equal replacement is covered by the DAL tests.
 - DAL (integration, needs Docker): conditional upsert, tie keeps the older log, concurrent logs keep the fastest; `deleteAll` deletes only the user's. Lifecycle deletes (user deletion, reset, `clearPb`; nothing on `clearTagPb`) are covered by the user controller tests.
 - Admin endpoint: returns decoded v1 equal to the uploaded log; 404 when none; 500 with a clear message for a stored log that isn't v2 or decompresses past the cap; rejects non-admins.
 - Frontend: the upload is base64 gzipped v2 that converts back to the log for a qualifying result, and absent for a non-qualifying one or before the configuration loaded; 467/468 are not retried and show the rewritten messages. (Not covered: that `saveResult` puts the upload in the request body; the browser check does.)
@@ -101,7 +101,7 @@ For each user, keep one event log: the one from their fastest time 60 result at 
 
 ## Out of scope
 
-- The actual checks inside `validateEventLog` (private repo, see `../monkeytype-anticheat/EVENT_LOG_PLAN.md`).
+- The actual checks inside `validateEventLog` (private module, see `backend/src/anticheat/private/EVENT_LOG_PLAN.md`).
 - Moving the stats functions into `@monkeytype/event-log` (same follow-up).
 - Any user-facing read of the saved event log, and the admin panel UI itself.
 - More than one slot per user.

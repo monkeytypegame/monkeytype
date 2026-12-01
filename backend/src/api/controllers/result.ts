@@ -461,7 +461,9 @@ export async function addResult(
   const savesEventLog = qualifies && eventLog !== undefined;
   if (savesEventLog) {
     // no autoban: the checks are new and will have false positives
-    if (!validateEventLog(completedEvent, eventLog, uid)) {
+    const verdict = validateEventLog(completedEvent, { eventLog });
+    writeAnticheatLogs(verdict.logs, uid);
+    if (!verdict.pass) {
       const status = MonkeyStatusCodes.EVENT_LOG_INVALID;
       throw new MonkeyError(status.code, status.message);
     }

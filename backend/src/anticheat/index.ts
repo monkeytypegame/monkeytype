@@ -4,6 +4,7 @@ import { CompletedEvent } from "@monkeytype/schemas/results";
 import Logger from "../utils/logger";
 import type {
   AnticheatVerdict,
+  EventLogUploadContext,
   KeyContext,
   ResultContext,
 } from "@monkeytype/schemas/anticheat";
@@ -37,9 +38,8 @@ export function validateKeys(
  */
 export function validateEventLog(
   _result: CompletedEvent,
-  _eventLog: string,
-  _uid: string,
-): boolean {
+  _ctx: EventLogUploadContext,
+): AnticheatVerdict {
   Logger.warning("No anticheat module found, event log will not be validated.");
-  return true;
+  return { pass: true, logs: [] };
 }
