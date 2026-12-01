@@ -862,7 +862,9 @@ describe("result controller test", () => {
 
       beforeEach(async () => {
         saveIfFasterMock.mockClear().mockResolvedValue(true);
-        validateEventLogMock.mockClear().mockReturnValue(true);
+        validateEventLogMock
+          .mockClear()
+          .mockReturnValue({ pass: true, logs: [] });
         incrementBananasMock.mockClear().mockResolvedValue();
         await enableSavedEventLog(true);
       });
@@ -878,8 +880,7 @@ describe("result controller test", () => {
         //THEN
         expect(validateEventLogMock).toHaveBeenCalledWith(
           expect.objectContaining({ wpm: 140 }),
-          eventLog,
-          uid,
+          { eventLog },
         );
         expect(saveIfFasterMock).toHaveBeenCalledWith({
           uid,
@@ -893,6 +894,36 @@ describe("result controller test", () => {
           numbers: false,
           eventLog: Buffer.from([0x1f, 0x8b, 1, 2, 3]),
         });
+      });
+
+      it("writes the event log check's logs, also when it rejects", async () => {
+        //GIVEN
+        validateEventLogMock.mockReturnValue({
+          pass: false,
+          logs: [
+            { event: "event_log_check", message: "slow" },
+            {
+              event: "event_log_reject",
+              message: { why: "x" },
+              important: true,
+            },
+          ],
+        });
+
+        //WHEN
+        await mockApp
+          .post("/results")
+          .set("Authorization", `Bearer ${uid}`)
+          .send({ result: qualifying(), eventLog })
+          .expect(468);
+
+        //THEN
+        expect(addLogMock).toHaveBeenCalledWith("event_log_check", "slow", uid);
+        expect(addImportantLogMock).toHaveBeenCalledWith(
+          "event_log_reject",
+          { why: "x" },
+          uid,
+        );
       });
 
       it("rejects a qualifying result without a log", async () => {
@@ -928,7 +959,7 @@ describe("result controller test", () => {
       it("still validates and saves a sent log while logs aren't required", async () => {
         //GIVEN
         await enableSavedEventLog(true, false);
-        validateEventLogMock.mockReturnValue(false);
+        validateEventLogMock.mockReturnValue({ pass: false, logs: [] });
 
         //WHEN
         await mockApp
@@ -936,7 +967,7 @@ describe("result controller test", () => {
           .set("Authorization", `Bearer ${uid}`)
           .send({ result: qualifying(), eventLog })
           .expect(468);
-        validateEventLogMock.mockReturnValue(true);
+        validateEventLogMock.mockReturnValue({ pass: true, logs: [] });
         await mockApp
           .post("/results")
           .set("Authorization", `Bearer ${uid}`)
@@ -949,7 +980,7 @@ describe("result controller test", () => {
 
       it("rejects an invalid log before any write", async () => {
         //GIVEN
-        validateEventLogMock.mockReturnValue(false);
+        validateEventLogMock.mockReturnValue({ pass: false, logs: [] });
         const updateLastHashesMock = vi.spyOn(UserDal, "updateLastHashes");
         updateLastHashesMock.mockClear();
 
