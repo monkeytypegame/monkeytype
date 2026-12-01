@@ -1,3 +1,4 @@
+import { TypingSpeedUnit } from "@monkeytype/schemas/configs";
 import { ChartData } from "@monkeytype/schemas/results";
 import {
   defineChart,
@@ -6,6 +7,7 @@ import {
   type ChartTooltipRow,
 } from "@tanstack/charts";
 import { d3Curve } from "@tanstack/charts/d3/shape";
+import { decorative } from "@tanstack/charts/mark/decorative";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { Chart } from "@tanstack/charts/solid";
 import { tooltip } from "@tanstack/charts/tooltip";
@@ -62,6 +64,7 @@ export function MiniResultChart(props: { resultId: string }): JSXElement {
   const typingSpeedUnit = createMemo(() =>
     getTypingSpeedUnit(getConfig.typingSpeedUnit),
   );
+  const unitName = createMemo(() => getConfig.typingSpeedUnit);
 
   return (
     <AnimatedModal id="MiniResultChartModal" modalClass="max-w-300">
@@ -201,6 +204,7 @@ export function MiniResultChart(props: { resultId: string }): JSXElement {
                     data,
                     getTheme,
                     beginAtZero(),
+                    unitName(),
                     typingSpeedUnit(),
                   )}
                   ariaLabel="Result speed and errors"
@@ -229,6 +233,7 @@ export function buildMiniResultChartDefinition(
   chartData: ChartData,
   theme: () => Theme,
   beginAtZero: boolean,
+  unitName: TypingSpeedUnit,
   unit: TypingSpeedUnitSettings,
 ) {
   const rows = chartData.wpm.map((wpm, index): MiniResultRow => ({
@@ -241,73 +246,75 @@ export function buildMiniResultChartDefinition(
   const second = (it: MiniResultRow) => it.second;
   const maxSpeed = Math.max(0, ...rows.map((it) => Math.max(it.wpm, it.burst)));
   const maxErr = Math.max(0, ...rows.map((it) => it.err));
+  // the error axis ticks whole counts only (the old precision: 0)
+  const errTicks = Array.from({ length: maxErr + 1 }, (_, i) => i);
 
   return defineChart({
     marks: [
       // the old draw order, back to front: burst (3) under wpm (2) under the
       // error crosses (1); the scene paints marks in array order
-      lineY(rows, {
-        id: "burst",
-        x: second,
-        y: (it) => it.burst,
-        stroke: theme().sub,
-        strokeWidth: 3,
-        curve: speedCurve,
-      }),
+      decorative(
+        lineY(rows, {
+          id: "burst",
+          x: second,
+          y: (it) => it.burst,
+          stroke: theme().sub,
+          strokeWidth: 3,
+          curve: speedCurve,
+        }),
+      ),
       dot(rows, {
         id: "burst-points",
         x: second,
         y: (it) => it.burst,
-        color: () => theme().sub,
-        r: 1,
+        fill: theme().sub,
+        r: 3,
       }),
-      lineY(rows, {
-        id: "wpm",
-        x: second,
-        y: (it) => it.wpm,
-        stroke: theme().main,
-        strokeWidth: 3,
-        curve: speedCurve,
-      }),
+      decorative(
+        lineY(rows, {
+          id: "wpm",
+          x: second,
+          y: (it) => it.wpm,
+          stroke: theme().main,
+          strokeWidth: 3,
+          curve: speedCurve,
+        }),
+      ),
       dot(rows, {
         id: "wpm-points",
         x: second,
         y: (it) => it.wpm,
-        color: () => theme().main,
-        r: 1,
+        fill: theme().main,
+        r: 3,
       }),
-      errorCross(rows, {
-        id: "errors",
-        x: second,
-        y: (it) => it.err,
-        yScale: "error",
-        color: theme().error,
-        size: 3,
-        strokeWidth: 2,
-      }),
+      decorative(
+        errorCross(rows, {
+          id: "errors",
+          x: second,
+          y: (it) => it.err,
+          yScale: "error",
+          color: theme().error,
+          size: 4,
+          strokeWidth: 2,
+        }),
+      ),
     ],
     scales: {
       x: {
         scale: () => scaleLinear(),
-        // the old category scale drew no grid
-        grid: false,
+        grid: true,
       },
-      // the old left "wpm" scale: the reserved `y` id
       y: {
         channel: "y",
         side: "left",
         scale: () => scaleLinear(),
         nice: true,
-        // the old scale: from zero when configured, else fitted to the lines;
-        // the viewport only when the max is positive - the library rejects a
-        // [0, 0] domain
         ...(beginAtZero && maxSpeed > 0
           ? { viewport: { domain: [0, maxSpeed] } }
           : {}),
-        grid: { stroke: theme().subAlt },
+        grid: true,
         axis: {
           label: unit.fullUnitString,
-          line: { stroke: theme().subAlt },
         },
       },
       error: {
@@ -315,31 +322,27 @@ export function buildMiniResultChartDefinition(
         side: "right",
         scale: () => scaleLinear(),
         nice: true,
-        ...(beginAtZero && maxErr > 0
-          ? { viewport: { domain: [0, maxErr] } }
-          : {}),
+        // the error axis always starts at zero, unlike the speed scale;
+        // the viewport only when the max is positive - the library rejects
+        // a [0, 0] domain
+        ...(maxErr > 0 ? { viewport: { domain: [0, maxErr] } } : {}),
         // the old scale drew no grid
         grid: false,
         axis: {
           label: "Errors",
-          line: { stroke: theme().subAlt },
-          // the old ticks: precision 0
+          // whole-count candidates, the old precision: 0; the explicit
+          // format keeps the labels whole too (the default tickFormat would
+          // print "0.0" with few candidates)
           ticks: {
-            format: (value) =>
-              typeof value === "number"
-                ? String(Math.round(value))
-                : String(value),
+            values: errTicks,
+            format: (value) => String(value),
           },
         },
       },
     },
-    // the old tooltip: index mode over all three series, one item per
-    // dataset; the group-x focus keeps wpm, burst and errors under the
-    // pointer together, and the old 250 ms tween
     focus: "group-x",
     tooltip: {
       use: tooltip,
-      motion: { type: "tween", duration: 250, easing: "ease-out" },
       content: (
         points,
       ): {
@@ -349,26 +352,26 @@ export function buildMiniResultChartDefinition(
         const point = points[0];
         if (!point) return { rows: [] };
         const it = point.datum;
-        // the old default callbacks: the x label, then ": " and the raw
-        // (unit-converted) value per dataset, in dataset order
-        const rows: ChartTooltipRow[] = [
-          {
-            label: `${it.second}: ${it.wpm}`,
-            value: "",
-            color: theme().main,
-          },
-          {
-            label: `${it.second}: ${it.burst}`,
-            value: "",
-            color: theme().sub,
-          },
-          {
-            label: `${it.second}: ${it.err}`,
-            value: "",
-            color: theme().error,
-          },
-        ];
-        return { title: String(it.second), rows };
+        return {
+          title: String(it.second),
+          rows: [
+            {
+              label: "errors:",
+              value: it.err.toString(),
+              color: theme().error,
+            },
+            {
+              label: `${unitName}:`,
+              value: it.wpm.toString(),
+              color: theme().main,
+            },
+            {
+              label: "burst:",
+              value: it.burst.toString(),
+              color: theme().sub,
+            },
+          ],
+        };
       },
     },
   });

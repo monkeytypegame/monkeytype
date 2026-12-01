@@ -93,9 +93,12 @@ const theme = (): Theme =>
 describe("buildMiniResultChartDefinition", () => {
   const wpm = getTypingSpeedUnit("wpm");
 
-  const scene = (beginAtZero: boolean): ReturnType<typeof createChartScene> =>
+  const scene = (
+    beginAtZero: boolean,
+    data: ChartData = mockChart,
+  ): ReturnType<typeof createChartScene> =>
     createChartScene(
-      buildMiniResultChartDefinition(mockChart, theme, beginAtZero, wpm),
+      buildMiniResultChartDefinition(data, theme, beginAtZero, "wpm", wpm),
       { width: 800, height: 240 },
     );
 
@@ -104,6 +107,7 @@ describe("buildMiniResultChartDefinition", () => {
       mockChart,
       theme,
       true,
+      "wpm",
       wpm,
     );
     expect(definition.scales.y?.side).toBe("left");
@@ -115,58 +119,73 @@ describe("buildMiniResultChartDefinition", () => {
     const yScale = scales["y"] as { map: (v: number) => number } | undefined;
     expect(yScale).toBeDefined();
 
-    const wpmPoint = points.find((it) => it.markId === "wpm");
+    // the speed lines are decorative; their dots are the interaction layer
+    const wpmPoint = points.find((it) => it.markId === "wpm-points");
     expect(wpmPoint?.x).toBe(
       (scales["x"] as { map: (v: number) => number }).map(1),
     );
     expect(wpmPoint?.y).toBe(
       (yScale as { map: (v: number) => number }).map(50),
     );
-    const burstPoint = points.find((it) => it.markId === "burst");
+    const burstPoint = points.find((it) => it.markId === "burst-points");
     expect(burstPoint?.y).toBe(
       (yScale as { map: (v: number) => number }).map(60),
     );
   });
 
   it("binds the error counts to the right scale", () => {
-    const { scales, points } = scene(true);
+    const { scales, nodes } = scene(true);
     const errorScale = scales["error"] as
       | { map: (v: number) => number }
       | undefined;
     expect(errorScale).toBeDefined();
 
-    const errorPoint = points.find(
-      (it) => it.markId === "errors" && it.yValue === 1,
-    );
-    expect(errorPoint?.y).toBe(
+    // the cross is decorative: its arms are centred on the count's position
+    // on the error scale (second 2 has one error)
+    const flatten = (node: SceneNode): SceneNode[] => [
+      node,
+      ...(node.kind === "group" ? node.children : []).flatMap(flatten),
+    ];
+    const all = nodes.flatMap(flatten);
+    const arm = all.find((it) => it.kind === "rule" && it.key === "errors:2:a");
+    expect(arm?.kind).toBe("rule");
+    if (arm?.kind !== "rule") return;
+    expect((arm.y1 + arm.y2) / 2).toBe(
       (errorScale as { map: (v: number) => number }).map(1),
     );
   });
 
-  it("follows beginAtZero on both value scales", () => {
+  it("follows beginAtZero on the speed scale; the error scale always starts at zero", () => {
     // a fixture without zero errors, so the error scale's fit is observable
     const positiveErr: ChartData = { ...mockChart, err: [2, 1, 4, 3, 5] };
     const build = (
       beginAtZero: boolean,
     ): ReturnType<typeof createChartScene>["scales"] =>
       createChartScene(
-        buildMiniResultChartDefinition(positiveErr, theme, beginAtZero, wpm),
+        buildMiniResultChartDefinition(
+          positiveErr,
+          theme,
+          beginAtZero,
+          "wpm",
+          wpm,
+        ),
         { width: 800, height: 240 },
       ).scales;
 
     const zeroed = build(true);
     const zeroedY = zeroed["y"]?.domain as [number, number];
-    const zeroedError = zeroed["error"]?.domain as [number, number];
     expect(zeroedY).toEqual([0, 84]);
-    expect(zeroedError).toEqual([0, 5]);
 
     const free = build(false);
     const freeY = free["y"]?.domain as [number, number];
-    const freeError = free["error"]?.domain as [number, number];
     expect(freeY[0]).toBe(50);
     expect(freeY[1]).toBeGreaterThanOrEqual(84);
-    expect(freeError[0]).toBe(1);
-    expect(freeError[1]).toBeGreaterThanOrEqual(5);
+
+    // the error axis ignores beginAtZero: always zero to the max count
+    for (const scales of [zeroed, free]) {
+      const error = scales["error"]?.domain as [number, number];
+      expect(error).toEqual([0, 5]);
+    }
   });
 
   it("renders all-zero chart data without crashing (the zero viewports are skipped)", () => {
@@ -174,18 +193,37 @@ describe("buildMiniResultChartDefinition", () => {
 
     // the library rejects a [0, 0] viewport domain; the fitted scales handle
     // the zero content instead
-    const scene = createChartScene(
-      buildMiniResultChartDefinition(zeroChart, theme, true, wpm),
-      { width: 800, height: 240 },
-    );
-    const y = scene.scales["y"]?.domain as [number, number];
-    const error = scene.scales["error"]?.domain as [number, number];
+    const { scales } = scene(true, zeroChart);
+    const y = scales["y"]?.domain as [number, number];
+    const error = scales["error"]?.domain as [number, number];
     expect(y[0]).toBe(0);
     expect(y[1]).toBeGreaterThanOrEqual(1);
     expect(error[1]).toBeGreaterThanOrEqual(1);
   });
 
-  it("draws a constant-size cross per positive error and keeps zero-error points", () => {
+  it("ticks the error axis on whole counts only, like the old precision: 0", () => {
+    const ticks = (data: ChartData): { value: number; label: string }[] => {
+      const { scales } = scene(true, data);
+      return (
+        (
+          scales["error"] as
+            | { ticks: { value: number; label: string }[] }
+            | undefined
+        )?.ticks.map(({ value, label }) => ({ value, label })) ?? []
+      );
+    };
+
+    // a single error used to fit 0.0, 0.2, … 1.0 ticks; the labels stay
+    // whole too (the default tickFormat would print "0.0")
+    expect(ticks({ ...mockChart, err: [0, 1, 0, 0, 0] })).toEqual([
+      { value: 0, label: "0" },
+      { value: 1, label: "1" },
+    ]);
+    // whole counts up to the max error (mockChart's max is 3)
+    expect(ticks(mockChart).map((it) => it.value)).toEqual([0, 1, 2, 3]);
+  });
+
+  it("draws a constant-size cross per positive error and keeps zero-error rows focusable", () => {
     const { nodes, points } = scene(true);
 
     const flatten = (node: SceneNode): SceneNode[] => [
@@ -199,9 +237,12 @@ describe("buildMiniResultChartDefinition", () => {
     // two arms per positive error, none for the zero rows
     expect(arms.length).toBe(4);
 
-    // the tooltip point is emitted for every row, zero errors included
-    const errorPoints = points.filter((it) => it.markId === "errors");
-    expect(errorPoints.length).toBe(5);
+    // the speed dots are the interaction layer: one point per row per line,
+    // zero-error rows included, so the index-mode tooltip keeps them
+    const dotPoints = points.filter(
+      (it) => it.markId === "wpm-points" || it.markId === "burst-points",
+    );
+    expect(dotPoints.length).toBe(10);
   });
 
   it("curves the speed lines with cardinal tension 0.5, like chart.js's global tension", () => {
@@ -230,23 +271,27 @@ describe("buildMiniResultChartDefinition", () => {
       mockChart,
       theme,
       true,
+      "wpm",
       wpm,
     );
     expect(definition.focus).toEqual("group-x");
 
     const { points } = scene(true);
     const wpmPoint = points.find(
-      (it) => it.markId === "wpm" && it.xValue === 2,
+      (it) => it.markId === "wpm-points" && it.xValue === 2,
     );
     expect(wpmPoint).toBeDefined();
 
     const result = definition.tooltip?.content?.([wpmPoint as never]);
     expect(result?.title).toBe("2");
-    const rows = (result?.rows ?? []).map((row) => row.label);
-    expect(rows).toEqual(["2: 60", "2: 70", "2: 1"]);
+    // dataset label and value apart, like the chart.js default callbacks, in
+    // dataset order (errors first, its order 1)
+    const rows = result?.rows ?? [];
+    expect(rows.map((row) => row.label)).toEqual(["errors:", "wpm:", "burst:"]);
+    expect(rows.map((row) => row.value)).toEqual(["1", "60", "70"]);
     // each row carries its series' paint, like the chart.js colour boxes
-    const colors = (result?.rows ?? []).map((row) => row.color);
-    expect(colors).toEqual(["#444444", "#222222", "#cc0000"]);
+    const colors = rows.map((row) => row.color);
+    expect(colors).toEqual(["#cc0000", "#444444", "#222222"]);
   });
 });
 
