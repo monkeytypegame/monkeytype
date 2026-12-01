@@ -2,8 +2,8 @@ import { createSignal } from "solid-js";
 import { createStore } from "solid-js/store";
 import { z } from "zod";
 
-import type { Quote } from "../controllers/quotes-controller";
-import { LocalStorageWithSchema } from "../utils/local-storage-with-schema";
+import type { Quote } from "../constants/quotes";
+import { createLocalStorageSignal } from "../hooks/createLocalStorageSignal";
 import { showSuccessNotification } from "./notifications";
 
 /**
@@ -96,31 +96,25 @@ export function setResultTagsAfterEdit(
 // smoothed burst (chart)
 
 // not part of the config schema on purpose - this is a local only preference
-const smoothedBurstLS = new LocalStorageWithSchema({
-  key: "smoothedBurst",
-  schema: z.boolean(),
-  fallback: true,
-});
-
-const [smoothedBurst, setSignal] = createSignal(smoothedBurstLS.get());
-
-export function getSmoothedBurst(): boolean {
-  return smoothedBurst();
-}
-
-export function setSmoothedBurst(value: boolean): void {
-  if (smoothedBurstLS.set(value)) {
-    setSignal(value);
-  }
-}
-
-export function resetSmoothedBurst(): void {
-  smoothedBurstLS.remove();
-  setSignal(smoothedBurstLS.get());
-}
+export const [getSmoothedBurst, setSmoothedBurst, resetSmoothedBurst] =
+  createLocalStorageSignal({
+    key: "smoothedBurst",
+    schema: z.boolean(),
+    fallback: true,
+  });
 
 // dev helper, exposed on window
 export function toggleSmoothedBurst(): void {
   setSmoothedBurst(!getSmoothedBurst());
   showSuccessNotification(getSmoothedBurst() ? "on" : "off");
 }
+
+// result chart hover: the words history highlights the words typed in the
+// hovered second
+export type HighlightedWordRange = { first: number; last: number };
+
+export const [getHighlightedWordRange, setHighlightedWordRange] = createSignal<
+  HighlightedWordRange | undefined
+>(undefined, {
+  equals: (a, b) => a?.first === b?.first && a?.last === b?.last,
+});

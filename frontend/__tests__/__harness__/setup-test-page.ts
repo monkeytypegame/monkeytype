@@ -38,18 +38,14 @@ window.matchMedia = (query: string): MediaQueryList =>
 // the engine logs every event and word at debug level
 console.debug = () => undefined;
 
-vi.mock("../../src/ts/firebase", () => ({
-  app: undefined,
-  Auth: undefined,
-  getAuthenticatedUser: () => null,
-  isAuthAvailable: () => false,
-}));
+vi.mock("../../src/ts/auth/providers/firebase", () => ({}));
+vi.mock("../../src/ts/integrations/firebase-app", () => ({}));
 // no canvas in jsdom; the result chart renders nothing
 vi.mock("../../src/ts/components/common/ChartJs", () => ({
   ChartJs: () => null,
 }));
 // opens indexedDB on import
-vi.mock("../../src/ts/controllers/theme-controller", () => ({
+vi.mock("../../src/ts/theme", () => ({
   randomizeTheme: vi.fn(),
 }));
 // draws on a canvas, which jsdom lacks

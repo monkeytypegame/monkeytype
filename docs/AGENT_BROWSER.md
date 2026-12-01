@@ -1,5 +1,23 @@
 # Browser testing (agents)
 
+## Tools
+
+The rest of this doc names **playwright-mcp** tools. The same concepts apply to other harnesses — eg. pi-chrome's `chrome_*` tools:
+
+| Concept | playwright-mcp | pi-chrome |
+| --- | --- | --- |
+| Run JS in the page | `javascript_tool` (45s budget) | `chrome_evaluate` (5s budget) |
+| Read the console | `read_console_messages` | `chrome_list_console_messages` |
+| Resize the window | `resize_window` | `chrome_cdp` → `Emulation.setDeviceMetricsOverride` |
+| Screenshot / recording | screenshots, `gif_creator` | `chrome_screenshot` (no gif) |
+
+pi-chrome specifics the gotchas below don't assume:
+
+- `chrome_evaluate`'s 5s budget kills long measurement loops: fire-and-forget (write results onto a `window.__…` global, return immediately) and poll with a separate call.
+- Console capture starts only after instrumentation is installed (any snapshot/evaluate call) and a page load drops it: snapshot once after a load if you need the full log.
+
+Everything else here (dev server, `__mt`, gotchas) is tool-agnostic.
+
 ## Dev server
 
 Assume the frontend dev server is already running at `http://localhost:3000`. Never start it (a second instance grabs port 3001) and never probe it (`lsof`, `ps`, `curl` — sandboxed curl can't reach localhost anyway).
@@ -24,6 +42,8 @@ If throttled, ask the user to bring the browser to the front (built-in pane: Cmd
 
 `javascript_tool` calls time out at 45s and the result is lost. Keep each call under ~40s; split long measurements (eg. one variant per call).
 
+Reload with the `navigate` tool (same url). A `location.reload()` from `javascript_tool` has dropped the extension's connection.
+
 ## Verifying what's on screen
 
 Claims about what the user sees ("never two pages at once", "no flash", "loader shows") need what's painted: screenshots, or `gif_creator` frames. Computed styles and DOM queries miss painted-but-not-in-DOM content, eg. View Transition snapshots drawn over the live page, and content a `Suspense` fallback swapped out. Use DOM sampling for timings, screenshots to confirm the visual claim.
@@ -37,6 +57,8 @@ for (let i = 0; i < 30 && !window.__mt; i++) await new Promise((r) => setTimeout
 ```
 
 Members and their usage: the JSDoc in `expose.ts` (the `mt` object and the functions it lists). Read it before scripting.
+
+Reach app state through `__mt.getSignal` / `setSignal`. An `import()` of an app module from page code loads a second copy (Vite serves the app's modules with `?t=` versions), and its signals replace the real ones in `__mt.signals` (newest registration wins, for hot reload), so every later `getSignal` reads the empty copy. If that happened, navigate to reload.
 
 Older globals: `frontend/src/ts/console-globals.ts` (all envs).
 
