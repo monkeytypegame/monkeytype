@@ -10,12 +10,13 @@ import objectHash from "object-hash";
 import Logger from "../../utils/logger";
 import "dotenv/config";
 import { MonkeyResponse } from "../../utils/monkey-response";
-import MonkeyError from "../../utils/error";
+import MonkeyError, { getErrorMessage } from "../../utils/error";
 import { isTestTooShort } from "../../utils/validation";
 import {
   implemented as anticheatImplemented,
   validateResult,
   validateKeys,
+  validateEventLog,
 } from "../../anticheat/index";
 import type { AnticheatLog } from "@monkeytype/schemas/anticheat";
 import MonkeyStatusCodes from "../../constants/monkey-status-codes";
@@ -29,6 +30,7 @@ import {
   purgeUserFromDailyLeaderboards,
 } from "../../utils/daily-leaderboards";
 import * as UserDAL from "../../dal/user";
+import * as EventLogsDal from "../../dal/event-logs";
 import { buildMonkeyMail } from "../../utils/monkey-mail";
 import * as WeeklyXpLeaderboard from "../../services/weekly-xp-leaderboard";
 import { UAParser } from "ua-parser-js";
@@ -68,6 +70,10 @@ import { getFunbox, checkCompatibility } from "@monkeytype/funbox";
 import { tryCatch } from "@monkeytype/util/trycatch";
 import { getCachedConfiguration } from "../../init/configuration";
 import { getChallenges } from "@monkeytype/challenges";
+import {
+  SAVED_EVENT_LOG_SLOT,
+  qualifiesForSavedEventLog,
+} from "@monkeytype/schemas/event-log";
 
 try {
   if (!anticheatImplemented()) throw new Error("undefined");
@@ -437,6 +443,30 @@ export async function addResult(
     }
   }
 
+  // the log is only checked when it may be saved: with the feature disabled
+  // or a non qualifying result it is ignored
+  const { eventLog } = req.body;
+  const savedEventLogConfig = req.ctx.configuration.results.savedEventLog;
+  const qualifies = qualifiesForSavedEventLog(
+    completedEvent,
+    canFunboxGetPb(completedEvent),
+    savedEventLogConfig,
+  );
+  // `required` off lets results from clients that don't send the log yet
+  // through (rollout): they are saved without one
+  if (qualifies && eventLog === undefined && savedEventLogConfig.required) {
+    const status = MonkeyStatusCodes.EVENT_LOG_MISSING;
+    throw new MonkeyError(status.code, status.message);
+  }
+  const savesEventLog = qualifies && eventLog !== undefined;
+  if (savesEventLog) {
+    // no autoban: the checks are new and will have false positives
+    if (!validateEventLog(completedEvent, eventLog, uid)) {
+      const status = MonkeyStatusCodes.EVENT_LOG_INVALID;
+      throw new MonkeyError(status.code, status.message);
+    }
+  }
+
   if (req.ctx.configuration.users.lastHashesCheck.enabled) {
     let lastHashes = user.lastReultHashes ?? [];
     if (lastHashes.includes(resulthash)) {
@@ -678,6 +708,30 @@ export async function addResult(
   }
 
   const addedResult = await ResultDAL.addResult(uid, dbresult);
+
+  if (savesEventLog && eventLog !== undefined) {
+    // validation already ran: a db error is the only way a qualifying result
+    // ends up without a saved log, and it must not fail the save
+    const { error } = await tryCatch(
+      EventLogsDal.saveIfFaster({
+        uid,
+        slot: SAVED_EVENT_LOG_SLOT,
+        wpm: completedEvent.wpm,
+        acc: completedEvent.acc,
+        timestamp: completedEvent.timestamp,
+        resultId: addedResult.insertedId.toHexString(),
+        language: completedEvent.language,
+        punctuation: completedEvent.punctuation,
+        numbers: completedEvent.numbers,
+        eventLog: Buffer.from(eventLog, "base64"),
+      }),
+    );
+    if (error) {
+      Logger.error(
+        `Failed to save event log for result ${addedResult.insertedId.toHexString()}: ${getErrorMessage(error) ?? "unknown error"}`,
+      );
+    }
+  }
 
   await UserDAL.incrementXp(uid, xpGained.xp);
   await UserDAL.incrementTestActivity(user, completedEvent.timestamp);

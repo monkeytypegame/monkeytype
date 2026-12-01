@@ -2,12 +2,21 @@ import { MonkeyResponse } from "../../utils/monkey-response";
 import { buildMonkeyMail } from "../../utils/monkey-mail";
 import * as UserDAL from "../../dal/user";
 import * as ReportDAL from "../../dal/report";
+import * as EventLogsDal from "../../dal/event-logs";
+import { gunzipSync } from "node:zlib";
+import {
+  SerializedEventLog,
+  SerializedEventLogSchema,
+} from "@monkeytype/schemas/event-log";
 import GeorgeQueue from "../../queues/george-queue";
 import { sendForgotPasswordEmail as authSendForgotPasswordEmail } from "../../utils/auth";
 import {
   AcceptReportsRequest,
   ClearStreakHourOffsetRequest,
   DeleteUserRequest,
+  GetSavedEventLogPathParams,
+  GetSavedEventLogQuery,
+  GetSavedEventLogResponse,
   RejectReportsRequest,
   SendForgotPasswordEmailRequest,
   ToggleBanRequest,
@@ -187,4 +196,46 @@ export async function sendForgotPasswordEmail(
   const { email } = req.body;
   await authSendForgotPasswordEmail(email);
   return new MonkeyResponse("Password reset request email sent.", null);
+}
+
+// far above any real log (a 300 wpm log is ~100 KB), guards against a zip bomb
+const MAX_DECOMPRESSED_EVENT_LOG_BYTES = 10 * 1024 * 1024;
+
+export async function getSavedEventLog(
+  req: MonkeyRequest<
+    GetSavedEventLogQuery,
+    undefined,
+    GetSavedEventLogPathParams
+  >,
+): Promise<GetSavedEventLogResponse> {
+  const { uid } = req.params;
+  const { slot } = req.query;
+
+  const saved = await EventLogsDal.get(uid, slot);
+  if (saved === null) {
+    throw new MonkeyError(404, "No saved event log");
+  }
+
+  const { _id, eventLog, ...metadata } = saved;
+  let serialized: SerializedEventLog;
+  try {
+    const json = gunzipSync(eventLog.buffer, {
+      maxOutputLength: MAX_DECOMPRESSED_EVENT_LOG_BYTES,
+    }).toString("utf8");
+    // shape check only: the event log viewer deserializes it
+    serialized = SerializedEventLogSchema.parse(JSON.parse(json));
+  } catch (e) {
+    // anticheat checks logs before they're saved, but the public stub doesn't
+    throw new MonkeyError(
+      500,
+      "Saved event log can't be decoded",
+      getErrorMessage(e),
+      uid,
+    );
+  }
+
+  return new MonkeyResponse("Saved event log retrieved", {
+    ...metadata,
+    eventLog: serialized,
+  });
 }

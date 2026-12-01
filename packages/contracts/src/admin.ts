@@ -1,9 +1,15 @@
 import { initContract } from "@ts-rest/core";
 import { z } from "zod";
 import { IdSchema } from "@monkeytype/schemas/util";
+import { LanguageSchema } from "@monkeytype/schemas/languages";
+import {
+  SAVED_EVENT_LOG_SLOT,
+  SerializedEventLogSchema,
+} from "@monkeytype/schemas/event-log";
 import {
   CommonResponses,
   meta,
+  MonkeyClientError,
   MonkeyResponseSchema,
   responseWithData,
 } from "./util/api";
@@ -65,6 +71,41 @@ export const SendForgotPasswordEmailRequestSchema = z
   .strict();
 export type SendForgotPasswordEmailRequest = z.infer<
   typeof SendForgotPasswordEmailRequestSchema
+>;
+
+export const GetSavedEventLogPathParamsSchema = z
+  .object({
+    uid: IdSchema,
+  })
+  .strict();
+export type GetSavedEventLogPathParams = z.infer<
+  typeof GetSavedEventLogPathParamsSchema
+>;
+
+export const GetSavedEventLogQuerySchema = z
+  .object({
+    slot: z.literal(SAVED_EVENT_LOG_SLOT).default(SAVED_EVENT_LOG_SLOT),
+  })
+  .strict();
+export type GetSavedEventLogQuery = z.infer<typeof GetSavedEventLogQuerySchema>;
+
+export const GetSavedEventLogResponseSchema = responseWithData(
+  z.object({
+    uid: IdSchema,
+    slot: z.literal(SAVED_EVENT_LOG_SLOT),
+    wpm: z.number(),
+    acc: z.number(),
+    timestamp: z.number().int(),
+    resultId: IdSchema,
+    language: LanguageSchema,
+    punctuation: z.boolean(),
+    numbers: z.boolean(),
+    // as stored, unzipped: the event log viewer reads it as is
+    eventLog: SerializedEventLogSchema,
+  }),
+);
+export type GetSavedEventLogResponse = z.infer<
+  typeof GetSavedEventLogResponseSchema
 >;
 
 const c = initContract();
@@ -138,6 +179,19 @@ export const adminContract = c.router(
       body: SendForgotPasswordEmailRequestSchema,
       responses: {
         200: MonkeyResponseSchema,
+      },
+    },
+    getSavedEventLog: {
+      summary: "get saved event log",
+      description:
+        "Get a user's saved event log (their fastest qualifying time 60 result's), serialized.",
+      method: "GET",
+      path: "/eventLogs/:uid",
+      pathParams: GetSavedEventLogPathParamsSchema,
+      query: GetSavedEventLogQuerySchema,
+      responses: {
+        200: GetSavedEventLogResponseSchema,
+        404: MonkeyClientError.describe("No saved event log"),
       },
     },
   },
