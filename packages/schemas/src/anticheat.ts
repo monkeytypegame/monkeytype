@@ -32,6 +32,11 @@ export type KeyContext = {
   keyDurationStats: KeyStats;
 };
 
+export type EventLogUploadContext = {
+  /** base64 of gzip(JSON of event log v2), as uploaded, not yet decoded */
+  eventLog: string;
+};
+
 /**
  * What `backend/src/anticheat/index.ts` exports: the public stub, replaced
  * by the private implementation at deploy.
