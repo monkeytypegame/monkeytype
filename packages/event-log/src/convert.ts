@@ -1,5 +1,5 @@
 import { EventLogV1 } from "./v1";
-import { EventLogV2 } from "./v2/types";
+import { EventLogV2 } from "./v2/schema";
 import * as V2 from "./v2/convert";
 
 type EventLogByVersion = {

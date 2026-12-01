@@ -1,5 +1,5 @@
 import { EventLogV1 } from "../v1";
-import { EVENT_LOG_V2_VERSION, EventLogV2 } from "./types";
+import { EVENT_LOG_V2_VERSION, EventLogV2 } from "./schema";
 
 export function fromV1(log: EventLogV1): EventLogV2 {
   let previous = 0;
