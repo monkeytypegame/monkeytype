@@ -1,4 +1,4 @@
-Status: implemented (branch `feat/kept-event-log`, not yet merged)
+Status: implemented (PR #8643, not yet merged)
 
 # Spec: saved event log
 
