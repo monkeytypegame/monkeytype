@@ -248,6 +248,11 @@ export function buildMiniResultChartDefinition(
   const maxErr = Math.max(0, ...rows.map((it) => it.err));
   // the error axis ticks whole counts only (the old precision: 0)
   const errTicks = Array.from({ length: maxErr + 1 }, (_, i) => i);
+  // 10% headroom above the max (rounded to keep the domain clean): without it
+  // the top line, dots and crosses sit on the plot edge and clip there
+  // (stroke width, dot radius, curve overshoot)
+  const speedTop = Math.round(maxSpeed * 1.1 * 100) / 100;
+  const errTop = Math.round(maxErr * 1.1 * 100) / 100;
 
   return defineChart({
     marks: [
@@ -310,7 +315,7 @@ export function buildMiniResultChartDefinition(
         scale: () => scaleLinear(),
         nice: true,
         ...(beginAtZero && maxSpeed > 0
-          ? { viewport: { domain: [0, maxSpeed] } }
+          ? { viewport: { domain: [0, speedTop] } }
           : {}),
         grid: true,
         axis: {
@@ -325,7 +330,7 @@ export function buildMiniResultChartDefinition(
         // the error axis always starts at zero, unlike the speed scale;
         // the viewport only when the max is positive - the library rejects
         // a [0, 0] domain
-        ...(maxErr > 0 ? { viewport: { domain: [0, maxErr] } } : {}),
+        ...(maxErr > 0 ? { viewport: { domain: [0, errTop] } } : {}),
         // the old scale drew no grid
         grid: false,
         axis: {

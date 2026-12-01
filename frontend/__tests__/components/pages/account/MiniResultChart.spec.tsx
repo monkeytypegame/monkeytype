@@ -174,7 +174,8 @@ describe("buildMiniResultChartDefinition", () => {
 
     const zeroed = build(true);
     const zeroedY = zeroed["y"]?.domain as [number, number];
-    expect(zeroedY).toEqual([0, 84]);
+    // 10% headroom above the max so the top line is not clipped at the edge
+    expect(zeroedY).toEqual([0, 92.4]);
 
     const free = build(false);
     const freeY = free["y"]?.domain as [number, number];
@@ -182,10 +183,21 @@ describe("buildMiniResultChartDefinition", () => {
     expect(freeY[1]).toBeGreaterThanOrEqual(84);
 
     // the error axis ignores beginAtZero: always zero to the max count
+    // (plus the same headroom)
     for (const scales of [zeroed, free]) {
       const error = scales["error"]?.domain as [number, number];
-      expect(error).toEqual([0, 5]);
+      expect(error).toEqual([0, 5.5]);
     }
+  });
+
+  it("leaves headroom above the max so the top line and crosses do not clip at the plot edge", () => {
+    // mockChart: max speed 84 (burst), max error 3
+    const { scales, chart } = scene(true);
+    const yScale = scales["y"] as { map: (v: number) => number };
+    const errorScale = scales["error"] as { map: (v: number) => number };
+    // the top data points map strictly below the plot's top edge
+    expect(yScale.map(84)).toBeGreaterThan(chart.y);
+    expect(errorScale.map(3)).toBeGreaterThan(chart.y);
   });
 
   it("renders all-zero chart data without crashing (the zero viewports are skipped)", () => {
