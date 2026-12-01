@@ -1,6 +1,9 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { setup } from "../../__testData__/controller-test";
-import { ObjectId } from "mongodb";
+import { Binary, ObjectId } from "mongodb";
+import { gzipSync } from "node:zlib";
+import { SerializedEventLog } from "@monkeytype/schemas/event-log";
+import * as EventLogsDal from "../../../src/dal/event-logs";
 import * as Configuration from "../../../src/init/configuration";
 import * as AdminUuidDal from "../../../src/dal/admin-uids";
 import * as UserDal from "../../../src/dal/user";
@@ -676,6 +679,135 @@ describe("AdminController", () => {
           .send({ email: "meowdec@example.com" })
           .set("Authorization", `Bearer ${uid}`),
       ).toBeRateLimited({ max: 1, windowMs: 5000 });
+    });
+  });
+
+  describe("get saved event log", () => {
+    const getMock = vi.spyOn(EventLogsDal, "get");
+    const eventLog: SerializedEventLog = {
+      version: 1,
+      context: {
+        targetWords: ["hi"],
+        mode: "time",
+        mode2: "60",
+        bailedOut: false,
+        hasKorean: false,
+      },
+      types: "dtu",
+      deltaCentiMs: [-150, 150, 8025],
+      keydown: { code: ["KeyH"] },
+      keyup: { code: ["KeyH"] },
+      timer: { event: ["start"], timer: [0], date: [7] },
+      input: {},
+      composition: {},
+    };
+    const saved = {
+      _id: new ObjectId(),
+      uid: "someUid",
+      slot: "fastest60" as const,
+      wpm: 150,
+      acc: 98,
+      timestamp: 1000,
+      resultId: new ObjectId().toHexString(),
+      language: "english" as const,
+      punctuation: false,
+      numbers: true,
+      eventLog: new Binary(gzipSync(JSON.stringify(eventLog))),
+    };
+
+    beforeEach(() => {
+      getMock.mockClear().mockResolvedValue(saved);
+    });
+
+    it("should return the serialized log with its metadata", async () => {
+      //WHEN
+      const { body } = await mockApp
+        .get("/admin/eventLogs/someUid")
+        .set("Authorization", `Bearer ${uid}`)
+        .expect(200);
+
+      //THEN
+      expect(body).toEqual({
+        message: "Saved event log retrieved",
+        data: {
+          uid: "someUid",
+          slot: "fastest60",
+          wpm: 150,
+          acc: 98,
+          timestamp: 1000,
+          resultId: saved.resultId,
+          language: "english",
+          punctuation: false,
+          numbers: true,
+          eventLog,
+        },
+      });
+      expect(getMock).toHaveBeenCalledWith("someUid", "fastest60");
+    });
+    it("should fail when the user has none", async () => {
+      //GIVEN
+      getMock.mockResolvedValue(null);
+
+      //WHEN
+      const { body } = await mockApp
+        .get("/admin/eventLogs/someUid")
+        .set("Authorization", `Bearer ${uid}`)
+        .expect(404);
+
+      //THEN
+      expect(body.message).toEqual("No saved event log");
+    });
+    it("should fail clearly on a stored log that isn't a serialized log", async () => {
+      //GIVEN
+      getMock.mockResolvedValue({
+        ...saved,
+        eventLog: new Binary(gzipSync(JSON.stringify({ version: 1 }))),
+      });
+
+      //WHEN
+      const { body } = await mockApp
+        .get("/admin/eventLogs/someUid")
+        .set("Authorization", `Bearer ${uid}`)
+        .expect(500);
+
+      //THEN
+      expect(body.message).toMatch(/^Saved event log can't be decoded/);
+    });
+    it("should not decompress a stored log past the size cap", async () => {
+      //GIVEN a tiny gzip that inflates to 20 MB
+      getMock.mockResolvedValue({
+        ...saved,
+        eventLog: new Binary(gzipSync(Buffer.alloc(20 * 1024 * 1024))),
+      });
+
+      //WHEN
+      const { body } = await mockApp
+        .get("/admin/eventLogs/someUid")
+        .set("Authorization", `Bearer ${uid}`)
+        .expect(500);
+
+      //THEN
+      expect(body.message).toMatch(/^Saved event log can't be decoded/);
+    });
+    it("should fail for an unknown slot", async () => {
+      await mockApp
+        .get("/admin/eventLogs/someUid?slot=english")
+        .set("Authorization", `Bearer ${uid}`)
+        .expect(422);
+    });
+    it("should fail if user is no admin", async () => {
+      await expectFailForNonAdmin(
+        mockApp
+          .get("/admin/eventLogs/someUid")
+          .set("Authorization", `Bearer ${uid}`),
+      );
+    });
+    it("should fail if admin endpoints are disabled", async () => {
+      await expectFailForDisabledEndpoint(
+        mockApp
+          .get("/admin/eventLogs/someUid")
+          .set("Authorization", `Bearer ${uid}`),
+      );
     });
   });
 

@@ -30,3 +30,16 @@ export function validateKeys(
   Logger.warning("No anticheat module found, key data will not be validated.");
   return { pass: true, logs: [] };
 }
+
+/**
+ * @param eventLog base64 of the gzipped v2 event log, as uploaded. Every
+ * check, decoding included, happens here.
+ */
+export function validateEventLog(
+  _result: CompletedEvent,
+  _eventLog: string,
+  _uid: string,
+): boolean {
+  Logger.warning("No anticheat module found, event log will not be validated.");
+  return true;
+}

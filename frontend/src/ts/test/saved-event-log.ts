@@ -1,0 +1,28 @@
+import { getFunbox } from "@monkeytype/funbox";
+import { qualifiesForSavedEventLog } from "@monkeytype/schemas/event-log";
+import { EventLog } from "@monkeytype/schemas/event-log";
+import { CompressedEventLog, compressEventLog } from "./engine/events/compress";
+import { Configuration } from "@monkeytype/schemas/configuration";
+import { CompletedEvent } from "@monkeytype/schemas/results";
+
+/**
+ * The `eventLog` sent with a result: the compressed event log, for results
+ * that may become the user's saved event log (the server decides whether it
+ * does). Undefined for any other result.
+ */
+export async function getEventLogUpload(
+  result: CompletedEvent,
+  eventLog: EventLog,
+  config:
+    | Pick<Configuration["results"]["savedEventLog"], "enabled" | "minWpm">
+    | undefined,
+): Promise<CompressedEventLog | undefined> {
+  const funboxCanGetPb = getFunbox(result.funbox).every((f) => f.canGetPb);
+  if (
+    config === undefined ||
+    !qualifiesForSavedEventLog(result, funboxCanGetPb, config)
+  ) {
+    return undefined;
+  }
+  return compressEventLog(eventLog);
+}
