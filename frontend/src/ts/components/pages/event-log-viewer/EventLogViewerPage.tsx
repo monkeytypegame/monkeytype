@@ -1,3 +1,11 @@
+import type {
+  InputEventNoMs,
+  TestEventNoMs,
+  TestEventType,
+} from "@monkeytype/event-log/events";
+import type { EventLogV1 } from "@monkeytype/event-log/v1";
+
+import { EVENT_LOG_VERSION } from "@monkeytype/event-log/v1";
 import {
   BarController,
   BarElement,
@@ -24,13 +32,6 @@ import {
   Show,
   untrack,
 } from "solid-js";
-
-import type {
-  EventLog,
-  InputEventNoMs,
-  TestEventNoMs,
-  TestEventType,
-} from "../../../test/engine/events/types";
 
 import {
   EVENT_TYPES,
@@ -79,7 +80,6 @@ import {
   type QuantumFit,
   type Significant,
 } from "../../../test/engine/events/timing-stats";
-import { EVENT_LOG_VERSION } from "../../../test/engine/events/types";
 import { getResultData } from "../../../test/engine/state";
 import { getTheme } from "../../../theme/state";
 import { cn } from "../../../utils/cn";
@@ -253,7 +253,7 @@ function buildLanes(
   return { segments, totalHeight: Math.max(y, TIMELINE_TRACK_HEIGHT) };
 }
 
-function parseContext(raw: string): EventLog {
+function parseContext(raw: string): EventLogV1 {
   const parsed = JSON.parse(raw) as unknown;
   if (typeof parsed !== "object" || parsed === null) {
     throw new Error("Expected an EventLog object");
@@ -272,10 +272,10 @@ function parseContext(raw: string): EventLog {
       `Unsupported EventLog version ${String(parsed.version)} (expected ${EVENT_LOG_VERSION})`,
     );
   }
-  if (!Array.isArray((parsed as EventLog).events)) {
+  if (!Array.isArray((parsed as EventLogV1).events)) {
     throw new Error("EventLog.events must be an array");
   }
-  const ctx = (parsed as EventLog).context as unknown;
+  const ctx = (parsed as EventLogV1).context as unknown;
   if (
     typeof ctx !== "object" ||
     ctx === null ||
@@ -283,7 +283,7 @@ function parseContext(raw: string): EventLog {
   ) {
     throw new Error("EventLog.context.targetWords must be a string array");
   }
-  return parsed as EventLog;
+  return parsed as EventLogV1;
 }
 
 function visualizeWhitespace(s: string): string {
@@ -373,7 +373,7 @@ export function EventLogViewerPage(): JSXElement {
       </Show>
       <Show when={stage() === "preview" && ctx() !== null}>
         <PreviewContent
-          ctx={ctx() as EventLog}
+          ctx={ctx() as EventLogV1}
           onBack={() => setStage("input")}
         />
       </Show>
@@ -382,7 +382,7 @@ export function EventLogViewerPage(): JSXElement {
 }
 
 function PreviewContent(props: {
-  ctx: EventLog;
+  ctx: EventLogV1;
   onBack: () => void;
 }): JSXElement {
   const maxMs = untrack(() =>
@@ -540,7 +540,7 @@ function PreviewContent(props: {
   // recomputing them - the quantum sweep above all - on every animation frame
   // would make playback crawl; solid drops the intermediate values and settles
   // on the latest once the playhead stops moving
-  const visibleLog = createMemo((): EventLog => ({
+  const visibleLog = createMemo((): EventLogV1 => ({
     ...props.ctx,
     events: visibleEvents(),
   }));
@@ -1863,11 +1863,11 @@ function categoryPosition(spec: BucketSpec, value: number): number {
   return index - 0.5 + fraction;
 }
 
-function ResultPanel(props: { ctx: EventLog }): JSXElement {
+function ResultPanel(props: { ctx: EventLogV1 }): JSXElement {
   // always the whole log, not the playback cut: these are the numbers the
   // result was saved with
   const stats = createMemo(() => getResultStats(props.ctx));
-  const context = (): EventLog["context"] => props.ctx.context;
+  const context = (): EventLogV1["context"] => props.ctx.context;
 
   return (
     <div class="bg-bg-secondary flex shrink-0 flex-col gap-2 rounded-lg p-3">
@@ -1952,9 +1952,9 @@ function ResultPanel(props: { ctx: EventLog }): JSXElement {
 }
 
 function DistributionPanel(props: {
-  ctx: EventLog;
+  ctx: EventLogV1;
   /** the whole log - only used to pin the bucket scale so it holds still */
-  fullCtx: EventLog;
+  fullCtx: EventLogV1;
 }): JSXElement {
   const spacing = createMemo(() => getKeypressSpacing(props.ctx));
   // durations are seeded with a 0 placeholder on keydown and filled in on
@@ -2436,9 +2436,9 @@ function percentileOf(values: number[], p: number): number {
 type ScatterPoint = { x: number; y: number };
 
 function ScatterPanel(props: {
-  ctx: EventLog;
+  ctx: EventLogV1;
   /** the whole log - only used to fix the axis bounds so they hold still */
-  fullCtx: EventLog;
+  fullCtx: EventLogV1;
 }): JSXElement {
   const open = getScatterOpen;
   const setOpen = setScatterOpen;

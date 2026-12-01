@@ -1,10 +1,10 @@
+import { EventLogV1 } from "@monkeytype/event-log/v1";
 import { createMemo, JSXElement } from "solid-js";
 
 import { getConfig } from "../../../../config/store";
 import { CrownType, resultState } from "../../../../states/result";
 import { CompletedResult } from "../../../../states/test";
 import { getAccuracy } from "../../../../test/engine/events/stats";
-import { EventLog } from "../../../../test/engine/events/types";
 import { cn } from "../../../../utils/cn";
 import {
   formatAccuracy,
@@ -18,7 +18,7 @@ import { speedBalloon } from "./speed-balloon";
 
 type Props = {
   result: CompletedResult;
-  eventLog: EventLog;
+  eventLog: EventLogV1;
 };
 
 export function ResultMainStats(props: Props): JSXElement {

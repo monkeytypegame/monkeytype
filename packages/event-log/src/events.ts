@@ -1,8 +1,5 @@
-import { Config } from "@monkeytype/schemas/configs";
-import { Keycode } from "../../../constants/keys";
-import { DeleteInputType, InsertInputType } from "../input-type";
-import { CustomTextLimitMode } from "@monkeytype/schemas/util";
-import { getMode2 } from "../../../utils/misc";
+import { DeleteInputType, InsertInputType } from "./input-type";
+import { Keycode } from "./keycode";
 
 export type TestEventType =
   | "keydown"
@@ -132,22 +129,3 @@ export type CompositionTestEventData =
       data: string;
       wordIndex: number;
     };
-
-export type EventLogContext = {
-  targetWords: string[];
-  // isTimedTest: boolean;
-  mode: Config["mode"];
-  mode2: ReturnType<typeof getMode2>;
-  customTextLimitMode?: CustomTextLimitMode;
-  customTextLimitValue?: number;
-  isFunboxWithNospacePropertyActive?: boolean;
-  bailedOut: boolean;
-  hasKorean: boolean;
-};
-
-export const EVENT_LOG_VERSION = 1;
-export type EventLog = {
-  version: typeof EVENT_LOG_VERSION;
-  events: TestEventNoMs[];
-  context: EventLogContext;
-};

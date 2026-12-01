@@ -1,3 +1,4 @@
+import { EventLogV1 } from "@monkeytype/event-log/v1";
 import {
   createMemo,
   createSignal,
@@ -13,7 +14,6 @@ import { getConfig } from "../../../../config/store";
 import { getIsScreenshotting } from "../../../../states/core";
 import { isErrorBorderDisabled } from "../../../../states/test";
 import { getWordBurstHistory } from "../../../../test/engine/events/stats";
-import { EventLog } from "../../../../test/engine/events/types";
 import { isTestFinished } from "../../../../test/engine/state";
 import {
   buildWordsHistory,
@@ -48,7 +48,7 @@ type Heatmap = {
   legend: string[];
 };
 
-function buildHeatmap(eventLog: EventLog): Heatmap | null {
+function buildHeatmap(eventLog: EventLogV1): Heatmap | null {
   if (!getConfig.burstHeatmap) return null;
 
   const typingSpeedUnit = getTypingSpeedUnit(getConfig.typingSpeedUnit);
@@ -103,7 +103,9 @@ function buildHeatmap(eventLog: EventLog): Heatmap | null {
   return { steps, colors, unreachedColor, legend };
 }
 
-export function ResultWordsHistory(props: { eventLog: EventLog }): JSXElement {
+export function ResultWordsHistory(props: {
+  eventLog: EventLogV1;
+}): JSXElement {
   const heatmap = createMemo(() => buildHeatmap(props.eventLog));
 
   // built on open, kept while closing so the slide out isn't empty

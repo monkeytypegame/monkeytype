@@ -23,7 +23,7 @@ import {
   getResultStats,
   getWpmHistory,
 } from "./events/stats";
-import { EventLog } from "./events/types";
+import { EventLogV1 } from "@monkeytype/event-log/v1";
 import { getTestEnd, type TestEnd } from "./state";
 import { getTestSettings } from "./test-settings";
 
@@ -54,14 +54,17 @@ export type ResultData = {
   afkDetected: boolean;
   end: TestEnd;
   /** the finished test's frozen log: the result's input */
-  eventLog: EventLog;
+  eventLog: EventLogV1;
 };
 
 /**
  * Builds the finished test's result from its frozen log. Reads the test
  * settings, and the active tags as they are now (tags are live).
  */
-export function buildResultData(eventLog: EventLog, end: TestEnd): ResultData {
+export function buildResultData(
+  eventLog: EventLogV1,
+  end: TestEnd,
+): ResultData {
   const completedEvent = buildCompletedEvent(eventLog);
   const bailedOut = end.type === "bailedOut";
   const afkDetected =
@@ -96,7 +99,7 @@ function countUndefined(input: unknown): number {
 
 function checkResult(
   ce: CompletedResult,
-  eventLog: EventLog,
+  eventLog: EventLogV1,
   end: TestEnd,
   afkDetected: boolean,
 ): ResultDataCheck {
@@ -157,7 +160,7 @@ function checkResult(
   return "ok";
 }
 
-function buildCompletedEvent(eventLog: EventLog): CompletedResult {
+function buildCompletedEvent(eventLog: EventLogV1): CompletedResult {
   //tags
   const activeTagsIds: string[] = getActiveTags().map((tag) => tag._id);
 

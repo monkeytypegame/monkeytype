@@ -4,8 +4,8 @@ import {
   findInputValueMismatches,
   getInputFromDom,
 } from "../../../../src/ts/test/engine/events/helpers";
-import type { InputEvent } from "../../../../src/ts/test/engine/events/types";
-import type { InsertInputType } from "../../../../src/ts/test/engine/input-type";
+import type { InputEvent } from "@monkeytype/event-log/events";
+import type { InsertInputType } from "@monkeytype/event-log/input-type";
 
 let nextMs = 0;
 let charIndex = 0;

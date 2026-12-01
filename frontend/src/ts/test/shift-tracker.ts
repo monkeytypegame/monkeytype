@@ -1,5 +1,5 @@
 import { getConfig } from "../config/store";
-import { Keycode } from "../constants/keys";
+import { Keycode } from "@monkeytype/event-log/keycode";
 import { getModifierState } from "../states/modifiers";
 import * as KeyConverter from "../utils/key-converter";
 

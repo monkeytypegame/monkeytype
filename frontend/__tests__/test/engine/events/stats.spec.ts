@@ -109,9 +109,9 @@ import type {
   KeydownEventData,
   KeyupEventData,
   TimerEventData,
-} from "../../../../src/ts/test/engine/events/types";
+} from "@monkeytype/event-log/events";
 import { getConfig } from "../../../../src/ts/config/store";
-import { Keycode } from "../../../../src/ts/constants/keys";
+import { Keycode } from "@monkeytype/event-log/keycode";
 import * as TestWords from "../../../../src/ts/test/engine/test-words";
 import { isFunboxActiveWithProperty } from "../../../../src/ts/test/funbox/list";
 

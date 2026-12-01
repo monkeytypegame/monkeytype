@@ -2,8 +2,6 @@ import { getTestSettings } from "../test-settings";
 import {
   CompositionTestEvent,
   CompositionTestEventData,
-  EVENT_LOG_VERSION,
-  EventLog,
   InputEvent,
   InputEventData,
   KeydownEvent,
@@ -16,10 +14,11 @@ import {
   TestEventType,
   TimerEvent,
   TimerEventData,
-} from "./types";
+} from "@monkeytype/event-log/events";
+import { EVENT_LOG_VERSION, EventLogV1 } from "@monkeytype/event-log/v1";
 import { getEventsForWord, getInputFromDom } from "./helpers";
 import { recordEventForCache, resetLiveCache } from "./live-cache";
-import { Keycode } from "../../../constants/keys";
+import { Keycode } from "@monkeytype/event-log/keycode";
 import { isSafeNumber, mean, roundTo2 } from "@monkeytype/util/numbers";
 import * as TestWords from "../test-words";
 import { getMode2 } from "../../../utils/misc";
@@ -32,7 +31,7 @@ import {
 } from "../state";
 import { getFunbox } from "@monkeytype/funbox";
 
-export function buildEventLog(): EventLog {
+export function buildEventLog(): EventLogV1 {
   const context = {
     targetWords: [...TestWords.words.get().map((w) => w.textWithCommit)],
     mode: getTestSettings().mode,

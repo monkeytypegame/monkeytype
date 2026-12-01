@@ -41,6 +41,14 @@ function packageAliases(dir: string): Alias[] {
         find: new RegExp(`^${name}/(.+)$`),
         replacement: source.replace("*", "$1"),
       });
+    } else if (!subpath.includes("*")) {
+      // an exact subpath (eg. "./v1" for a folder's index), declared before
+      // "./*" so it matches first
+      const exact = escapeRegExp(subpath.slice(2));
+      aliases.push({
+        find: new RegExp(`^${name}/${exact}$`),
+        replacement: source,
+      });
     }
   }
   return aliases;

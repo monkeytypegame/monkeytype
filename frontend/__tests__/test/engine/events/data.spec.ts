@@ -19,8 +19,8 @@ import type {
   KeyupEvent,
   KeyupEventData,
   TimerEventData,
-} from "../../../../src/ts/test/engine/events/types";
-import { Keycode } from "../../../../src/ts/constants/keys";
+} from "@monkeytype/event-log/events";
+import { Keycode } from "@monkeytype/event-log/keycode";
 import { getEventsPerWord } from "../../../../src/ts/test/engine/events/helpers";
 
 function keyDown(code: Keycode | "NoCode" = "KeyA"): KeydownEventData {
