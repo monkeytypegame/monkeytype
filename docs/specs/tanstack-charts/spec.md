@@ -93,7 +93,7 @@ Users see no behaviour change except the recorded deviations below: PB-line labe
 | 5 | Curves | `d3Curve(cardinal, tension 0.5)`, monotone as visual fallback; `d3-shape` joins the bundle |
 | 6 | PRs | 1: infra + four easy charts · 2: activity calendar · 3: history · 4: result · 5: dev modal · then S11 measure, S12 removal on request |
 | 7 | Docs | Local `docs/specs/tanstack-charts/`, no GitHub issues |
-| 8 | Calendar placement | Its own PR after the first (S7): a self-contained `cell`-mark chart needing only the foundation, but too visible to mix into the simple-charts PR |
+| 8 | Calendar placement | Its own PR (S7), blocked only by S1 (the PR 1 grouping was skipped): a self-contained `cell`-mark chart needing only the foundation, but too visible to mix into the simple-charts PR |
 | 9 | Calendar internals | The component works only on `days` and computes window/levels/months/weekdays itself (ported `getBuckets`); from `states/test-activity` it imports only `loadAllYearsTestActivity` (+ type). The legacy `elements/test-activity.ts` and the dead calendar helpers go with it; the solid-monkeytype U2 row keeps its remainder text but links to S7 |
 | 10 | Calendar chrome | The chrome (year dropdown, title, legend, UTC note, no-data) stays Solid; only the grid becomes the chart — months as x-axis ticks, weekday column as responsive y-axis ticks |
 | 11 | Branching | All steps land on integration branch `integration/charts` (one PR per step against it); when the plan is done, one move PR brings the branch into master, removal included, so master never ships two chart libraries |

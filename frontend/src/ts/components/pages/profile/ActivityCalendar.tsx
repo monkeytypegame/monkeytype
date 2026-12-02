@@ -1,82 +1,435 @@
-import { TestActivity } from "@monkeytype/schemas/users";
-import { createEffect, createSignal, JSXElement, Show } from "solid-js";
+import { UTCDateMini } from "@date-fns/utc/date/mini";
+import { cell, defineChart } from "@tanstack/charts";
+import { scaleBand } from "@tanstack/charts/scales/band";
+import { scaleOrdinal } from "@tanstack/charts/scales/ordinal";
+import { Chart } from "@tanstack/charts/solid";
+import { tooltip } from "@tanstack/charts/tooltip";
+import {
+  addDays,
+  Day,
+  differenceInDays,
+  differenceInWeeks,
+  eachMonthOfInterval,
+  endOfMonth,
+  endOfYear,
+  isBefore,
+  nextDay,
+  previousDay,
+  startOfDay,
+  startOfMonth,
+  startOfYear,
+  subWeeks,
+} from "date-fns";
+import { createMemo, createSignal, JSXElement, Show } from "solid-js";
 
 import { get as getSeverConfiguration } from "../../../ape/server-configuration";
-import {
-  clearActivityCalendar,
-  initActivityCalendar,
-  updateActivityCalendar,
-} from "../../../elements/test-activity";
-import { useRefWithUtils } from "../../../hooks/useRefWithUtils";
 import { getUserData } from "../../../queries/user";
 import {
   getCurrentYear,
-  getLast12MonthsCalendar,
-  getTestActivity,
-  getYearCalendar,
   loadAllYearsTestActivity,
-  TestActivityCalendar,
-  toTestActivityDays,
+  type TestActivityDay,
 } from "../../../states/test-activity";
 import { getFirstDayOfTheWeek } from "../../../utils/date-and-time";
-import { DeepReadonly } from "../../../utils/types";
 import SlimSelect, { SlimSelectProps } from "../../common/SlimSelect";
+
+/** The visible window, in UTC days. */
+export type ActivityCalendarWindow = {
+  start: Date;
+  end: Date;
+};
+
+/** A window day placed on the week (x) by weekday (y) grid. */
+export type ActivityCalendarDay = {
+  /** The UTC day, e.g. `2025-05-13` */
+  key: string;
+  date: Date;
+  /** 0-based week column within the window */
+  week: number;
+  /** 0-based weekday row; 0 is `firstDayOfWeek` */
+  weekday: number;
+  tests: number;
+  level: 0 | 1 | 2 | 3 | 4;
+};
+
+/** A months-row label at an explicit week column. */
+export type ActivityCalendarMonth = {
+  /** The week column the month's span starts at */
+  week: number;
+  text: string;
+};
+
+/**
+ * The visible window, the legacy calendar's start and end: the last 52 weeks
+ * up to today ("current", starting on `firstDayOfWeek`), or the full UTC
+ * `year`. The partial first and last weeks are completed to full weeks where
+ * they are rendered as cells (getActivityDays), like the legacy filler cells;
+ * the months row works on these unpadded boundaries, like the legacy
+ * getMonths. Undefined for past years without activity; the current year has
+ * a window before its first test.
+ */
+export function getActivityWindow(
+  days: readonly TestActivityDay[],
+  year: number | "current",
+  firstDayOfWeek: Day,
+): ActivityCalendarWindow | undefined {
+  if (year === "current") {
+    const end = startOfDay(new UTCDateMini());
+    // show the last 52 weeks, not one year, to avoid a 54-week grid
+    let start = addDays(subWeeks(end, 52), 1);
+    if (start.getDay() !== firstDayOfWeek) {
+      start = previousDay(start, firstDayOfWeek);
+    }
+    return { start, end };
+  }
+
+  const start = startOfYear(new UTCDateMini(Date.UTC(year, 0, 1)));
+  const end = startOfDay(endOfYear(start));
+  if (
+    year !== getCurrentYear() &&
+    !days.some((it) => it.date.getUTCFullYear() === year)
+  ) {
+    return undefined;
+  }
+  return { start, end };
+}
+
+/**
+ * Zero-fills the window with one row per day, placed on the grid. The legacy
+ * calendar rendered the partial first and last weeks as empty filler cells, so
+ * the grid completes them to full weeks: it starts on `firstDayOfWeek` and
+ * ends on the week's last day, and the week column counts full weeks from the
+ * grid start.
+ */
+export function getActivityDays(
+  days: readonly TestActivityDay[],
+  window: ActivityCalendarWindow,
+  firstDayOfWeek: Day,
+): Omit<ActivityCalendarDay, "level">[] {
+  const lastDayOfWeek = ((firstDayOfWeek + 6) % 7) as Day;
+  const gridStart =
+    window.start.getDay() !== firstDayOfWeek
+      ? previousDay(window.start, firstDayOfWeek)
+      : window.start;
+  const gridEnd =
+    window.end.getDay() !== lastDayOfWeek
+      ? nextDay(window.end, lastDayOfWeek)
+      : window.end;
+  const tests = new Map(days.map((it) => [it.date.valueOf(), it.tests]));
+  const result: Omit<ActivityCalendarDay, "level">[] = [];
+  for (
+    let date = gridStart;
+    !isBefore(gridEnd, date);
+    date = addDays(date, 1)
+  ) {
+    result.push({
+      key: date.toISOString().slice(0, 10),
+      date,
+      // from the grid start, which lies on `firstDayOfWeek`: the legacy cells
+      // counted the leading fillers as cells, so a year window's first week
+      // starts at its padded start, not at January 1st
+      week: Math.floor(differenceInDays(date, gridStart) / 7),
+      weekday: (date.getDay() - firstDayOfWeek + 7) % 7,
+      tests: tests.get(date.valueOf()) ?? 0,
+    });
+  }
+  return result;
+}
+
+/**
+ * The level thresholds over the window's test counts: trims 10% off each end
+ * of the non-zero counts and averages the middle, so a few outlier days can't
+ * flatten the rest. Thresholds at mid/2, mid, 1.5·mid for levels 1–3; above
+ * is 4.
+ */
+export function getActivityBuckets(tests: readonly number[]): number[] {
+  const sorted = [...tests].filter((it) => it > 0).sort((a, b) => a - b);
+  const trimmed = sorted.slice(
+    Math.round(sorted.length * 0.1),
+    sorted.length - Math.round(sorted.length * 0.1),
+  );
+  const sum = trimmed.reduce((a, c) => a + c, 0);
+  const mid = sum / trimmed.length;
+  return [Math.floor(mid / 2), Math.round(mid), Math.round(mid * 1.5)];
+}
+
+/** The level per window day: 0 for no tests, 1–4 against the thresholds. */
+export function getActivityLevels(
+  tests: readonly number[],
+): ActivityCalendarDay["level"][] {
+  const buckets = getActivityBuckets(tests);
+  return tests.map((testsOnDay): ActivityCalendarDay["level"] => {
+    if (testsOnDay === 0) return 0;
+    for (let b = 0; b < 4; b++) {
+      if (testsOnDay <= (buckets[b] ?? 0)) return (b + 1) as 0 | 1 | 2 | 3 | 4;
+    }
+    return 4;
+  });
+}
+
+/** Month name (UTC), the legacy `format(month, "MMM").toLowerCase()`. */
+const monthName = new Intl.DateTimeFormat("en-US", {
+  timeZone: "UTC",
+  month: "short",
+});
+
+/**
+ * The months-row labels: one per month the window covers, at the week column
+ * where the month's week-aligned span starts. Spans connect without gaps, so
+ * a label's column is the sum of all earlier spans, rendered or not; short
+ * (≤2 week) partials render only when they open the window (with an empty
+ * name, keeping the later labels aligned).
+ */
+export function getActivityMonths(
+  window: ActivityCalendarWindow,
+  firstDayOfWeek: Day,
+): ActivityCalendarMonth[] {
+  const lastDayOfWeek = ((firstDayOfWeek + 6) % 7) as Day;
+  const months = eachMonthOfInterval({
+    start: window.start,
+    end: window.end,
+  });
+  const results: ActivityCalendarMonth[] = [];
+  let week = 0;
+  for (let i = 0; i < months.length; i++) {
+    const month = months[i] as Date;
+    let start = i === 0 ? window.start : startOfMonth(month);
+    let end = i === months.length - 1 ? window.end : endOfMonth(start);
+
+    if (start.getDay() !== firstDayOfWeek) {
+      start =
+        i === 0
+          ? previousDay(start, firstDayOfWeek)
+          : nextDay(start, firstDayOfWeek);
+    }
+    if (end.getDay() !== lastDayOfWeek) {
+      end = nextDay(end, lastDayOfWeek);
+    }
+
+    const weeks = differenceInWeeks(end, start, { roundingMethod: "ceil" });
+    if (weeks > 2) {
+      results.push({ week, text: monthName.format(month).toLowerCase() });
+      week += weeks;
+    } else if (i === 0) {
+      results.push({ week, text: "" });
+      week += weeks;
+    }
+  }
+  return results;
+}
+
+/**
+ * The per-day tooltip label, e.g. `3 tests on Monday 13 May 2025`. UTC-
+ * formatted: the activity days are UTC days, so the label must not shift with
+ * the browser timezone. Intl `formatToParts` rebuilds the date-fns
+ * `EEEE dd MMM yyyy` pattern (without en-GB's weekday comma).
+ */
+const activityDayParts = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "UTC",
+  weekday: "long",
+  day: "2-digit",
+  month: "short",
+  year: "numeric",
+});
+
+export function getActivityDayLabel(date: Date, tests: number): string {
+  const day = activityDayParts
+    .formatToParts(date)
+    .filter((it) => it.type !== "literal")
+    .map((it) => it.value)
+    .join(" ");
+  return tests > 0
+    ? `${tests} ${tests === 1 ? "test" : "tests"} on ${day}`
+    : `no activity on ${day}`;
+}
+
+// shared by the color scale (the cells) and the Solid legend, defined in
+// tanstack-charts.scss on the .testActivity root
+const ACTIVITY_LEVEL_COLORS = [
+  "var(--activity-level-0)",
+  "var(--activity-level-1)",
+  "var(--activity-level-2)",
+  "var(--activity-level-3)",
+  "var(--activity-level-4)",
+];
+
+const DAY_NAMES = [
+  "sunday",
+  "monday",
+  "tuesday",
+  "wednesday",
+  "thursday",
+  "friday",
+  "saturday",
+];
+
+/** The weekday-row label for row `i`, the legacy alternating parity. */
+function weekdayLabel(
+  i: number,
+  firstDayOfWeek: Day,
+  shorten: boolean,
+): string {
+  if (i % 2 === firstDayOfWeek % 2) return "";
+  const name = DAY_NAMES[(firstDayOfWeek + i) % 7] ?? "";
+  return shorten ? name.substring(0, 3) : name;
+}
+
+/**
+ * The TanStack definition of the activity calendar: one `cell` mark per
+ * in-window day on a week x weekday band grid, an ordinal colour scale over
+ * the five levels, the months row as x-axis ticks and the weekday column as
+ * responsive y-axis ticks. Pure: asserted in
+ * __tests__/components/pages/profile/ActivityCalendar.spec.tsx.
+ */
+export function buildActivityCalendarDefinition(
+  days: ActivityCalendarDay[],
+  months: ActivityCalendarMonth[],
+  firstDayOfWeek: Day,
+) {
+  const weekCount = Math.max(0, ...days.map((it) => it.week)) + 1;
+  const monthLabels = new Map(months.map((it) => [it.week, it.text]));
+
+  return defineChart(({ width }) => ({
+    marks: [
+      cell(days, {
+        x: "week",
+        y: "weekday",
+        color: "level",
+        key: "key",
+        // the legacy gap is 0.25em wide, shrinking as the container narrows
+        inset: width >= 1000 ? 2 : width >= 680 ? 1.5 : 1,
+        radius: width >= 1000 ? 2 : width >= 680 ? 1.5 : 1,
+      }),
+    ],
+    scales: {
+      x: {
+        scale: () =>
+          scaleBand<number>().domain(
+            Array.from({ length: weekCount }, (_, i) => i),
+          ),
+        axis: {
+          line: false,
+          ticks: {
+            size: 0,
+            values: months.map((it) => it.week),
+            format: (week: number) => monthLabels.get(week) ?? "",
+          },
+        },
+      },
+      y: {
+        scale: () => scaleBand<number>().domain([0, 1, 2, 3, 4, 5, 6]),
+        // full names, then 3 letters, then hidden, like the legacy media
+        // queries
+        axis:
+          width < 680
+            ? false
+            : {
+                line: false,
+                ticks: {
+                  size: 0,
+                  values: [0, 1, 2, 3, 4, 5, 6],
+                  format: (weekday: number) =>
+                    weekdayLabel(weekday, firstDayOfWeek, width < 1000),
+                },
+              },
+      },
+    },
+    color: {
+      scale: scaleOrdinal<number, string>()
+        .domain([0, 1, 2, 3, 4])
+        .range(ACTIVITY_LEVEL_COLORS),
+    },
+    tooltip: {
+      use: tooltip,
+      // the responsive definition overload erases the spec types, so the
+      // tooltip points are annotated (the static overload infers them)
+      content: (
+        points: { datum: ActivityCalendarDay; color: string | undefined }[],
+      ) => {
+        const point = points[0];
+        if (point === undefined) return { rows: [] };
+        return {
+          rows: [
+            {
+              label: getActivityDayLabel(point.datum.date, point.datum.tests),
+              color: point.color,
+            },
+          ],
+        };
+      },
+    },
+  }));
+}
 
 const firstDayOfTheWeek = getFirstDayOfTheWeek();
 
-async function getTestActivityCalendar(
-  yearString: string,
-): Promise<TestActivityCalendar | undefined> {
-  const days = getTestActivity();
-  if (days === undefined) return undefined;
-  if (yearString === "current") {
-    return getLast12MonthsCalendar(days, firstDayOfTheWeek);
-  }
-
-  const year = parseInt(yearString);
-  if (year === getCurrentYear()) {
-    return getYearCalendar(days, year, firstDayOfTheWeek);
-  }
-  if (!(await loadAllYearsTestActivity())) return undefined;
-  // past years were merged into the activity
-  return getYearCalendar(getTestActivity() ?? [], year, firstDayOfTheWeek);
-}
-
+/**
+ * The activity calendar: a TanStack Charts `cell` grid over the visible
+ * window, with the Solid chrome around it (year dropdown, total-tests title,
+ * less→more legend, UTC note, no-data state). Works only on `days` and
+ * computes the window, levels, months and weekdays itself.
+ */
 export function ActivityCalendar(props: {
+  days: TestActivityDay[] | undefined;
   isAccountPage?: true;
-  testActivity?: DeepReadonly<TestActivity>;
 }): JSXElement {
-  // Refs are assigned by SolidJS via the ref attribute
-  const [elementRef, element] = useRefWithUtils<HTMLElement>();
-
-  // Stepping stone: replaced by a Solid activity calendar component in U2
-  createEffect(() =>
-    (() => {
-      const days = props.isAccountPage
-        ? getTestActivity()
-        : props.testActivity !== undefined
-          ? toTestActivityDays(props.testActivity)
-          : undefined;
-      if (days === undefined || element() === undefined) {
-        clearActivityCalendar(element()?.native);
-        return;
-      }
-
-      initActivityCalendar(
-        // oxlint-disable-next-line typescript/no-non-null-assertion
-        element()!.native,
-        getLast12MonthsCalendar(days, firstDayOfTheWeek),
-      );
-
-      if (!props.isAccountPage) {
-        // oxlint-disable-next-line typescript/no-non-null-assertion
-        const title = element()!.qsr(".top .title");
-        title.appendHtml(" last 12 months");
-      }
-    })(),
+  // the dropdown's displayed value and the year the model actually shows:
+  // picking a past year loads the past years first, so the shown calendar
+  // only switches once the data is in (no empty flash)
+  const [selectedYear, setSelectedYear] = createSignal("current");
+  const [activeYear, setActiveYear] = createSignal<number | "current">(
+    "current",
   );
 
-  const yearOptions = () => {
+  const year = () =>
+    props.isAccountPage ? activeYear() : ("current" as const);
+
+  const model = createMemo(() => {
+    const days = props.days;
+    if (days === undefined) return undefined;
+
+    const window = getActivityWindow(days, year(), firstDayOfTheWeek);
+    if (window === undefined) return undefined;
+
+    const rows = getActivityDays(days, window, firstDayOfTheWeek);
+    const levels = getActivityLevels(rows.map((it) => it.tests));
+    const cells: ActivityCalendarDay[] = rows.map((it, i) => ({
+      ...it,
+      level: levels[i] ?? 0,
+    }));
+    const weeks = Math.max(0, ...cells.map((it) => it.week)) + 1;
+    return {
+      cells,
+      weeks,
+      months: getActivityMonths(window, firstDayOfTheWeek),
+      total: rows.reduce((sum, it) => sum + it.tests, 0),
+    };
+  });
+
+  const definition = createMemo(() => {
+    const m = model();
+    if (m === undefined) return undefined;
+    return buildActivityCalendarDefinition(
+      m.cells,
+      m.months,
+      firstDayOfTheWeek,
+    );
+  });
+
+  // account page only: the year dropdown triggers the past-years merge; the
+  // `days` prop updates reactively through the state
+  const onYearChange = async (newVal: { value?: string }[]): Promise<void> => {
+    const value = newVal[0]?.value;
+    if (value === undefined || value === "current") {
+      setActiveYear("current");
+      return;
+    }
+    if (parseInt(value) !== getCurrentYear()) {
+      if (!(await loadAllYearsTestActivity())) return;
+    }
+    setActiveYear(parseInt(value, 10));
+  };
+
+  const yearOptions = (): SlimSelectProps["options"] => {
     const startYear =
       getUserData()?.addedAt !== undefined
         ? new Date(getUserData()?.addedAt ?? 0).getFullYear()
@@ -88,64 +441,75 @@ export function ActivityCalendar(props: {
         value: "current",
       },
     ];
-    for (let year = currentYear; year >= startYear; year--) {
+    for (let y = currentYear; y >= startYear; y--) {
       if (
         years.length < 2 ||
         (getSeverConfiguration()?.users.premium.enabled &&
           getUserData()?.isPremium)
       ) {
         years.push({
-          text: year.toString(),
-          value: year.toString(),
+          text: y.toString(),
+          value: y.toString(),
         });
       }
     }
     return years;
   };
 
-  const [selectedYear, setSelectedYear] = createSignal("current");
-
   return (
-    <div class="testActivity" ref={elementRef}>
-      <div class="wrapper">
-        <div class="top">
-          <Show when={props.isAccountPage}>
-            <div class="year">
-              <SlimSelect
-                options={yearOptions()}
-                selected={selectedYear()}
-                settings={{ showSearch: false }}
-                onChange={setSelectedYear}
-                events={{
-                  afterChange: async (newVal) => {
-                    const activity = await getTestActivityCalendar(
-                      newVal[0]?.value as string,
-                    );
-                    // oxlint-disable-next-line typescript/no-non-null-assertion
-                    updateActivityCalendar(element()!.native, activity);
-                  },
-                }}
-              />
+    <Show when={props.days !== undefined}>
+      <div class="testActivity">
+        <div class="wrapper">
+          <div class="top">
+            <Show when={props.isAccountPage}>
+              <div class="year">
+                <SlimSelect
+                  options={yearOptions()}
+                  selected={selectedYear()}
+                  settings={{ showSearch: false }}
+                  onChange={setSelectedYear}
+                  events={{ afterChange: onYearChange }}
+                />
+              </div>
+            </Show>
+            <div class="title">
+              <Show when={model()}>
+                {(m) => (
+                  <>
+                    {m().total} tests
+                    <Show when={!props.isAccountPage}> last 12 months</Show>
+                  </>
+                )}
+              </Show>
             </div>
-          </Show>
-          <div class="title"></div>
-          <div class="legend">
-            <span>less</span>
-            <div data-level="0"></div>
-            <div data-level="1"></div>
-            <div data-level="2"></div>
-            <div data-level="3"></div>
-            <div data-level="4"></div>
-            <span>more</span>
+            <div class="legend">
+              <span>less</span>
+              <div data-level="0"></div>
+              <div data-level="1"></div>
+              <div data-level="2"></div>
+              <div data-level="3"></div>
+              <div data-level="4"></div>
+              <span>more</span>
+            </div>
           </div>
+          <Show
+            when={definition()}
+            fallback={<div class="nodata">No data found.</div>}
+          >
+            {(def) => (
+              <Chart
+                definition={def()}
+                ariaLabel="Activity calendar"
+                ariaDescription="One square per UTC day, coloured by test count"
+                // the week x weekday grid keeps square cells
+                aspectRatio={(model()?.weeks ?? 53) / 7}
+                initialWidth={900}
+              />
+            )}
+          </Show>
+          <div class="note">Note: All activity data is using UTC time.</div>
         </div>
-        <div class="activity"></div>
-        <div class="months"></div>
-        <div class="daysFull"></div>
-        <div class="days"></div>
-        <div class="nodata hidden">No data found.</div>
-        <div class="note">Note: All activity data is using UTC time.</div>
       </div>
-    </div>
+    </Show>
   );
 }
