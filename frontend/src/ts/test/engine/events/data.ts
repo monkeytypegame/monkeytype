@@ -15,7 +15,7 @@ import {
   TimerEvent,
   TimerEventData,
 } from "@monkeytype/event-log/events";
-import { EVENT_LOG_VERSION, EventLogV1 } from "@monkeytype/event-log/v1";
+import { EventLog } from "@monkeytype/event-log/event-log";
 import { getEventsForWord, getInputFromDom } from "./helpers";
 import { recordEventForCache, resetLiveCache } from "./live-cache";
 import { Keycode } from "@monkeytype/event-log/keycode";
@@ -31,7 +31,7 @@ import {
 } from "../state";
 import { getFunbox } from "@monkeytype/funbox";
 
-export function buildEventLog(): EventLogV1 {
+export function buildEventLog(): EventLog {
   const context = {
     targetWords: [...TestWords.words.get().map((w) => w.textWithCommit)],
     mode: getTestSettings().mode,
@@ -50,7 +50,6 @@ export function buildEventLog(): EventLogV1 {
   };
 
   return {
-    version: EVENT_LOG_VERSION,
     events: getAllTestEvents(),
     context,
   };

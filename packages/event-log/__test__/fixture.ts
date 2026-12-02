@@ -1,8 +1,7 @@
-import { EventLogV1 } from "../src/v1";
+import { EventLog } from "../src/event-log";
 
-/** A v1 log using every event type and optional flag, starting before the test. */
-export const log: EventLogV1 = {
-  version: 1,
+/** A log using every event type and optional flag, starting before the test. */
+export const log: EventLog = {
   context: {
     targetWords: ["hello", "world"],
     mode: "time",

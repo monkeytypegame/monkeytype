@@ -18,7 +18,7 @@ import {
   getWordBurstHistory,
 } from "./engine/events/stats";
 import * as TestWords from "./engine/test-words";
-import { EventLogV1 } from "@monkeytype/event-log/v1";
+import { EventLog } from "@monkeytype/event-log/event-log";
 
 const [isWordsHistoryOpen, setWordsHistoryOpen] = createSignal(false);
 const [isWordsHistoryAnimated, setWordsHistoryAnimated] = createSignal(true);
@@ -109,7 +109,7 @@ function buildWordLetters(
   return out;
 }
 
-export function buildWordsHistory(eventLog: EventLogV1): HistoryWord[] {
+export function buildWordsHistory(eventLog: EventLog): HistoryWord[] {
   const inputHistory = getInputHistory(eventLog);
   const burstHistory = getWordBurstHistory(eventLog);
   const correctedHistory = getCorrectedWordsHistory(eventLog);

@@ -1,4 +1,4 @@
-import { EventLogV1 } from "@monkeytype/event-log/v1";
+import { EventLog } from "@monkeytype/event-log/event-log";
 import {
   createMemo,
   createSignal,
@@ -48,7 +48,7 @@ type Heatmap = {
   legend: string[];
 };
 
-function buildHeatmap(eventLog: EventLogV1): Heatmap | null {
+function buildHeatmap(eventLog: EventLog): Heatmap | null {
   if (!getConfig.burstHeatmap) return null;
 
   const typingSpeedUnit = getTypingSpeedUnit(getConfig.typingSpeedUnit);
@@ -103,9 +103,7 @@ function buildHeatmap(eventLog: EventLogV1): Heatmap | null {
   return { steps, colors, unreachedColor, legend };
 }
 
-export function ResultWordsHistory(props: {
-  eventLog: EventLogV1;
-}): JSXElement {
+export function ResultWordsHistory(props: { eventLog: EventLog }): JSXElement {
   const heatmap = createMemo(() => buildHeatmap(props.eventLog));
 
   // built on open, kept while closing so the slide out isn't empty

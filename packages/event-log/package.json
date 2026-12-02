@@ -2,16 +2,6 @@
   "name": "@monkeytype/event-log",
   "private": true,
   "exports": {
-    "./v1": {
-      "types": "./src/v1/index.ts",
-      "import": "./dist/v1/index.mjs",
-      "require": "./dist/v1/index.js"
-    },
-    "./v2": {
-      "types": "./src/v2/index.ts",
-      "import": "./dist/v2/index.mjs",
-      "require": "./dist/v2/index.js"
-    },
     "./*": {
       "types": "./src/*.ts",
       "import": "./dist/*.mjs",

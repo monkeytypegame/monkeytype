@@ -3,7 +3,7 @@ import type {
   LabelPosition,
 } from "chartjs-plugin-annotation";
 
-import { EventLogV1 } from "@monkeytype/event-log/v1";
+import { EventLog } from "@monkeytype/event-log/event-log";
 import { getFunbox } from "@monkeytype/funbox";
 import { roundTo2 } from "@monkeytype/util/numbers";
 import {
@@ -89,7 +89,7 @@ const fakeChartData = {
 
 function buildChartData(
   result: CompletedResult,
-  eventLog: EventLogV1 | null,
+  eventLog: EventLog | null,
   unit: TypingSpeedUnitSettings,
   smoothBurst: boolean,
   fake: boolean,
@@ -553,7 +553,7 @@ function buildChartConfig(
 
 export function ResultChart(props: {
   result: CompletedResult;
-  eventLog: EventLogV1;
+  eventLog: EventLog;
 }): JSXElement {
   // read once per result - saveResult() overwrites the local pb with this result
   const localPbWpm = createMemo(() => {

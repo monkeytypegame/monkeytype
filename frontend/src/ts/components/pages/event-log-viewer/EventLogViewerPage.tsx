@@ -1,11 +1,11 @@
+import type { EventLog } from "@monkeytype/event-log/event-log";
 import type {
   InputEventNoMs,
   TestEventNoMs,
   TestEventType,
 } from "@monkeytype/event-log/events";
-import type { EventLogV1 } from "@monkeytype/event-log/v1";
 
-import { EVENT_LOG_VERSION } from "@monkeytype/event-log/v1";
+import { parseEventLogV1, toV1 } from "@monkeytype/event-log/v1";
 import {
   BarController,
   BarElement,
@@ -253,37 +253,8 @@ function buildLanes(
   return { segments, totalHeight: Math.max(y, TIMELINE_TRACK_HEIGHT) };
 }
 
-function parseContext(raw: string): EventLogV1 {
-  const parsed = JSON.parse(raw) as unknown;
-  if (typeof parsed !== "object" || parsed === null) {
-    throw new Error("Expected an EventLog object");
-  }
-  if (
-    !("version" in parsed) ||
-    !("events" in parsed) ||
-    !("context" in parsed)
-  ) {
-    throw new Error(
-      `Expected EventLog { version: ${EVENT_LOG_VERSION}, events, context }`,
-    );
-  }
-  if (parsed.version !== EVENT_LOG_VERSION) {
-    throw new Error(
-      `Unsupported EventLog version ${String(parsed.version)} (expected ${EVENT_LOG_VERSION})`,
-    );
-  }
-  if (!Array.isArray((parsed as EventLogV1).events)) {
-    throw new Error("EventLog.events must be an array");
-  }
-  const ctx = (parsed as EventLogV1).context as unknown;
-  if (
-    typeof ctx !== "object" ||
-    ctx === null ||
-    !Array.isArray((ctx as { targetWords?: unknown }).targetWords)
-  ) {
-    throw new Error("EventLog.context.targetWords must be a string array");
-  }
-  return parsed as EventLogV1;
+function parseContext(raw: string): EventLog {
+  return parseEventLogV1(JSON.parse(raw));
 }
 
 function visualizeWhitespace(s: string): string {
@@ -328,7 +299,7 @@ export function EventLogViewerPage(): JSXElement {
       setError("No event log available - complete a test first");
       return;
     }
-    const json = JSON.stringify(log);
+    const json = JSON.stringify(toV1(log));
     setRaw(json);
     loadFrom(json);
   };
@@ -342,7 +313,7 @@ export function EventLogViewerPage(): JSXElement {
         <div class="flex flex-col gap-4">
           <textarea
             class="bg-bg-secondary h-64 w-full rounded p-2 font-mono text-xs text-text"
-            placeholder='{"version": 1, "events": [...], "context": {...}}'
+            placeholder='{"version": 1, "context": {...}, "types": "...", "deltaCentiMs": [...], ...}'
             value={raw()}
             onInput={(e) => setRaw(e.currentTarget.value)}
             autocomplete="off"
@@ -373,7 +344,7 @@ export function EventLogViewerPage(): JSXElement {
       </Show>
       <Show when={stage() === "preview" && ctx() !== null}>
         <PreviewContent
-          ctx={ctx() as EventLogV1}
+          ctx={ctx() as EventLog}
           onBack={() => setStage("input")}
         />
       </Show>
@@ -382,7 +353,7 @@ export function EventLogViewerPage(): JSXElement {
 }
 
 function PreviewContent(props: {
-  ctx: EventLogV1;
+  ctx: EventLog;
   onBack: () => void;
 }): JSXElement {
   const maxMs = untrack(() =>
@@ -540,7 +511,7 @@ function PreviewContent(props: {
   // recomputing them - the quantum sweep above all - on every animation frame
   // would make playback crawl; solid drops the intermediate values and settles
   // on the latest once the playhead stops moving
-  const visibleLog = createMemo((): EventLogV1 => ({
+  const visibleLog = createMemo((): EventLog => ({
     ...props.ctx,
     events: visibleEvents(),
   }));
@@ -1863,11 +1834,11 @@ function categoryPosition(spec: BucketSpec, value: number): number {
   return index - 0.5 + fraction;
 }
 
-function ResultPanel(props: { ctx: EventLogV1 }): JSXElement {
+function ResultPanel(props: { ctx: EventLog }): JSXElement {
   // always the whole log, not the playback cut: these are the numbers the
   // result was saved with
   const stats = createMemo(() => getResultStats(props.ctx));
-  const context = (): EventLogV1["context"] => props.ctx.context;
+  const context = (): EventLog["context"] => props.ctx.context;
 
   return (
     <div class="bg-bg-secondary flex shrink-0 flex-col gap-2 rounded-lg p-3">
@@ -1952,9 +1923,9 @@ function ResultPanel(props: { ctx: EventLogV1 }): JSXElement {
 }
 
 function DistributionPanel(props: {
-  ctx: EventLogV1;
+  ctx: EventLog;
   /** the whole log - only used to pin the bucket scale so it holds still */
-  fullCtx: EventLogV1;
+  fullCtx: EventLog;
 }): JSXElement {
   const spacing = createMemo(() => getKeypressSpacing(props.ctx));
   // durations are seeded with a 0 placeholder on keydown and filled in on
@@ -2436,9 +2407,9 @@ function percentileOf(values: number[], p: number): number {
 type ScatterPoint = { x: number; y: number };
 
 function ScatterPanel(props: {
-  ctx: EventLogV1;
+  ctx: EventLog;
   /** the whole log - only used to fix the axis bounds so they hold still */
-  fullCtx: EventLogV1;
+  fullCtx: EventLog;
 }): JSXElement {
   const open = getScatterOpen;
   const setOpen = setScatterOpen;

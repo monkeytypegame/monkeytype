@@ -1,4 +1,4 @@
-import { EventLogV1 } from "@monkeytype/event-log/v1";
+import { EventLog } from "@monkeytype/event-log/event-log";
 import { createMemo, JSXElement } from "solid-js";
 
 import { getConfig } from "../../../../config/store";
@@ -18,7 +18,7 @@ import { speedBalloon } from "./speed-balloon";
 
 type Props = {
   result: CompletedResult;
-  eventLog: EventLogV1;
+  eventLog: EventLog;
 };
 
 export function ResultMainStats(props: Props): JSXElement {

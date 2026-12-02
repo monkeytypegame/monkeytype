@@ -2,7 +2,7 @@ import { CharCounts, countChars, isSpace } from "../../../utils/strings";
 import { getEventsForWord, getEventsPerWord, getInputFromDom } from "./helpers";
 import { calculateWpm } from "../../../utils/numbers";
 import { kogasa, mean, roundTo2, stdDev } from "@monkeytype/util/numbers";
-import { EventLogV1 } from "@monkeytype/event-log/v1";
+import { EventLog } from "@monkeytype/event-log/event-log";
 import { TestEventNoMs } from "@monkeytype/event-log/events";
 import Hangul from "hangul-js";
 
@@ -13,7 +13,7 @@ import Hangul from "hangul-js";
 // moment (real-time burst dump from a stall) are labeled "LAG" to flag that
 // their data isn't a true per-second sample.
 export function getTimerBoundaryLabels(
-  eventLog: EventLogV1,
+  eventLog: EventLog,
   showLagLabels = true,
 ): string[] {
   const boundaries = getTimerBoundaries(eventLog);
@@ -50,7 +50,7 @@ export function getTimerBoundaryLabels(
 // that want smooth per-second buckets unaffected by timer drift or catchup
 // bursts. For the real fire-time boundaries (drift/catchup-affected), use
 // getLaggedTimerBoundaries.
-export function getTimerBoundaries(eventLog: EventLogV1): number[] {
+export function getTimerBoundaries(eventLog: EventLog): number[] {
   let endMs: number | undefined;
   let tickCount = 0;
   for (const event of eventLog.events) {
@@ -89,7 +89,7 @@ export function getTimerBoundaries(eventLog: EventLogV1): number[] {
 
 // Real fire-time step boundaries: positions reflect when steps actually
 // fired (drift, catchup, etc.). For ideal grid positions, use getTimerBoundaries.
-export function getLaggedTimerBoundaries(eventLog: EventLogV1): number[] {
+export function getLaggedTimerBoundaries(eventLog: EventLog): number[] {
   const { events } = eventLog;
   const boundaries: number[] = [];
   let endMs: number | undefined;
@@ -132,7 +132,7 @@ export function getLaggedTimerBoundaries(eventLog: EventLogV1): number[] {
   return boundaries;
 }
 
-function isTimedTest(eventLog: EventLogV1): boolean {
+function isTimedTest(eventLog: EventLog): boolean {
   const { context } = eventLog;
   return (
     context.mode === "time" ||
@@ -142,7 +142,7 @@ function isTimedTest(eventLog: EventLogV1): boolean {
   );
 }
 
-export function getStartToFirstKeypressMs(eventLog: EventLogV1): number {
+export function getStartToFirstKeypressMs(eventLog: EventLog): number {
   if (eventLog.context.mode === "zen") return 0;
 
   const { events } = eventLog;
@@ -178,7 +178,7 @@ export function getStartToFirstKeypressMs(eventLog: EventLogV1): number {
 
 // raw version is needed internally by getTestDurationMs to adjust
 // duration in zen/bailout — the public version returns 0 for zen
-function getRawLastKeypressToEndMs(eventLog: EventLogV1): number {
+function getRawLastKeypressToEndMs(eventLog: EventLog): number {
   const { events } = eventLog;
 
   let lastKeypress: number | undefined;
@@ -217,13 +217,13 @@ function getRawLastKeypressToEndMs(eventLog: EventLogV1): number {
   return calc < 0 ? 0 : roundTo2(calc);
 }
 
-export function getLastKeypressToEndMs(eventLog: EventLogV1): number {
+export function getLastKeypressToEndMs(eventLog: EventLog): number {
   if (eventLog.context.mode === "zen") return 0;
   return getRawLastKeypressToEndMs(eventLog);
 }
 
 function countPerInterval(
-  eventLog: EventLogV1,
+  eventLog: EventLog,
   predicate: (event: TestEventNoMs) => boolean,
 ): {
   counts: number[];
@@ -253,7 +253,7 @@ function countPerInterval(
   return { counts, boundaries };
 }
 
-export function getKeypressesPerSecond(eventLog: EventLogV1): number[] {
+export function getKeypressesPerSecond(eventLog: EventLog): number[] {
   const { counts } = countPerInterval(
     eventLog,
     (e) => e.type === "input" && e.data.inputType === "insertText",
@@ -262,7 +262,7 @@ export function getKeypressesPerSecond(eventLog: EventLogV1): number[] {
   return counts;
 }
 
-export function getBurstHistory(eventLog: EventLogV1): number[] {
+export function getBurstHistory(eventLog: EventLog): number[] {
   const { counts, boundaries } = countPerInterval(
     eventLog,
     (e) => e.type === "input" && e.data.inputType === "insertText",
@@ -277,7 +277,7 @@ export function getBurstHistory(eventLog: EventLogV1): number[] {
   });
 }
 
-export function getTestDurationMs(eventLog: EventLogV1): number {
+export function getTestDurationMs(eventLog: EventLog): number {
   const { events } = eventLog;
 
   let end: number | undefined;
@@ -318,7 +318,7 @@ export function getTestDurationMs(eventLog: EventLogV1): number {
   return end;
 }
 
-export function getDateBasedTestDurationMs(eventLog: EventLogV1): number {
+export function getDateBasedTestDurationMs(eventLog: EventLog): number {
   let start: number | undefined;
   let end: number | undefined;
 
@@ -347,7 +347,7 @@ export function getDateBasedTestDurationMs(eventLog: EventLogV1): number {
 }
 
 function getTargetWord(
-  eventLog: EventLogV1,
+  eventLog: EventLog,
   wordIndex: number,
 ): string | undefined {
   return eventLog.context.targetWords[wordIndex];
@@ -405,7 +405,7 @@ function computeBurst(events: TestEventNoMs[], now?: number): number {
 }
 
 export function getWordBurst(
-  eventLog: EventLogV1,
+  eventLog: EventLog,
   wordIndex: number,
   now?: number,
 ): number {
@@ -413,7 +413,7 @@ export function getWordBurst(
   return computeBurst(events, now);
 }
 
-export function getWordBurstHistory(eventLog: EventLogV1): number[] {
+export function getWordBurstHistory(eventLog: EventLog): number[] {
   const eventsPerWord = getEventsPerWord(eventLog.events);
   const burstHistory: number[] = [];
   for (let i = 0; i < eventsPerWord.size; i++) {
@@ -423,7 +423,7 @@ export function getWordBurstHistory(eventLog: EventLogV1): number[] {
 }
 
 function countCharsForWordIndex(
-  eventLog: EventLogV1,
+  eventLog: EventLog,
   wordIndex: number,
   wordEvents: TestEventNoMs[],
   lastWord: boolean,
@@ -485,7 +485,7 @@ function inferActiveWordIndex(
 }
 
 export function getChars(
-  eventLog: EventLogV1,
+  eventLog: EventLog,
   countPartialLastWord = false,
   testMs?: number,
 ): CharCounts {
@@ -528,7 +528,7 @@ export function getChars(
   return acc;
 }
 
-export function getInputHistory(eventLog: EventLogV1): string[] {
+export function getInputHistory(eventLog: EventLog): string[] {
   const eventsPerWordIndex = getEventsPerWord(eventLog.events);
   const history: string[] = [];
 
@@ -560,7 +560,7 @@ export function getInputHistory(eventLog: EventLogV1): string[] {
 }
 
 export function getAccuracy(
-  eventLog: EventLogV1,
+  eventLog: EventLog,
   testMs?: number,
 ): {
   correct: number;
@@ -595,7 +595,7 @@ export function getAccuracy(
   };
 }
 
-export function getKeypressSpacing(eventLog: EventLogV1): number[] {
+export function getKeypressSpacing(eventLog: EventLog): number[] {
   const { events } = eventLog;
 
   const spacings: number[] = [];
@@ -618,7 +618,7 @@ export function getKeypressSpacing(eventLog: EventLogV1): number[] {
 }
 
 // Gap between the last two input events, null with fewer than two.
-export function getMsSinceLastInputEvent(eventLog: EventLogV1): number | null {
+export function getMsSinceLastInputEvent(eventLog: EventLog): number | null {
   let last: number | undefined;
   let previous: number | undefined;
   for (const event of eventLog.events) {
@@ -630,7 +630,7 @@ export function getMsSinceLastInputEvent(eventLog: EventLogV1): number | null {
   return roundTo2(last - previous);
 }
 
-export function getKeypressOverlap(eventLog: EventLogV1): number {
+export function getKeypressOverlap(eventLog: EventLog): number {
   const { events } = eventLog;
 
   const keydownTimes: Map<
@@ -663,7 +663,7 @@ export function getKeypressOverlap(eventLog: EventLogV1): number {
 }
 
 export function getWordIndexesForSecond(
-  eventLog: EventLogV1,
+  eventLog: EventLog,
   second: number,
 ): number[] {
   const { events } = eventLog;
@@ -687,7 +687,7 @@ export function getWordIndexesForSecond(
   return [...wordIndexes];
 }
 
-export function getErrorCountHistory(eventLog: EventLogV1): number[] {
+export function getErrorCountHistory(eventLog: EventLog): number[] {
   const { counts } = countPerInterval(
     eventLog,
     (e) =>
@@ -698,7 +698,7 @@ export function getErrorCountHistory(eventLog: EventLogV1): number[] {
   return counts;
 }
 
-export function getWpmHistory(eventLog: EventLogV1): number[] {
+export function getWpmHistory(eventLog: EventLog): number[] {
   const { events } = eventLog;
   const boundaries = getTimerBoundaries(eventLog);
   if (boundaries.length === 0) return [];
@@ -765,7 +765,7 @@ export function getWpmHistory(eventLog: EventLogV1): number[] {
   return wpmHistory;
 }
 
-export function getRawHistory(eventLog: EventLogV1): number[] {
+export function getRawHistory(eventLog: EventLog): number[] {
   const { events } = eventLog;
   const boundaries = getTimerBoundaries(eventLog);
   if (boundaries.length === 0) return [];
@@ -846,7 +846,7 @@ export function getRawHistory(eventLog: EventLogV1): number[] {
   return rawHistory;
 }
 
-export function getAfkDuration(eventLog: EventLogV1): number {
+export function getAfkDuration(eventLog: EventLog): number {
   const { counts } = countPerInterval(
     eventLog,
     (e) => e.type === "keydown" || e.type === "input",
@@ -859,14 +859,14 @@ export function getAfkDuration(eventLog: EventLogV1): number {
 // The event log MUST be terminated (contain a timer "end" event) — otherwise
 // getAfkDuration has no boundaries and returns 0, letting the full wall-clock
 // lifetime (incl. unbounded idle) leak into incompleteTestSeconds.
-export function getIncompleteTestSeconds(eventLog: EventLogV1): number {
+export function getIncompleteTestSeconds(eventLog: EventLog): number {
   const seconds = roundTo2(
     getTestDurationMs(eventLog) / 1000 - getAfkDuration(eventLog),
   );
   return seconds < 0 ? 0 : seconds;
 }
 
-export function getKeypressDurations(eventLog: EventLogV1): number[] {
+export function getKeypressDurations(eventLog: EventLog): number[] {
   const { events } = eventLog;
 
   const keydownTimes: Map<
@@ -898,7 +898,7 @@ export function getKeypressDurations(eventLog: EventLogV1): number[] {
   return durations;
 }
 
-export function getMissedWords(eventLog: EventLogV1): Record<string, number> {
+export function getMissedWords(eventLog: EventLog): Record<string, number> {
   const missedWords: Record<string, number> = Object.create(null) as Record<
     string,
     number
@@ -923,7 +923,7 @@ export function getMissedWords(eventLog: EventLogV1): Record<string, number> {
   return missedWords;
 }
 
-export function getCorrectedWordsHistory(eventLog: EventLogV1): string[] {
+export function getCorrectedWordsHistory(eventLog: EventLog): string[] {
   const ev = getEventsPerWord(eventLog.events);
   const correctedWords: string[] = [];
 
@@ -994,7 +994,7 @@ export type ResultStats = {
  * The result's stats that come from the log alone, so a stored log (the event
  * log viewer, a future replay) gets the same numbers the result was saved with.
  */
-export function getResultStats(eventLog: EventLogV1): ResultStats {
+export function getResultStats(eventLog: EventLog): ResultStats {
   const chars = getChars(eventLog);
   const duration = getTestDurationMs(eventLog) / 1000;
   // the last spacing is dropped: it is the gap to the test end, not a key

@@ -93,47 +93,24 @@ export const CompositionTestEventDataSchema = z.union([
     .strict(),
 ]);
 
-type EventSchema<
-  Type extends string,
-  Data extends z.ZodTypeAny,
-  Time extends z.ZodRawShape,
-> = z.ZodObject<{ type: z.ZodLiteral<Type> } & Time & { data: Data }, "strict">;
-
-type TestEventSchema<Time extends z.ZodRawShape> = z.ZodDiscriminatedUnion<
-  "type",
-  [
-    EventSchema<"keydown", typeof KeydownEventDataSchema, Time>,
-    EventSchema<"keyup", typeof KeyupEventDataSchema, Time>,
-    EventSchema<"timer", typeof TimerEventDataSchema, Time>,
-    EventSchema<"input", typeof InputEventDataSchema, Time>,
-    EventSchema<"composition", typeof CompositionTestEventDataSchema, Time>,
-  ]
->;
-
-/**
- * The union of every event type, each with the given time field: `testMs` in
- * v1, `deltaCentiMs` in v2. One definition, so versions can't drift apart.
- */
-export function testEventSchema<Time extends z.ZodRawShape>(
-  time: Time,
-): TestEventSchema<Time> {
-  function event<Type extends string, Data extends z.ZodTypeAny>(
-    type: Type,
-    data: Data,
-  ): EventSchema<Type, Data, Time> {
-    return z.object({ type: z.literal(type), ...time, data }).strict();
-  }
-  return z.discriminatedUnion("type", [
-    event("keydown", KeydownEventDataSchema),
-    event("keyup", KeyupEventDataSchema),
-    event("timer", TimerEventDataSchema),
-    event("input", InputEventDataSchema),
-    event("composition", CompositionTestEventDataSchema),
-  ]);
+function event<Type extends string, Data extends z.ZodTypeAny>(
+  type: Type,
+  data: Data,
+): z.ZodObject<
+  { type: z.ZodLiteral<Type>; testMs: z.ZodNumber; data: Data },
+  "strict"
+> {
+  return z.object({ type: z.literal(type), testMs: z.number(), data }).strict();
 }
 
-/** An event as stored in a v1 log: `testMs` is ms since test start. */
-export const TestEventNoMsSchema = testEventSchema({ testMs: z.number() });
+/** One event: `testMs` is ms since test start, negative before it. */
+export const TestEventNoMsSchema = z.discriminatedUnion("type", [
+  event("keydown", KeydownEventDataSchema),
+  event("keyup", KeyupEventDataSchema),
+  event("timer", TimerEventDataSchema),
+  event("input", InputEventDataSchema),
+  event("composition", CompositionTestEventDataSchema),
+]);
 export type TestEventNoMs = z.infer<typeof TestEventNoMsSchema>;
 
 export type TestEventType = TestEventNoMs["type"];

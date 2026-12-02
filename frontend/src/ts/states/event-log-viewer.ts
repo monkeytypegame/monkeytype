@@ -1,6 +1,7 @@
 import { createSignal } from "solid-js";
 
-import type { EventLogV1 } from "@monkeytype/event-log/v1";
+import type { EventLog } from "@monkeytype/event-log/event-log";
+import { toV1 } from "@monkeytype/event-log/v1";
 import type { TestEventType } from "@monkeytype/event-log/events";
 
 /**
@@ -25,7 +26,7 @@ export type Mark = { id: string; videoMs: number; sync?: SyncKind };
 
 export const [getStage, setStage] = createSignal<Stage>("input");
 export const [getRaw, setRaw] = createSignal("");
-export const [getEventLog, setEventLogSignal] = createSignal<EventLogV1 | null>(
+export const [getEventLog, setEventLogSignal] = createSignal<EventLog | null>(
   null,
 );
 export const [getError, setError] = createSignal<string | null>(null);
@@ -54,7 +55,7 @@ export function nextMarkId(): string {
   return `mark-${++markSerial}`;
 }
 
-export function getEventLogMaxMs(log: EventLogV1): number {
+export function getEventLogMaxMs(log: EventLog): number {
   return Math.ceil(
     log.events.reduce(
       (max, event) => (event.testMs > max ? event.testMs : max),
@@ -63,14 +64,14 @@ export function getEventLogMaxMs(log: EventLogV1): number {
   );
 }
 
-export function setEventLog(log: EventLogV1): void {
+export function setEventLog(log: EventLog): void {
   setEventLogSignal(log);
   setCurrentMs(getEventLogMaxMs(log));
 }
 
 /** Opens `log` in the viewer's preview, as its "Load latest data" does. */
-export function showEventLogInViewer(log: EventLogV1): void {
-  setRaw(JSON.stringify(log));
+export function showEventLogInViewer(log: EventLog): void {
+  setRaw(JSON.stringify(toV1(log)));
   setEventLog(log);
   setError(null);
   setStage("preview");

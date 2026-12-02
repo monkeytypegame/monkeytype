@@ -12,7 +12,7 @@ import {
   getInputHistory,
   getWpmHistory,
 } from "../../../../test/engine/events/stats";
-import { EventLogV1 } from "@monkeytype/event-log/v1";
+import { EventLog } from "@monkeytype/event-log/event-log";
 
 type ReplayLetter = {
   char: string;
@@ -74,12 +74,12 @@ let targetCurPos = 0;
 let timeoutList: NodeJS.Timeout[] = [];
 let stopwatchList: NodeJS.Timeout[] = [];
 
-function getWordsList(eventLog: EventLogV1): string[] {
+function getWordsList(eventLog: EventLog): string[] {
   if (eventLog.context.mode === "zen") return getInputHistory(eventLog);
   return eventLog.context.targetWords;
 }
 
-function deriveReplayActions(eventLog: EventLogV1): Replay[] {
+function deriveReplayActions(eventLog: EventLog): Replay[] {
   const { events, context } = eventLog;
   const actions: Replay[] = [];
   let prevWordIndex: number | undefined;

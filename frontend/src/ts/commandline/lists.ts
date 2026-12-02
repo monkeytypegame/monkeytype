@@ -36,6 +36,7 @@ import {
 import { applyConfigFromJson } from "../config/lifecycle";
 import { fixSkillIssue } from "../components/layout/overlays/SkillIssueFix";
 import { getResultData } from "../test/engine/state";
+import { toV1 } from "@monkeytype/event-log/v1";
 
 const adsCommands = buildCommands("ads");
 
@@ -272,8 +273,10 @@ export const commands: CommandsSubgroup = {
         return getResultData() !== null;
       },
       exec: async (): Promise<void> => {
+        const eventLog = getResultData()?.eventLog;
+        if (eventLog === undefined) return;
         navigator.clipboard
-          .writeText(JSON.stringify(getResultData()?.eventLog))
+          .writeText(JSON.stringify(toV1(eventLog)))
           .then(() => {
             showSuccessNotification("Copied to clipboard");
           })
