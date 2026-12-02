@@ -12,12 +12,12 @@ Storing every log is too expensive (~130 KB of BSON per 80 wpm log). Storing one
 
 ## Solution
 
-For each user, keep one event log: the one from their fastest time 60 result at or above a configurable speed (default 130 wpm). The client uploads it with the result, anticheat validates it, the server stores it gzipped in its own collection, and admins fetch it decoded through an admin endpoint.
+For each user, keep one event log: the one from their fastest time 60 result at or above a configurable speed (default 130 wpm). The client uploads it with the result, anticheat validates it, the server stores it gzipped in its own collection, and admins fetch it through an admin endpoint, as stored.
 
 ## Size (measured on synthetic logs, see "Measurements")
 
 - 130+ wpm is about 4.3% of the 537k time 60 leaderboard users (~23k). Scaled to all 4.3M users (an upper bound): ~184k users.
-- v2 + gzip: ~10–25 KB per log (130–200 wpm), so ~0.5 GB for 23k users, ~3 GB at the 184k upper bound.
+- serialized + gzip: ~5–15 KB per log (130–200 wpm; a 123 wpm log measured 5.1 KB, see "Measurements"), so ~0.5 GB for 23k users, ~3 GB at the 184k upper bound.
 
 ## Settled decisions
 
@@ -28,32 +28,27 @@ For each user, keep one event log: the one from their fastest time 60 result at 
 3. New configuration: `results.savedEventLog: { enabled: boolean, required: boolean, minWpm: number }`, default `{ enabled: false, required: false, minWpm: 130 }`. `enabled: false` is a kill switch: logs are neither required, validated nor stored. `required` only controls rejecting a qualifying result that has no log (rule 16). Rollout: deploy, turn on `enabled` (logs from updated clients are validated and saved, older clients' results still save), wait for clients to update, then turn on `required`.
 4. One saved event log per user for now (`slot: "fastest60"`). A strictly faster result replaces it; a tie keeps the older one. The `slot` field leaves room for more logs per user later (eg. one per language), without a migration.
 
-### Stored format: event log v2
+### Serialized format
 
-5. v2 is a **stored format only**. The runtime `EventLogV1` (live stats, viewer, replay) stays v1. `convert(log, version)` (`@monkeytype/event-log/convert`) converts any version into any other, through v1: each stored version owns its `fromV1`/`toV1` (`v2/convert.ts`), and `convert` looks them up in a version table, so a new version adds only its own steps and a table line. The client converts to v2 before upload; wherever a stored log is read, it converts back to v1.
-6. v2 shape: `{ version: 2, context, events }`. Each event is the v1 event with `testMs` replaced by `deltaCentiMs`:
-   - an integer, in hundredths of a millisecond (the precision `testMs` already has: it is `roundTo2`'d),
-   - the time since the **previous event** in the log; the first event's is since test start (`testMs` 0), so it can be negative (a pre-start keydown),
-   - decoding is a running sum from 0, divided by 100, which restores the exact v1 `testMs`.
-   Why: absolute timestamps never repeat, so gzip can't shrink them; deltas between events repeat constantly (an input event always has delta 0 after its keydown). Measured ~30% smaller after gzip than v1.
+5. In memory the log stays rows (`EventLog`: `{ context, events }`, each event with `testMs`); live stats, the viewer and replay read it. Stored, uploaded and pasted into the viewer, it is a `SerializedEventLog`, a column layout: `serializeEventLog` / `deserializeEventLog`, and `parseSerializedEventLog` (schema check, then deserialize). The viewer's paste box and the "copy event log" command use the same format.
+6. Shape: `{ version: 1, context, types, deltaCentiMs, keydown, keyup, timer, input, composition }`:
+   - `types`: a char per event, in order (`d` keydown, `u` keyup, `t` timer, `i` input, `c` composition),
+   - `deltaCentiMs`: an integer per event, in hundredths of a millisecond (the precision `testMs` already has: it is `roundTo2`'d), the time since the **previous event**; the first event's is since test start (`testMs` 0), so it can be negative (a pre-start keydown). Deserializing is a running sum from 0, divided by 100, which restores the exact `testMs`,
+   - per type, one array per data field over that type's events, `null` where an event lacks the field. Deserializing checks every column's length and validates the rebuilt events with the row schema.
+   Why: every field name is written once instead of once per event, and deltas between events repeat constantly where absolute timestamps never do. Measured on one 1906-event log: 14.9 KB gzipped as rows with `testMs`, 5.1 KB as columns (8.8 KB with `testMs` columns).
 7. Stored gzipped, end to end: the client gzips (`CompressionStream("gzip")`), the server stores the bytes it received. No `encoding` field: gzip is identifiable by its magic bytes (`1f 8b`), the shape by `version`.
-8. Rejected alternatives, for the record: plain v1 objects (~5–40 GB, fine at this volume but no reason to skip a free gzip), brotli (~25% smaller but needs a server re-encode as browsers can't produce it), hand-packed arrays / msgpack / columnar layouts (≤30% smaller after compression, but a schema-coupled codec every new event field has to go through), zstd with a trained dictionary (≤8%, logs are too large for a dictionary to help), mongo's own block compression on plain objects (~20 KB per log, larger than gzip, and full-size in the WiredTiger cache).
+8. Rejected alternatives, for the record: plain row objects (~5–40 GB, fine at this volume but no reason to skip a free gzip), rows with only `testMs` as deltas (readable by eye, but twice the columns' size), brotli (~35% smaller but needs a server re-encode as browsers can't produce it), msgpack, zstd with a trained dictionary (≤8%, logs are too large for a dictionary to help), mongo's own block compression on plain objects (~20 KB per log, larger than gzip, and full-size in the WiredTiger cache).
 
-### Shared package
+### Shared code
 
-9. New tracked package `packages/event-log` (`@monkeytype/event-log`), imported per module (no re-exports; the frontend imports from it directly):
-   - `events`, `keycode`, `input-type`: the event types shared by every version (moved out of the frontend; its old `engine/events/types.ts` is deleted),
-   - `v1`: `EventLogV1`, `EventLogContext`, `EVENT_LOG_VERSION`,
-   - `v2`: the v2 types, its zod schema with `parseEventLogV2`, and `fromV1`/`toV1`,
-   - `convert`: `convert(log, version)` (rule 5),
-   - `util`: `qualifiesForSavedEventLog` (rules 1–3, shared by client and server so they can't disagree) and the `fastest60` slot.
-   Used by the frontend (convert to v2, eligibility) and backend (eligibility, parse and convert to v1 for the admin endpoint).
+9. Everything shared lives in `@monkeytype/schemas/event-log` (the event types moved out of the frontend; its old `engine/events/types.ts` is deleted): the event, context and `EventLog` schemas, `Keycode`, the input types, the serialized format (rule 5), and `qualifiesForSavedEventLog` (rules 1–3, shared by client and server so they can't disagree) with the `fastest60` slot. `qualifiesForSavedEventLog` takes `funboxCanGetPb` from the caller: `schemas` can't import `@monkeytype/funbox`, which depends on it.
+   Used by the frontend (serialize, eligibility, the viewer deserializes) and backend (eligibility, the serialized schema for the admin endpoint).
 10. Delete the leftover untracked `packages/test-events-codec/` (June build output only, no source in git). Done.
 11. The pure stats functions (`frontend/src/ts/test/engine/events/stats.ts`) are **not** moved in this work. That move belongs to the anticheat follow-up.
 
 ### Upload
 
-12. `AddResultRequestSchema` (`packages/contracts/src/results.ts`) gains `eventLog?: string`: base64 of the gzipped v2 JSON, **beside** `result`, so the result hash (`objectHash(result)`) is unaffected.
+12. `AddResultRequestSchema` (`packages/contracts/src/results.ts`) gains `eventLog?: string`: base64 of the gzipped serialized JSON, **beside** `result`, so the result hash (`objectHash(result)`) is unaffected.
 13. The client attaches it to **every** qualifying result (rule 1–2 with `enabled`), not just ones that beat the user's snapshot PB. The client can't know the saved log's wpm (eg. a PB set before this feature has no saved log), so the server decides whether to keep it.
 14. The client reads `enabled` and `minWpm` from the configuration it already fetches, and checks them with the shared `qualifiesForSavedEventLog`.
 15. Body size: keep express's default 100 KB `json()` limit (`backend/src/app.ts`). Measured worst case: ~47 KB at 250 wpm, ~54 KB at 300; the limit is reached at ~580 wpm on synthetic logs (~480–530 for real, messier logs), far above the human time 60 record.
@@ -63,7 +58,7 @@ For each user, keep one event log: the one from their fastest time 60 result at 
 16. Validation happens before any write, in this order relative to the existing checks:
     - a qualifying result (rules 1–3) with no `eventLog`, while `required` is on → reject `467 EVENT_LOG_MISSING` ("Event log required"); while it's off, the result is saved without a log,
     - otherwise, when a qualifying result has a log, call anticheat `validateEventLog(completedEvent, { eventLog })` (in `AnticheatModule`, `@monkeytype/schemas/anticheat`) and write its verdict's `logs` → `pass: false` rejects `468 EVENT_LOG_INVALID` ("Event log invalid"), whatever `required` is. A log sent with a non-qualifying result (or with `enabled` off) is ignored: neither validated nor stored. No autoban (unlike `validateKeys`): new checks will have false positives at first; revisit once trusted.
-17. **All** log checks live in anticheat: base64 decode, compressed and decompressed size caps (zip-bomb guard), gunzip, JSON parse, `version === 2`, and the content checks. The public stub (`backend/src/anticheat/index.ts`) gains `validateEventLog` returning `{ pass: true, logs: [] }`, so dev and self-hosted setups store without checks. The public backend does no decoding on this path.
+17. **All** log checks live in anticheat: base64 decode, compressed and decompressed size caps (zip-bomb guard), gunzip, JSON parse, the serialized schema (`parseSerializedEventLog`), and the content checks. The public stub (`backend/src/anticheat/index.ts`) gains `validateEventLog` returning `{ pass: true, logs: [] }`, so dev and self-hosted setups store without checks. The public backend does no decoding on this path.
 18. Writes: insert the result first, then conditionally upsert the saved event log with the result's id. If the log write fails (a DB error), log the error and still return success: the result is saved without a saved log. With `required` on, validation already ran, so this is the only way a qualifying result ends up without one.
 19. New status codes in `backend/src/constants/monkey-status-codes.ts` (467 and 468 are free), listed in the add-result contract's responses.
 
@@ -80,7 +75,7 @@ For each user, keep one event log: the one from their fastest time 60 result at 
 
 ### Admin read
 
-25. `GET /admin/eventLogs/:uid` (optional `slot`, default `fastest60`), behind the same protection as the other `backend/src/api/routes/admin.ts` routes. Returns the metadata and the **decoded v1** `EventLogV1`, ready to paste into the event log viewer. 404 when there is none. Decompression is capped at 10 MB (a stored log is only checked by anticheat, and the public stub checks nothing); a log that can't be decoded returns a 500 "Saved event log can't be decoded".
+25. `GET /admin/eventLogs/:uid` (optional `slot`, default `fastest60`), behind the same protection as the other `backend/src/api/routes/admin.ts` routes. Returns the metadata and the `SerializedEventLog` as stored (unzipped, schema checked, not deserialized), ready to paste into the event log viewer, which deserializes it. 404 when there is none. Decompression is capped at 10 MB (a stored log is only checked by anticheat, and the public stub checks nothing); a log that can't be unzipped or doesn't match the schema returns a 500 "Saved event log can't be decoded".
 
 ### Frontend
 
@@ -92,17 +87,17 @@ For each user, keep one event log: the one from their fastest time 60 result at 
 
 ## Testing
 
-- `@monkeytype/event-log`: `convert` round trip v1 → v2 → v1 deep-equals the log (including a negative first `testMs`, composition and timer events, every optional flag); converting to the log's own version returns it as is; `deltaCentiMs` is always an integer; the zod schema accepts converted logs and rejects v1; `qualifiesForSavedEventLog` accepts and rejects per rules 1–3.
+- `@monkeytype/schemas/event-log`: serialize → JSON → `parseSerializedEventLog` deep-equals the log (including a negative first `testMs`, composition and timer events, every optional flag); `deltaCentiMs` is always an integer; a char per event and a column per field with `null` where absent; rejects the row format, mismatched column lengths and invalid rebuilt events; `qualifiesForSavedEventLog` accepts and rejects per rules 1–3.
 - Backend add-result (existing controller tests): qualifying result without a log → 467 while `required`, saved without one while not; stub `validateEventLog` mocked to `pass: false` → 468 with its logs written and nothing written (also while not `required`); below threshold, non-time-60, not PB-eligible or `enabled: false` → no log required and none stored; log write failure still returns 200 with the result saved. Faster/slower/equal replacement is covered by the DAL tests.
 - DAL (integration, needs Docker): conditional upsert, tie keeps the older log, concurrent logs keep the fastest; `deleteAll` deletes only the user's. Lifecycle deletes (user deletion, reset, `clearPb`; nothing on `clearTagPb`) are covered by the user controller tests.
-- Admin endpoint: returns decoded v1 equal to the uploaded log; 404 when none; 500 with a clear message for a stored log that isn't v2 or decompresses past the cap; rejects non-admins.
-- Frontend: the upload is base64 gzipped v2 that converts back to the log for a qualifying result, and absent for a non-qualifying one or before the configuration loaded; 467/468 are not retried and show the rewritten messages. (Not covered: that `saveResult` puts the upload in the request body; the browser check does.)
+- Admin endpoint: returns the serialized log as stored; 404 when none; 500 with a clear message for a stored log that isn't a serialized log or decompresses past the cap; rejects non-admins.
+- Frontend: the upload is base64 gzipped serialized JSON that parses back to the log for a qualifying result, and absent for a non-qualifying one or before the configuration loaded; 467/468 are not retried and show the rewritten messages. (Not covered: that `saveResult` puts the upload in the request body; the browser check does.)
 - Browser check: a 130+ time 60 result in dev (lower `minWpm` in the dev configuration to test at a normal speed), then fetch it through the admin endpoint and load it in the event log viewer.
 
 ## Out of scope
 
 - The actual checks inside `validateEventLog` (private module, see `backend/src/anticheat/private/EVENT_LOG_PLAN.md`).
-- Moving the stats functions into `@monkeytype/event-log` (same follow-up).
+- Moving the stats functions out of the frontend (same follow-up).
 - Any user-facing read of the saved event log, and the admin panel UI itself.
 - More than one slot per user.
 
@@ -112,8 +107,17 @@ Synthetic 60 s english logs (english_1k words, lognormal flight and hold times, 
 
 | Format | raw | gzip | brotli |
 |---|---|---|---|
-| v1 JSON | 130 | 13.2 | 10.2 |
-| v1 JSON, `testMs` as integer deltas (≈ v2) | 123 | 9.5 | 7.4 |
+| row JSON | 130 | 13.2 | 10.2 |
+| row JSON, `testMs` as integer deltas | 123 | 9.5 | 7.4 |
 | hand-packed columnar, msgpack | 12 | 6.9 | 5.2 |
 
-Where v1 bytes go (200 wpm, as BSON): keys 52%, values 38%, BSON structure 10%. Input events 50%, keydown 23%, keyup 22%. Compression removes the repeated keys almost entirely; what it can't remove is the absolute timestamps, which is why v2 changes only those.
+Where row bytes go (200 wpm, as BSON): keys 52%, values 38%, BSON structure 10%. Input events 50%, keydown 23%, keyup 22%. Compression removes the repeated keys almost entirely; what it can't remove is the absolute timestamps.
+
+One real (browser-automated) 1906-event, 123 wpm log:
+
+| Format | raw | gzip |
+|---|---|---|
+| rows, `testMs` | 166.9 | 14.9 |
+| rows, `deltaCentiMs` | 170.9 | 9.9 |
+| columns, `testMs` | 54.3 | 8.8 |
+| columns, `deltaCentiMs` (chosen) | 47.1 | 5.1 |
