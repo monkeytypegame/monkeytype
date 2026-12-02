@@ -2,12 +2,17 @@ import { MonkeyResponse } from "../../utils/monkey-response";
 import { buildMonkeyMail } from "../../utils/monkey-mail";
 import * as UserDAL from "../../dal/user";
 import * as ReportDAL from "../../dal/report";
+import * as EventLogsDal from "../../dal/event-logs";
+import { isCompressedEventLog } from "@monkeytype/schemas/event-log";
 import GeorgeQueue from "../../queues/george-queue";
 import { sendForgotPasswordEmail as authSendForgotPasswordEmail } from "../../utils/auth";
 import {
   AcceptReportsRequest,
   ClearStreakHourOffsetRequest,
   DeleteUserRequest,
+  GetSavedEventLogPathParams,
+  GetSavedEventLogQuery,
+  GetSavedEventLogResponse,
   RejectReportsRequest,
   SendForgotPasswordEmailRequest,
   ToggleBanRequest,
@@ -187,4 +192,31 @@ export async function sendForgotPasswordEmail(
   const { email } = req.body;
   await authSendForgotPasswordEmail(email);
   return new MonkeyResponse("Password reset request email sent.", null);
+}
+
+export async function getSavedEventLog(
+  req: MonkeyRequest<
+    GetSavedEventLogQuery,
+    undefined,
+    GetSavedEventLogPathParams
+  >,
+): Promise<GetSavedEventLogResponse> {
+  const { uid } = req.params;
+  const { slot } = req.query;
+
+  const saved = await EventLogsDal.get(uid, slot);
+  if (saved === null) {
+    throw new MonkeyError(404, "No saved event log");
+  }
+
+  const { _id, eventLog, ...metadata } = saved;
+  const compressed = Buffer.from(eventLog.buffer).toString("base64");
+  // only a log stored before the marker existed lacks it
+  if (!isCompressedEventLog(compressed)) {
+    throw new MonkeyError(500, "Saved event log has no marker", undefined, uid);
+  }
+  return new MonkeyResponse("Saved event log retrieved", {
+    ...metadata,
+    eventLog: compressed,
+  });
 }

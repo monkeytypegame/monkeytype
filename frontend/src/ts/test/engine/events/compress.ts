@@ -1,33 +1,16 @@
 import { z } from "zod";
 import {
+  COMPRESSED_EVENT_LOG_PREFIX,
+  type CompressedEventLog,
+  isCompressedEventLog,
+} from "@monkeytype/schemas/event-log";
+import {
   EVENT_LOG_VERSION,
   EventLog,
   EventLogContextSchema,
   EventLogSchema,
   TestEventType,
 } from "./types";
-
-/**
- * 12 base64 chars, so exactly 9 bytes (`31 31 15 10 d4 cb 38 6f ff`): the
- * whole compressed log is valid base64, and decoding it gives these bytes
- * followed by the gzip bytes, unchanged.
- */
-export const COMPRESSED_EVENT_LOG_PREFIX = "MTEVENTLOG//";
-
-/**
- * How an event log is stored, uploaded and pasted: base64 of the marker bytes
- * then the gzipped column JSON (`ColumnEventLog`), so it starts with
- * `MTEVENTLOG//`.
- */
-export type CompressedEventLog =
-  `${typeof COMPRESSED_EVENT_LOG_PREFIX}${string}`;
-
-/** Checks the prefix only: whether it decodes is up to `decompressEventLog`. */
-export function isCompressedEventLog(
-  value: string,
-): value is CompressedEventLog {
-  return value.startsWith(COMPRESSED_EVENT_LOG_PREFIX);
-}
 
 const TYPE_CHARS = {
   keydown: "d",

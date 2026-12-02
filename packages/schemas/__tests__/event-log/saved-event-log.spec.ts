@@ -1,0 +1,34 @@
+import { describe, expect, it } from "vitest";
+import { qualifiesForSavedEventLog } from "../../src/event-log";
+
+const config = { enabled: true, minWpm: 130 };
+const result: Parameters<typeof qualifiesForSavedEventLog>[0] = {
+  mode: "time",
+  mode2: "60",
+  wpm: 130,
+  acc: 98,
+  stopOnLetter: false,
+  bailedOut: false,
+};
+
+describe("qualifiesForSavedEventLog", () => {
+  it("accepts a time 60 result at the minimum speed", () => {
+    expect(qualifiesForSavedEventLog(result, true, config)).toBe(true);
+  });
+
+  it("rejects a funbox that can't get a pb", () => {
+    expect(qualifiesForSavedEventLog(result, false, config)).toBe(false);
+  });
+
+  type Case = [string, typeof result, typeof config];
+  it.each<Case>([
+    ["disabled", result, { ...config, enabled: false }],
+    ["below the minimum", { ...result, wpm: 129.99 }, config],
+    ["time 15", { ...result, mode2: "15" }, config],
+    ["words 60", { ...result, mode: "words" }, config],
+    ["bailed out", { ...result, bailedOut: true }, config],
+    ["stop on letter below 100%", { ...result, stopOnLetter: true }, config],
+  ])("rejects %s", (_name, r, c) => {
+    expect(qualifiesForSavedEventLog(r, true, c)).toBe(false);
+  });
+});

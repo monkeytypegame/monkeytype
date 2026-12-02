@@ -46,6 +46,11 @@ export const ConfigurationSchema = z.object({
       premiumUser: z.number().int().nonnegative(),
     }),
     maxBatchSize: z.number().int().nonnegative(),
+    savedEventLog: z.object({
+      enabled: z.boolean(),
+      required: z.boolean(),
+      minWpm: z.number().nonnegative(),
+    }),
   }),
   users: z.object({
     signUp: z.boolean(),

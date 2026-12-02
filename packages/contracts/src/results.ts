@@ -1,5 +1,6 @@
 import { initContract } from "@ts-rest/core";
 import { z } from "zod";
+import { CompressedEventLogSchema } from "@monkeytype/schemas/event-log";
 import {
   CommonResponses,
   meta,
@@ -55,6 +56,9 @@ export type GetResultByIdResponse = z.infer<typeof GetResultByIdResponseSchema>;
 
 export const AddResultRequestSchema = z.object({
   result: CompletedEventSchema,
+  // the compressed event log, sent for results that may become the saved
+  // event log. Beside `result` so the result hash is unaffected.
+  eventLog: CompressedEventLogSchema.optional(),
 });
 export type AddResultRequest = z.infer<typeof AddResultRequestSchema>;
 
@@ -138,6 +142,8 @@ export const resultsContract = c.router(
         464: MonkeyClientError.describe("Missing key data"),
         465: MonkeyClientError.describe("Bot detected"),
         466: MonkeyClientError.describe("Duplicate result"),
+        467: MonkeyClientError.describe("Event log required"),
+        468: MonkeyClientError.describe("Event log invalid"),
       },
       metadata: meta({
         rateLimit: "resultsAdd",

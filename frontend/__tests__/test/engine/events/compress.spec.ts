@@ -1,11 +1,10 @@
 import { gunzipSync, gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { EventLog } from "../../../../src/ts/test/engine/events/types";
+import type { CompressedEventLog } from "@monkeytype/schemas/event-log";
 import {
-  type CompressedEventLog,
   compressEventLog,
   decompressEventLog,
-  isCompressedEventLog,
 } from "../../../../src/ts/test/engine/events/compress";
 import { log } from "./compress-fixture";
 
@@ -27,16 +26,6 @@ async function columnsOf(log: EventLog): Promise<Columns> {
 function compressColumns(columns: unknown): CompressedEventLog {
   return `MTEVENTLOG//${gzipSync(JSON.stringify(columns)).toString("base64")}`;
 }
-
-describe("isCompressedEventLog", () => {
-  it("accepts a string with the MTEVENTLOG// prefix", () => {
-    expect(isCompressedEventLog("MTEVENTLOG//H4sI")).toBe(true);
-  });
-
-  it("rejects plain event log JSON", () => {
-    expect(isCompressedEventLog('{"context": {}, "events": []}')).toBe(false);
-  });
-});
 
 describe("compressed event log", () => {
   it("round trips to the original log", async () => {
