@@ -3,7 +3,8 @@ import { CaretStyle } from "@monkeytype/schemas/configs";
 import { EasingParam, JSAnimation } from "animejs";
 import { createSignal } from "solid-js";
 
-import { Config } from "../../../config/store";
+import { getConfig } from "../../../config/store";
+import { setMainCaretPosition } from "../../../states/test";
 import * as TestWords from "../../../test/engine/test-words";
 import { ElementWithUtils } from "../../../utils/dom";
 import { getTotalInlineMargin } from "../../../utils/misc";
@@ -45,7 +46,7 @@ export function getTapeLetterShift(
   for (let i = 0; i < inputLength; i++) {
     const letter = word.getLetter(i);
     if (
-      (Config.blindMode || Config.hideExtraLetters) &&
+      (getConfig.blindMode || getConfig.hideExtraLetters) &&
       letter?.getAttribute("data-ui-state") === "extra"
     ) {
       continue;
@@ -253,13 +254,13 @@ export class Caret {
     width?: number;
   }): void {
     const smoothCaretSpeed =
-      Config.smoothCaret === "off"
+      getConfig.smoothCaret === "off"
         ? 0
-        : Config.smoothCaret === "slow"
+        : getConfig.smoothCaret === "slow"
           ? 150
-          : Config.smoothCaret === "medium"
+          : getConfig.smoothCaret === "medium"
             ? 100
-            : Config.smoothCaret === "fast"
+            : getConfig.smoothCaret === "fast"
               ? 85
               : 0;
 
@@ -293,7 +294,9 @@ export class Caret {
       easing?: string;
     };
   }): void {
-    if (this.style === "off") return;
+    // the main caret still measures while off: monkey power sparks where it
+    // would be
+    if (this.style === "off" && !this.isMainCaret) return;
     const testWord = TestWords.words.get(options.wordIndex);
     const wordLength = Array.from(testWord?.display ?? "").length;
     // the typed letters, before clamping to the word's letters below
@@ -315,7 +318,7 @@ export class Caret {
       if (options.letterIndex >= wordLength) {
         side = "afterLetter";
 
-        if (Config.blindMode || Config.hideExtraLetters) {
+        if (getConfig.blindMode || getConfig.hideExtraLetters) {
           options.letterIndex = wordLength - 1;
         } else {
           options.letterIndex -= 1;
@@ -342,6 +345,10 @@ export class Caret {
         options.zenWordDirection ??
         options.testDirection,
     });
+
+    // read before the style writes below, while the layout is still clean
+    if (this.isMainCaret) this.publishPosition(left, top);
+    if (this.style === "off") return;
 
     // animation uses inline styles, so its fine to read inline here instead
     // of computed styles which would be much slower
@@ -395,6 +402,17 @@ export class Caret {
     } else {
       this.setPosition(animateOrPositionOptions);
     }
+  }
+
+  /** Publishes where the caret is heading (`left`/`top` in its offset parent). */
+  private publishPosition(left: number, top: number): void {
+    const parent = this.element.native.offsetParent;
+    if (parent === null) return;
+    const rect = parent.getBoundingClientRect();
+    setMainCaretPosition({
+      x: rect.left + window.scrollX + left,
+      y: rect.top + window.scrollY + top + this.getHeight() / 2,
+    });
   }
 
   private getTargetPositionAndWidth(options: {
@@ -460,11 +478,11 @@ export class Caret {
     const wrapperWidth = this.getWordsWrapper().offsetWidth;
     const tapeOffset =
       options.testDirection === "rtl"
-        ? wrapperWidth * (1 - Config.tapeMargin / 100)
-        : wrapperWidth * (Config.tapeMargin / 100);
+        ? wrapperWidth * (1 - getConfig.tapeMargin / 100)
+        : wrapperWidth * (getConfig.tapeMargin / 100);
 
     const lockedInTape =
-      this.isMainCaret && lockedMainCaretInTape && Config.tapeMode !== "off";
+      this.isMainCaret && lockedMainCaretInTape && getConfig.tapeMode !== "off";
     // the tape anchors the word's start in the test's direction. A word
     // running the other way starts at its other edge: the caret can't stay at
     // the anchor, it goes to its letter in the word as laid out once the tape
@@ -475,7 +493,7 @@ export class Caret {
       tapeAnchorsLetter = false;
       const wordWidth = wordEl.getOffsetWidth();
       const shift =
-        Config.tapeMode === "letter"
+        getConfig.tapeMode === "letter"
           ? getTapeLetterShift(word, options.inputLength)
           : 0;
       wordLeft =
@@ -494,14 +512,17 @@ export class Caret {
           afterLetterCorrection += letter.offsetWidth * -1;
         }
       }
-      if (Config.tapeMode === "off" || (lockedInTape && !tapeAnchorsLetter)) {
+      if (
+        getConfig.tapeMode === "off" ||
+        (lockedInTape && !tapeAnchorsLetter)
+      ) {
         if (!this.isFullWidth()) {
           left += letter.offsetWidth;
         }
         left += letter.offsetLeft;
         left += wordLeft;
         left += afterLetterCorrection;
-      } else if (Config.tapeMode === "word") {
+      } else if (getConfig.tapeMode === "word") {
         if (!this.isFullWidth()) {
           left += letter.offsetWidth;
         }
@@ -514,7 +535,7 @@ export class Caret {
           left += wordEl.getOffsetLeft();
           left += wordEl.getOffsetWidth();
         }
-      } else if (Config.tapeMode === "letter") {
+      } else if (getConfig.tapeMode === "letter") {
         if (this.isFullWidth()) {
           left += width * -1;
         }
@@ -532,11 +553,14 @@ export class Caret {
       if (options.side === "afterLetter") {
         afterLetterCorrection += letter.offsetWidth;
       }
-      if (Config.tapeMode === "off" || (lockedInTape && !tapeAnchorsLetter)) {
+      if (
+        getConfig.tapeMode === "off" ||
+        (lockedInTape && !tapeAnchorsLetter)
+      ) {
         left += letter.offsetLeft;
         left += wordLeft;
         left += afterLetterCorrection;
-      } else if (Config.tapeMode === "word") {
+      } else if (getConfig.tapeMode === "word") {
         left += letter.offsetLeft;
         left += afterLetterCorrection;
         if (tapeAnchorsLetter) {
@@ -544,7 +568,7 @@ export class Caret {
         } else {
           left += wordEl.getOffsetLeft();
         }
-      } else if (Config.tapeMode === "letter") {
+      } else if (getConfig.tapeMode === "letter") {
         if (tapeAnchorsLetter) {
           left += tapeOffset;
         } else {

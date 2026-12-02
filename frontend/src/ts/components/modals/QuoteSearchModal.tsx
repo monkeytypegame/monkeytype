@@ -12,11 +12,15 @@ import { z } from "zod";
 import Ape from "../../ape";
 import { isAuthenticated } from "../../auth/state";
 import { setConfig } from "../../config/setters";
-import { Config } from "../../config/store";
-import QuotesController, { Quote } from "../../controllers/quotes-controller";
+import { getConfig } from "../../config/store";
+import { getLanguageQuotes, Quote } from "../../constants/quotes";
 import { createTrigger } from "../../hooks/createTrigger";
 import { createDebouncedEffectOn } from "../../hooks/effects";
-import { getUserData } from "../../queries/user";
+import {
+  getUserData,
+  isQuoteFavorite,
+  setQuoteFavorite,
+} from "../../queries/user";
 import { hideLoaderBar, showLoaderBar } from "../../states/loader-bar";
 import {
   hideModalAndClearChain,
@@ -42,8 +46,8 @@ import {
 import { highlightMatches } from "../../utils/strings";
 import { AnimatedModal } from "../common/AnimatedModal";
 import { Button } from "../common/Button";
-import { InputField } from "../ui/form/InputField";
-import SlimSelect from "../ui/SlimSelect";
+import { InputField } from "../common/form/InputField";
+import SlimSelect from "../common/SlimSelect";
 import { QuoteApproveModal } from "./QuoteApproveModal";
 import { QuoteSubmitModal } from "./QuoteSubmitModal";
 
@@ -110,7 +114,7 @@ function Item(props: {
   const loggedOut = (): boolean => !isAuthenticated();
   const [isFav, setIsFav] = createSignal(
     // oxlint-disable-next-line solid/reactivity -- intentionally reading once as initial value
-    !loggedOut() && QuotesController.isQuoteFavorite(props.quote),
+    !loggedOut() && isQuoteFavorite(props.quote),
   );
 
   const handleToggleFavorite = async (): Promise<void> => {
@@ -275,7 +279,7 @@ export function QuoteSearchModal(): JSXElement {
     }
 
     const quoteSearchService = getSearchService<Quote>(
-      Config.language,
+      getConfig.language,
       allQuotes,
       (quote: Quote) => `${quote.text} ${quote.id} ${quote.source}`,
     );
@@ -328,9 +332,7 @@ export function QuoteSearchModal(): JSXElement {
     }
 
     if (showFavoritesOnly()) {
-      result = result.filter((quote) =>
-        QuotesController.isQuoteFavorite(quote),
-      );
+      result = result.filter((quote) => isQuoteFavorite(quote));
     }
 
     return result;
@@ -391,10 +393,10 @@ export function QuoteSearchModal(): JSXElement {
   };
 
   const handleAfterShow = async (): Promise<void> => {
-    const quotesLanguage = await getLanguage(Config.language);
+    const quotesLanguage = await getLanguage(getConfig.language);
     setIsRtl(quotesLanguage?.rightToLeft ?? false);
-    const { quotes: fetchedQuotes } = await QuotesController.getQuotes(
-      Config.language,
+    const { quotes: fetchedQuotes } = await getLanguageQuotes(
+      getConfig.language,
     );
     setQuotes(fetchedQuotes);
     performSearch(form.state.values.searchText);
@@ -412,13 +414,14 @@ export function QuoteSearchModal(): JSXElement {
   };
 
   const toggleFavorite = async (quote: Quote): Promise<boolean> => {
-    const alreadyFavorited = QuotesController.isQuoteFavorite(quote);
+    const alreadyFavorited = isQuoteFavorite(quote);
 
     showLoaderBar();
-    const { error } = await QuotesController.setQuoteFavorite(
-      quote,
-      !alreadyFavorited,
-    );
+    const { error } = await setQuoteFavorite({
+      language: quote.language,
+      quoteId: quote.id.toString(),
+      favorite: !alreadyFavorited,
+    });
     hideLoaderBar();
     if (error !== null) {
       showErrorNotification(

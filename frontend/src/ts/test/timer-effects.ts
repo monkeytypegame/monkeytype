@@ -1,7 +1,6 @@
 import { createEffect, createRoot, on } from "solid-js";
 import { KeymapLayout, Layout } from "@monkeytype/schemas/configs";
-import { clearLowFpsMode, setLowFpsMode } from "../anim";
-import { Config } from "../config/store";
+import { getConfig } from "../config/store";
 import { setConfig } from "../config/setters";
 import { playTimeWarning } from "../audio";
 import {
@@ -10,9 +9,9 @@ import {
   setLayoutfluidTimerVisible,
 } from "../states/test";
 import { capitalizeFirstLetter } from "../utils/strings";
-import * as CustomText from "./custom-text";
+import { getTestSettings, getTestTimeLimit } from "./engine/test-settings";
 import { getCurrentInput } from "./engine/events/data";
-import { getTimerTick, isSlowTimer, isTimerRunning } from "./engine/test-timer";
+import { getTimerTick } from "./engine/test-timer";
 import * as TestWords from "./engine/test-words";
 
 // The timer's side effects outside the engine, as effects on its signals.
@@ -20,20 +19,12 @@ import * as TestWords from "./engine/test-words";
 // effects run synchronously on that write, so they fire on the correct
 // seconds, before the timer checks the time limit.
 
-function getMaxTime(): number | undefined {
-  if (Config.mode === "time") return Config.time;
-  if (Config.mode === "custom" && CustomText.getLimitMode() === "time") {
-    return CustomText.getLimitValue();
-  }
-  return undefined;
-}
-
 function timeWarning(testTime: number): void {
-  if (Config.playTimeWarning === "off") return;
-  const maxTime = getMaxTime();
+  if (getConfig.playTimeWarning === "off") return;
+  const maxTime = getTestTimeLimit();
   if (
     maxTime !== undefined &&
-    testTime === maxTime - parseInt(Config.playTimeWarning, 10)
+    testTime === maxTime - parseInt(getConfig.playTimeWarning, 10)
   ) {
     void playTimeWarning();
   }
@@ -41,10 +32,13 @@ function timeWarning(testTime: number): void {
 
 // layoutfluid funbox: T6b+ turns it into an engine plugin timing hook
 function layoutfluid(time: number): void {
-  if (!Config.funbox.includes("layoutfluid") || Config.mode !== "time") return;
+  const settings = getTestSettings();
+  if (!settings.funbox.includes("layoutfluid") || settings.mode !== "time") {
+    return;
+  }
 
-  const layouts = Config.customLayoutfluid;
-  const switchTime = Config.time / layouts.length;
+  const layouts = settings.customLayoutfluid;
+  const switchTime = settings.time / layouts.length;
   const index = Math.floor(time / switchTime);
   const layout = layouts[index];
   const flooredSwitchTimes: number[] = [];
@@ -62,7 +56,7 @@ function layoutfluid(time: number): void {
     setLayoutfluidTimerVisible(true);
   }
 
-  if (Config.layout !== layout && layout !== undefined) {
+  if (getConfig.layout !== layout && layout !== undefined) {
     setLayoutfluidTimerVisible(false);
     setConfig("layout", layout as Layout, {
       nosave: true,
@@ -71,7 +65,7 @@ function layoutfluid(time: number): void {
       nosave: true,
     });
 
-    if (Config.keymapMode === "next") {
+    if (getConfig.keymapMode === "next") {
       setTimeout(() => {
         highlightKeymapKey(
           TestWords.words.getCurrent()?.text.charAt(getCurrentInput().length) ??
@@ -91,18 +85,6 @@ createRoot(() => {
         if (tick === 0) return;
         timeWarning(tick);
         layoutfluid(tick);
-      },
-      { defer: true },
-    ),
-  );
-
-  // slow timer: animations off while the timer runs
-  createEffect(
-    on(
-      () => [isTimerRunning(), isSlowTimer()] as const,
-      ([running, slow]) => {
-        if (!running) clearLowFpsMode();
-        else if (slow) setLowFpsMode();
       },
       { defer: true },
     ),
