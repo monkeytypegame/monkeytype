@@ -1,0 +1,102 @@
+import { gunzipSync, gzipSync } from "node:zlib";
+import { describe, expect, it } from "vitest";
+import { EventLog } from "../../../../src/ts/test/engine/events/types";
+import {
+  compressEventLog,
+  decompressEventLog,
+} from "../../../../src/ts/test/engine/events/compress";
+import { log } from "./compress-fixture";
+
+type Columns = {
+  types: string;
+  deltaCentiMs: number[];
+  [type: string]: unknown;
+};
+
+async function columnsOf(log: EventLog): Promise<Columns> {
+  const compressed = await compressEventLog(log);
+  const gzipped = Buffer.from(compressed.slice("MTCEL_".length), "base64");
+  return JSON.parse(gunzipSync(gzipped).toString("utf8")) as Columns;
+}
+
+function compressColumns(columns: unknown): string {
+  return `MTCEL_${gzipSync(JSON.stringify(columns)).toString("base64")}`;
+}
+
+describe("compressed event log", () => {
+  it("round trips to the original log", async () => {
+    const compressed = await compressEventLog(log);
+    expect(compressed.startsWith("MTCEL_")).toBe(true);
+    expect(await decompressEventLog(compressed)).toEqual(log);
+  });
+
+  it("stores the time since the previous event in hundredths of a ms", async () => {
+    expect((await columnsOf(log)).deltaCentiMs).toEqual([
+      -1234, 1234, 0, 8007, 1003, 545, 2544, 87902, 100029, 0, 5799970,
+    ]);
+  });
+
+  it("stores a char per event and a column per data field", async () => {
+    const columns = await columnsOf(log);
+    expect(columns.types).toBe("dtiuccittdt");
+    expect(columns["keydown"]).toEqual({
+      code: ["KeyH", "NoCode3"],
+      ctrl: [true, null],
+      shift: [true, null],
+      alt: [true, null],
+      meta: [true, null],
+    });
+    expect((columns["timer"] as Record<string, unknown>)["drift"]).toEqual([
+      null,
+      0.01,
+      null,
+      null,
+    ]);
+  });
+
+  it("keeps deltas integer for float noise in testMs", async () => {
+    const noisy: EventLog = {
+      ...log,
+      events: [
+        { type: "keydown", testMs: 0.1 + 0.2, data: { code: "KeyA" } },
+        { type: "keyup", testMs: 1.005 * 3, data: { code: "KeyA" } },
+      ],
+    };
+    const deltas = (await columnsOf(noisy)).deltaCentiMs;
+    expect(deltas.every((d) => Number.isInteger(d))).toBe(true);
+  });
+
+  it("rejects a string without the prefix", async () => {
+    const compressed = await compressEventLog(log);
+    await expect(
+      decompressEventLog(compressed.slice("MTCEL_".length)),
+    ).rejects.toThrow("no MTCEL_ prefix");
+  });
+
+  it("rejects a row-format log", async () => {
+    await expect(
+      decompressEventLog(compressColumns({ version: 1, ...log })),
+    ).rejects.toThrow();
+  });
+
+  it("rejects columns that don't match the event count", async () => {
+    const columns = await columnsOf(log);
+    (columns["keydown"] as Record<string, unknown>)["code"] = ["KeyH"];
+    await expect(decompressEventLog(compressColumns(columns))).rejects.toThrow(
+      "keydown.code has 1 values, expected 2",
+    );
+  });
+
+  it("rejects an invalid rebuilt event", async () => {
+    const columns = await columnsOf(log);
+    (columns["timer"] as Record<string, unknown>)["event"] = [
+      "start",
+      "step",
+      "bogus",
+      "end",
+    ];
+    await expect(
+      decompressEventLog(compressColumns(columns)),
+    ).rejects.toThrow();
+  });
+});

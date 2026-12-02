@@ -161,8 +161,8 @@ export type EventLogContext = z.infer<typeof EventLogContextSchema>;
  * One test's full record: every keydown, keyup, input, composition and timer
  * event in order, each with `testMs`, plus the context needed to replay it
  * (target words, mode, bailed out). The in-memory form: live stats, the
- * result, replay and the event log viewer all read it. Stored and pasted as
- * `SerializedEventLog`.
+ * result, replay and the event log viewer all read it. Stored, uploaded and pasted as
+ * `CompressedEventLog`.
  */
 export const EventLogSchema = z
   .object({

@@ -25,13 +25,6 @@ import {
   untrack,
 } from "solid-js";
 
-import type {
-  EventLog,
-  InputEventNoMs,
-  TestEventNoMs,
-  TestEventType,
-} from "../../../test/engine/events/types";
-
 import {
   EVENT_TYPES,
   getCurrentMs,
@@ -63,13 +56,14 @@ import {
   setTimelineZoom,
   setVideoFile,
   setVisibleTypes,
+  showEventLogInViewer,
   type SyncKind,
 } from "../../../states/event-log-viewer";
-import { getInputFromDom } from "../../../test/engine/events/helpers";
 import {
-  parseSerializedEventLog,
-  serializeEventLog,
-} from "../../../test/engine/events/serialize";
+  COMPRESSED_EVENT_LOG_PREFIX,
+  decompressEventLog,
+} from "../../../test/engine/events/compress";
+import { getInputFromDom } from "../../../test/engine/events/helpers";
 import {
   getKeypressDurations,
   getKeypressSpacing,
@@ -83,6 +77,13 @@ import {
   type QuantumFit,
   type Significant,
 } from "../../../test/engine/events/timing-stats";
+import {
+  type EventLog,
+  EventLogSchema,
+  type InputEventNoMs,
+  type TestEventNoMs,
+  type TestEventType,
+} from "../../../test/engine/events/types";
 import { getResultData } from "../../../test/engine/state";
 import { getTheme } from "../../../theme/state";
 import { cn } from "../../../utils/cn";
@@ -256,8 +257,13 @@ function buildLanes(
   return { segments, totalHeight: Math.max(y, TIMELINE_TRACK_HEIGHT) };
 }
 
-function parseContext(raw: string): EventLog {
-  return parseSerializedEventLog(JSON.parse(raw));
+/** A compressed event log, or a plain `EventLog` as JSON. */
+async function parseEventLogInput(raw: string): Promise<EventLog> {
+  const trimmed = raw.trim();
+  if (trimmed.startsWith(COMPRESSED_EVENT_LOG_PREFIX)) {
+    return decompressEventLog(trimmed);
+  }
+  return EventLogSchema.parse(JSON.parse(trimmed));
 }
 
 function visualizeWhitespace(s: string): string {
@@ -283,18 +289,17 @@ export function EventLogViewerPage(): JSXElement {
   const ctx = getEventLog;
   const err = getError;
 
-  const loadFrom = (json: string): void => {
-    try {
-      const parsed = parseContext(json);
-      setEventLog(parsed);
-      setError(null);
-      setStage("preview");
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    }
+  const onShow = (): void => {
+    parseEventLogInput(raw())
+      .then((parsed) => {
+        setEventLog(parsed);
+        setError(null);
+        setStage("preview");
+      })
+      .catch((e: unknown) => {
+        setError(e instanceof Error ? e.message : String(e));
+      });
   };
-
-  const onShow = (): void => loadFrom(raw());
 
   const onLoadLatest = (): void => {
     const log = getResultData()?.eventLog;
@@ -302,9 +307,7 @@ export function EventLogViewerPage(): JSXElement {
       setError("No event log available - complete a test first");
       return;
     }
-    const json = JSON.stringify(serializeEventLog(log));
-    setRaw(json);
-    loadFrom(json);
+    showEventLogInViewer(log);
   };
 
   return (
@@ -316,7 +319,7 @@ export function EventLogViewerPage(): JSXElement {
         <div class="flex flex-col gap-4">
           <textarea
             class="bg-bg-secondary h-64 w-full rounded p-2 font-mono text-xs text-text"
-            placeholder='{"version": 1, "context": {...}, "types": "...", "deltaCentiMs": [...], ...}'
+            placeholder='MTCEL_... or {"context": {...}, "events": [...]}'
             value={raw()}
             onInput={(e) => setRaw(e.currentTarget.value)}
             autocomplete="off"
