@@ -16,6 +16,7 @@ const result = {
 } as unknown as CompletedEvent;
 
 const eventLog: EventLog = {
+  version: 1,
   context: {
     targetWords: ["hi"],
     mode: "time",
@@ -33,8 +34,8 @@ const eventLog: EventLog = {
 describe("getEventLogUpload", () => {
   it("sends a qualifying result's log compressed", async () => {
     const upload = await getEventLogUpload(result, eventLog, config);
-    expect(upload).toBeDefined();
-    expect(await decompressEventLog(upload as string)).toEqual(eventLog);
+    if (upload === undefined) throw new Error("expected an upload");
+    expect(await decompressEventLog(upload)).toEqual(eventLog);
   });
 
   it("sends nothing for a result below the minimum speed", async () => {

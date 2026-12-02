@@ -33,8 +33,8 @@ export function validateKeys(
 }
 
 /**
- * @param eventLog base64 of the gzipped v2 event log, as uploaded. Every
- * check, decoding included, happens here.
+ * `ctx.eventLog` is the compressed event log, as uploaded. Every check,
+ * decompressing included, happens here.
  */
 export function validateEventLog(
   _result: CompletedEvent,

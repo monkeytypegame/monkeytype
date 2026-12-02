@@ -1,3 +1,4 @@
+import { isCompressedEventLog } from "@monkeytype/schemas/event-log";
 import {
   BarController,
   BarElement,
@@ -59,10 +60,7 @@ import {
   showEventLogInViewer,
   type SyncKind,
 } from "../../../states/event-log-viewer";
-import {
-  decompressEventLog,
-  isCompressedEventLog,
-} from "../../../test/engine/events/compress";
+import { decompressEventLog } from "../../../test/engine/events/compress";
 import { getInputFromDom } from "../../../test/engine/events/helpers";
 import {
   getKeypressDurations,

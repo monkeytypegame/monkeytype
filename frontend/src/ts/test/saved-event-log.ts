@@ -1,7 +1,10 @@
 import { getFunbox } from "@monkeytype/funbox";
-import { qualifiesForSavedEventLog } from "@monkeytype/schemas/event-log";
+import {
+  type CompressedEventLog,
+  qualifiesForSavedEventLog,
+} from "@monkeytype/schemas/event-log";
 import { EventLog } from "./engine/events/types";
-import { CompressedEventLog, compressEventLog } from "./engine/events/compress";
+import { compressEventLog } from "./engine/events/compress";
 import { Configuration } from "@monkeytype/schemas/configuration";
 import { CompletedEvent } from "@monkeytype/schemas/results";
 

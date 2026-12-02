@@ -1,9 +1,6 @@
 import { z } from "zod";
-import { EventLogContextSchema } from "@monkeytype/schemas/event-log";
-export {
-  EventLogContextSchema,
-  type EventLogContext,
-} from "@monkeytype/schemas/event-log";
+import { Mode2Schema, ModeSchema } from "@monkeytype/schemas/shared";
+import { CustomTextLimitModeSchema } from "@monkeytype/schemas/util";
 import type { Keycode } from "../../../constants/keys";
 import { DeleteInputTypeSchema, InsertInputTypeSchema } from "../input-type";
 
@@ -145,6 +142,20 @@ export type CompositionTestEventData = z.infer<
   typeof CompositionTestEventDataSchema
 >;
 export type TestEventData = TestEventNoMs["data"];
+
+export const EventLogContextSchema = z
+  .object({
+    targetWords: z.array(z.string()),
+    mode: ModeSchema,
+    mode2: Mode2Schema,
+    customTextLimitMode: CustomTextLimitModeSchema.optional(),
+    customTextLimitValue: z.number().optional(),
+    isFunboxWithNospacePropertyActive: z.boolean().optional(),
+    bailedOut: z.boolean(),
+    hasKorean: z.boolean(),
+  })
+  .strict();
+export type EventLogContext = z.infer<typeof EventLogContextSchema>;
 
 export const EVENT_LOG_VERSION = 1;
 
