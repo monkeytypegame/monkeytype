@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 
+import * as CustomText from "../../../../src/ts/test/custom-text";
 import {
   cleanupTestPage,
   renderTestPage,
@@ -12,8 +13,9 @@ describe("TestPage", () => {
     const page = await renderTestPage({ words: ["the", "fox"] });
 
     expect(page.phase()).toBe("ready");
-    expect(page.word(0).state).toBe("active");
-    expect(page.word(1).state).toBe("upcoming");
+    expect(page.word(0).isActive).toBe(true);
+    expect(page.word(1).isActive).toBe(false);
+    expect(page.word(1).state).toBe("untyped");
     expect(page.word(1).letters()).toEqual([
       { char: "f", state: "untyped" },
       { char: "o", state: "untyped" },
@@ -71,7 +73,7 @@ describe("TestPage", () => {
       await page.type("the ");
 
       expect(page.word(0).state).toBe("typed");
-      expect(page.word(1).state).toBe("active");
+      expect(page.word(1).isActive).toBe(true);
     });
 
     it("marks a mistyped word as an error", async () => {
@@ -79,8 +81,8 @@ describe("TestPage", () => {
 
       await page.type("th ");
 
-      expect(page.word(0).state).toBe("error");
-      expect(page.word(1).state).toBe("active");
+      expect(page.word(0).state).toBe("typedIncorrectly");
+      expect(page.word(1).isActive).toBe(true);
     });
   });
 
@@ -102,8 +104,9 @@ describe("TestPage", () => {
 
       await page.type("th \b");
 
-      expect(page.word(0).state).toBe("active");
-      expect(page.word(1).state).toBe("upcoming");
+      expect(page.word(0).isActive).toBe(true);
+      expect(page.word(1).isActive).toBe(false);
+      expect(page.word(1).state).toBe("untyped");
     });
 
     it("doesn't go back into a correct word", async () => {
@@ -112,7 +115,7 @@ describe("TestPage", () => {
       await page.type("the \b");
 
       expect(page.word(0).state).toBe("typed");
-      expect(page.word(1).state).toBe("active");
+      expect(page.word(1).isActive).toBe(true);
     });
 
     it("goes back into a correct word in freedom mode", async () => {
@@ -123,7 +126,7 @@ describe("TestPage", () => {
 
       await page.type("the \b");
 
-      expect(page.word(0).state).toBe("active");
+      expect(page.word(0).isActive).toBe(true);
     });
   });
 
@@ -139,7 +142,7 @@ describe("TestPage", () => {
 
       await page.deleteWord();
 
-      expect(page.word(0).state).toBe("active");
+      expect(page.word(0).isActive).toBe(true);
       expect(page.word(1).letters()).toEqual([
         { char: "f", state: "untyped" },
         { char: "o", state: "untyped" },
@@ -225,8 +228,6 @@ describe("TestPage", () => {
       const page = await renderTestPage({ words: ["the", "fox"] });
 
       await page.type("the fox");
-      // the test fades out before it counts as finished
-      await page.advance(500);
 
       expect(page.phase()).toBe("finished");
     });
@@ -239,9 +240,224 @@ describe("TestPage", () => {
       expect(page.phase()).toBe("active");
 
       await page.advance(1000);
-      // the test fades out before it counts as finished
+      expect(page.phase()).toBe("finished");
+    });
+
+    it("shows the result once the words have faded out", async () => {
+      const page = await renderTestPage({ words: ["the", "fox"] });
+
+      await page.type("the fox");
+      await page.advance(100);
+      expect(page.resultScreen()).toEqual({ result: false, spinner: false });
+
+      await page.advance(400);
+      expect(page.resultScreen()).toEqual({ result: true, spinner: false });
+    });
+
+    it("paints the delayed spinner for a frame before rendering the result", async () => {
+      const page = await renderTestPage({ words: ["the", "fox"] });
+
+      await page.type("the fox");
+      // the fade-out ends on a frame
+      for (let i = 0; i < 20 && !page.resultScreen().spinner; i++) {
+        await page.frame();
+      }
+      expect(page.resultScreen()).toEqual({ result: false, spinner: true });
+
+      await page.frame();
+      await page.advance(1);
+      expect(page.resultScreen()).toEqual({ result: true, spinner: false });
+    });
+
+    it("counts the test as faded out (ads show) from the end of the words' fade-out until a restart swaps the new test in", async () => {
+      const page = await renderTestPage({ words: ["the", "fox"] });
+
+      await page.type("the fox");
+      // finished, the words still fading out
+      expect(page.phase()).toBe("finished");
+      expect(page.isTestFadedOut()).toBe(false);
+
+      await page.advance(500);
+      expect(page.resultScreen().result).toBe(true);
+      expect(page.isTestFadedOut()).toBe(true);
+
+      page.restart();
+      // the result fades out first
+      expect(page.isTestFadedOut()).toBe(true);
+      await page.advance(1000);
+      expect(page.phase()).toBe("ready");
+      expect(page.isTestFadedOut()).toBe(false);
+    });
+
+    it("keeps the spinner until a slow result is built", async () => {
+      const page = await renderTestPage({ words: ["the", "fox"] });
+      page.holdResult();
+
+      await page.type("the fox");
+      await page.advance(500);
+      expect(page.resultScreen()).toEqual({ result: false, spinner: true });
+
+      page.releaseResult();
+      await page.frame();
+      expect(page.resultScreen()).toEqual({ result: true, spinner: false });
+    });
+
+    it("drops a restart while the result is built", async () => {
+      const page = await renderTestPage({ words: ["the", "fox"] });
+      page.holdResult();
+
+      await page.type("the fox");
+      page.restart();
+      await page.advance(500);
+
+      expect(page.getRestartCount()).toBe(0);
+      page.releaseResult();
+      await page.advance(500);
+      expect(page.resultScreen().result).toBe(true);
+    });
+
+    it("restarts straight to the new test while the words fade out", async () => {
+      const page = await renderTestPage({ words: ["the", "fox"] });
+
+      await page.type("the fox");
+      // the result is built, the words still fading out
+      await page.advance(50);
+      page.restart();
+      await page.advance(1000);
+
+      expect(page.phase()).toBe("ready");
+      expect(page.resultScreen()).toEqual({ result: false, spinner: false });
+    });
+  });
+
+  describe("restart", () => {
+    it("restarts once for test settings changed while the old test fades out", async () => {
+      const page = await renderTestPage({ words: ["the", "fox"] });
+
+      page.setConfig("mode", "time");
+      expect(page.phase()).toBe("restarting");
+      page.setConfig("time", 15);
+      await page.frame();
+      // the old test fades out as it was
+      expect(
+        page
+          .word(0)
+          .letters()
+          .map((l) => l.char),
+      ).toEqual(["t", "h", "e"]);
+      await page.advance(1000);
+
+      expect(page.phase()).toBe("ready");
+      expect(page.getRestartCount()).toBe(1);
+      expect(page.testSettings().mode).toBe("time");
+      expect(page.testSettings().time).toBe(15);
+    });
+
+    it("restarts once for a preset changing several test settings", async () => {
+      const page = await renderTestPage({ config: { mode: "time", time: 30 } });
+
+      await page.applyConfig({
+        mode: "words",
+        words: 10,
+        punctuation: true,
+      });
+      await page.advance(1000);
+
+      expect(page.getRestartCount()).toBe(1);
+      expect(page.testSettings().mode).toBe("words");
+      expect(page.testSettings().words).toBe(10);
+      expect(page.testSettings().punctuation).toBe(true);
+    });
+
+    it("doesn't restart for a setting that isn't a test setting", async () => {
+      const page = await renderTestPage({ words: ["the", "fox"] });
+
+      page.setConfig("blindMode", true);
+      await page.advance(500);
+
+      expect(page.getRestartCount()).toBe(0);
+    });
+
+    it("drops a second request during a restart", async () => {
+      const page = await renderTestPage({ words: ["the", "fox"] });
+
+      page.restart();
+      page.restart();
+      await page.advance(1000);
+      page.restart();
+      await page.advance(1000);
+
+      expect(page.getRestartCount()).toBe(2);
+      expect(page.phase()).toBe("ready");
+    });
+
+    it("restarts once for a second request while the new test fades in", async () => {
+      const page = await renderTestPage({ words: ["the", "fox"] });
+
+      page.restart();
+      // past the fade-out: the new test is generated
+      await page.advance(130);
+      page.restart();
+      await page.advance(1000);
+
+      expect(page.getRestartCount()).toBe(1);
+      expect(page.phase()).toBe("ready");
+    });
+
+    it("restarts again for a settings change after the new words are generated", async () => {
+      const page = await renderTestPage({ words: ["the", "fox"] });
+
+      page.restart();
+      await page.advance(130);
+      page.setConfig("mode", "time");
+      await page.advance(1000);
+
+      expect(page.testSettings().mode).toBe("time");
+      expect(page.phase()).toBe("ready");
+    });
+
+    it("generates the custom text in order when init's lazy mode fix supersedes the restart", async () => {
+      // english has no lazy mode, custom text does: init turns it back on,
+      // which requests a restart while init still runs
+      const page = await renderTestPage({
+        config: { mode: "time", language: "english", lazyMode: true },
+      });
+      const words = ["a", "b", "c", "d", "e", "f"];
+
+      // as the custom text modal from another mode
+      CustomText.setMode("repeat");
+      CustomText.setText(words);
+      CustomText.setLimitMode("word");
+      CustomText.setLimitValue(words.length);
+      page.setConfig("mode", "custom");
+      page.restart();
+      await page.advance(1000);
+
+      expect(page.phase()).toBe("ready");
+      expect(
+        words.map((_, i) =>
+          page
+            .word(i)
+            .letters()
+            .map((l) => l.char)
+            .join(""),
+        ),
+      ).toEqual(words);
+    });
+
+    it("keeps the result on screen until it has faded out", async () => {
+      const page = await renderTestPage({ words: ["the", "fox"] });
+      await page.type("the fox");
       await page.advance(500);
       expect(page.phase()).toBe("finished");
+
+      page.restart();
+
+      expect(page.phase()).not.toBe("finished");
+      expect(page.resultScreen().result).toBe(true);
+      await page.advance(1000);
+      expect(page.phase()).toBe("ready");
+      expect(page.resultScreen().result).toBe(false);
     });
   });
 

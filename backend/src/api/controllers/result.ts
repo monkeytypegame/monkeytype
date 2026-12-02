@@ -17,6 +17,7 @@ import {
   validateResult,
   validateKeys,
 } from "../../anticheat/index";
+import type { AnticheatLog } from "@monkeytype/schemas/anticheat";
 import MonkeyStatusCodes from "../../constants/monkey-status-codes";
 import {
   incrementResult,
@@ -83,6 +84,8 @@ try {
     process.exit(1);
   }
 }
+
+const FIRST_RESULT_GRACE_MS = 10 * 60 * 1000;
 
 const autoRoleChallengeNames = new Set(
   getChallenges()
@@ -282,15 +285,20 @@ export async function addResult(
   }
 
   if (anticheatImplemented()) {
-    if (
-      !validateResult(
-        completedEvent,
-        ((req.raw.headers["x-client-version"] as string) ||
-          req.raw.headers["client-version"]) as string,
-        JSON.stringify(new UAParser(req.raw.headers["user-agent"]).getResult()),
-        user.lbOptOut === true,
-      )
-    ) {
+    const anticheatContext = {
+      clientVersion: ((req.raw.headers["x-client-version"] as string) ||
+        req.raw.headers["client-version"]) as string,
+      uaStringifiedObject: JSON.stringify(
+        new UAParser(req.raw.headers["user-agent"]).getResult(),
+      ),
+      lbOptOut: user.lbOptOut === true,
+    };
+    if (isDevEnvironment()) {
+      console.log({ result: completedEvent, ...anticheatContext });
+    }
+    const verdict = validateResult(completedEvent, anticheatContext);
+    writeAnticheatLogs(verdict.logs, uid);
+    if (!verdict.pass) {
       const status = MonkeyStatusCodes.RESULT_DATA_INVALID;
       throw new MonkeyError(status.code, "Result data doesn't make sense");
     } else if (isDevEnvironment()) {
@@ -334,20 +342,24 @@ export async function addResult(
   //convert result test duration to miliseconds
   completedEvent.timestamp = Math.floor(Date.now() / 1000) * 1000;
 
+  // Without a previous result, bound the test by account age instead. The
+  // grace covers a test finished signed out and saved right after signing up.
+  const spacingBase = isSafeNumber(lastResultTimestamp)
+    ? lastResultTimestamp
+    : user.addedAt - FIRST_RESULT_GRACE_MS;
+
   //check if now is earlier than last result plus duration (-1 second as a buffer)
   const testDurationMilis = completedEvent.testDuration * 1000;
   const incompleteTestsMilis = completedEvent.incompleteTestSeconds * 1000;
   const earliestPossible =
-    (lastResultTimestamp ?? 0) + testDurationMilis + incompleteTestsMilis;
+    spacingBase + testDurationMilis + incompleteTestsMilis;
   const nowNoMilis = Math.floor(Date.now() / 1000) * 1000;
-  if (
-    isSafeNumber(lastResultTimestamp) &&
-    nowNoMilis < earliestPossible - 1000
-  ) {
+  if (isSafeNumber(spacingBase) && nowNoMilis < earliestPossible - 1000) {
     void addLog(
       "invalid_result_spacing",
       {
         lastTimestamp: lastResultTimestamp,
+        addedAt: user.addedAt,
         earliestPossible,
         now: nowNoMilis,
         testDuration: testDurationMilis,
@@ -375,9 +387,12 @@ export async function addResult(
       throw new MonkeyError(400, "Old key data format");
     }
     if (anticheatImplemented()) {
-      if (
-        !validateKeys(completedEvent, keySpacingStats, keyDurationStats, uid)
-      ) {
+      const verdict = validateKeys(completedEvent, {
+        keySpacingStats,
+        keyDurationStats,
+      });
+      writeAnticheatLogs(verdict.logs, uid);
+      if (!verdict.pass) {
         //autoban
         const autoBanConfig = req.ctx.configuration.users.autoBan;
         if (autoBanConfig.enabled) {
@@ -707,6 +722,13 @@ type XpResult = {
   dailyBonus?: boolean;
   breakdown?: XpBreakdown;
 };
+
+function writeAnticheatLogs(logs: AnticheatLog[], uid: string): void {
+  for (const log of logs) {
+    const write = log.important === true ? addImportantLog : addLog;
+    void write(log.event, log.message, uid);
+  }
+}
 
 async function calculateXp(
   result: CompletedEvent,

@@ -61,7 +61,8 @@
  *   the browser history.
  * - Animations (page fades, the bar fill) finish as soon as they start: the
  *   tests check which page shows, the fades themselves are tested with the
- *   anime components. `flush()` runs timers and one animation frame (an
+ *   anime components. `app.pageExits.hold()` keeps the old page fading out
+ *   until `release()`. `flush()` runs timers and one animation frame (an
  *   enter animation starts on a frame).
  */
 // static json (layouts...) read from disk, the test state module loads some
@@ -87,10 +88,13 @@ import {
 import { createSignal, For, JSXElement } from "solid-js";
 import { vi } from "vitest";
 
+import type { AuthState } from "../../src/ts/auth/state";
+import type { UserDataLoadState } from "../../src/ts/session-data";
+
 import { blockingDownloadOptions } from "../../src/ts/collections/utils/blocking-download";
 import { __testing as configTesting } from "../../src/ts/config/testing";
-import { getDefaultSnapshot } from "../../src/ts/constants/default-snapshot";
-import { setSnapshot } from "../../src/ts/db";
+import { getDefaultUserData } from "../../src/ts/constants/user-data";
+import { __testing as userTesting } from "../../src/ts/queries/user";
 import {
   AppRouter,
   createAppRouter,
@@ -99,23 +103,21 @@ import {
 import {
   createRouterAuth,
   type RouterAuth,
-  type UserDataDownload,
 } from "../../src/ts/router/create-router-auth";
 import { setRouter } from "../../src/ts/router/instance";
 import { resetLoadingBar } from "../../src/ts/router/loading-bar";
 import { isLoadingBarShown } from "../../src/ts/states/loading-page";
+import { canStartTest } from "../../src/ts/states/router";
 import {
   isTestActive,
-  setIsTestRestarting,
-  setResultCalculating,
-  setTestActive,
-} from "../../src/ts/states/test";
-import { canStartTest } from "../../src/ts/test/test-page-state";
+  setResultData,
+  setTestPhase,
+} from "../../src/ts/test/engine/state";
 
 /** A page's content mounting, and whether it was in the document by then. */
 export type PageMount = { page: string; attached: boolean };
 
-const { pageMounts, pageContent, blockingData } = vi.hoisted(() => {
+const { pageMounts, pageContent, blockingData, pageExits } = vi.hoisted(() => {
   type Waiting = { resolve: () => void; reject: (error: Error) => void };
   // the friends page's refetch on every visit, ready by default
   function readiness(): {
@@ -190,6 +192,8 @@ const { pageMounts, pageContent, blockingData } = vi.hoisted(() => {
   return {
     pageMounts: [] as PageMount[],
     pageContent: new Map<string, () => JSXElement>(),
+    // fade outs (opacity to 0, with a duration) waiting while held
+    pageExits: { isHeld: false, waiting: [] as Array<() => void> },
     blockingData: {
       results: server(),
       friends: server(),
@@ -232,12 +236,35 @@ vi.mock(
   },
 );
 
-// animations finish as soon as they start
+// animations finish as soon as they start, fade outs only once released
+// while held (app.pageExits)
 vi.mock("animejs", () => ({
   animate: (
     el: HTMLElement,
-    params: { opacity?: number; width?: string; onComplete?: () => void },
+    params: {
+      opacity?: number;
+      width?: string;
+      duration?: number;
+      onComplete?: () => void;
+    },
   ) => {
+    if (
+      pageExits.isHeld &&
+      params.opacity === 0 &&
+      (params.duration ?? 0) > 0
+    ) {
+      let release = (): void => undefined;
+      const released = new Promise<void>((resolve) => (release = resolve));
+      pageExits.waiting.push(release);
+      return {
+        pause: vi.fn(),
+        then: async (callback: () => void): Promise<void> => {
+          await released;
+          el.style.opacity = "0";
+          callback();
+        },
+      };
+    }
     if (params.opacity !== undefined) {
       el.style.opacity = String(params.opacity);
     }
@@ -306,9 +333,9 @@ vi.mock("../../src/ts/components/pages/test/TestPage", stubPage("TestPage"));
 // Leaving the test page just ends the test here: tests start a test (app.test),
 // then check whether it is still running
 vi.mock("../../src/ts/test/test-logic", async () => {
-  const { setTestActive } = await import("../../src/ts/states/test");
+  const { setTestPhase } = await import("../../src/ts/test/engine/state");
   return {
-    leaveTestPage: () => setTestActive(false),
+    leaveTestPage: () => setTestPhase("idle"),
     // the debug handle exposes it
     restartTest: () => undefined,
   };
@@ -332,33 +359,63 @@ export function createFakeAuth(
   initial: FakeAuthState,
   options: { available?: boolean } = {},
 ): FakeAuth {
-  let isSignedIn = initial === "signedIn";
+  const [authState, setAuthState] = createSignal<AuthState>(
+    initial === "pending" ? "unknown" : initial,
+  );
+  const [loadState, setLoadState] = createSignal<UserDataLoadState>({
+    status: "idle",
+  });
+  let download: (() => Promise<void>) | undefined;
+  let lastLoad = 0;
+
+  // like the app's load: a load a newer one (or signing out) overtook doesn't set the state
+  async function load(): Promise<void> {
+    if (download === undefined) return;
+    const id = ++lastLoad;
+    setLoadState({ status: "loading" });
+    try {
+      await download();
+      if (id === lastLoad) setLoadState({ status: "loaded" });
+    } catch (error) {
+      if (id === lastLoad) setLoadState({ status: "failed", error });
+    }
+  }
+
   const auth = createRouterAuth({
     isAvailable: () => options.available ?? true,
-    isSignedIn: () => isSignedIn,
+    authState,
+    userDataLoadState: loadState,
+    reloadUserData: load,
+    signOut: () => setSignedIn(false),
   });
-  if (initial !== "pending") auth.stateChanged();
 
-  function setSignedIn(signedIn: boolean, userData?: UserDataDownload): void {
-    isSignedIn = signedIn;
+  function setSignedIn(
+    signedIn: boolean,
+    userData?: () => Promise<void>,
+  ): void {
     // the account route checks the user data downloaded
-    setSnapshot(signedIn ? getDefaultSnapshot() : undefined, {
-      dispatchEvent: false,
-    });
-    auth.stateChanged(userData);
+    userTesting.setUser(signedIn ? getDefaultUserData() : undefined);
+    download = userData;
+    if (userData === undefined) {
+      lastLoad++;
+      setLoadState({ status: "idle" });
+    } else {
+      void load();
+    }
+    setAuthState(signedIn ? "signedIn" : "signedOut");
   }
 
   return {
     ...auth,
     signIn: (signInOptions) => {
-      const download = signInOptions?.userData;
+      const userData = signInOptions?.userData;
       setSignedIn(
         true,
-        download === undefined
+        userData === undefined
           ? undefined
-          : typeof download === "function"
-            ? { download: download(), redownload: download }
-            : { download, redownload: async () => download },
+          : typeof userData === "function"
+            ? userData
+            : async () => userData,
       );
     },
     signOut: () => setSignedIn(false),
@@ -474,6 +531,11 @@ export type App = {
   /** Page contents mounted so far, oldest first (stub page names, eg. "About"). */
   pageMounts: () => readonly PageMount[];
   /**
+   * Holds fade outs (the old page's) until `release`, which finishes the
+   * waiting ones and stops holding.
+   */
+  pageExits: { hold: () => void; release: () => void };
+  /**
    * Waits for the router to be idle and the page swap to finish.
    * `waitForRouter: false` only lets a navigation still loading show its
    * loading page.
@@ -520,25 +582,31 @@ export type TestControls = {
   type: () => void;
   isRunning: () => boolean;
   setRestarting: (restarting: boolean) => void;
-  setResultCalculating: (calculating: boolean) => void;
+  /** Finished, the result not built yet. */
+  setResultPending: (pending: boolean) => void;
   /** Activates the no quit funbox. */
   enableNoQuit: () => void;
 };
 
 const testControls: TestControls = {
-  start: () => setTestActive(true),
+  start: () => setTestPhase("active"),
   // like the test's startTest
   type: () => {
-    if (canStartTest()) setTestActive(true);
+    if (canStartTest()) setTestPhase("active");
   },
   isRunning: () => isTestActive(),
-  setRestarting: (restarting) => setIsTestRestarting(restarting),
-  setResultCalculating: (calculating) => setResultCalculating(calculating),
+  setRestarting: (restarting) =>
+    setTestPhase(restarting ? "restarting" : "idle"),
+  setResultPending: (pending) => {
+    setResultData(null);
+    setTestPhase(pending ? "finished" : "idle");
+  },
   enableNoQuit: () => configTesting.replaceConfig({ funbox: ["no_quit"] }),
 };
 
-// stops the browser history listening to window popstate (see cleanupApp)
-let destroyHistory: (() => void) | undefined;
+// stops the browser history listening to window popstate, and the router's
+// listeners (see cleanupApp)
+let destroyRouter: (() => void) | undefined;
 
 function createHistory(options: RenderAppOptions): RouterHistory {
   const url = options.url ?? "/";
@@ -568,9 +636,9 @@ export function renderApp(options: RenderAppOptions = {}): App {
   blockingData.friends.collection = createDownloadCollection("friends");
   blockingData.friendsRefresh.set(options.friendsRefresh !== "pending");
   // the account route checks the user data downloaded
-  setSnapshot(options.auth === "signedIn" ? getDefaultSnapshot() : undefined, {
-    dispatchEvent: false,
-  });
+  userTesting.setUser(
+    options.auth === "signedIn" ? getDefaultUserData() : undefined,
+  );
   for (const [name, content] of Object.entries(options.pageContent ?? {})) {
     pageContent.set(name, content);
   }
@@ -581,7 +649,12 @@ export function renderApp(options: RenderAppOptions = {}): App {
     { auth, queryClient },
     { history: createHistory(options) },
   );
-  destroyHistory = () => router.history.destroy();
+  destroyRouter = () => {
+    router.history.destroy();
+    // a load still running fires onLoad later, and finishing the loading bar
+    // (module state) would hide the next test's bar
+    router.subscribers.clear();
+  };
   // vanilla modules and router state memos read the router through this holder
   setRouter(router);
 
@@ -648,8 +721,8 @@ export function renderApp(options: RenderAppOptions = {}): App {
         { interval: 5 },
       );
     }
-    // the page swap: the old page leaves, the new one is attached and its
-    // content mounts on the next frame, its fade in starts on a frame
+    // the page swap: the old page leaves, then the new one is built in the
+    // document (AnimeSwap) and its fade in starts on the next frame
     for (let i = 0; i < 3; i++) await flush();
   }
 
@@ -670,6 +743,13 @@ export function renderApp(options: RenderAppOptions = {}): App {
     pagesInDom: () => [...container.querySelectorAll(".page")].map(pageName),
     pageElement: () => container.querySelector<HTMLElement>(".page"),
     pageMounts: () => pageMounts,
+    pageExits: {
+      hold: () => (pageExits.isHeld = true),
+      release: () => {
+        pageExits.isHeld = false;
+        for (const release of pageExits.waiting.splice(0)) release();
+      },
+    },
     settle,
     blockingData: {
       loadResults: () => blockingData.results.set(true),
@@ -697,10 +777,11 @@ export function renderApp(options: RenderAppOptions = {}): App {
       const page = container.querySelector("#pageLoading");
       if (page === null) return undefined;
       // the spinner, error icon and bar are toggled, never removed
-      const isShown = (icon: string): boolean =>
-        page.querySelector(icon)?.closest(".hidden") === null;
+      const isShown = (selector: string): boolean =>
+        page.querySelector(selector)?.closest(".hidden") === null;
       if (isShown(".fa-circle-notch")) return "spinner";
-      if (isShown(".fa-times")) return "error";
+      // its icon varies (a step can set its own)
+      if (isShown(".text-error i")) return "error";
       return "bar";
     },
     test: testControls,
@@ -714,18 +795,18 @@ export function renderApp(options: RenderAppOptions = {}): App {
 /** Unmounts the app and resets shared state. Call in afterEach. */
 export function cleanupApp(): void {
   cleanup();
-  destroyHistory?.();
-  destroyHistory = undefined;
+  destroyRouter?.();
+  destroyRouter = undefined;
   pageMounts.length = 0;
   pageContent.clear();
+  pageExits.isHeld = false;
+  pageExits.waiting.length = 0;
   setRouter(undefined);
   setPreloading(true);
   resetLoadingBar();
-  setTestActive(false);
-  setIsTestRestarting(false);
-  setResultCalculating(false);
+  setTestPhase("idle");
   configTesting.replaceConfig({});
-  setSnapshot(undefined, { dispatchEvent: false });
+  userTesting.setUser(undefined);
   for (const name of ["results", "friends"] as const) {
     void blockingData[name].collection?.cleanup();
     blockingData[name].collection = undefined;

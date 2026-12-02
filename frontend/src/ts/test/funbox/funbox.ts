@@ -4,7 +4,7 @@ import {
 } from "../../states/notifications";
 import * as JSONData from "../../utils/json-data";
 import * as Strings from "../../utils/strings";
-import { Config } from "../../config/store";
+import { getConfig } from "../../config/store";
 import {
   toggleFunbox as configToggleFunbox,
   setConfig,
@@ -26,9 +26,12 @@ import {
   setWordsWrapperHidden,
 } from "../../states/test";
 import { getFunboxUnsupportedReason } from "../../config/funbox-validation";
+import { createRoot } from "solid-js";
+import { createEffectOn } from "../../hooks/effects";
+import { getVisiblePage } from "../../states/router";
 
 export function toggleScript(...params: string[]): void {
-  if (Config.funbox.length === 0) return;
+  if (getConfig.funbox.length === 0) return;
 
   for (const fb of getActiveFunboxesWithFunction("toggleScript")) {
     fb.functions.toggleScript(params);
@@ -44,7 +47,7 @@ export function setFunbox(funbox: FunboxName[]): boolean {
 export function toggleFunbox(funbox: FunboxName): void {
   if (
     !checkCompatibility(getActiveFunboxNames(), funbox) &&
-    !Config.funbox.includes(funbox)
+    !getConfig.funbox.includes(funbox)
   ) {
     showNoticeNotification(
       `${Strings.capitalizeFirstLetter(
@@ -64,20 +67,26 @@ export async function clear(): Promise<boolean> {
   return true;
 }
 
+// when the page unmounts it stays visible through its animation
+// this clears funboxes only after it finished animating
+createRoot(() => {
+  createEffectOn(getVisiblePage, (page) => {
+    if (page !== "test") void clear();
+  });
+});
+
 export async function activate(
   funbox?: FunboxName[],
 ): Promise<boolean | undefined> {
-  if (funbox === undefined || funbox === null) {
-    funbox = Config.funbox;
-  } else if (Config.funbox !== funbox) {
-    Config.funbox = funbox;
+  if (funbox !== undefined && getConfig.funbox !== funbox) {
+    setConfig("funbox", funbox, { nosave: true });
   }
 
   // The configuration might be edited with dev tools,
   // so we need to double check its validity
   if (!checkCompatibility(getActiveFunboxNames())) {
     showErrorNotification(
-      `Failed to activate funbox: funboxes ${Config.funbox
+      `Failed to activate funbox: funboxes ${getConfig.funbox
         .map((it) => it.replace(/_/g, " "))
         .join(", ")} are not compatible`,
     );
@@ -88,7 +97,7 @@ export async function activate(
     return false;
   }
 
-  const unsupported = Config.funbox.filter(
+  const unsupported = getConfig.funbox.filter(
     (it) => getFunboxUnsupportedReason(it) !== undefined,
   );
   for (const fb of unsupported) {
@@ -99,17 +108,18 @@ export async function activate(
   if (unsupported.length > 0) {
     setConfig(
       "funbox",
-      Config.funbox.filter((it) => !unsupported.includes(it)),
+      getConfig.funbox.filter((it) => !unsupported.includes(it)),
     );
   }
 
   setMemoryTimerDuration(null);
-  setAppliedFunboxes(getActiveFunboxNames());
+  // a copy: the config's funbox array is the store's, updated in place
+  setAppliedFunboxes([...getActiveFunboxNames()]);
 
   setWordsWrapperHidden(false);
 
   const { data: language, error } = await tryCatch(
-    JSONData.getCurrentLanguage(Config.language),
+    JSONData.getCurrentLanguage(getConfig.language),
   );
   if (error) {
     showErrorNotification("Failed to activate funbox", { error });
@@ -135,7 +145,7 @@ export async function activate(
 
   let canSetSoFar = true;
 
-  for (const [configKey, configValue] of Object.entries(Config)) {
+  for (const [configKey, configValue] of Object.entries(getConfig)) {
     const check = checkForcedConfig(
       configKey,
       configValue,
@@ -170,13 +180,13 @@ export async function activate(
   }
 
   if (!canSetSoFar) {
-    if (Config.funbox.length > 1) {
+    if (getConfig.funbox.length > 1) {
       showErrorNotification(
-        `Failed to activate funboxes ${Config.funbox}: no intersecting forced configs. Disabling funbox`,
+        `Failed to activate funboxes ${getConfig.funbox}: no intersecting forced configs. Disabling funbox`,
       );
     } else {
       showErrorNotification(
-        `Failed to activate funbox ${Config.funbox}: no forced configs. Disabling funbox`,
+        `Failed to activate funbox ${getConfig.funbox}: no forced configs. Disabling funbox`,
       );
     }
     setConfig("funbox", [], {

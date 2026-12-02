@@ -3,7 +3,7 @@ import {
   RouterContextProvider,
   RouterProvider as RouteRenderer,
 } from "@tanstack/solid-router";
-import { JSXElement } from "solid-js";
+import { createEffect, JSXElement } from "solid-js";
 
 import { queryClient } from "../../queries";
 import { router } from "../../router/app-router";
@@ -20,19 +20,30 @@ import { Header } from "../layout/header/Header";
 import { Overlays } from "../layout/overlays/Overlays";
 import { Modals } from "../modals/Modals";
 import { BarTimerProgress } from "../pages/test/live-stats/BarTimerProgress";
+import { AnimeEngine } from "./AnimeEngine";
 import { CustomBackground } from "./CustomBackground";
 import { Font } from "./Font";
 import { Funbox } from "./Funbox";
+import { NoCssDetails } from "./NoCssDetails";
+import { PreventSpaceScroll } from "./PreventSpaceScroll";
 import { Theme } from "./Theme";
 
 export function App(): JSXElement {
+  // on the root, not #app: the focus mode cursor rule then needs no :has(),
+  // which is slow to match and invalidate on every style recalc
+  createEffect(() => {
+    document.documentElement.toggleAttribute("data-focused", isFocusMode());
+  });
+
   return (
     <Providers>
+      <AnimeEngine />
       <Overlays />
       <FocusModeExit />
       <CustomBackground />
       <Theme />
       <Font />
+      <PreventSpaceScroll />
       <Funbox />
       <BarTimerProgress />
       <div id="solidmodals">
@@ -41,7 +52,6 @@ export function App(): JSXElement {
       <Anime
         id="app"
         class={cn("content-grid", { hidden: !isAppReady() })}
-        data-focused={isFocusMode() ? "" : undefined}
         initial={{ opacity: 0 }}
         animate={{ opacity: isAppReady() ? 1 : 0, duration: 250 }}
         style={{
@@ -66,6 +76,7 @@ export function App(): JSXElement {
         <Advertisement id="ad-footer" visible={"sellout"} />
       </Anime>
       <DevTools />
+      <NoCssDetails />
     </Providers>
   );
 }

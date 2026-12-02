@@ -1,28 +1,31 @@
 import { checkCompatibility } from "@monkeytype/funbox";
 import * as ConfigSchemas from "@monkeytype/schemas/configs";
 import { KnownFontName } from "@monkeytype/schemas/fonts";
+import { areUnsortedArraysEqual } from "@monkeytype/util/arrays";
 import { roundTo1 } from "@monkeytype/util/numbers";
 import { typedKeys } from "@monkeytype/util/objects";
 import { JSXElement } from "solid-js";
 
-import * as CustomThemes from "../collections/custom-themes";
+import { isAuthenticated } from "../auth/state";
 import { getDefaultConfig } from "../constants/default-config";
 import { Fonts } from "../constants/fonts";
-import { isAuthenticated } from "../states/core";
+import { getCustomThemes } from "../queries/custom-themes";
+import { setPrefersArabicLazyMode } from "../states/lazy-mode";
 import { showNoticeNotification } from "../states/notifications";
+import { setRandomTheme } from "../theme/state";
 import { FaObject } from "../types/font-awesome";
 import { Validation } from "../types/validation";
-import { areUnsortedArraysEqual } from "../utils/arrays";
 import { isDevEnvironment } from "../utils/env";
 import { reloadAfter } from "../utils/misc";
 import { capitalizeFirstLetter } from "../utils/strings";
+import { DeepReadonly } from "../utils/types";
 import { get as getTypingSpeedUnit } from "../utils/typing-speed-units";
 import { getOptions } from "../utils/zod";
 import {
   canSetFunboxWithConfig,
   getFunboxUnsupportedReason,
 } from "./funbox-validation";
-import { Config } from "./store";
+import { getConfig } from "./store";
 // type SetBlock = {
 //   [K in keyof ConfigSchemas.Config]?: ConfigSchemas.Config[K][];
 // };
@@ -133,9 +136,13 @@ export type ConfigMetadata<K extends keyof ConfigSchemas.Config> = {
   group: ConfigSchemas.ConfigGroupName;
 
   /**
-   * Is a test restart required after this config change?
+   * Is a test restart required after this config change? A function narrows
+   * it to the configs where the setting matters (eg. only while a funbox is
+   * active). Either way the key is a test setting.
    */
-  changeRequiresRestart: boolean;
+  changeRequiresRestart:
+    | boolean
+    | ((config: DeepReadonly<ConfigSchemas.Config>) => boolean);
   /**
    * Optional function that checks if the config value is blocked from being set.
    * Returns true if setting the config value should be blocked.
@@ -143,7 +150,7 @@ export type ConfigMetadata<K extends keyof ConfigSchemas.Config> = {
    */
   isBlocked?: (options: {
     value: ConfigSchemas.Config[K];
-    currentConfig: Readonly<ConfigSchemas.Config>;
+    currentConfig: DeepReadonly<ConfigSchemas.Config>;
   }) => boolean;
   /**
    * Optional function to override the value before setting it.
@@ -153,8 +160,8 @@ export type ConfigMetadata<K extends keyof ConfigSchemas.Config> = {
    */
   overrideValue?: (options: {
     value: ConfigSchemas.Config[K];
-    currentValue: ConfigSchemas.Config[K];
-    currentConfig: Readonly<ConfigSchemas.Config>;
+    currentValue: DeepReadonly<ConfigSchemas.Config[K]>;
+    currentConfig: DeepReadonly<ConfigSchemas.Config>;
   }) => ConfigSchemas.Config[K];
   /**
    * Optional function to override other config values before this one is set.
@@ -163,7 +170,7 @@ export type ConfigMetadata<K extends keyof ConfigSchemas.Config> = {
    */
   overrideConfig?: (options: {
     value: ConfigSchemas.Config[K];
-    currentConfig: Readonly<ConfigSchemas.Config>;
+    currentConfig: DeepReadonly<ConfigSchemas.Config>;
   }) => Partial<ConfigSchemas.Config>;
   /**
    * Optional function that is called after the config value is set.
@@ -172,7 +179,7 @@ export type ConfigMetadata<K extends keyof ConfigSchemas.Config> = {
    */
   afterSet?: (options: {
     nosave: boolean;
-    currentConfig: Readonly<ConfigSchemas.Config>;
+    currentConfig: DeepReadonly<ConfigSchemas.Config>;
   }) => void;
   /**
    * Commandline command generated for this config key. `null` when the key has no generated command (set elsewhere, or a hand-built list).
@@ -204,6 +211,16 @@ const caretOptionsMetadata = {
   outline: {},
   underline: {},
 };
+// picking a theme by hand turns auto switch off. whole-config applies set
+// autoSwitchTheme last, so it is still the default (off) when this runs there
+function disableAutoSwitchTheme(
+  currentConfig: DeepReadonly<ConfigSchemas.Config>,
+): Partial<ConfigSchemas.Config> {
+  if (!currentConfig.autoSwitchTheme) return {};
+  showNoticeNotification("Auto switch theme disabled");
+  return { autoSwitchTheme: false };
+}
+
 const configMetadataEntries = {
   // test
   punctuation: {
@@ -526,7 +543,7 @@ const configMetadataEntries = {
         secondKey: "minWpmCustomSpeed",
         inputValueConvert: (value) => {
           let newVal = Number(value);
-          newVal = getTypingSpeedUnit(Config.typingSpeedUnit).toWpm(newVal);
+          newVal = getTypingSpeedUnit(getConfig.typingSpeedUnit).toWpm(newVal);
           return newVal;
         },
       },
@@ -666,7 +683,7 @@ const configMetadataEntries = {
     key: "customLayoutfluid",
     fa: { icon: "fa-tint" },
     displayString: "custom layoutfluid",
-    changeRequiresRestart: true,
+    changeRequiresRestart: (config) => config.funbox.includes("layoutfluid"),
     group: "behavior",
     description:
       "Select which layouts you want the layoutfluid funbox to cycle through.",
@@ -676,7 +693,7 @@ const configMetadataEntries = {
     commandline: {
       input: {
         defaultValue: () => {
-          return Config.customLayoutfluid.join(" ");
+          return getConfig.customLayoutfluid.join(" ");
         },
         inputValueConvert: (val) =>
           val.trim().split(" ") as ConfigSchemas.CustomLayoutFluid,
@@ -687,7 +704,7 @@ const configMetadataEntries = {
     key: "customPolyglot",
     fa: { icon: "fa-language" },
     displayString: "polyglot languages",
-    changeRequiresRestart: false,
+    changeRequiresRestart: true,
     group: "behavior",
     description: "Select which languages you want the polyglot funbox to use.",
     overrideValue: ({ value }) => {
@@ -696,7 +713,7 @@ const configMetadataEntries = {
     commandline: {
       input: {
         defaultValue: () => {
-          return Config.customPolyglot.join(" ");
+          return getConfig.customPolyglot.join(" ");
         },
         inputValueConvert: (val) =>
           val.trim().split(" ") as ConfigSchemas.CustomPolyglot,
@@ -889,6 +906,12 @@ const configMetadataEntries = {
     group: "input",
     description:
       "Replaces accents / diacritics / special characters with their normal letter equivalents.",
+    // remember the user's choice for arabic (writes that save are the user's)
+    afterSet: ({ nosave, currentConfig }) => {
+      if (!nosave && currentConfig.language.startsWith("arabic")) {
+        setPrefersArabicLazyMode(currentConfig.lazyMode);
+      }
+    },
     commandline: {
       subgroup: {
         options: "fromSchema",
@@ -899,7 +922,7 @@ const configMetadataEntries = {
     key: "layout",
     fa: { icon: "fa-keyboard" },
     displayString: "layout",
-    changeRequiresRestart: true,
+    changeRequiresRestart: false,
     group: "input",
     description:
       "With this setting you can emulate other layouts. This setting is best kept off, as it can break things like dead keys and alt layers.",
@@ -1103,7 +1126,7 @@ const configMetadataEntries = {
         configValue: "custom",
         inputValueConvert: (value) => {
           let newVal = Number(value);
-          newVal = getTypingSpeedUnit(Config.typingSpeedUnit).toWpm(newVal);
+          newVal = getTypingSpeedUnit(getConfig.typingSpeedUnit).toWpm(newVal);
           return newVal;
         },
       },
@@ -1700,7 +1723,7 @@ const configMetadataEntries = {
           );
           return true;
         }
-        if (CustomThemes.__nonReactive.getCustomThemes().length === 0) {
+        if (getCustomThemes().length === 0) {
           showNoticeNotification(
             "Random theme 'custom' requires at least one custom theme to be saved",
           );
@@ -1733,10 +1756,13 @@ const configMetadataEntries = {
     group: "theme",
     description:
       "Completely change the look and feel of the website by picking one of the presets, or by creating your own completely custom theme.",
-    overrideConfig: () => {
-      return {
-        customTheme: false,
-      };
+    overrideConfig: ({ value, currentConfig }) => {
+      // re-picking changes nothing, so the theme controller can't react to it
+      if (value === currentConfig.theme) setRandomTheme(null);
+      // turning the custom theme off disables auto switch itself, so the
+      // notice isn't shown twice
+      if (currentConfig.customTheme) return { customTheme: false };
+      return disableAutoSwitchTheme(currentConfig);
     },
     // hand-built list (themes): sorted by color and affected by config.favThemes
     commandline: null,
@@ -1747,6 +1773,14 @@ const configMetadataEntries = {
     displayString: "custom theme",
     changeRequiresRestart: false,
     group: "theme",
+    overrideConfig: ({ value, currentConfig }) => {
+      if (value !== currentConfig.customTheme) {
+        return disableAutoSwitchTheme(currentConfig);
+      }
+      // re-picking changes nothing, so the theme controller can't react to it
+      setRandomTheme(null);
+      return {};
+    },
     commandline: {
       subgroup: {
         options: "fromSchema",
@@ -1759,6 +1793,8 @@ const configMetadataEntries = {
     displayString: "custom theme colors",
     changeRequiresRestart: false,
     group: "theme",
+    overrideConfig: ({ currentConfig }) =>
+      disableAutoSwitchTheme(currentConfig),
     overrideValue: ({ value }) => {
       const allColorsThesame = value.every((color) => color === value[0]);
       if (allColorsThesame) {
@@ -1927,19 +1963,8 @@ const configMetadataEntries = {
     changeRequiresRestart: false,
     description: `You can disable or enable ads at any time. "Result" will show one ad on the result page, "on" will add floating vertical banners, and "sellout" will add multiple ads on every page.`,
     group: "ads",
-    overrideValue: ({ value }) => {
-      if (isDevEnvironment()) {
-        return "off";
-      }
-      return value;
-    },
-    isBlocked: ({ value }) => {
-      if (value !== "off" && isDevEnvironment()) {
-        showNoticeNotification("Ads are disabled in development mode.");
-        return true;
-      }
-      return false;
-    },
+    // dev: the slots show as placeholders, the ads integration loads no ad
+    // scripts
     afterSet: ({ nosave }) => {
       if (!nosave && !isDevEnvironment()) {
         reloadAfter(3);
@@ -1955,6 +1980,15 @@ const configMetadataEntries = {
 } satisfies ConfigMetadataObject;
 
 export const configMetadata: ConfigMetadataObject = configMetadataEntries;
+
+/** Whether changing `key` restarts the test, given `config`. */
+export function changeRequiresRestart(
+  key: keyof ConfigSchemas.Config,
+  config: DeepReadonly<ConfigSchemas.Config>,
+): boolean {
+  const requires = configMetadata[key].changeRequiresRestart;
+  return typeof requires === "function" ? requires(config) : requires;
+}
 
 /**
  * Config keys that have a generated commandline command
