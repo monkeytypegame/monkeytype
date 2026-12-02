@@ -7,11 +7,17 @@ import {
   TestEventType,
 } from "./types";
 
-export const COMPRESSED_EVENT_LOG_PREFIX = "MTCEL_";
+/**
+ * 12 base64 chars, so exactly 9 bytes (`31 31 15 10 d4 cb 38 6f ff`): the
+ * whole compressed log is valid base64, and decoding it gives these bytes
+ * followed by the gzip bytes, unchanged.
+ */
+export const COMPRESSED_EVENT_LOG_PREFIX = "MTEVENTLOG//";
 
 /**
- * How an event log is stored, uploaded and pasted: `MTCEL_` then base64 of
- * the gzipped column JSON (`ColumnEventLog`).
+ * How an event log is stored, uploaded and pasted: base64 of the marker bytes
+ * then the gzipped column JSON (`ColumnEventLog`), so it starts with
+ * `MTEVENTLOG//`.
  */
 export type CompressedEventLog =
   `${typeof COMPRESSED_EVENT_LOG_PREFIX}${string}`;

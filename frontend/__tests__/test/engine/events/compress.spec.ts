@@ -17,17 +17,20 @@ type Columns = {
 
 async function columnsOf(log: EventLog): Promise<Columns> {
   const compressed = await compressEventLog(log);
-  const gzipped = Buffer.from(compressed.slice("MTCEL_".length), "base64");
+  const gzipped = Buffer.from(
+    compressed.slice("MTEVENTLOG//".length),
+    "base64",
+  );
   return JSON.parse(gunzipSync(gzipped).toString("utf8")) as Columns;
 }
 
 function compressColumns(columns: unknown): CompressedEventLog {
-  return `MTCEL_${gzipSync(JSON.stringify(columns)).toString("base64")}`;
+  return `MTEVENTLOG//${gzipSync(JSON.stringify(columns)).toString("base64")}`;
 }
 
 describe("isCompressedEventLog", () => {
-  it("accepts a string with the MTCEL_ prefix", () => {
-    expect(isCompressedEventLog("MTCEL_H4sI")).toBe(true);
+  it("accepts a string with the MTEVENTLOG// prefix", () => {
+    expect(isCompressedEventLog("MTEVENTLOG//H4sI")).toBe(true);
   });
 
   it("rejects plain event log JSON", () => {
@@ -38,8 +41,15 @@ describe("isCompressedEventLog", () => {
 describe("compressed event log", () => {
   it("round trips to the original log", async () => {
     const compressed = await compressEventLog(log);
-    expect(compressed.startsWith("MTCEL_")).toBe(true);
+    expect(compressed.startsWith("MTEVENTLOG//")).toBe(true);
     expect(await decompressEventLog(compressed)).toEqual(log);
+  });
+
+  it("is plain base64 of the marker bytes then the gzip bytes", async () => {
+    const bytes = Buffer.from(await compressEventLog(log), "base64");
+    expect([...bytes.subarray(0, 11)]).toEqual([
+      0x31, 0x31, 0x15, 0x10, 0xd4, 0xcb, 0x38, 0x6f, 0xff, 0x1f, 0x8b,
+    ]);
   });
 
   it("stores the time since the previous event in hundredths of a ms", async () => {
@@ -82,9 +92,9 @@ describe("compressed event log", () => {
     const compressed = await compressEventLog(log);
     await expect(
       decompressEventLog(
-        compressed.slice("MTCEL_".length) as CompressedEventLog,
+        compressed.slice("MTEVENTLOG//".length) as CompressedEventLog,
       ),
-    ).rejects.toThrow("no MTCEL_ prefix");
+    ).rejects.toThrow("no MTEVENTLOG// prefix");
   });
 
   it("rejects a row-format log", async () => {
