@@ -3,7 +3,7 @@ import * as db from "../init/db";
 import { SavedEventLogSlot } from "@monkeytype/schemas/event-log";
 import { Language } from "@monkeytype/schemas/languages";
 
-/** A user's saved event log: the gzipped v2 log, with its result's metadata. */
+/** A user's saved event log, as bytes, with its result's metadata. */
 export type DBEventLog = {
   _id: ObjectId;
   uid: string;
@@ -15,7 +15,7 @@ export type DBEventLog = {
   language: Language;
   punctuation: boolean;
   numbers: boolean;
-  /** gzip bytes of the v2 JSON, as uploaded */
+  /** the compressed event log base64-decoded: `MTEVENTLOG//` marker bytes, then gzip */
   eventLog: Binary;
 };
 
