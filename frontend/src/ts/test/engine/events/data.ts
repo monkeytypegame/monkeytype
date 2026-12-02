@@ -15,6 +15,7 @@ import {
   TestEventType,
   TimerEvent,
   TimerEventData,
+  EVENT_LOG_VERSION,
 } from "./types";
 import { getEventsForWord, getInputFromDom } from "./helpers";
 import { recordEventForCache, resetLiveCache } from "./live-cache";
@@ -50,8 +51,9 @@ export function buildEventLog(): EventLog {
   };
 
   return {
-    events: getAllTestEvents(),
+    version: EVENT_LOG_VERSION,
     context,
+    events: getAllTestEvents(),
   };
 }
 

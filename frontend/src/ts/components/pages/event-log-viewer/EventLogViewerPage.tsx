@@ -319,7 +319,7 @@ export function EventLogViewerPage(): JSXElement {
         <div class="flex flex-col gap-4">
           <textarea
             class="bg-bg-secondary h-64 w-full rounded p-2 font-mono text-xs text-text"
-            placeholder='MTCEL_... or {"context": {...}, "events": [...]}'
+            placeholder='MTCEL_... or {"version": 1, "context": {...}, "events": [...]}'
             value={raw()}
             onInput={(e) => setRaw(e.currentTarget.value)}
             autocomplete="off"

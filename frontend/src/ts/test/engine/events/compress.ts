@@ -1,12 +1,12 @@
 import { z } from "zod";
 import {
+  EVENT_LOG_VERSION,
   EventLog,
   EventLogContextSchema,
   EventLogSchema,
   TestEventType,
 } from "./types";
 
-export const EVENT_LOG_VERSION = 1;
 export const COMPRESSED_EVENT_LOG_PREFIX = "MTCEL_";
 
 /**
@@ -92,7 +92,7 @@ export async function decompressEventLog(
 
 function toColumns(log: EventLog): ColumnEventLog {
   const columns: ColumnEventLog = {
-    version: EVENT_LOG_VERSION,
+    version: log.version,
     context: log.context,
     types: "",
     deltaCentiMs: [],
@@ -152,7 +152,11 @@ function fromColumns(columns: ColumnEventLog): EventLog {
       }
     }
   }
-  return EventLogSchema.parse({ context: columns.context, events });
+  return EventLogSchema.parse({
+    version: columns.version,
+    context: columns.context,
+    events,
+  });
 }
 
 function bytesToBase64(bytes: Uint8Array): string {

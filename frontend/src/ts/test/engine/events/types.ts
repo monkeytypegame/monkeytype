@@ -157,6 +157,8 @@ export const EventLogContextSchema = z
   .strict();
 export type EventLogContext = z.infer<typeof EventLogContextSchema>;
 
+export const EVENT_LOG_VERSION = 1;
+
 /**
  * One test's full record: every keydown, keyup, input, composition and timer
  * event in order, each with `testMs`, plus the context needed to replay it
@@ -166,6 +168,7 @@ export type EventLogContext = z.infer<typeof EventLogContextSchema>;
  */
 export const EventLogSchema = z
   .object({
+    version: z.literal(EVENT_LOG_VERSION),
     context: EventLogContextSchema,
     events: z.array(TestEventNoMsSchema),
   })

@@ -88,9 +88,7 @@ describe("compressed event log", () => {
   });
 
   it("rejects a row-format log", async () => {
-    await expect(
-      decompressEventLog(compressColumns({ version: 1, ...log })),
-    ).rejects.toThrow();
+    await expect(decompressEventLog(compressColumns(log))).rejects.toThrow();
   });
 
   it("rejects columns that don't match the event count", async () => {

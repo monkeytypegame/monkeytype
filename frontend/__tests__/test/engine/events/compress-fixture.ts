@@ -2,6 +2,7 @@ import { EventLog } from "../../../../src/ts/test/engine/events/types";
 
 /** A log using every event type and optional flag, starting before the test. */
 export const log: EventLog = {
+  version: 1,
   context: {
     targetWords: ["hello", "world"],
     mode: "time",
