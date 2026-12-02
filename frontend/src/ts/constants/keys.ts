@@ -1,4 +1,4 @@
-import type { Keycode } from "@monkeytype/event-log/keycode";
+import type { Keycode } from "@monkeytype/schemas/event-log";
 
 export const qwertyKeycodeKeymap: Keycode[][] = [
   [

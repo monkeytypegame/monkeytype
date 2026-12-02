@@ -36,7 +36,7 @@ import {
 import { applyConfigFromJson } from "../config/lifecycle";
 import { fixSkillIssue } from "../components/layout/overlays/SkillIssueFix";
 import { getResultData } from "../test/engine/state";
-import { toV1 } from "@monkeytype/event-log/v1";
+import { toV1 } from "@monkeytype/schemas/event-log-v1";
 
 const adsCommands = buildCommands("ads");
 

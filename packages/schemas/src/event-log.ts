@@ -1,6 +1,97 @@
 import { z } from "zod";
-import { DeleteInputTypeSchema, InsertInputTypeSchema } from "./input-type";
-import { Keycode } from "./keycode";
+import { Mode2Schema, ModeSchema } from "./shared";
+import { CustomTextLimitModeSchema } from "./util";
+
+export const InsertInputTypeSchema = z.enum([
+  "insertText",
+  "insertCompositionText",
+  "insertFromComposition", // safari firing a deprecated input type - thanks apple!
+  "insertLineBreak",
+]);
+export type InsertInputType = z.infer<typeof InsertInputTypeSchema>;
+
+export const DeleteInputTypeSchema = z.enum([
+  "deleteWordBackward",
+  "deleteContentBackward",
+]);
+export type DeleteInputType = z.infer<typeof DeleteInputTypeSchema>;
+
+export type Keycode =
+  | "Backquote"
+  | "Digit1"
+  | "Digit2"
+  | "Digit3"
+  | "Digit4"
+  | "Digit5"
+  | "Digit6"
+  | "Digit7"
+  | "Digit8"
+  | "Digit9"
+  | "Digit0"
+  | "Minus"
+  | "Equal"
+  | "Tab"
+  | "KeyQ"
+  | "KeyW"
+  | "KeyE"
+  | "KeyR"
+  | "KeyT"
+  | "KeyY"
+  | "KeyU"
+  | "KeyI"
+  | "KeyO"
+  | "KeyP"
+  | "BracketLeft"
+  | "BracketRight"
+  | "Backslash"
+  | "KeyA"
+  | "KeyS"
+  | "KeyD"
+  | "KeyF"
+  | "KeyG"
+  | "KeyH"
+  | "KeyJ"
+  | "KeyK"
+  | "KeyL"
+  | "Semicolon"
+  | "Quote"
+  | "KeyZ"
+  | "KeyX"
+  | "KeyC"
+  | "KeyV"
+  | "KeyB"
+  | "KeyN"
+  | "KeyM"
+  | "Comma"
+  | "Period"
+  | "Slash"
+  | "Space"
+  | "ShiftLeft"
+  | "IntlBackslash"
+  | "ShiftRight"
+  | "ArrowUp"
+  | "ArrowLeft"
+  | "ArrowDown"
+  | "ArrowRight"
+  | "NumpadMultiply"
+  | "NumpadSubtract"
+  | "NumpadAdd"
+  | "NumpadDecimal"
+  | "NumpadEqual"
+  | "NumpadDivide"
+  | "Numpad0"
+  | "Numpad1"
+  | "Numpad2"
+  | "Numpad3"
+  | "Numpad4"
+  | "Numpad5"
+  | "Numpad6"
+  | "Numpad7"
+  | "Numpad8"
+  | "Numpad9"
+  | "NumpadEnter"
+  | "Enter"
+  | "Backspace";
 
 const Flag = z.literal(true).optional();
 
@@ -140,3 +231,31 @@ export type CompositionTestEventData = z.infer<
   typeof CompositionTestEventDataSchema
 >;
 export type TestEventData = TestEventNoMs["data"];
+
+export const EventLogContextSchema = z
+  .object({
+    targetWords: z.array(z.string()),
+    mode: ModeSchema,
+    mode2: Mode2Schema,
+    customTextLimitMode: CustomTextLimitModeSchema.optional(),
+    customTextLimitValue: z.number().optional(),
+    isFunboxWithNospacePropertyActive: z.boolean().optional(),
+    bailedOut: z.boolean(),
+    hasKorean: z.boolean(),
+  })
+  .strict();
+export type EventLogContext = z.infer<typeof EventLogContextSchema>;
+
+/**
+ * One test's full record: every keydown, keyup, input, composition and timer
+ * event in order, each with `testMs`, plus the context needed to replay it
+ * (target words, mode, bailed out). The in-memory form: live stats, the
+ * result, replay and the event log viewer all read it. Serialized as v1.
+ */
+export const EventLogSchema = z
+  .object({
+    context: EventLogContextSchema,
+    events: z.array(TestEventNoMsSchema),
+  })
+  .strict();
+export type EventLog = z.infer<typeof EventLogSchema>;

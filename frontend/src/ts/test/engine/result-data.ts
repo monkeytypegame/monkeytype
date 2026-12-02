@@ -23,7 +23,7 @@ import {
   getResultStats,
   getWpmHistory,
 } from "./events/stats";
-import { EventLog } from "@monkeytype/event-log/event-log";
+import { EventLog } from "@monkeytype/schemas/event-log";
 import { getTestEnd, type TestEnd } from "./state";
 import { getTestSettings } from "./test-settings";
 

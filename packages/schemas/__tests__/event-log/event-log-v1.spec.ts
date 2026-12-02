@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { EventLog } from "../src/event-log";
-import { fromV1, parseEventLogV1, toV1 } from "../src/v1";
+import { EventLog } from "../../src/event-log";
+import { fromV1, parseEventLogV1, toV1 } from "../../src/event-log-v1";
 import { log } from "./fixture";
 
 describe("v1", () => {

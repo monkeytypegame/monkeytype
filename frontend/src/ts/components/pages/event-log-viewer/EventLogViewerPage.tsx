@@ -1,11 +1,11 @@
-import type { EventLog } from "@monkeytype/event-log/event-log";
 import type {
+  EventLog,
   InputEventNoMs,
   TestEventNoMs,
   TestEventType,
-} from "@monkeytype/event-log/events";
+} from "@monkeytype/schemas/event-log";
 
-import { parseEventLogV1, toV1 } from "@monkeytype/event-log/v1";
+import { parseEventLogV1, toV1 } from "@monkeytype/schemas/event-log-v1";
 import {
   BarController,
   BarElement,

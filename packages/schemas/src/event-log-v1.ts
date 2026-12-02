@@ -1,6 +1,10 @@
 import { z } from "zod";
-import { TestEventType } from "./events";
-import { EventLog, EventLogContextSchema, EventLogSchema } from "./event-log";
+import {
+  EventLog,
+  EventLogContextSchema,
+  EventLogSchema,
+  TestEventType,
+} from "./event-log";
 
 export const EVENT_LOG_VERSION = 1;
 

@@ -14,11 +14,11 @@ import {
   TestEventType,
   TimerEvent,
   TimerEventData,
-} from "@monkeytype/event-log/events";
-import { EventLog } from "@monkeytype/event-log/event-log";
+  EventLog,
+  Keycode,
+} from "@monkeytype/schemas/event-log";
 import { getEventsForWord, getInputFromDom } from "./helpers";
 import { recordEventForCache, resetLiveCache } from "./live-cache";
-import { Keycode } from "@monkeytype/event-log/keycode";
 import { isSafeNumber, mean, roundTo2 } from "@monkeytype/util/numbers";
 import * as TestWords from "../test-words";
 import { getMode2 } from "../../../utils/misc";

@@ -3,8 +3,8 @@ import type {
   LabelPosition,
 } from "chartjs-plugin-annotation";
 
-import { EventLog } from "@monkeytype/event-log/event-log";
 import { getFunbox } from "@monkeytype/funbox";
+import { EventLog } from "@monkeytype/schemas/event-log";
 import { roundTo2 } from "@monkeytype/util/numbers";
 import {
   Chart,

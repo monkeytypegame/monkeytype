@@ -1,7 +1,7 @@
 import type {
   DeleteInputType,
   InsertInputType,
-} from "@monkeytype/event-log/input-type";
+} from "@monkeytype/schemas/event-log";
 
 type SupportedInputType = InsertInputType | DeleteInputType;
 const SUPPORTED_INPUT_TYPES: Set<SupportedInputType> = new Set([
