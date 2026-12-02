@@ -5,7 +5,10 @@ import type {
   TestEventType,
 } from "@monkeytype/schemas/event-log";
 
-import { parseEventLogV1, toV1 } from "@monkeytype/schemas/event-log-v1";
+import {
+  parseSerializedEventLog,
+  serializeEventLog,
+} from "@monkeytype/schemas/event-log";
 import {
   BarController,
   BarElement,
@@ -254,7 +257,7 @@ function buildLanes(
 }
 
 function parseContext(raw: string): EventLog {
-  return parseEventLogV1(JSON.parse(raw));
+  return parseSerializedEventLog(JSON.parse(raw));
 }
 
 function visualizeWhitespace(s: string): string {
@@ -299,7 +302,7 @@ export function EventLogViewerPage(): JSXElement {
       setError("No event log available - complete a test first");
       return;
     }
-    const json = JSON.stringify(toV1(log));
+    const json = JSON.stringify(serializeEventLog(log));
     setRaw(json);
     loadFrom(json);
   };

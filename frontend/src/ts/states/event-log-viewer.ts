@@ -1,7 +1,7 @@
 import { createSignal } from "solid-js";
 
 import type { EventLog, TestEventType } from "@monkeytype/schemas/event-log";
-import { toV1 } from "@monkeytype/schemas/event-log-v1";
+import { serializeEventLog } from "@monkeytype/schemas/event-log";
 
 /**
  * State for the dev event log viewer, deliberately kept outside the component.
@@ -70,7 +70,7 @@ export function setEventLog(log: EventLog): void {
 
 /** Opens `log` in the viewer's preview, as its "Load latest data" does. */
 export function showEventLogInViewer(log: EventLog): void {
-  setRaw(JSON.stringify(toV1(log)));
+  setRaw(JSON.stringify(serializeEventLog(log)));
   setEventLog(log);
   setError(null);
   setStage("preview");
