@@ -27,20 +27,19 @@ import {
   useLiveQuery,
 } from "@tanstack/solid-db";
 import { queryOptions } from "@tanstack/solid-query";
-import { Accessor, createMemo, createRoot } from "solid-js";
+import { Accessor, createMemo, createRoot, createSignal } from "solid-js";
 import Ape from "../ape";
 import { createEffectOn } from "../hooks/effects";
 import { queryClient } from "../queries";
 import { baseKey } from "../queries/utils/keys";
-import { isAuthenticated } from "../states/core";
-import { getLastResult, setLastResult } from "../states/last-result";
+import { isAuthenticated } from "../auth/state";
 import {
-  getActiveTagsOnce,
-  getTagsOnce,
+  areTagsLoaded,
+  getActiveTags,
+  getTags,
   reconcileLocalTagPB,
   saveLocalTagPB,
-  useActiveTagsLiveQuery,
-} from "./tags";
+} from "../queries/tags";
 import {
   blockingDownloadOptions,
   isDownloaded,
@@ -50,7 +49,8 @@ import { getConfig } from "../config/store";
 import { getMode2 } from "../utils/misc";
 import { keepForever } from "./utils/misc";
 import { getCurrentQuote } from "../states/test";
-import { addXp, getUserData, recordResult, setStreak } from "../states/user";
+import { addXp, getUserData, recordResult, setStreak } from "../queries/user";
+import { incrementTestActivity } from "../states/test-activity";
 import { removeLanguageSize } from "../utils/strings";
 
 export type NormalizedLocalResult<M extends Mode> = Omit<
@@ -87,6 +87,13 @@ export type NormalizedLocalResult<M extends Mode> = Omit<
   timeTyping: number;
   dayTimestamp: number;
 };
+
+// set from the first results fetch and on each save
+const [getLastResult, setLastResult] = createSignal<
+  NormalizedLocalResult<Mode> | undefined
+>(undefined);
+/** The user's latest saved result. */
+export { getLastResult };
 
 export type ResultsQueryState = {
   difficulty: NormalizedLocalResult<Mode>["difficulty"][];
@@ -270,8 +277,11 @@ const resultsCollection = createCollection({
     queryKey: queryKeys.root(),
     enabled: isAuthenticated,
     queryFn: async () => {
-      const tagIds = await getTagsOnce();
-      const knownTagIds = new Set([...tagIds.map((it) => it._id)]);
+      // drops deleted tags from the results; skipped until the tags are
+      // loaded, rather than dropping every tag
+      const knownTagIds = areTagsLoaded()
+        ? new Set(getTags().map((it) => it._id))
+        : undefined;
       //const options = parseLoadSubsetOptions(ctx.meta?.loadSubsetOptions);
 
       const response = await Ape.results.get({
@@ -473,6 +483,7 @@ export function saveLocalResult(data: SaveLocalResultData): void {
     void insertLocalResult({ result: data.result });
     setLastResult(data.result);
     recordResult(data.result, { isPb: data.isPb ?? false });
+    incrementTestActivity(data.result.timestamp);
   }
 
   if (data.streak !== undefined) setStreak(data.streak);
@@ -674,8 +685,6 @@ export function useUserAverage10LiveQuery(options: {
     };
   });
 
-  const activeTagsQuery = useActiveTagsLiveQuery();
-
   const average = useLiveQuery((q) => {
     //disable query
     if (!isAuthenticated()) return undefined;
@@ -685,7 +694,7 @@ export function useUserAverage10LiveQuery(options: {
       .from({
         //we use sub-query to filter first and then aggregate
         last10: buildSettingsResultsQuery(settingsFilter(), {
-          tagIds: activeTagsQuery().map((it) => it._id),
+          tagIds: getActiveTags().map((it) => it._id),
         })
           .orderBy(({ r }) => r.timestamp, "desc")
           .limit(10),
@@ -707,7 +716,7 @@ export async function getUserAverage10Once(
 ): Promise<{ wpm: number; acc: number }> {
   //exit early if there is no user. Don't init the result collection
   if (!isAuthenticated()) return { wpm: 0, acc: 0 };
-  const tagIds = (await getActiveTagsOnce()).map((it) => it._id);
+  const tagIds = getActiveTags().map((it) => it._id);
 
   const result = await queryOnce((q) =>
     q
@@ -729,7 +738,7 @@ export async function getUserDailyBestOnce(
 ): Promise<{ wpm: number; acc: number }> {
   //exit early if there is no user. Don't init the result collection
   if (!isAuthenticated()) return { wpm: 0, acc: 0 };
-  const tagIds = (await getActiveTagsOnce()).map((it) => it._id);
+  const tagIds = getActiveTags().map((it) => it._id);
 
   const result = await queryOnce(() =>
     buildSettingsResultsQuery(options, { tagIds })
@@ -789,6 +798,8 @@ createRoot(() =>
   createEffectOn(isAuthenticated, (hasUser) => {
     if (hasUser) {
       void resultsCollection.utils.refetch();
+    } else {
+      setLastResult(undefined);
     }
   }),
 );
@@ -796,9 +807,27 @@ createRoot(() =>
 function getResults(): NormalizedLocalResult<Mode>[] {
   return [...resultsCollection.values()];
 }
+
 /**
- * Used for non reactive access. Do not use in Solid components.
+ * Seconds typed in results since `since` (a timestamp): incomplete tests
+ * included, afk time excluded.
  */
-export const __nonReactive = {
-  getResults,
-};
+export async function getSecondsTypedSinceOnce(since: number): Promise<number> {
+  if (!isAuthenticated()) return 0;
+  const results = await queryOnce((q) =>
+    q
+      .from({ r: resultsCollection })
+      .where(({ r }) => gte(r.timestamp, since))
+      .select(({ r }) => ({
+        testDuration: sum(r.testDuration),
+        incompleteTestSeconds: sum(r.incompleteTestSeconds),
+        afkDuration: sum(r.afkDuration),
+      })),
+  );
+  // no results today: no row
+  const totals = results[0];
+  if (totals === undefined) return 0;
+  return (
+    totals.testDuration + totals.incompleteTestSeconds - totals.afkDuration
+  );
+}

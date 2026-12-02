@@ -4,7 +4,8 @@
   "private": true,
   "license": "GPL-3.0",
   "scripts": {
-    "lint": "oxlint . --type-aware --type-check",
+    "lint": "node scripts/lint-anticheat.mjs && oxlint . --type-aware --type-check",
+    "lint-anticheat": "node scripts/lint-anticheat.mjs",
     "build": "npm run gen-docs && tsc --build",
     "watch": "tsc --build --watch",
     "clean": "tsc --build --clean",

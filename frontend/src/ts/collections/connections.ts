@@ -12,13 +12,13 @@ import { queryCollectionOptions } from "@tanstack/query-db-collection";
 import { queryClient } from "../queries";
 import Ape from "../ape";
 import { tempId, keepForever } from "./utils/misc";
-import { getUserId, isAuthenticated } from "../states/core";
+import { getUserId, isAuthenticated } from "../auth/state";
 
 import {
   configurationPromise,
   get as getServerConfiguration,
 } from "../ape/server-configuration";
-import { getUserData } from "../states/user";
+import { getUserData } from "../queries/user";
 import { Connection } from "@monkeytype/schemas/connections";
 import { showNoticeNotification } from "../states/notifications";
 import { invalidateFriendsList } from "../queries/friends";

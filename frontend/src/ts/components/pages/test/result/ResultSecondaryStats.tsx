@@ -10,13 +10,16 @@ import {
   Suspense,
 } from "solid-js";
 
-import { useTagsLiveQuery } from "../../../../collections/tags";
+import { isAuthenticated } from "../../../../auth/state";
 import { getConfig } from "../../../../config/store";
-import QuotesController, {
-  Quote,
-} from "../../../../controllers/quotes-controller";
+import { Quote } from "../../../../constants/quotes";
 import { createTrigger } from "../../../../hooks/createTrigger";
-import { getFormatting, isAuthenticated } from "../../../../states/core";
+import { getTags } from "../../../../queries/tags";
+import {
+  isQuoteFavorite,
+  setQuoteFavorite,
+  getUserData,
+} from "../../../../queries/user";
 import { showEditResultTagsModal } from "../../../../states/edit-result-tags";
 import { hideLoaderBar, showLoaderBar } from "../../../../states/loader-bar";
 import { addNotificationWithLevel } from "../../../../states/notifications";
@@ -28,9 +31,14 @@ import {
 import { showQuoteReportModal } from "../../../../states/quote-report";
 import { ResultDetails, resultState } from "../../../../states/result";
 import { CompletedResult } from "../../../../states/test";
-import { getUserData, setQuoteFavorite } from "../../../../states/user";
+import { getTimeTodayString } from "../../../../test/today-tracker";
 import { cn } from "../../../../utils/cn";
 import { secondsToString } from "../../../../utils/date-and-time";
+import {
+  formatPercentage,
+  formatRank,
+  formatTypingSpeed,
+} from "../../../../utils/format";
 import { getLanguageDisplayString } from "../../../../utils/strings";
 import { AnimeShow } from "../../../common/anime";
 import { Balloon } from "../../../common/Balloon";
@@ -43,12 +51,11 @@ type Props = {
 };
 
 export function ResultSecondaryStats(props: Props): JSXElement {
-  const format = () => getFormatting();
   const decimals = () => getConfig.alwaysShowDecimalPlaces;
 
   const consistencyBalloon = (): string =>
     decimals()
-      ? format().percentage(props.result.keyConsistency, {
+      ? formatPercentage(props.result.keyConsistency, {
           showDecimalPlaces: true,
           suffix: " key",
         })
@@ -109,7 +116,7 @@ export function ResultSecondaryStats(props: Props): JSXElement {
           class={cn("text-[2em] leading-[1em] text-main", mobileBalloonClass)}
           text={speedBalloon(props.result.rawWpm)}
         >
-          {format().typingSpeed(props.result.rawWpm)}
+          {formatTypingSpeed(props.result.rawWpm)}
         </Balloon>
       </div>
       <div data-ui-element="resultStat">
@@ -131,7 +138,7 @@ export function ResultSecondaryStats(props: Props): JSXElement {
           class={cn("text-[2em] leading-[1em] text-main", mobileBalloonClass)}
           text={consistencyBalloon()}
         >
-          {format().percentage(props.result.consistency)}
+          {formatPercentage(props.result.consistency)}
         </Balloon>
       </div>
       <div data-ui-element="resultStat">
@@ -146,7 +153,7 @@ export function ResultSecondaryStats(props: Props): JSXElement {
             {afkPercent() > 0 ? `${afkPercent()}% afk` : ""}
           </div>
           <div class={timeNoteClass} data-ui-element="resultStatSubValue">
-            {resultState.timeToday}
+            {getTimeTodayString()}
           </div>
         </Balloon>
       </div>
@@ -174,7 +181,7 @@ export function ResultSecondaryStats(props: Props): JSXElement {
               mobileBalloonClass,
             )}
           >
-            {format().rank(resultState.dailyLeaderboardRank, {
+            {formatRank(resultState.dailyLeaderboardRank, {
               fallback: "",
             })}
           </Balloon>
@@ -208,9 +215,8 @@ function Lines(props: { lines: string[] }): JSXElement {
 }
 
 function Tags(): JSXElement {
-  const userTags = useTagsLiveQuery();
   const tagNames = createMemo(
-    () => new Map((userTags() ?? []).map((t) => [t._id, t.name])),
+    () => new Map(getTags().map((t) => [t._id, t.name])),
   );
 
   const openEditModal = (): void => {
@@ -280,11 +286,11 @@ function QuoteSource(props: { quote: Quote }): JSXElement {
 }
 
 function QuoteButtons(props: { quote: Quote }): JSXElement {
-  // favorites live in the user store, refreshed after each toggle
+  // favorites live in the cached user, refreshed after each toggle
   const [trackFavorites, refreshFavorites] = createTrigger();
   const isFavorite = (): boolean => {
     trackFavorites();
-    return QuotesController.isQuoteFavorite(props.quote);
+    return isQuoteFavorite(props.quote);
   };
   // fills quoteStats() in states/quote-rate, which the rate modal also updates
   // keyed on the details too, since restart clears stats and a repeated quote is the same object.

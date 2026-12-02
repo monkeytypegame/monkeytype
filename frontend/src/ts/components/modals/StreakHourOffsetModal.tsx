@@ -1,6 +1,7 @@
 import { StreakHourOffsetSchema } from "@monkeytype/schemas/users";
 import { createForm } from "@tanstack/solid-form";
 
+import { setStreakHourOffset } from "../../queries/user";
 import { hideLoaderBar, showLoaderBar } from "../../states/loader-bar";
 import { hideModal } from "../../states/modals";
 import {
@@ -8,12 +9,11 @@ import {
   showNoticeNotification,
   showSuccessNotification,
 } from "../../states/notifications";
-import { setStreakHourOffset } from "../../states/user";
 import { AnimatedModal } from "../common/AnimatedModal";
 import { Button } from "../common/Button";
-import { InputField } from "../ui/form/InputField";
-import { SubmitButton } from "../ui/form/SubmitButton";
-import { allFieldsMandatory, fromSchema } from "../ui/form/utils";
+import { InputField } from "../common/form/InputField";
+import { SubmitButton } from "../common/form/SubmitButton";
+import { allFieldsMandatory, fromSchema } from "../common/form/utils";
 
 export function StreakHourOffsetModal() {
   const form = createForm(() => ({

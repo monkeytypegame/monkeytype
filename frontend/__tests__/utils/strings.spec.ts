@@ -396,6 +396,36 @@ describe("string utils", () => {
           expected: true,
         },
         {
+          desc: "Е and Ё are equivalent",
+          char1: "Е",
+          char2: "Ё",
+          expected: true,
+        },
+        {
+          desc: "E and Ё are equivalent",
+          char1: "E",
+          char2: "Ё",
+          expected: true,
+        },
+        {
+          desc: "latin ë and ё are equivalent",
+          char1: "ë",
+          char2: "ё",
+          expected: true,
+        },
+        {
+          desc: "latin Ë and Ё are equivalent",
+          char1: "Ë",
+          char2: "Ё",
+          expected: true,
+        },
+        {
+          desc: "lowercase and uppercase are not equivalent",
+          char1: "е",
+          char2: "Ё",
+          expected: false,
+        },
+        {
           desc: "non-equivalent characters return false",
           char1: "а",
           char2: "б",
@@ -726,6 +756,40 @@ describe("string utils", () => {
           },
         },
         {
+          // regression: a committed wrong word's space was counted as extra
+          description:
+            "incorrect word committed with space — space is incorrect",
+          input: {
+            inputWord: "xello ",
+            targetWord: "hello ",
+            creditPartial: false,
+            committed: true,
+          },
+          expected: {
+            allCorrect: 4,
+            correctWord: 0,
+            incorrect: 2,
+            extra: 0,
+            missed: 0,
+          },
+        },
+        {
+          description: "correct word committed with space",
+          input: {
+            inputWord: "hello ",
+            targetWord: "hello ",
+            creditPartial: false,
+            committed: true,
+          },
+          expected: {
+            allCorrect: 6,
+            correctWord: 6,
+            incorrect: 0,
+            extra: 0,
+            missed: 0,
+          },
+        },
+        {
           description: "empty input with creditPartial",
           input: {
             inputWord: "",
@@ -778,6 +842,7 @@ describe("string utils", () => {
             input.inputWord,
             input.targetWord,
             input.creditPartial,
+            input.committed ?? false,
           ),
         ).toEqual(expected);
       });

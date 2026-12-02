@@ -1,20 +1,18 @@
 import { createMemo } from "solid-js";
 
+import { isAuthenticated } from "../../../../auth/state";
 import { getConfig } from "../../../../config/store";
-import { getFormatting, isAuthenticated } from "../../../../states/core";
+import { getLocalPB, getUserData } from "../../../../queries/user";
 import { getCurrentQuote } from "../../../../states/test";
-import { getLocalPB, getUserData } from "../../../../states/user";
 import { getActiveFunboxes } from "../../../../test/funbox/list";
+import { formatAccuracy, formatTypingSpeed } from "../../../../utils/format";
 import { getMode2 } from "../../../../utils/misc";
 import { Notice } from "./Notice";
 
 export function PbNotice() {
   const displayText = createMemo(() => {
     if (!isAuthenticated()) return "";
-    const format = getFormatting();
 
-    //react on config.funbox
-    const _funbox = getConfig.funbox;
     //react on new localPB
     const _userData = getUserData();
 
@@ -32,12 +30,12 @@ export function PbNotice() {
 
     if (pb === undefined) return "no pb";
 
-    const speed = format.typingSpeed(pb.wpm, {
+    const speed = formatTypingSpeed(pb.wpm, {
       showDecimalPlaces: true,
       suffix: ` ${getConfig.typingSpeedUnit}`,
     });
 
-    const acc = format.accuracy(pb.acc, { suffix: ` acc` });
+    const acc = formatAccuracy(pb.acc, { suffix: ` acc` });
 
     return `${speed} ${acc}`;
   });
