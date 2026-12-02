@@ -1,7 +1,7 @@
 import { createSignal } from "solid-js";
 
-import type { EventLog, TestEventType } from "@monkeytype/schemas/event-log";
-import { serializeEventLog } from "@monkeytype/schemas/event-log";
+import type { EventLog, TestEventType } from "../test/engine/events/types";
+import { serializeEventLog } from "../test/engine/events/serialize";
 
 /**
  * State for the dev event log viewer, deliberately kept outside the component.

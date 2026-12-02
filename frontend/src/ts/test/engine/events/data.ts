@@ -2,6 +2,7 @@ import { getTestSettings } from "../test-settings";
 import {
   CompositionTestEvent,
   CompositionTestEventData,
+  EventLog,
   InputEvent,
   InputEventData,
   KeydownEvent,
@@ -14,11 +15,10 @@ import {
   TestEventType,
   TimerEvent,
   TimerEventData,
-  EventLog,
-  Keycode,
-} from "@monkeytype/schemas/event-log";
+} from "./types";
 import { getEventsForWord, getInputFromDom } from "./helpers";
 import { recordEventForCache, resetLiveCache } from "./live-cache";
+import { Keycode } from "../../../constants/keys";
 import { isSafeNumber, mean, roundTo2 } from "@monkeytype/util/numbers";
 import * as TestWords from "../test-words";
 import { getMode2 } from "../../../utils/misc";

@@ -4,7 +4,6 @@ import type {
 } from "chartjs-plugin-annotation";
 
 import { getFunbox } from "@monkeytype/funbox";
-import { EventLog } from "@monkeytype/schemas/event-log";
 import { roundTo2 } from "@monkeytype/util/numbers";
 import {
   Chart,
@@ -42,6 +41,7 @@ import {
   getTimerBoundaryLabels,
   getWordIndexesForSecond,
 } from "../../../../test/engine/events/stats";
+import { EventLog } from "../../../../test/engine/events/types";
 import { getResultData } from "../../../../test/engine/state";
 import { get as getFunboxes } from "../../../../test/funbox/list";
 import { getTheme } from "../../../../theme/state";

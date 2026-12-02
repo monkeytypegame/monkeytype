@@ -2,7 +2,7 @@ import { CharCounts, countChars, isSpace } from "../../../utils/strings";
 import { getEventsForWord, getEventsPerWord, getInputFromDom } from "./helpers";
 import { calculateWpm } from "../../../utils/numbers";
 import { kogasa, mean, roundTo2, stdDev } from "@monkeytype/util/numbers";
-import { EventLog, TestEventNoMs } from "@monkeytype/schemas/event-log";
+import { EventLog, TestEventNoMs } from "./types";
 import Hangul from "hangul-js";
 
 // Produces chart x-axis labels for an array of timer boundaries (the perfect

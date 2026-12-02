@@ -1,6 +1,6 @@
 import { LayoutObject } from "@monkeytype/schemas/layouts";
-import { Keycode } from "@monkeytype/schemas/event-log";
 import {
+  Keycode,
   leftSideKeys,
   qwertyKeycodeKeymap,
   rightSideKeys,

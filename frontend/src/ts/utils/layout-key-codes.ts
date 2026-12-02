@@ -1,6 +1,6 @@
 import type { LayoutObject } from "@monkeytype/schemas/layouts";
 
-import type { Keycode } from "@monkeytype/schemas/event-log";
+import type { Keycode } from "../constants/keys";
 
 type LayoutRow = keyof LayoutObject["keys"];
 

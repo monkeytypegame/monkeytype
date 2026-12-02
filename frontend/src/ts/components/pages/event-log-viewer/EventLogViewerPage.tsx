@@ -1,14 +1,3 @@
-import type {
-  EventLog,
-  InputEventNoMs,
-  TestEventNoMs,
-  TestEventType,
-} from "@monkeytype/schemas/event-log";
-
-import {
-  parseSerializedEventLog,
-  serializeEventLog,
-} from "@monkeytype/schemas/event-log";
 import {
   BarController,
   BarElement,
@@ -35,6 +24,13 @@ import {
   Show,
   untrack,
 } from "solid-js";
+
+import type {
+  EventLog,
+  InputEventNoMs,
+  TestEventNoMs,
+  TestEventType,
+} from "../../../test/engine/events/types";
 
 import {
   EVENT_TYPES,
@@ -70,6 +66,10 @@ import {
   type SyncKind,
 } from "../../../states/event-log-viewer";
 import { getInputFromDom } from "../../../test/engine/events/helpers";
+import {
+  parseSerializedEventLog,
+  serializeEventLog,
+} from "../../../test/engine/events/serialize";
 import {
   getKeypressDurations,
   getKeypressSpacing,

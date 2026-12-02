@@ -1,5 +1,5 @@
 import { roundTo2 } from "@monkeytype/util/numbers";
-import { TestEvent } from "@monkeytype/schemas/event-log";
+import { TestEvent } from "./types";
 
 // Running tallies maintained as events arrive, so live readers don't rescan
 // the event log. For replay, derive from the event log directly.

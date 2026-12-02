@@ -1,4 +1,4 @@
-import { EventLog } from "../../src/event-log";
+import { EventLog } from "../../../../src/ts/test/engine/events/types";
 
 /** A log using every event type and optional flag, starting before the test. */
 export const log: EventLog = {

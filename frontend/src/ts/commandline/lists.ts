@@ -36,7 +36,7 @@ import {
 import { applyConfigFromJson } from "../config/lifecycle";
 import { fixSkillIssue } from "../components/layout/overlays/SkillIssueFix";
 import { getResultData } from "../test/engine/state";
-import { serializeEventLog } from "@monkeytype/schemas/event-log";
+import { serializeEventLog } from "../test/engine/events/serialize";
 
 const adsCommands = buildCommands("ads");
 

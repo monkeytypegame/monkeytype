@@ -15,7 +15,7 @@ import {
   setLastBailoutAttempt,
 } from "../state";
 import { getActiveFunboxesWithFunction } from "../../test/funbox/list";
-import { Keycode } from "@monkeytype/schemas/event-log";
+import { Keycode } from "../../constants/keys";
 import { loadKeymapLayout } from "../../states/test";
 import { wordsHaveTab } from "../../test/engine/state";
 

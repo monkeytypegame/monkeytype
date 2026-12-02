@@ -1,4 +1,4 @@
-import { InputEventNoMs, TestEventNoMs } from "@monkeytype/schemas/event-log";
+import { InputEventNoMs, TestEventNoMs } from "./types";
 
 export function applyInputEvent(input: string, event: InputEventNoMs): string {
   if (event.data.inputType === "insertText") {

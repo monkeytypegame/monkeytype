@@ -12,7 +12,7 @@ import {
   getInputHistory,
   getWpmHistory,
 } from "../../../../test/engine/events/stats";
-import { EventLog } from "@monkeytype/schemas/event-log";
+import { EventLog } from "../../../../test/engine/events/types";
 
 type ReplayLetter = {
   char: string;

@@ -142,10 +142,10 @@ import {
   findInputValueMismatches,
   getEventsForWord,
 } from "../../../src/ts/test/engine/events/helpers";
-import type { InputEventNoMs } from "@monkeytype/schemas/event-log";
+import type { InputEventNoMs } from "../../../src/ts/test/engine/events/types";
 import * as TestWords from "../../../src/ts/test/engine/test-words";
 import { __testing } from "../../../src/ts/config/testing";
-import { DeleteInputType } from "@monkeytype/schemas/event-log";
+import { DeleteInputType } from "../../../src/ts/test/engine/input-type";
 
 const { replaceConfig } = __testing;
 

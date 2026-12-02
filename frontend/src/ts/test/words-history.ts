@@ -18,7 +18,7 @@ import {
   getWordBurstHistory,
 } from "./engine/events/stats";
 import * as TestWords from "./engine/test-words";
-import { EventLog } from "@monkeytype/schemas/event-log";
+import { EventLog } from "./engine/events/types";
 
 const [isWordsHistoryOpen, setWordsHistoryOpen] = createSignal(false);
 const [isWordsHistoryAnimated, setWordsHistoryAnimated] = createSignal(true);

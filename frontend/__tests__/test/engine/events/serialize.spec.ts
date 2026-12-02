@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { EventLog } from "../../../../src/ts/test/engine/events/types";
 import {
-  EventLog,
   deserializeEventLog,
   parseSerializedEventLog,
   serializeEventLog,
-} from "../../src/event-log";
-import { log } from "./fixture";
+} from "../../../../src/ts/test/engine/events/serialize";
+import { log } from "./serialize-fixture";
 
 describe("serialized event log", () => {
   it("round trips through JSON to the original log", () => {
