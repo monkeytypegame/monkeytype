@@ -60,8 +60,8 @@ import {
   type SyncKind,
 } from "../../../states/event-log-viewer";
 import {
-  COMPRESSED_EVENT_LOG_PREFIX,
   decompressEventLog,
+  isCompressedEventLog,
 } from "../../../test/engine/events/compress";
 import { getInputFromDom } from "../../../test/engine/events/helpers";
 import {
@@ -260,7 +260,7 @@ function buildLanes(
 /** A compressed event log, or a plain `EventLog` as JSON. */
 async function parseEventLogInput(raw: string): Promise<EventLog> {
   const trimmed = raw.trim();
-  if (trimmed.startsWith(COMPRESSED_EVENT_LOG_PREFIX)) {
+  if (isCompressedEventLog(trimmed)) {
     return decompressEventLog(trimmed);
   }
   return EventLogSchema.parse(JSON.parse(trimmed));

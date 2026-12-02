@@ -2,8 +2,10 @@ import { gunzipSync, gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { EventLog } from "../../../../src/ts/test/engine/events/types";
 import {
+  type CompressedEventLog,
   compressEventLog,
   decompressEventLog,
+  isCompressedEventLog,
 } from "../../../../src/ts/test/engine/events/compress";
 import { log } from "./compress-fixture";
 
@@ -19,9 +21,19 @@ async function columnsOf(log: EventLog): Promise<Columns> {
   return JSON.parse(gunzipSync(gzipped).toString("utf8")) as Columns;
 }
 
-function compressColumns(columns: unknown): string {
+function compressColumns(columns: unknown): CompressedEventLog {
   return `MTCEL_${gzipSync(JSON.stringify(columns)).toString("base64")}`;
 }
+
+describe("isCompressedEventLog", () => {
+  it("accepts a string with the MTCEL_ prefix", () => {
+    expect(isCompressedEventLog("MTCEL_H4sI")).toBe(true);
+  });
+
+  it("rejects plain event log JSON", () => {
+    expect(isCompressedEventLog('{"context": {}, "events": []}')).toBe(false);
+  });
+});
 
 describe("compressed event log", () => {
   it("round trips to the original log", async () => {
@@ -69,7 +81,9 @@ describe("compressed event log", () => {
   it("rejects a string without the prefix", async () => {
     const compressed = await compressEventLog(log);
     await expect(
-      decompressEventLog(compressed.slice("MTCEL_".length)),
+      decompressEventLog(
+        compressed.slice("MTCEL_".length) as CompressedEventLog,
+      ),
     ).rejects.toThrow("no MTCEL_ prefix");
   });
 

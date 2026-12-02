@@ -16,6 +16,13 @@ export const COMPRESSED_EVENT_LOG_PREFIX = "MTCEL_";
 export type CompressedEventLog =
   `${typeof COMPRESSED_EVENT_LOG_PREFIX}${string}`;
 
+/** Checks the prefix only: whether it decodes is up to `decompressEventLog`. */
+export function isCompressedEventLog(
+  value: string,
+): value is CompressedEventLog {
+  return value.startsWith(COMPRESSED_EVENT_LOG_PREFIX);
+}
+
 const TYPE_CHARS = {
   keydown: "d",
   keyup: "u",
@@ -66,9 +73,10 @@ export async function compressEventLog(
 
 /** Throws when it isn't a compressed event log or doesn't decode to a valid one. */
 export async function decompressEventLog(
-  compressed: string,
+  compressed: CompressedEventLog,
 ): Promise<EventLog> {
-  if (!compressed.startsWith(COMPRESSED_EVENT_LOG_PREFIX)) {
+  // the type can be cast past: the prefix is checked at runtime too
+  if (!isCompressedEventLog(compressed)) {
     throw new Error(
       `Not a compressed event log: no ${COMPRESSED_EVENT_LOG_PREFIX} prefix`,
     );
