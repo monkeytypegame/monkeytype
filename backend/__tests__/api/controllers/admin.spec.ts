@@ -1,8 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { setup } from "../../__testData__/controller-test";
 import { Binary, ObjectId } from "mongodb";
-import { gzipSync } from "node:zlib";
-import { SerializedEventLog } from "@monkeytype/schemas/event-log";
 import * as EventLogsDal from "../../../src/dal/event-logs";
 import * as Configuration from "../../../src/init/configuration";
 import * as AdminUuidDal from "../../../src/dal/admin-uids";
@@ -684,23 +682,15 @@ describe("AdminController", () => {
 
   describe("get saved event log", () => {
     const getMock = vi.spyOn(EventLogsDal, "get");
-    const eventLog: SerializedEventLog = {
-      version: 1,
-      context: {
-        targetWords: ["hi"],
-        mode: "time",
-        mode2: "60",
-        bailedOut: false,
-        hasKorean: false,
-      },
-      types: "dtu",
-      deltaCentiMs: [-150, 150, 8025],
-      keydown: { code: ["KeyH"] },
-      keyup: { code: ["KeyH"] },
-      timer: { event: ["start"], timer: [0], date: [7] },
-      input: {},
-      composition: {},
-    };
+    // the MTEVENTLOG// marker bytes, then gzip bytes
+    const stored = Buffer.from([
+      ...[0x31, 0x31, 0x15, 0x10, 0xd4, 0xcb, 0x38, 0x6f, 0xff],
+      0x1f,
+      0x8b,
+      1,
+      2,
+      3,
+    ]);
     const saved = {
       _id: new ObjectId(),
       uid: "someUid",
@@ -712,14 +702,14 @@ describe("AdminController", () => {
       language: "english" as const,
       punctuation: false,
       numbers: true,
-      eventLog: new Binary(gzipSync(JSON.stringify(eventLog))),
+      eventLog: new Binary(stored),
     };
 
     beforeEach(() => {
       getMock.mockClear().mockResolvedValue(saved);
     });
 
-    it("should return the serialized log with its metadata", async () => {
+    it("should return the compressed log with its metadata", async () => {
       //WHEN
       const { body } = await mockApp
         .get("/admin/eventLogs/someUid")
@@ -739,7 +729,7 @@ describe("AdminController", () => {
           language: "english",
           punctuation: false,
           numbers: true,
-          eventLog,
+          eventLog: `MTEVENTLOG//H4sBAgM=`,
         },
       });
       expect(getMock).toHaveBeenCalledWith("someUid", "fastest60");
@@ -757,11 +747,11 @@ describe("AdminController", () => {
       //THEN
       expect(body.message).toEqual("No saved event log");
     });
-    it("should fail clearly on a stored log that isn't a serialized log", async () => {
+    it("should fail on a stored log without the marker", async () => {
       //GIVEN
       getMock.mockResolvedValue({
         ...saved,
-        eventLog: new Binary(gzipSync(JSON.stringify({ version: 1 }))),
+        eventLog: new Binary(Buffer.from([0x1f, 0x8b, 1, 2, 3])),
       });
 
       //WHEN
@@ -771,23 +761,7 @@ describe("AdminController", () => {
         .expect(500);
 
       //THEN
-      expect(body.message).toMatch(/^Saved event log can't be decoded/);
-    });
-    it("should not decompress a stored log past the size cap", async () => {
-      //GIVEN a tiny gzip that inflates to 20 MB
-      getMock.mockResolvedValue({
-        ...saved,
-        eventLog: new Binary(gzipSync(Buffer.alloc(20 * 1024 * 1024))),
-      });
-
-      //WHEN
-      const { body } = await mockApp
-        .get("/admin/eventLogs/someUid")
-        .set("Authorization", `Bearer ${uid}`)
-        .expect(500);
-
-      //THEN
-      expect(body.message).toMatch(/^Saved event log can't be decoded/);
+      expect(body.message).toMatch(/^Saved event log has no marker/);
     });
     it("should fail for an unknown slot", async () => {
       await mockApp

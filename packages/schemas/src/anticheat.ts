@@ -1,4 +1,5 @@
 import type { CompletedEvent, KeyStats } from "./results";
+import type { CompressedEventLog } from "./event-log";
 
 // Contract between the backend and the private anticheat module, which
 // imports these types from here so it resolves the same way in dev and at
@@ -33,8 +34,8 @@ export type KeyContext = {
 };
 
 export type EventLogUploadContext = {
-  /** base64 of gzip(JSON of event log v2), as uploaded, not yet decoded */
-  eventLog: string;
+  /** the compressed event log (base64 of the `MTEVENTLOG//` marker bytes + gzip), as uploaded */
+  eventLog: CompressedEventLog;
 };
 
 /**

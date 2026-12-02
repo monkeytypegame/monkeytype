@@ -1,5 +1,6 @@
 import { initContract } from "@ts-rest/core";
 import { z } from "zod";
+import { CompressedEventLogSchema } from "@monkeytype/schemas/event-log";
 import {
   CommonResponses,
   meta,
@@ -55,9 +56,9 @@ export type GetResultByIdResponse = z.infer<typeof GetResultByIdResponseSchema>;
 
 export const AddResultRequestSchema = z.object({
   result: CompletedEventSchema,
-  // base64 of the gzipped v2 event log, sent for results that may become the
-  // saved event log. Beside `result` so the result hash is unaffected.
-  eventLog: z.string().optional(),
+  // the compressed event log, sent for results that may become the saved
+  // event log. Beside `result` so the result hash is unaffected.
+  eventLog: CompressedEventLogSchema.optional(),
 });
 export type AddResultRequest = z.infer<typeof AddResultRequestSchema>;
 

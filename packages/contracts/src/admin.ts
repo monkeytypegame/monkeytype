@@ -4,7 +4,7 @@ import { IdSchema } from "@monkeytype/schemas/util";
 import { LanguageSchema } from "@monkeytype/schemas/languages";
 import {
   SAVED_EVENT_LOG_SLOT,
-  SerializedEventLogSchema,
+  CompressedEventLogSchema,
 } from "@monkeytype/schemas/event-log";
 import {
   CommonResponses,
@@ -100,8 +100,8 @@ export const GetSavedEventLogResponseSchema = responseWithData(
     language: LanguageSchema,
     punctuation: z.boolean(),
     numbers: z.boolean(),
-    // as stored, unzipped: the event log viewer reads it as is
-    eventLog: SerializedEventLogSchema,
+    // as uploaded: the event log viewer decompresses it
+    eventLog: CompressedEventLogSchema,
   }),
 );
 export type GetSavedEventLogResponse = z.infer<
@@ -184,7 +184,7 @@ export const adminContract = c.router(
     getSavedEventLog: {
       summary: "get saved event log",
       description:
-        "Get a user's saved event log (their fastest qualifying time 60 result's), serialized.",
+        "Get a user's saved event log (their fastest qualifying time 60 result's), compressed.",
       method: "GET",
       path: "/eventLogs/:uid",
       pathParams: GetSavedEventLogPathParamsSchema,

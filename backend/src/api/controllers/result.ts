@@ -725,6 +725,7 @@ export async function addResult(
         language: completedEvent.language,
         punctuation: completedEvent.punctuation,
         numbers: completedEvent.numbers,
+        // stored as bytes (marker then gzip): base64 is a third bigger
         eventLog: Buffer.from(eventLog, "base64"),
       }),
     );

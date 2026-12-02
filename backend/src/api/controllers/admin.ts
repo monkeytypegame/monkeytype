@@ -3,11 +3,7 @@ import { buildMonkeyMail } from "../../utils/monkey-mail";
 import * as UserDAL from "../../dal/user";
 import * as ReportDAL from "../../dal/report";
 import * as EventLogsDal from "../../dal/event-logs";
-import { gunzipSync } from "node:zlib";
-import {
-  SerializedEventLog,
-  SerializedEventLogSchema,
-} from "@monkeytype/schemas/event-log";
+import { isCompressedEventLog } from "@monkeytype/schemas/event-log";
 import GeorgeQueue from "../../queues/george-queue";
 import { sendForgotPasswordEmail as authSendForgotPasswordEmail } from "../../utils/auth";
 import {
@@ -198,9 +194,6 @@ export async function sendForgotPasswordEmail(
   return new MonkeyResponse("Password reset request email sent.", null);
 }
 
-// far above any real log (a 300 wpm log is ~100 KB), guards against a zip bomb
-const MAX_DECOMPRESSED_EVENT_LOG_BYTES = 10 * 1024 * 1024;
-
 export async function getSavedEventLog(
   req: MonkeyRequest<
     GetSavedEventLogQuery,
@@ -217,25 +210,13 @@ export async function getSavedEventLog(
   }
 
   const { _id, eventLog, ...metadata } = saved;
-  let serialized: SerializedEventLog;
-  try {
-    const json = gunzipSync(eventLog.buffer, {
-      maxOutputLength: MAX_DECOMPRESSED_EVENT_LOG_BYTES,
-    }).toString("utf8");
-    // shape check only: the event log viewer deserializes it
-    serialized = SerializedEventLogSchema.parse(JSON.parse(json));
-  } catch (e) {
-    // anticheat checks logs before they're saved, but the public stub doesn't
-    throw new MonkeyError(
-      500,
-      "Saved event log can't be decoded",
-      getErrorMessage(e),
-      uid,
-    );
+  const compressed = Buffer.from(eventLog.buffer).toString("base64");
+  // only a log stored before the marker existed lacks it
+  if (!isCompressedEventLog(compressed)) {
+    throw new MonkeyError(500, "Saved event log has no marker", undefined, uid);
   }
-
   return new MonkeyResponse("Saved event log retrieved", {
     ...metadata,
-    eventLog: serialized,
+    eventLog: compressed,
   });
 }

@@ -177,31 +177,33 @@ export const EventLogSchema = z
   .strict();
 export type EventLog = z.infer<typeof EventLogSchema>;
 
-/** One array per data field of a type, a slot per event, `null` where absent. */
-const ColumnsSchema = z.record(z.string(), z.array(z.unknown()));
+/**
+ * 12 base64 chars, so exactly 9 bytes (`31 31 15 10 d4 cb 38 6f ff`): the
+ * whole compressed log is valid base64, and decoding it gives these bytes
+ * followed by the gzip bytes, unchanged.
+ */
+export const COMPRESSED_EVENT_LOG_PREFIX = "MTEVENTLOG//";
 
 /**
- * The serialized event log: columns instead of an event per row, so every
- * field name is written once. `types` has a char per event (`d` keydown, `u` keyup,
- * `t` timer, `i` input, `c` composition),
- * `deltaCentiMs` the integer time since the previous event in hundredths of a
- * ms (the first one's since test start, so it can be negative), and each
- * type's data fields are columns over that type's events, in order.
+ * How an event log is uploaded, returned and pasted: base64 of the marker
+ * bytes then the gzipped column JSON, so it starts with `MTEVENTLOG//`. The
+ * backend never decompresses it (the anticheat does, privately); it stores
+ * the decoded bytes, marker included.
  */
-export const SerializedEventLogSchema = z
-  .object({
-    version: z.literal(EVENT_LOG_VERSION),
-    context: EventLogContextSchema,
-    types: z.string().regex(/^[dutic]*$/),
-    deltaCentiMs: z.array(z.number().int()),
-    keydown: ColumnsSchema,
-    keyup: ColumnsSchema,
-    timer: ColumnsSchema,
-    input: ColumnsSchema,
-    composition: ColumnsSchema,
-  })
-  .strict();
-export type SerializedEventLog = z.infer<typeof SerializedEventLogSchema>;
+export const CompressedEventLogSchema = z
+  .string()
+  .regex(/^MTEVENTLOG\/\/[A-Za-z0-9+/]*={0,2}$/)
+  .refine(isCompressedEventLog);
+export type CompressedEventLog =
+  `${typeof COMPRESSED_EVENT_LOG_PREFIX}${string}`;
+
+/** Checks the prefix only: whether it decodes is up to the frontend's `decompressEventLog`. */
+export function isCompressedEventLog(
+  value: string,
+): value is CompressedEventLog {
+  return value.startsWith(COMPRESSED_EVENT_LOG_PREFIX);
+}
+
 export const SAVED_EVENT_LOG_SLOT = "fastest60";
 export type SavedEventLogSlot = typeof SAVED_EVENT_LOG_SLOT;
 

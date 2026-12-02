@@ -851,7 +851,16 @@ describe("result controller test", () => {
       const saveIfFasterMock = vi.spyOn(EventLogsDal, "saveIfFaster");
       const validateEventLogMock = vi.spyOn(Anticheat, "validateEventLog");
       const incrementBananasMock = vi.spyOn(UserDal, "incrementBananas");
-      const eventLog = Buffer.from([0x1f, 0x8b, 1, 2, 3]).toString("base64");
+      // the MTEVENTLOG// marker bytes, then gzip bytes
+      const eventLogBytes = Buffer.from([
+        ...[0x31, 0x31, 0x15, 0x10, 0xd4, 0xcb, 0x38, 0x6f, 0xff],
+        0x1f,
+        0x8b,
+        1,
+        2,
+        3,
+      ]);
+      const eventLog = eventLogBytes.toString("base64");
       const qualifying = (result?: Partial<CompletedEvent>): CompletedEvent =>
         buildCompletedEvent({
           mode2: "60",
@@ -892,8 +901,24 @@ describe("result controller test", () => {
           language: "english",
           punctuation: false,
           numbers: false,
-          eventLog: Buffer.from([0x1f, 0x8b, 1, 2, 3]),
+          eventLog: eventLogBytes,
         });
+      });
+
+      it("rejects an event log that isn't compressed", async () => {
+        //WHEN
+        const { body } = await mockApp
+          .post("/results")
+          .set("Authorization", `Bearer ${uid}`)
+          .send({
+            result: qualifying(),
+            eventLog: Buffer.from([0x1f, 0x8b]).toString("base64"),
+          })
+          .expect(422);
+
+        //THEN
+        expect(body.message).toEqual("Invalid request data schema");
+        expect(saveIfFasterMock).not.toHaveBeenCalled();
       });
 
       it("writes the event log check's logs, also when it rejects", async () => {
