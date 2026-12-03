@@ -26,7 +26,6 @@ import {
   UserTagSchema,
   UserEmailSchema,
   UserNameSchema,
-  FriendSchema,
 } from "@monkeytype/schemas/users";
 import {
   Mode2Schema,
@@ -177,27 +176,6 @@ export const EditCustomThemeRequstSchema = z.object({
 });
 export type EditCustomThemeRequst = z.infer<typeof EditCustomThemeRequstSchema>;
 
-export const GetDiscordOauthLinkResponseSchema = responseWithData(
-  z.object({
-    url: z.string().url(),
-  }),
-);
-export type GetDiscordOauthLinkResponse = z.infer<
-  typeof GetDiscordOauthLinkResponseSchema
->;
-
-export const LinkDiscordRequestSchema = z.object({
-  tokenType: z.string(),
-  accessToken: z.string(),
-  state: z.string().length(20),
-});
-export type LinkDiscordRequest = z.infer<typeof LinkDiscordRequestSchema>;
-
-export const LinkDiscordResponseSchema = responseWithData(
-  UserSchema.pick({ discordId: true, discordAvatar: true }),
-);
-export type LinkDiscordResponse = z.infer<typeof LinkDiscordResponseSchema>;
-
 export const GetStatsResponseSchema = responseWithData(
   UserSchema.pick({
     completedTests: true,
@@ -329,9 +307,6 @@ export type GetCurrentTestActivityResponse = z.infer<
 export const GetStreakResponseSchema =
   responseWithNullableData(UserStreakSchema);
 export type GetStreakResponse = z.infer<typeof GetStreakResponseSchema>;
-
-export const GetFriendsResponseSchema = responseWithData(z.array(FriendSchema));
-export type GetFriendsResponse = z.infer<typeof GetFriendsResponseSchema>;
 
 const c = initContract();
 
@@ -473,7 +448,6 @@ export const usersContract = c.router(
         200: GetPersonalBestsResponseSchema,
       },
       metadata: meta({
-        authenticationOptions: { acceptApeKeys: true },
         rateLimit: "userGet",
       }),
     },
@@ -551,7 +525,6 @@ export const usersContract = c.router(
         200: GetTagsResponseSchema,
       },
       metadata: meta({
-        authenticationOptions: { acceptApeKeys: true },
         rateLimit: "userTagsGet",
       }),
     },
@@ -660,52 +633,6 @@ export const usersContract = c.router(
         rateLimit: "userCustomThemeEdit",
       }),
     },
-    getDiscordOAuth: {
-      summary: "discord oauth",
-      description: "Start OAuth authentication with discord",
-      method: "GET",
-      path: "/discord/oauth",
-      responses: {
-        200: GetDiscordOauthLinkResponseSchema,
-      },
-      metadata: meta({
-        rateLimit: "userDiscordLink",
-        requireConfiguration: {
-          path: "users.discordIntegration.enabled",
-          invalidMessage: "Discord integration is not available at this time",
-        },
-      }),
-    },
-    linkDiscord: {
-      summary: "link with discord",
-      description: "Links a user's account with a discord account",
-      method: "POST",
-      path: "/discord/link",
-      body: LinkDiscordRequestSchema.strict(),
-      responses: {
-        200: LinkDiscordResponseSchema,
-      },
-      metadata: meta({
-        rateLimit: "userDiscordLink",
-        requireConfiguration: {
-          path: "users.discordIntegration.enabled",
-          invalidMessage: "Discord integration is not available at this time",
-        },
-      }),
-    },
-    unlinkDiscord: {
-      summary: "unlink discord",
-      description: "Unlinks a user's account with a discord account",
-      method: "POST",
-      path: "/discord/unlink",
-      body: c.noBody(),
-      responses: {
-        200: MonkeyResponseSchema,
-      },
-      metadata: meta({
-        rateLimit: "userDiscordUnlink",
-      }),
-    },
     getStats: {
       summary: "get stats",
       description: "Gets a user's typing stats data",
@@ -715,7 +642,6 @@ export const usersContract = c.router(
         200: GetStatsResponseSchema,
       },
       metadata: meta({
-        authenticationOptions: { acceptApeKeys: true },
         rateLimit: "userGet",
       }),
     },
@@ -921,7 +847,6 @@ export const usersContract = c.router(
         200: GetCurrentTestActivityResponseSchema,
       },
       metadata: meta({
-        authenticationOptions: { acceptApeKeys: true },
         rateLimit: "userCurrentTestActivity",
       }),
     },
@@ -934,24 +859,7 @@ export const usersContract = c.router(
         200: GetStreakResponseSchema,
       },
       metadata: meta({
-        authenticationOptions: { acceptApeKeys: true },
         rateLimit: "userStreak",
-      }),
-    },
-    getFriends: {
-      summary: "get friends",
-      description: "get friends list",
-      method: "GET",
-      path: "/friends",
-      responses: {
-        200: GetFriendsResponseSchema,
-      },
-      metadata: meta({
-        rateLimit: "userFriendGet",
-        requireConfiguration: {
-          path: "connections.enabled",
-          invalidMessage: "Connections are not available at this time.",
-        },
       }),
     },
   },

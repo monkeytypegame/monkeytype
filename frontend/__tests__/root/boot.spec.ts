@@ -14,16 +14,9 @@ vi.mock("../../src/ts/auth/actions", () => ({
 vi.mock("../../src/ts/auth/providers/firebase", () => ({
   firebaseAuthProvider: {},
 }));
-vi.mock("../../src/ts/cookies", () => ({
-  getAcceptedCookies: () => null,
-  activateWhatsAccepted: vi.fn(),
-}));
 vi.mock("../../src/ts/states/modals", () => ({ showModal: vi.fn() }));
 vi.mock("../../src/ts/utils/version", () => ({
   fetchLatestVersion: vi.fn(async () => null),
-}));
-vi.mock("../../src/ts/elements/merch-banner", () => ({
-  showIfNotClosedBefore: vi.fn(),
 }));
 vi.mock("../../src/ts/elements/psa", () => ({ init: vi.fn() }));
 vi.mock("../../src/ts/states/connection", () => ({ initConnection: vi.fn() }));
@@ -36,7 +29,6 @@ import * as ServerConfiguration from "../../src/ts/ape/server-configuration";
 import { boot } from "../../src/ts/boot";
 import { loadFromLocalStorage } from "../../src/ts/config/lifecycle";
 import { startAuth } from "../../src/ts/auth/actions";
-import * as MerchBanner from "../../src/ts/elements/merch-banner";
 import * as Psa from "../../src/ts/elements/psa";
 import { initConnection } from "../../src/ts/states/connection";
 import { isAppReady } from "../../src/ts/states/core";
@@ -59,7 +51,6 @@ describe("boot", () => {
     await booted;
 
     expect(isAppReady()).toBe(true);
-    expect(MerchBanner.showIfNotClosedBefore).toHaveBeenCalledOnce();
     expect(ServerConfiguration.sync).toHaveBeenCalledOnce();
   });
 });

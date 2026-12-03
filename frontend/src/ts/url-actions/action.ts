@@ -31,26 +31,12 @@ export type UrlSearchAction<T = unknown, Input = unknown> = UrlActionBase<T> & {
   schema: z.ZodType<T, z.ZodTypeDef, Input>;
 };
 
-/** Owns the whole hash (an oauth redirect's fragment), and drops it. */
-export type UrlHashAction<T = unknown> = UrlActionBase<T> & {
-  in: "hash";
-  /** validates the hash's params */
-  schema: z.ZodType<T, z.ZodTypeDef, Record<string, string>>;
-};
-
-export type UrlAction<T = unknown> = UrlSearchAction<T> | UrlHashAction<T>;
+export type UrlAction<T = unknown> = UrlSearchAction<T>;
 
 /** Infers the action's value from its schema. */
 export function defineSearchAction<T, Input>(
   action: UrlSearchAction<T, Input>,
 ): UrlSearchAction<T, Input> {
-  return action;
-}
-
-/** Infers the action's value from its schema. */
-export function defineHashAction<T>(
-  action: UrlHashAction<T>,
-): UrlHashAction<T> {
   return action;
 }
 
@@ -79,21 +65,11 @@ function decodeValue(encoding: UrlActionEncoding, value: string): unknown {
   return JSON.parse(json);
 }
 
-/**
- * The action's value read from `params` (the search's, or the hash's): a
- * search action's param decoded and validated, a hash action's params
- * validated.
- */
+/** The action's param read from the search `params`, decoded and validated. */
 export function readUrlAction<T>(
   action: UrlAction<T>,
   params: Record<string, string>,
 ): { success: true; data: T } | { success: false; error: string } {
-  if (action.in === "hash") {
-    const parsed = action.schema.safeParse(params);
-    if (parsed.success) return { success: true, data: parsed.data };
-    return { success: false, error: issuesMessage(parsed.error, []) };
-  }
-
   let decoded: unknown;
   try {
     decoded = decodeValue(action.encoding, params[action.param] ?? "");

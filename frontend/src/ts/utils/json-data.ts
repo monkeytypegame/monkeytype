@@ -78,12 +78,6 @@ export async function getLayout(layoutName: string): Promise<LayoutObject> {
   return await cachedFetchJson<LayoutObject>(`/layouts/${layoutName}.json`);
 }
 
-// used for polyglot wordset language-specific properties
-export type LanguageProperties = Pick<
-  LanguageObject,
-  "noLazyMode" | "joiningScript" | "rightToLeft" | "additionalAccents"
->;
-
 let currentLanguage: LanguageObject;
 
 const cachedFetchLanguage = memoizeAsync(
@@ -120,15 +114,6 @@ export async function getLanguage(lang: Language): Promise<LanguageObject> {
   return currentLanguage;
 }
 
-export async function checkIfLanguageSupportsZipf(
-  language: Language,
-): Promise<"yes" | "no" | "unknown"> {
-  const lang = await getLanguage(language);
-  if (lang.orderedByFrequency === true) return "yes";
-  if (lang.orderedByFrequency === false) return "no";
-  return "unknown";
-}
-
 /**
  * Fetches the current language object.
  * @param languageName The name of the language.
@@ -149,17 +134,6 @@ export class Section {
     this.author = author;
     this.words = words;
   }
-}
-
-export type FunboxWordOrder = "normal" | "reverse";
-
-/**
- * Fetches the list of supporters from the server.
- * @returns A promise that resolves to the list of supporters.
- */
-export async function getSupportersList(): Promise<string[]> {
-  const data = await fetchJson<string[]>("/supporters.json");
-  return data;
 }
 
 /**
@@ -223,7 +197,7 @@ type GithubRelease = {
 export async function getLatestReleaseFromGitHub(): Promise<string> {
   type releaseType = { name: string };
   const releases = await cachedFetchJson<releaseType[]>(
-    "https://api.github.com/repos/monkeytypegame/monkeytype/releases?per_page=1",
+    "https://api.github.com/repos/speedybeaver/beavertype/releases?per_page=1",
   );
   if (releases[0]?.name === undefined) {
     throw new Error("No release found");
@@ -239,6 +213,6 @@ export async function getReleasesFromGitHub(options?: {
   page?: number;
 }): Promise<GithubRelease[]> {
   return fetchJson(
-    `https://api.github.com/repos/monkeytypegame/monkeytype/releases?per_page=5&page=${options?.page ?? 1}`,
+    `https://api.github.com/repos/speedybeaver/beavertype/releases?per_page=5&page=${options?.page ?? 1}`,
   );
 }

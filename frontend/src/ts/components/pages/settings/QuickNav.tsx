@@ -35,15 +35,6 @@ export function QuickNav(props: { class?: string }): JSXElement {
         <Button
           class={buttonClass}
           variant="text"
-          href="#group_sound"
-          text="sound"
-          fa={{
-            icon: "fa-volume-up",
-          }}
-        />
-        <Button
-          class={buttonClass}
-          variant="text"
           href="#group_caret"
           text="caret"
           fa={{

@@ -12,7 +12,6 @@ import { getGlobalOffsetTop, isAppReady } from "../../states/core";
 import { isFocusMode } from "../../states/test";
 import { cn } from "../../utils/cn";
 import { convertRemToPixels } from "../../utils/numbers";
-import { Advertisement } from "../common/Advertisement";
 import { Anime } from "../common/anime";
 import { DevTools } from "../dev/DevTools";
 import { FocusModeExit } from "../layout/FocusModeExit";
@@ -24,7 +23,6 @@ import { BarTimerProgress } from "../pages/test/live-stats/BarTimerProgress";
 import { AnimeEngine } from "./AnimeEngine";
 import { CustomBackground } from "./CustomBackground";
 import { Font } from "./Font";
-import { Funbox } from "./Funbox";
 import { NoCssDetails } from "./NoCssDetails";
 import { PreventSpaceScroll } from "./PreventSpaceScroll";
 import { Theme } from "./Theme";
@@ -48,7 +46,6 @@ export function App(): JSXElement {
       <Theme />
       <Font />
       <PreventSpaceScroll />
-      <Funbox />
       <BarTimerProgress />
       <div id="solidmodals">
         <Modals />
@@ -64,20 +61,9 @@ export function App(): JSXElement {
       >
         <Header />
         <main class="full-width content-grid h-full">
-          <Advertisement
-            id="ad-vertical-left"
-            visible={["on", "sellout"]}
-            vertical
-          />
           <RouteRenderer router={router} />
-          <Advertisement
-            id="ad-vertical-right"
-            visible={["on", "sellout"]}
-            vertical
-          />
         </main>
         <Footer />
-        <Advertisement id="ad-footer" visible={"sellout"} />
       </Anime>
       <DevTools />
       <NoCssDetails />

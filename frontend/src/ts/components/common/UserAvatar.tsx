@@ -1,27 +1,12 @@
-import { createSignal, JSXElement, Show } from "solid-js";
-import { createStore } from "solid-js/store";
+import { JSXElement } from "solid-js";
 
 import { cn } from "../../utils/cn";
-import { LoadingCircle } from "./LoadingCircle";
 
-//cache successful and missing avatars
-const [avatar, setAvatar] = createStore<Record<string, boolean>>({});
-
-export function DiscordAvatar(props: {
-  discordId: string | undefined;
-  discordAvatar: string | undefined;
-  size?: number;
+// ponytail: icon only, add real avatars if accounts get them
+export function UserAvatar(props: {
   class?: string;
   fallbackIcon?: "user-circle" | "user";
 }): JSXElement {
-  const cacheKey = (): string => `${props.discordId}/${props.discordAvatar}`;
-  const [showSpinner, setShowSpinner] = createSignal(true);
-
-  const showDiscordAvatar = () =>
-    props.discordId !== undefined &&
-    props.discordAvatar !== undefined &&
-    avatar[cacheKey()] !== false;
-
   const fallback = () => {
     if (
       props.fallbackIcon === "user-circle" ||
@@ -58,27 +43,7 @@ export function DiscordAvatar(props: {
         props.class,
       )}
     >
-      <Show when={showDiscordAvatar()} fallback={fallback()}>
-        <Show when={showSpinner()}>
-          <LoadingCircle
-            color="sub"
-            mode="svg"
-            class="col-start-1 row-start-1 h-full w-full fill-current"
-          />
-        </Show>
-        <img
-          src={`https://cdn.discordapp.com/avatars/${props.discordId}/${props.discordAvatar}.png?size=${props.size ?? 32}`}
-          class="col-start-1 row-start-1 rounded-full"
-          onLoad={() => {
-            setAvatar(cacheKey(), true);
-            setShowSpinner(false);
-          }}
-          onError={() => {
-            setAvatar(cacheKey(), false);
-            setShowSpinner(false);
-          }}
-        />
-      </Show>
+      {fallback()}
     </div>
   );
 }

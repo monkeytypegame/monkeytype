@@ -10,8 +10,8 @@ import * as ThemeSignal from "../../../src/ts/theme/state";
 
 vi.mock("../../../src/ts/constants/themes", () => ({
   themes: {
-    dark: { hasCss: true },
-    light: {},
+    dracula: { hasCss: true },
+    serika: {},
   },
 }));
 
@@ -40,7 +40,7 @@ describe("Theme component", () => {
     notificationAddMock.mockClear();
     themeSignalMock.mockImplementation(() => themeSignal());
     setThemeSignal({
-      name: "dark",
+      name: "dracula",
       bg: "#000",
       main: "#fff",
       caret: "#fff",
@@ -52,7 +52,7 @@ describe("Theme component", () => {
       colorfulError: "#f55",
       colorfulErrorExtra: "#c55",
     });
-    setConfiguredTheme({ name: "light", bg: "#111" } as any);
+    setConfiguredTheme({ name: "serika", bg: "#111" } as any);
     localStorage.removeItem("firstPaintThemeCss");
   });
 
@@ -75,7 +75,7 @@ describe("Theme component", () => {
   });
 
   it("updates CSS variables based on signal", () => {
-    setThemeSignal({ name: "light", bg: "#f00" } as any);
+    setThemeSignal({ name: "serika", bg: "#f00" } as any);
     const { style } = renderComponent();
 
     expect(style.innerHTML).toContain("--bg-color: #f00;");
@@ -84,7 +84,7 @@ describe("Theme component", () => {
   it("loads CSS file and shows loader when theme has CSS", () => {
     const { css } = renderComponent();
 
-    expect(css.getAttribute("href")).toBe("/themes/dark.css");
+    expect(css.getAttribute("href")).toBe("/themes/dracula.css");
     expect(loaderShowMock).toHaveBeenCalledOnce();
     fireEvent.load(css);
     expect(loaderHideMock).toHaveBeenCalledOnce();
@@ -93,7 +93,7 @@ describe("Theme component", () => {
   it("removes CSS when theme has no CSS", async () => {
     setThemeSignal((prev) => ({
       ...prev,
-      name: "light" as ThemeWithName["name"],
+      name: "serika" as ThemeWithName["name"],
     }));
     const { css } = renderComponent();
     expect(css).not.toBeInTheDocument();

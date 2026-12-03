@@ -91,7 +91,6 @@ describe("search params", () => {
           mode: "time",
           mode2: "60",
           language: "spanish",
-          friendsOnly: false,
           previous: true,
         },
         page: 2,
@@ -120,7 +119,6 @@ describe("search params", () => {
           mode: "time",
           mode2: "15",
           language: "english",
-          friendsOnly: false,
           previous: false,
         },
         page: 0,
@@ -139,7 +137,7 @@ describe("search params", () => {
 
       expect(app.url()).toBe("/leaderboards?type=weekly&page=1&lastWeek=t");
       expect(shown()).toEqual({
-        selection: { type: "weekly", friendsOnly: false, previous: true },
+        selection: { type: "weekly", previous: true },
         page: 0,
       });
     });
@@ -158,7 +156,6 @@ describe("search params", () => {
         mode: "words",
         mode2: "10",
         language: "english",
-        friendsOnly: false,
         previous: true,
       });
       await app.settle();
@@ -209,7 +206,6 @@ describe("search params", () => {
         mode: "time",
         mode2: "15",
         language: "english",
-        friendsOnly: false,
         previous: false,
       } as const;
       const entriesKey = (page: number): unknown[] =>
@@ -283,11 +279,11 @@ describe("search params", () => {
 
     it("shows the tab from the url", async () => {
       const { app, shown } = renderAccountSettings(
-        "/account-settings?tab=apeKeys",
+        "/account-settings?tab=dangerZone",
       );
       await app.settle();
 
-      expect(shown()).toBe("apeKeys");
+      expect(shown()).toBe("dangerZone");
     });
 
     it("shows the account tab for a missing or invalid tab", async () => {

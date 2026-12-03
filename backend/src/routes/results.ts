@@ -181,12 +181,8 @@ export async function addResult(
     );
   }
 
-  // funbox is cut: such results are saved but never PBs
   const canPb =
-    !ce.bailedOut &&
-    ce.funbox.length === 0 &&
-    ce.mode !== "quote" &&
-    !(ce.stopOnLetter && ce.acc < 100);
+    !ce.bailedOut && ce.mode !== "quote" && !(ce.stopOnLetter && ce.acc < 100);
   const isPb = canPb && updatePersonalBests(user.personalBests, ce);
   const tagPbs: string[] = [];
   if (canPb) {
@@ -229,7 +225,6 @@ export async function addResult(
     ...(ce.bailedOut && { bailedOut: true }),
     ...(ce.blindMode && { blindMode: true }),
     ...(ce.lazyMode && { lazyMode: true }),
-    ...(ce.funbox.length > 0 && { funbox: ce.funbox }),
     ...(ce.difficulty !== "normal" && { difficulty: ce.difficulty }),
     ...(ce.numbers && { numbers: true }),
     ...(ce.punctuation && { punctuation: true }),
@@ -425,10 +420,7 @@ export const results: Handlers<typeof resultsContract> = {
 
     const result = toApiResult(row);
     const tagPbs: string[] = [];
-    const canPb =
-      result.funbox === undefined &&
-      row.mode !== "quote" &&
-      result.bailedOut !== true;
+    const canPb = row.mode !== "quote" && result.bailedOut !== true;
     if (canPb) {
       const pbInput: Parameters<typeof updatePersonalBests>[1] = {
         mode: result.mode,

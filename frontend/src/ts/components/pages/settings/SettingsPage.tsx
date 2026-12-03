@@ -1,7 +1,6 @@
 import { createSignal, JSXElement, Show } from "solid-js";
 import { z } from "zod";
 
-import { playTimeWarning, previewClick, previewError } from "../../../audio";
 import { isAuthenticated } from "../../../auth/state";
 import { resetConfig } from "../../../config/lifecycle";
 import { getConfig } from "../../../config/store";
@@ -13,7 +12,6 @@ import { showSimpleModal } from "../../../states/simple-modal";
 import { cn } from "../../../utils/cn";
 import fileStorage from "../../../utils/file-storage";
 import { wordsToCamelCase } from "../../../utils/strings";
-import { Advertisement } from "../../common/Advertisement";
 import { Anime, AnimeShow } from "../../common/anime";
 import { Button } from "../../common/Button";
 import { Fa } from "../../common/Fa";
@@ -21,10 +19,7 @@ import { CommandlineHotkey } from "../../core/hotkeys/CommandlineHotkey";
 import { AutoSwitchTheme } from "./custom-setting/AutoSwitchTheme";
 import { CustomBackground } from "./custom-setting/CustomBackground";
 import { CustomBackgroundFilters } from "./custom-setting/CustomBackgroundFilters";
-import { CustomLayoutfluid } from "./custom-setting/CustomLayoutfluid";
-import { CustomPolyglot } from "./custom-setting/CustomPolyglot";
 import { FontFamily } from "./custom-setting/FontFamily";
-import { Funbox } from "./custom-setting/Funbox";
 import { ImportExport } from "./custom-setting/ImportExport";
 import { KeymapLayout } from "./custom-setting/KeymapLayout";
 import { KeymapSize } from "./custom-setting/KeymapSize";
@@ -36,7 +31,6 @@ import { MinBurst } from "./custom-setting/MinBurst";
 import { MinSpeed } from "./custom-setting/MinSpeed";
 import { PaceCaret } from "./custom-setting/PaceCaret";
 import { Presets } from "./custom-setting/Presets";
-import { SoundVolume } from "./custom-setting/SoundVolume";
 import { Tags } from "./custom-setting/Tags";
 import { Theme } from "./custom-setting/Theme";
 import { QuickNav } from "./QuickNav";
@@ -83,9 +77,6 @@ export function SettingsPage(): JSXElement {
           <MinBurst />
           <SearchableAutoSetting key="britishEnglish" />
           <Language />
-          <Funbox />
-          <CustomLayoutfluid />
-          <CustomPolyglot />
         </Section>
         <Section title="input">
           <SearchableAutoSetting key="freedomMode" />
@@ -102,34 +93,6 @@ export function SettingsPage(): JSXElement {
           <Layout />
           <SearchableAutoSetting key="codeUnindentOnBackspace" />
         </Section>
-        <Advertisement id="ad-settings-1" visible="sellout" />
-        <Section title="sound">
-          <SoundVolume />
-          <SearchableAutoSetting
-            key="playSoundOnClick"
-            wide
-            onOptionClick={(option) => {
-              if (option === "off") return;
-              void previewClick(option);
-            }}
-          />
-          <SearchableAutoSetting
-            key="playSoundOnError"
-            wide
-            onOptionClick={(option) => {
-              if (option === "off") return;
-              void previewError(option);
-            }}
-          />
-          <SearchableAutoSetting
-            key="playTimeWarning"
-            wide
-            onOptionClick={(option) => {
-              if (option === "off") return;
-              void playTimeWarning();
-            }}
-          />
-        </Section>
         <Section title="caret">
           <SearchableAutoSetting key="smoothCaret" />
           <SearchableAutoSetting key="caretStyle" wide />
@@ -137,7 +100,6 @@ export function SettingsPage(): JSXElement {
           <SearchableAutoSetting key="repeatedPace" />
           <SearchableAutoSetting key="paceCaretStyle" wide />
         </Section>
-        <Advertisement id="ad-settings-2" visible="sellout" />
         <Section title="appearance">
           <SearchableAutoSetting key="timerStyle" wide />
           <SearchableAutoSetting key="liveSpeedStyle" />
@@ -177,34 +139,14 @@ export function SettingsPage(): JSXElement {
           <SearchableAutoSetting key="randomTheme" wide />
           <Theme />
         </Section>
-        <Advertisement id="ad-settings-3" visible="sellout" />
         <Section title="hide elements">
           <SearchableAutoSetting key="showKeyTips" />
           <SearchableAutoSetting key="showOutOfFocusWarning" />
           <SearchableAutoSetting key="capsLockWarning" />
           <SearchableAutoSetting key="showAverage" />
-          <SearchableAutoSetting key="ads" />
         </Section>
         <Section title="danger zone">
           <ImportExport />
-          <SearchableSetting
-            key="cookies"
-            title="update cookie preferences"
-            description="If you changed your mind about which cookies you consent to, you can change your preferences here."
-            fa={{
-              icon: "fa-cookie-bite",
-            }}
-            inputs={
-              <Button
-                class="w-full"
-                onClick={() => {
-                  showModal("Cookies");
-                }}
-              >
-                open
-              </Button>
-            }
-          />
           <SearchableSetting
             key="theRest"
             title="the rest"

@@ -29,8 +29,7 @@ let emittedTicks = 0;
 let stopped = true;
 
 // Seconds elapsed, one write per tick (catch-up ticks included), 0 before the
-// first. Per-tick side effects outside the engine (time warning, layoutfluid)
-// are effects on it: test/timer-effects.ts.
+// first. Per-tick side effects outside the engine are effects on it.
 const [getTimerTick, setTimerTick] = createSignal(0);
 export { getTimerTick };
 
@@ -80,7 +79,7 @@ const newTimer = createTimer({
 
     // Catch up missed ticks via the cheap timerStep path, so a stall recovery
     // doesn't pay N times for buildEventLog/WPM/UI. Each missed tick still
-    // gets a step event + per-tick side effects (playTimeWarning, layoutfluid).
+    // gets a step event + per-tick side effects.
     const ticksDue = Math.floor((now - timerStartMs) / 1000);
     // oxlint-disable-next-line no-unmodified-loop-condition
     while (!stopped && emittedTicks + 1 < ticksDue) {
@@ -221,7 +220,7 @@ function timerStep(now: number, catchingUp: boolean): void {
   const testTime = emittedTicks;
 
   if (catchingUp) {
-    // cheap per-tick side effects (timer-effects) must run for every missed
+    // cheap per-tick side effects must run for every missed
     // tick during catch-up so warnings/layout switches still fire on the
     // correct seconds
     setTimerTick(testTime);

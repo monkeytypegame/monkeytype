@@ -1,11 +1,7 @@
 // Shared test settings links (?testSettings=): built by the share test
 // settings modal, a url action (../action.ts)
 
-import {
-  Difficulty,
-  FunboxName,
-  FunboxSchema,
-} from "@monkeytype/schemas/configs";
+import { Difficulty } from "@monkeytype/schemas/configs";
 import { Language } from "@monkeytype/schemas/languages";
 import {
   CustomTextSettings,
@@ -38,7 +34,6 @@ export type SharedTestSettings = {
   numbers?: boolean;
   language?: string;
   difficulty?: Difficulty;
-  funbox?: FunboxName[];
 };
 
 /** Old links can leave out the limit's mode or value, and the delimiter. */
@@ -69,7 +64,7 @@ const TestSettingsSchema = z.tuple([
   z.boolean().nullable(), //numbers
   z.string().nullable(), //language
   DifficultySchema.nullable(),
-  FunboxSchema.or(z.string().nullable()), //funbox as array or legacy string as hash separated values
+  z.unknown(), //legacy funbox, ignored
 ]);
 
 export const testSettingsAction = defineSearchAction({
@@ -100,7 +95,7 @@ export function buildTestSettingsLink(
       settings.numbers ?? null,
       settings.language ?? null,
       settings.difficulty ?? null,
-      settings.funbox ?? null,
+      null,
     ],
   });
 }
@@ -115,7 +110,6 @@ function toSharedTestSettings([
   numbers,
   language,
   difficulty,
-  funbox,
 ]: z.infer<typeof TestSettingsSchema>): SharedTestSettings {
   return {
     mode: mode ?? undefined,
@@ -126,11 +120,6 @@ function toSharedTestSettings([
     numbers: numbers ?? undefined,
     language: language ?? undefined,
     difficulty: difficulty ?? undefined,
-    //convert legacy values
-    funbox:
-      typeof funbox === "string"
-        ? (funbox.split("#") as FunboxName[])
-        : (funbox ?? undefined),
   };
 }
 
@@ -223,13 +212,6 @@ async function applyTestSettings(settings: SharedTestSettings): Promise<void> {
       nosave: true,
     });
     applied["difficulty"] = settings.difficulty;
-  }
-
-  if (settings.funbox !== undefined) {
-    setConfig("funbox", settings.funbox, {
-      nosave: true,
-    });
-    applied["funbox"] = settings.funbox.join(", ");
   }
 
   const appliedEntries = Object.entries(applied);

@@ -1,10 +1,6 @@
-import { isDirectionReversed, isLanguageRightToLeft } from "../../states/test";
+import { isLanguageRightToLeft } from "../../states/test";
 import { getActiveWordIndex, resetActiveWordIndex } from "./state";
-import {
-  type Direction,
-  getWordDirection,
-  reverseDirection,
-} from "../../utils/strings";
+import { type Direction, getWordDirection } from "../../utils/strings";
 
 type CommitChar = " " | "\n" | "";
 
@@ -13,20 +9,16 @@ type Word = {
   textWithCommit: string;
   commit: CommitChar;
   display: string;
-  /** resolved: language fallback and reversal are already applied */
+  /** resolved: the language fallback is already applied */
   direction: Direction;
   sectionIndex: number;
 };
 
 const commitCharsToDisplay: Set<CommitChar> = new Set(["\n"]);
 
-/** Needs the language direction and reversal of this test to be set. */
+/** Needs the language direction of this test to be set. */
 function resolveDirection(word: string): Direction {
-  const direction = getWordDirection(
-    word,
-    isLanguageRightToLeft() ? "rtl" : "ltr",
-  );
-  return isDirectionReversed() ? reverseDirection(direction) : direction;
+  return getWordDirection(word, isLanguageRightToLeft() ? "rtl" : "ltr");
 }
 
 class Words {

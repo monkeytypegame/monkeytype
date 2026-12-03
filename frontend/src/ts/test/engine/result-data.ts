@@ -208,7 +208,6 @@ function buildCompletedEvent(eventLog: EventLog): CompletedResult {
     mode: getTestSettings().mode,
     mode2: Misc.getMode2(getTestSettings(), currentQuote),
     bailedOut: getTestEnd()?.type === "bailedOut",
-    funbox: [...getTestSettings().funbox],
     difficulty: getTestSettings().difficulty,
     blindMode: getConfig.blindMode,
     stopOnLetter: getTestSettings().stopOnError === "letter",

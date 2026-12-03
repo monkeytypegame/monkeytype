@@ -1,16 +1,13 @@
-import { JSXElement, Show } from "solid-js";
+import { JSXElement } from "solid-js";
 
-import { get as getServerConfiguration } from "../../../ape/server-configuration";
 import { signOut } from "../../../auth/actions";
 import { getUserData } from "../../../queries/user";
 import { cn } from "../../../utils/cn";
 import { Button } from "../../common/Button";
-import { NotificationBubble } from "../../common/NotificationBubble";
 
 type Props = {
   /** classes for the menu's outer element, eg. when to show it */
   class?: string;
-  showFriendsNotificationBubble?: boolean;
 };
 
 export function AccountMenu(props: Props): JSXElement {
@@ -39,23 +36,6 @@ export function AccountMenu(props: Props): JSXElement {
           }}
           to="/account"
         />
-        <Show when={getServerConfiguration()?.connections.enabled}>
-          <Button
-            text="Friends"
-            class={`${buttonClass} relative`}
-            fa={{
-              icon: "fa-user-friends",
-              fixedWidth: true,
-            }}
-            to="/friends"
-          >
-            <NotificationBubble
-              show={props.showFriendsNotificationBubble ?? false}
-              variant="center"
-              class="right-2 left-auto"
-            />
-          </Button>
-        </Show>
         <Button
           text="Public profile"
           class={buttonClass}

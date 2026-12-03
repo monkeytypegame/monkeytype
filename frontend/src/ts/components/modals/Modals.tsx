@@ -1,10 +1,8 @@
 import { JSXElement } from "solid-js";
 
-import { ViewApeKeyModal } from "./account-settings/ViewApeKeyModal";
 import { AlertsModal } from "./alerts/AlertsModal";
 import { CommandlineModal } from "./CommandlineModal";
 import { ContactModal } from "./ContactModal";
-import { CookiesModal } from "./CookiesModal";
 import { CustomTestDurationModal } from "./CustomTestDurationModal";
 import { CustomTextModal } from "./CustomTextModal";
 import { CustomWordAmountModal } from "./CustomWordAmountModal";
@@ -23,7 +21,6 @@ import { RegisterCaptchaModal } from "./RegisterCaptchaModal";
 import { ShareTestSettings } from "./ShareTestSettings";
 import { SimpleModal } from "./SimpleModal";
 import { StreakHourOffsetModal } from "./StreakHourOffsetModal";
-import { SupportModal } from "./SupportModal";
 import { TheRestModal } from "./TheRestModal";
 import { ThirdPartySignUpModal } from "./ThirdPartySignUpModal";
 import { UserReportModal } from "./UserReportModal";
@@ -37,7 +34,6 @@ export function Modals(): JSXElement {
       <VersionHistoryModal />
       <ContactModal />
       <RegisterCaptchaModal />
-      <SupportModal />
       <SimpleModal />
       <CustomTextModal />
       <QuoteRateModal />
@@ -49,10 +45,8 @@ export function Modals(): JSXElement {
       <PractiseWordsModal />
       <ShareTestSettings />
       <MobileTestConfigModal />
-      <CookiesModal />
       <AddPresetModal />
       <EditPresetModal />
-      <ViewApeKeyModal />
       <LastSignedOutResultModal />
       <StreakHourOffsetModal />
       <ThirdPartySignUpModal />

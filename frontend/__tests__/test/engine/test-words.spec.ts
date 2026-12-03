@@ -1,13 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-const { isLanguageRightToLeft, isDirectionReversed } = vi.hoisted(() => ({
+const { isLanguageRightToLeft } = vi.hoisted(() => ({
   isLanguageRightToLeft: vi.fn(() => false),
-  isDirectionReversed: vi.fn(() => false),
 }));
 
 vi.mock("../../../src/ts/states/test", () => ({
   isLanguageRightToLeft,
-  isDirectionReversed,
 }));
 
 import {
@@ -22,7 +20,6 @@ describe("test-words", () => {
   beforeEach(() => {
     resetWords();
     isLanguageRightToLeft.mockReturnValue(false);
-    isDirectionReversed.mockReturnValue(false);
   });
 
   describe("push", () => {
@@ -65,18 +62,11 @@ describe("test-words", () => {
       expect(pushed("!!! ")).toBe("rtl");
     });
 
-    it("is reversed, including the fallback", () => {
-      isDirectionReversed.mockReturnValue(true);
-      expect(pushed("hello ")).toBe("rtl");
-      expect(pushed("שלום ")).toBe("ltr");
-      expect(pushed("!!! ")).toBe("rtl");
-    });
-
     it("is resolved again when a repeated test pushes the same word", () => {
       expect(pushed("hello ")).toBe("ltr");
       resetWords();
-      isDirectionReversed.mockReturnValue(true);
-      expect(pushed("hello ")).toBe("rtl");
+      isLanguageRightToLeft.mockReturnValue(true);
+      expect(pushed("!!! ")).toBe("rtl");
     });
 
     it("is kept by raw words", () => {

@@ -60,8 +60,7 @@ export function checkIfFailedDueToDifficulty(options: {
   const shouldFailDueToExpert =
     getConfig.difficulty === "expert" &&
     commitCharacterType !== false &&
-    // a leading separator (empty input) commits nothing and must not fail;
-    // a nospace commit (e.g. a 1-letter word) does commit on empty input
+    // a leading separator (empty input) commits nothing and must not fail
     !(commitCharacterType === "separator" && testInput.length === 0) &&
     testInput + data !== targetWord;
 

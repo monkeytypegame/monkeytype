@@ -46,9 +46,9 @@ export const Default = meta.story({
 export const NoAnimation = meta.story({
   render: () => (
     <>
-      <ModalTrigger modalId="Support" label="Open No Animation Modal" />
+      <ModalTrigger modalId="Contact" label="Open No Animation Modal" />
       <AnimatedModal
-        id="Support"
+        id="Contact"
         title="No Animation Modal"
         animationMode="none"
       >

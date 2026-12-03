@@ -4,13 +4,11 @@ import { For, JSXElement } from "solid-js";
 import {
   getContributorsQueryOptions,
   getSpeedHistogramQueryOptions,
-  getSupportersQueryOptions,
   getTypingStatsQueryOptions,
 } from "../../queries/public";
 import { showModal } from "../../states/modals";
 import { getTheme } from "../../theme/state";
 import { getNumberWithMagnitude } from "../../utils/numbers";
-import { Advertisement } from "../common/Advertisement";
 import AsyncContent from "../common/AsyncContent";
 import { Button } from "../common/Button";
 import { ChartJs } from "../common/ChartJs";
@@ -20,8 +18,6 @@ import { QuickRestartHotkey } from "../core/hotkeys/QuickRestartHotkey";
 
 export function AboutPage(): JSXElement {
   const contributors = useQuery(() => getContributorsQueryOptions());
-
-  const supporters = useQuery(() => getSupportersQueryOptions());
 
   const typingStats = useQuery(() => getTypingStatsQueryOptions());
 
@@ -38,12 +34,11 @@ export function AboutPage(): JSXElement {
   return (
     <div class="content-grid grid gap-8">
       <section class="text-center text-sub">
-        Created with love by Miodec.
+        BeaverType is an open-source fork of{" "}
+        <a href="https://github.com/monkeytypegame/monkeytype">Monkeytype</a>,
         <br />
-        <a href="#supporters_title">Supported</a> and{" "}
-        <a href="#contributors_title">expanded</a> by many awesome people.
-        <br />
-        Launched on 15th of May, 2020.
+        created by Miodec and{" "}
+        <a href="#contributors_title">many awesome people</a>.
       </section>
       <section>
         <AsyncContent
@@ -170,17 +165,11 @@ export function AboutPage(): JSXElement {
       <section>
         <H2 fa={{ icon: "fa-info-circle" }} text="about" />
         <p>
-          Monkeytype is a minimalistic and customizable typing test. It features
-          many test modes, an account system to save your typing speed history,
-          and user-configurable features such as themes, sounds, a smooth caret,
-          and more. Monkeytype attempts to emulate the experience of natural
-          keyboard typing during a typing test, by unobtrusively presenting the
-          text prompts and displaying typed characters in-place, providing
-          straightforward, real-time feedback on typos, speed, and accuracy.
-          <br />
-          <br />
-          Test yourself in various modes, track your progress and improve your
-          speed.
+          BeaverType is the typing site built to make you faster. It keeps the
+          typing test you know: time, words, quote and custom modes, an account
+          system to save your typing speed history, personal bests and
+          leaderboards. On top of that it aims to show you what actually makes
+          you faster, measured from your own keystrokes.
         </p>
       </section>
       <section>
@@ -232,7 +221,6 @@ export function AboutPage(): JSXElement {
           </dd>
         </dl>
       </section>
-      <Advertisement id="ad-about-1" visible="sellout" />
       <section>
         <H3 fa={{ icon: "fa-chart-area" }} text="results screen" />
         <p>
@@ -248,37 +236,18 @@ export function AboutPage(): JSXElement {
       <section>
         <H3 fa={{ icon: "fa-bug" }} text="bug report or feature request" />
         <p>
-          If you encounter a bug, or have a feature request - join the Discord
-          server, send me an email, a direct message on Twitter or create an
-          issue on GitHub.
+          If you encounter a bug, or have a feature request, send an email or
+          create an issue on GitHub.
         </p>
-      </section>
-      <div></div>
-      <section>
-        <H2 fa={{ icon: "fa-life-ring" }} text="support" />
-        <p>
-          Thanks to everyone who has supported this project. It would not be
-          possible without you and your continued support.
-        </p>
-        <div class="mt-4 text-xl">
-          <Button
-            fa={{
-              icon: "fa-donate",
-            }}
-            onClick={() => showModal("Support")}
-            text="support"
-            class="w-full p-8"
-          />
-        </div>
       </section>
       <div></div>
       <section>
         <H2 fa={{ icon: "fa-envelope" }} text="contact" />
         <p>
           If you encounter a bug, have a feature request or just want to say hi
-          - here are the different ways you can contact me directly.
+          - here is how to reach us.
         </p>
-        <div class="mt-4 grid w-full grid-cols-1 gap-4 text-xl sm:grid-cols-2 lg:grid-cols-4">
+        <div class="mt-4 grid w-full grid-cols-1 gap-4 text-xl sm:grid-cols-2">
           <Button
             text="mail"
             fa={{ icon: "fa-envelope" }}
@@ -286,21 +255,9 @@ export function AboutPage(): JSXElement {
             class="w-full p-8"
           />
           <Button
-            text="twitter"
-            fa={{ icon: "fa-twitter", variant: "brand" }}
-            href="https://x.com/monkeytype"
-            class="w-full p-8"
-          />
-          <Button
-            text="discord"
-            fa={{ icon: "fa-discord", variant: "brand" }}
-            href="https://discord.gg/monkeytype"
-            class="w-full p-8"
-          />
-          <Button
             text="github"
             fa={{ icon: "fa-github", variant: "brand" }}
-            href="https://github.com/monkeytypegame/monkeytype"
+            href="https://github.com/speedybeaver/beavertype"
             class="w-full p-8"
           />
         </div>
@@ -309,75 +266,36 @@ export function AboutPage(): JSXElement {
       <section>
         <H2 fa={{ icon: "fa-users" }} text="credits" />
         <p>
+          BeaverType is built on{" "}
           <Button
             variant="text"
-            text="Montydrei"
-            href="https://www.reddit.com/user/montydrei"
-            class="p-0 pt-2 pr-2 pb-2"
-          />
-          for the name suggestion
-        </p>
-        <p>
+            text="Monkeytype"
+            href="https://github.com/monkeytypegame/monkeytype"
+            class="p-0 pt-2 pb-2"
+          />{" "}
+          by Miodec and its{" "}
           <Button
             variant="text"
-            text="Everyone"
-            href="https://www.reddit.com/r/MechanicalKeyboards/comments/gc6wx3/experimenting_with_a_completely_new_type_of/"
-            class="p-0 pt-2 pr-2 pb-2"
-          />
-          who provided valuable feedback on the original reddit post for the
-          prototype of this website
-        </p>
-        <p>
-          <Button
-            variant="text"
-            text="Supporters"
-            href="#supporters_title"
-            class="p-0 pt-2 pr-2 pb-2"
-          />
-          who helped financially by donating, enabling optional ads or buying
-          merch
-        </p>
-        <p>
-          <Button
-            variant="text"
-            text="Contributors"
+            text="contributors"
             href="https://github.com/monkeytypegame/monkeytype/graphs/contributors"
-            class="p-0 pt-2 pr-2 pb-2"
+            class="p-0 pt-2 pb-2"
           />
-          on GitHub that have helped with implementing various features, adding
-          themes and more
+          , and like Monkeytype it is licensed under the{" "}
+          <Button
+            variant="text"
+            text="GPL-3.0"
+            href="https://github.com/speedybeaver/beavertype/blob/master/LICENSE"
+            class="p-0 pt-2 pb-2"
+          />
+          . BeaverType is not affiliated with or endorsed by Monkeytype.
         </p>
-      </section>
-      <Advertisement id="ad-about-2" visible="sellout" />
-      <div></div>
-      <section>
-        <H2
-          id="supporters_title"
-          fa={{ icon: "fa-hand-holding-usd" }}
-          text="top supporters"
-        />
-        <AsyncContent
-          queries={{ supporters }}
-          errorMessage="Failed to get supporters"
-        >
-          {({ supportersData }) => (
-            <div
-              class="grid"
-              style={{
-                "grid-template-columns": "repeat(auto-fill, minmax(13em, 1fr))",
-              }}
-            >
-              <For each={supportersData()}>{(name) => <div>{name}</div>}</For>
-            </div>
-          )}
-        </AsyncContent>
       </section>
       <div></div>
       <section>
         <H2
           id="contributors_title"
           fa={{ icon: "fa-code-branch" }}
-          text="contributors"
+          text="monkeytype contributors"
         />
         <AsyncContent
           queries={{ contributors }}

@@ -251,10 +251,6 @@ export function getWordDirection(
   return /\p{N}/u.test(word) ? "ltr" : fallback;
 }
 
-export function reverseDirection(direction: Direction): Direction {
-  return direction === "ltr" ? "rtl" : "ltr";
-}
-
 export const CHAR_EQUIVALENCE_SETS = [
   new Set(["’", "‘", "'", "ʼ", "׳", "ʻ", "᾽", "᾽"]),
   new Set([`"`, "”", "“", "„"]),

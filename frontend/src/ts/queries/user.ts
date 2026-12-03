@@ -1,4 +1,3 @@
-import { FunboxMetadata } from "@monkeytype/funbox";
 import { Difficulty } from "@monkeytype/schemas/configs";
 import { Language } from "@monkeytype/schemas/languages";
 import { XpBreakdown } from "@monkeytype/schemas/results";
@@ -72,8 +71,6 @@ async function fetchUser(): Promise<UserData> {
     banned: userData.banned,
     lbOptOut: userData.lbOptOut,
     verified: userData.verified,
-    discordId: userData.discordId,
-    discordAvatar: userData.discordAvatar,
     needsToChangeName: userData.needsToChangeName,
     typingStats: {
       timeTyping: userData.timeTyping ?? 0,
@@ -192,18 +189,6 @@ export function resetPersonalBests(): void {
   });
 }
 
-export function setDiscordLink(link: {
-  discordId?: string;
-  discordAvatar?: string;
-}): void {
-  userQuery.update((user) => {
-    if (link.discordId !== undefined) user.discordId = link.discordId;
-    if (link.discordAvatar !== undefined) {
-      user.discordAvatar = link.discordAvatar;
-    }
-  });
-}
-
 /**
  * Saves the user's leaderboard rank. With `api`, also sends a changed rank to
  * the server, without rolling back if that fails.
@@ -254,19 +239,6 @@ const updateNameMutation = userMutation({
 
 export async function updateName(name: string): Promise<Result<void>> {
   return runMutation(updateNameMutation, name);
-}
-
-const unlinkDiscordMutation = userMutation({
-  name: "unlinkDiscord",
-  applyFn: (user, _vars: undefined) => {
-    user.discordId = undefined;
-    user.discordAvatar = undefined;
-  },
-  mutationFn: async () => Ape.users.unlinkDiscord(),
-});
-
-export async function unlinkDiscord(): Promise<Result<void>> {
-  return runMutation(unlinkDiscordMutation, undefined);
 }
 
 const setStreakHourOffsetMutation = userMutation({
@@ -373,7 +345,7 @@ export async function updateProfile(
 
 // --- Reads ---
 
-/** The user's PB matching these settings, if any and the funboxes allow PBs. */
+/** The user's PB matching these settings, if any. */
 export function getLocalPB<M extends Mode>(
   mode: M,
   mode2: Mode2<M>,
@@ -382,10 +354,7 @@ export function getLocalPB<M extends Mode>(
   language: string,
   difficulty: Difficulty,
   lazyMode: boolean,
-  funboxes: FunboxMetadata[],
 ): PersonalBest | undefined {
-  if (!funboxes.every((f) => f.canGetPb)) return undefined;
-
   const byMode2: Readonly<Record<string, readonly PersonalBest[]>> | undefined =
     getUserData()?.personalBests?.[mode];
   return byMode2?.[mode2]?.find((pb) =>

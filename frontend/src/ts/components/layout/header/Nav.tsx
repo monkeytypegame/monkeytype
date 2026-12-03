@@ -7,7 +7,6 @@ import {
   Show,
 } from "solid-js";
 
-import { usePendingConnectionsQuery } from "../../../collections/connections";
 import { createEffectOn } from "../../../hooks/effects";
 import { useRefWithUtils } from "../../../hooks/useRefWithUtils";
 import { getServerConfigurationQueryOptions } from "../../../queries/server-configuration";
@@ -36,8 +35,6 @@ export function Nav(): JSXElement {
   const isCoarse = () => window.matchMedia("(pointer: coarse)").matches;
   const [accountMenuRef, accountMenuEl] = useRefWithUtils<HTMLDivElement>();
 
-  const pendingConnections = usePendingConnectionsQuery();
-
   const handleClickOutside = (e: MouseEvent) => {
     const el = accountMenuEl();
     if (getAccountMenuOpen() && el && !el.native.contains(e.target as Node)) {
@@ -63,10 +60,6 @@ export function Nav(): JSXElement {
       setAnimatedLevel(getLevelFromTotalXp(getUserData()?.xp ?? 0));
     },
   );
-
-  const showFriendsNotificationBubble = createMemo((): boolean => {
-    return pendingConnections().length > 0;
-  });
 
   const showAlertsNotificationBubble = createMemo((): boolean => {
     const userData = getUserData();
@@ -224,7 +217,6 @@ export function Nav(): JSXElement {
                     hideNameOnSmallScreens={true}
                     level={getAnimatedLevel()}
                     showSpinner={getAccountButtonSpinner()}
-                    showNotificationBubble={showFriendsNotificationBubble()}
                     fontClass="text-em-xs"
                   />
                 </Button>
@@ -237,7 +229,6 @@ export function Nav(): JSXElement {
                     "group-has-focus-visible/account-menu:pointer-events-auto group-has-focus-visible/account-menu:opacity-100",
                     getAccountMenuOpen() && "pointer-events-auto opacity-100",
                   )}
-                  showFriendsNotificationBubble={showFriendsNotificationBubble()}
                 />
               </div>
               <div class="relative">

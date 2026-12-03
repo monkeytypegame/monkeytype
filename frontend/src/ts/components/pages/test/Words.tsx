@@ -16,7 +16,6 @@ import {
   isFocusMode,
   isJoiningScript,
   isLanguageRightToLeft,
-  isReadAheadDisabled,
   isWordsHidden,
   showOutOfFocusWarning,
 } from "../../../states/test";
@@ -124,7 +123,6 @@ export function Words(props: {
           ...prefixedClass("typed-effect", getConfig.typedEffect),
           blurred: showOutOfFocusWarning(),
           hidden: isWordsHidden(),
-          read_ahead_disabled: isReadAheadDisabled(),
           noErrorBorder: isErrorBorderDisabled(),
           joiningScript: isJoiningScript(),
         })}

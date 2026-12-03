@@ -3,7 +3,6 @@ import {
   ResultMinified,
   XpBreakdown,
 } from "@monkeytype/schemas/results";
-import { FunboxName } from "@monkeytype/schemas/configs";
 import { Language } from "@monkeytype/schemas/languages";
 import { Difficulty, Mode, Mode2 } from "@monkeytype/schemas/shared";
 import { ResultFilters } from "@monkeytype/schemas/users";
@@ -59,7 +58,6 @@ export type NormalizedLocalResult<M extends Mode> = Omit<
   | "blindMode"
   | "lazyMode"
   | "difficulty"
-  | "funbox"
   | "language"
   | "numbers"
   | "punctuation"
@@ -73,7 +71,6 @@ export type NormalizedLocalResult<M extends Mode> = Omit<
   blindMode: boolean;
   lazyMode: boolean;
   difficulty: Difficulty;
-  funbox: FunboxName[];
   language: Language;
   numbers: boolean;
   punctuation: boolean;
@@ -106,7 +103,6 @@ export type ResultsQueryState = {
   timestamp: NormalizedLocalResult<Mode>["timestamp"];
   quoteLength: NormalizedLocalResult<Mode>["quoteLength"][];
   tags: NormalizedLocalResult<Mode>["tags"];
-  funbox: NormalizedLocalResult<Mode>["funbox"];
   language: NormalizedLocalResult<Mode>["language"][];
 };
 
@@ -247,7 +243,6 @@ function normalizeResult(
   result.blindMode ??= false;
   result.lazyMode ??= false;
   result.difficulty ??= "normal";
-  result.funbox ??= [];
   result.language ??= "english";
   result.numbers ??= false;
   result.punctuation ??= false;
@@ -542,17 +537,6 @@ export function buildResultsQuery(state: ResultsQueryState) {
           tag === "none" ? eq(length(r.tags), 0) : inArray(tag, r.tags),
         ),
       ),
-    )
-    .where(({ r }) =>
-      or(
-        false,
-        false,
-        ...state.funbox.map((fb) =>
-          (fb as string) === "none"
-            ? eq(length(r.funbox), 0)
-            : inArray(fb, r.funbox),
-        ),
-      ),
     );
   applyMode2Filter("time", state.time, ["15", "30", "60", "120"]);
   applyMode2Filter("words", state.words, ["10", "25", "50", "100"]);
@@ -582,7 +566,6 @@ export function createResultsQueryState(
       -1, // fallback value for results without quoteLength, set in the collection
     ],
     tags: valueFilter(filters.tags),
-    funbox: valueFilter(filters.funbox),
     language: valueFilter(filters.language),
   };
 }

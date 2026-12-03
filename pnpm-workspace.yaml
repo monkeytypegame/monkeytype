@@ -8,11 +8,10 @@ allowBuilds:
   "@firebase/util": true
   "@fortawesome/fontawesome-free": true
   "@parcel/watcher": true
-  "@sentry/cli": true
   core-js: true
   esbuild: true
   protobufjs: true
-  re2: true
+  re2: false
   workerd: true
 
 overrides:

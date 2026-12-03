@@ -61,6 +61,6 @@ export async function verifyCaptcha(
       response: captcha,
     }),
   });
-  const { success } = (await res.json()) as { success?: boolean };
+  const { success } = await res.json<{ success?: boolean }>();
   if (success !== true) throw new MonkeyError(422, "Captcha challenge failed");
 }

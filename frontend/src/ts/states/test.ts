@@ -9,8 +9,6 @@ import { z } from "zod";
 import { getConfig } from "../config/store";
 import { createLocalStorageSignal } from "../hooks/createLocalStorageSignal";
 
-import { Challenge } from "@monkeytype/challenges";
-import { FunboxName } from "@monkeytype/schemas/configs";
 import { LayoutObject } from "@monkeytype/schemas/layouts";
 import { CompletedEvent, IncompleteTest } from "@monkeytype/schemas/results";
 import { createStore } from "solid-js/store";
@@ -20,7 +18,6 @@ import { requestDebouncedAnimationFrame } from "../utils/debounced-animation-fra
 import { QuoteWithTextSplit } from "../constants/quotes";
 import { getLayout } from "../utils/json-data";
 import type { Direction } from "../utils/strings";
-import { mirrorLayoutKeys } from "../utils/key-converter";
 import { replaceUnderscoresWithSpaces } from "../utils/strings";
 import { useResourceWithPromise } from "../hooks/useResourceWithPromise";
 import { clearTimeouts } from "../utils/misc";
@@ -28,8 +25,6 @@ import { clearTimeouts } from "../utils/misc";
 // UI state of the test. Engine state (phase, words, active word index, timer,
 // live stats, EventLog) lives in test/engine.
 
-export const [getLoadedChallenge, setLoadedChallenge] =
-  createSignal<Challenge | null>(null);
 // Set by TestPage only, around its fades. The engine's phase is already
 // "restarting" (then "idle") meanwhile.
 /**
@@ -125,29 +120,10 @@ export const [isRealWordsInputShown, setRealWordsInputShown] =
 export const [isWordsHidden, setWordsHidden] = createSignal(false);
 export const [isWordsWrapperHidden, setWordsWrapperHidden] =
   createSignal(false);
-export const [isReadAheadDisabled, setReadAheadDisabled] = createSignal(false);
 export const [isErrorBorderDisabled, setErrorBorderDisabled] =
   createSignal(false);
 // script with no spaces between words (or custom/zen) - words may wrap mid-word
 export const [isJoiningScript, setJoiningScript] = createSignal(false);
-
-// funboxes that passed activation, cleared when the result shows or the test
-// page unmounts. Funbox component derives the test-only funbox document state.
-export const [getAppliedFunboxes, setAppliedFunboxes] = createSignal<
-  FunboxName[]
->([]);
-
-// memory funbox countdown in seconds, null when off. MemoryFunboxTimer runs it.
-// equals: false so restarting with the same duration restarts the countdown.
-export const [getMemoryTimerDuration, setMemoryTimerDuration] = createSignal<
-  number | null
->(null, { equals: false });
-// layoutfluid banner above the words, driven by test-timer/funbox-functions.
-// visibility is separate from text so the text stays during the exit animation.
-export const [isLayoutfluidTimerVisible, setLayoutfluidTimerVisible] =
-  createSignal(false);
-export const [getLayoutfluidTimerText, setLayoutfluidTimerText] =
-  createSignal("");
 
 // set by TestLogic.init() after repeated init failures; cleared on restart.
 export const [isTestInitFailed, setTestInitFailed] = createSignal(false);
@@ -206,16 +182,14 @@ export const getKeymapLayout = createRoot(() =>
   createMemo<{
     layout: string;
     layoutNameDisplayString: string;
-    isMirrored: boolean;
   }>(() => {
     const isOverride = getConfig.keymapLayout === "overrideSync";
     const raw = isOverride ? getConfig.layout : getConfig.keymapLayout;
 
     const layout = raw === "default" ? "qwerty" : raw;
     const layoutNameDisplayString = replaceUnderscoresWithSpaces(raw);
-    const isMirrored = getConfig.funbox.includes("layout_mirror");
 
-    return { layout: layout, layoutNameDisplayString, isMirrored };
+    return { layout: layout, layoutNameDisplayString };
   }),
 );
 
@@ -254,33 +228,23 @@ export function flashKeymapKey(key: string, correct?: boolean): void {
 const getInputLayout = createRoot(() =>
   createMemo<{
     layout: string;
-    isMirrored: boolean;
   }>(() => {
     return {
       layout: getConfig.layout === "default" ? "qwerty" : getConfig.layout,
-      isMirrored: getConfig.funbox.includes("layout_mirror"),
     };
   }),
 );
 
 const [inputLayoutObject, inputLayoutPromise] = createRoot(() =>
-  useResourceWithPromise(getInputLayout, async (layout) => {
-    const result = await getLayout(layout.layout);
-    if (layout.isMirrored) {
-      return mirrorLayoutKeys(result);
-    }
-    return result;
-  }),
+  useResourceWithPromise(getInputLayout, async (layout) =>
+    getLayout(layout.layout),
+  ),
 );
 
 const [keymapLayoutObject, keymapLayoutPromise] = createRoot(() =>
-  useResourceWithPromise(getKeymapLayout, async (layout) => {
-    const result = await getLayout(layout.layout);
-    if (layout.isMirrored) {
-      return mirrorLayoutKeys(result);
-    }
-    return result;
-  }),
+  useResourceWithPromise(getKeymapLayout, async (layout) =>
+    getLayout(layout.layout),
+  ),
 );
 export { keymapLayoutObject };
 
@@ -313,14 +277,10 @@ export const [getSelectedQuoteId, setSelectedQuoteId] =
 
 export const [isLanguageRightToLeft, setIsLanguageRightToLeft] =
   createSignal(false);
-export const [isDirectionReversed, setIsDirectionReversed] =
-  createSignal(false);
 
-/** Whether the test reads right to left: the language, unless reversed. */
+/** Whether the test reads right to left. */
 export function isTestRightToLeft(): boolean {
-  return isDirectionReversed()
-    ? !isLanguageRightToLeft()
-    : isLanguageRightToLeft();
+  return isLanguageRightToLeft();
 }
 
 export function getTestDirection(): Direction {

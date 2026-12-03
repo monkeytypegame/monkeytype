@@ -21,22 +21,13 @@ export const CONFIGURATION: Configuration = {
     maxFavorites: 100,
   },
   admin: { endpointsEnabled: false },
-  apeKeys: {
-    endpointsEnabled: false,
-    acceptKeys: false,
-    maxKeysPerUser: 0,
-    apeKeyBytes: 24,
-    apeKeySaltRounds: 5,
-  },
   users: {
     signUp: true,
     lastHashesCheck: { enabled: true, maxHashes: 10 },
-    discordIntegration: { enabled: false },
     autoBan: { enabled: false, maxCount: 5, maxHours: 1 },
     profiles: { enabled: false },
     xp: {
       enabled: true,
-      funboxBonus: 0,
       gainMultiplier: 1,
       maxDailyBonus: 100,
       minDailyBonus: 10,
@@ -62,5 +53,4 @@ export const CONFIGURATION: Configuration = {
     minTimeTyping: 2 * 60 * 60,
     weeklyXp: { enabled: false, expirationTimeInDays: 0, xpRewardBrackets: [] },
   },
-  connections: { enabled: false, maxPerUser: 0 },
 };

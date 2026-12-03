@@ -9,14 +9,8 @@ import {
 } from "@tanstack/solid-router";
 
 import { isLoadingBarShown } from "../states/loading-page";
-import { showNoticeNotification } from "../states/notifications";
 import { getRoutePage } from "../states/router";
-import {
-  isTestRestarting,
-  isResultPending,
-  isTestActive,
-} from "../test/engine/state";
-import { isFunboxActive } from "../test/funbox/list";
+import { isTestRestarting, isResultPending } from "../test/engine/state";
 import { leaveTestPage } from "../test/test-logic";
 import { finishLoadingBar } from "./loading-bar";
 import { type RouterContext, routeTree } from "./routes";
@@ -53,11 +47,6 @@ export function createAppRouter(
   options: { history?: RouterHistory } = {},
 ) {
   const history = options.history ?? createBrowserHistory();
-  // TODO: remove once links started before the discord oauth redirect moved
-  // from /verify to / are gone (with its firebase.json rewrite)
-  if (history.location.pathname === "/verify") {
-    history.replace(history.location.href.replace(/^\/verify/, "/"));
-  }
 
   const router = createRouter({
     routeTree,
@@ -98,7 +87,7 @@ export function createAppRouter(
   router.history.block({
     enableBeforeUnload: false,
     blockerFn: ({ nextLocation }) => {
-      // a blocking load (user data, results, friends) holds the loading bar
+      // a blocking load (user data, results) holds the loading bar
       // up until "Done": the user waits for it. The slow navigation spinner
       // and the error page don't block
       if (isLoadingBarShown()) {
@@ -110,13 +99,6 @@ export function createAppRouter(
       if (isTestRestarting() || isResultPending()) {
         console.debug(
           `navigation to ${nextLocation.href} blocked, page is busy (testRestarting: ${isTestRestarting()}, resultPending: ${isResultPending()})`,
-        );
-        return true;
-      }
-      if (isTestActive() && isFunboxActive("no_quit")) {
-        showNoticeNotification(
-          "No quit funbox is active. Please finish the test.",
-          { important: true },
         );
         return true;
       }

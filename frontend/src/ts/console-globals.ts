@@ -2,7 +2,6 @@
 // Dev-only helpers live on `window.__mt` (dev/expose.ts).
 import { getConfig } from "./config/store";
 import { getUserData } from "./queries/user";
-import { toggleSentryDebug } from "./integrations/sentry";
 import { toggleSmoothedBurst } from "./states/result";
 import { getResultData } from "./test/engine/state";
 import { buildEventLog } from "./test/engine/events/data";
@@ -20,7 +19,6 @@ Object.assign(window, {
   getTimerStats: TestTimer.getTimerStats,
   toggleSmoothedBurst,
   toggleDebugLogs: Logger.toggleDebugLogs,
-  toggleSentryDebug,
   qs,
   qsa,
   qsr,

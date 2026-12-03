@@ -15,8 +15,7 @@ createRoot(() =>
     // subscribe, the session queries (user, tags, presets) are downloaded by
     // the login flow, and the startSync'd ones (filter presets, custom themes)
     // refetch themselves on sign in. A reset here would race that download
-    // and fetch a second time (the duplicate connections fetch on the test
-    // page).
+    // and fetch a second time.
     if (!isSignedIn) {
       void queryClient.resetQueries({ queryKey: ["user"] });
     }

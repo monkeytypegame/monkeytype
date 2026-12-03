@@ -49,7 +49,7 @@
     },
     "@monkeytype/frontend#build": {
       "dependsOn": ["^build"],
-      "env": ["BACKEND_URL", "RECAPTCHA_SITE_KEY", "SENTRY"],
+      "env": ["BACKEND_URL", "RECAPTCHA_SITE_KEY"],
       "outputs": ["dist/**"]
     },
     "@monkeytype/frontend#dev": {

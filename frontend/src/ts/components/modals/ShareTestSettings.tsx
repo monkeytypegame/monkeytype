@@ -24,7 +24,6 @@ export function ShareTestSettings(): JSXElement {
       numbers: false,
       language: false,
       difficulty: false,
-      funbox: false,
     },
   }));
 
@@ -40,7 +39,6 @@ export function ShareTestSettings(): JSXElement {
       numbers: values.numbers ? getConfig.numbers : undefined,
       language: values.language ? getConfig.language : undefined,
       difficulty: values.difficulty ? getConfig.difficulty : undefined,
-      funbox: values.funbox ? [...getConfig.funbox] : undefined,
     });
   };
 
@@ -199,24 +197,6 @@ export function ShareTestSettings(): JSXElement {
           )}
         </form.Field>
       </Show>
-      <form.Field name="funbox">
-        {(field) => (
-          <Checkbox
-            field={() => field()}
-            class="items-start"
-            label={
-              <div>
-                <div>Funbox</div>
-                <div class="text-em-xs text-sub">
-                  {getConfig.funbox.length > 0
-                    ? getConfig.funbox.join(", ")
-                    : `none`}
-                </div>
-              </div>
-            }
-          />
-        )}
-      </form.Field>
       <textarea
         placeholder="url"
         value={url()}

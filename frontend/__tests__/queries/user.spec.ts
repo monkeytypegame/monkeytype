@@ -12,7 +12,6 @@ import {
   loadUserData,
   recordResult,
   resetPersonalBests,
-  setDiscordLink,
   setInboxUnreadSize,
   setStreak,
   updateLbMemory,
@@ -241,12 +240,11 @@ describe("direct writes", () => {
     expect(getUserData()).toMatchObject({ streak: 1, maxStreak: 3 });
   });
 
-  it("adds badges, sets inbox size, links discord, resets pbs", () => {
+  it("adds badges, sets inbox size, resets pbs", () => {
     recordResult(result(), { isPb: true });
 
     addBadge({ id: 3 });
     setInboxUnreadSize(4);
-    setDiscordLink({ discordId: "d1", discordAvatar: "a1" });
     resetPersonalBests();
 
     expect(getUserData()?.inventory?.badges.map((b) => b.id)).toEqual([
@@ -254,8 +252,6 @@ describe("direct writes", () => {
     ]);
     expect(getUserData()).toMatchObject({
       inboxUnreadSize: 4,
-      discordId: "d1",
-      discordAvatar: "a1",
       personalBests: { time: {}, words: {}, quote: {}, zen: {}, custom: {} },
     });
   });

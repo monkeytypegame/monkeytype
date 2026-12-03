@@ -38,7 +38,7 @@ export function envConfig(options: {
           isDevelopment: false,
           backendUrl: fallback(
             options.env["BACKEND_URL"],
-            "https://api.monkeytype.com",
+            "https://api.beavertype.com",
           ),
           recaptchaSiteKey: options.env["RECAPTCHA_SITE_KEY"] ?? "",
           quickLoginEmail: undefined,

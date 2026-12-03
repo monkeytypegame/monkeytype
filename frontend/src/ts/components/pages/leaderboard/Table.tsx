@@ -8,7 +8,6 @@ import { formatDistanceToNow } from "date-fns/formatDistanceToNow";
 import { Accessor, createMemo, JSXElement, Show } from "solid-js";
 
 import { getUserId } from "../../../auth/state";
-import { hasConnection } from "../../../collections/connections";
 import { getConfig } from "../../../config/store";
 import { bp, BreakpointKey } from "../../../states/breakpoints";
 import { cn } from "../../../utils/cn";
@@ -31,7 +30,6 @@ export function Table(
   props: {
     type: "speed" | "xp";
     entries: TableEntry[];
-    friendsOnly: boolean;
     hideHeader?: true;
   } & (
     | {
@@ -73,14 +71,12 @@ export function Table(
 
   const speedColumns = createMemo(() => {
     return getSpeedColumns({
-      friendsOnly: props.friendsOnly,
       userOverride: props.userOverride,
       addHeader: props.userOverride !== undefined && bp().xl,
     });
   });
   const xpColumns = createMemo(() =>
     getXpColumns({
-      friendsOnly: props.friendsOnly,
       userOverride: props.userOverride,
       addHeader: props.userOverride !== undefined && bp().xl,
     }),
@@ -120,28 +116,11 @@ function NoEntriesFound(): JSXElement {
   );
 }
 
-const friendsRankColumn = () =>
-  createColumnHelper<DataTableFeatures, SpeedEntry | XpEntry>().accessor(
-    "friendsRank",
-    {
-      header: () => <Fa icon="fa-user-friends" />,
-      cell: (info) =>
-        info.getValue() === 1 ? <Fa icon="fa-crown" /> : info.getValue(),
-      meta: {
-        align: "center",
-        headerMeta: {
-          "aria-label": "Friends rank",
-          "data-balloon-pos": "down",
-        },
-      },
-    },
-  );
-
-const rankColumn = (friendsOnly: boolean) =>
+const rankColumn = () =>
   createColumnHelper<DataTableFeatures, SpeedEntry | XpEntry>().accessor(
     "rank",
     {
-      header: () => <Fa icon={friendsOnly ? "fa-users" : "fa-hashtag"} />,
+      header: () => <Fa icon="fa-hashtag" />,
       cell: (info) =>
         info.getValue() === 1 ? <Fa icon="fa-crown" /> : info.getValue(),
       meta: {
@@ -170,7 +149,6 @@ const userColumn = ({
             avatarColor="sub"
             flagsColor="sub"
             user={info.row.original}
-            isFriend={hasConnection(info.row.original.uid, "accepted")}
             class="w-min text-[1em] [&_[data-ui-element=button]]:[--themable-button-text:var(--text-color)]"
             linkToProfile={true}
           />
@@ -251,19 +229,16 @@ function defineResponsivePair<T extends RowData>() {
 }
 
 function getSpeedColumns({
-  friendsOnly,
   userOverride,
   addHeader,
 }: {
-  friendsOnly: boolean;
   userOverride?: Accessor<JSXElement>;
   addHeader?: boolean;
 }): DataTableColumnDef<SpeedEntry>[] {
   const defineColumn = createColumnHelper<DataTableFeatures, SpeedEntry>()
     .accessor;
   const columns = [
-    friendsRankColumn() as DataTableColumnDef<SpeedEntry>,
-    rankColumn(friendsOnly) as DataTableColumnDef<SpeedEntry>,
+    rankColumn() as DataTableColumnDef<SpeedEntry>,
     userColumn({ userOverride }) as DataTableColumnDef<SpeedEntry>,
     ...defineResponsivePair<SpeedEntry>()({
       columns: [
@@ -323,29 +298,21 @@ function getSpeedColumns({
     }),
   ];
 
-  //remove first column if not friendsOnly
-  if (!friendsOnly) {
-    columns.shift();
-  }
-
   //mark each column non sortable
   return columns.map((it) => ({ ...it, enableSorting: false }));
 }
 
 function getXpColumns({
-  friendsOnly,
   userOverride,
   addHeader,
 }: {
-  friendsOnly: boolean;
   userOverride?: Accessor<JSXElement>;
   addHeader?: boolean;
 }): DataTableColumnDef<XpEntry>[] {
   const defineColumn = createColumnHelper<DataTableFeatures, XpEntry>()
     .accessor;
   const columns = [
-    friendsRankColumn() as DataTableColumnDef<XpEntry>,
-    rankColumn(friendsOnly) as DataTableColumnDef<XpEntry>,
+    rankColumn() as DataTableColumnDef<XpEntry>,
     userColumn({ userOverride }) as DataTableColumnDef<XpEntry>,
     ...defineResponsivePair<XpEntry>()({
       columns: [
@@ -398,11 +365,6 @@ function getXpColumns({
       },
     }),
   ];
-
-  //remove first column if not friendsOnly
-  if (!friendsOnly) {
-    columns.shift();
-  }
 
   //mark each column as non sortable
   return columns.map((it) => ({

@@ -1,4 +1,3 @@
-import { getConfig } from "../../config/store";
 import { logTestEvent } from "../../test/engine/events/data";
 import { getTestEventCode, keysToTrack } from "../helpers/test-event-code";
 
@@ -15,14 +14,12 @@ export async function onKeyup(event: KeyboardEvent): Promise<void> {
     });
   }
 
-  // allow arrows in arrows funbox
-  const arrowsActive = getConfig.funbox.includes("arrows");
   if (
     event.key === "Home" ||
     event.key === "End" ||
     event.key === "PageUp" ||
     event.key === "PageDown" ||
-    (event.key.startsWith("Arrow") && !arrowsActive)
+    event.key.startsWith("Arrow")
   ) {
     event.preventDefault();
     return;

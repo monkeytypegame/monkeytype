@@ -1,6 +1,5 @@
 import { showErrorNotification } from "../states/notifications";
 import { ZodSchema, z } from "zod";
-import { captureSentryException } from "../integrations/sentry";
 
 // function isConfigKeyValid(name: string): boolean {
 //   if (name === null || name === undefined || name === "") return false;
@@ -21,7 +20,6 @@ export function invalid(
 
   showErrorNotification(message);
   console.error(message);
-  void captureSentryException(new Error(message));
 }
 
 export function isConfigValueValid<T>(

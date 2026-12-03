@@ -10,9 +10,7 @@ import AddOrRemoveThemeToFavorite from "./lists/add-or-remove-theme-to-favorites
 import TagsCommands from "./lists/tags";
 import CustomThemesListCommands from "./lists/custom-themes-list";
 import PresetsCommands from "./lists/presets";
-import FunboxCommands from "./lists/funbox";
 import ThemesCommands from "./lists/themes";
-import LoadChallengeCommands from "./lists/load-challenge";
 
 import { getConfig } from "../config/store";
 import { setConfig } from "../config/setters";
@@ -36,8 +34,6 @@ import {
 import { applyConfigFromJson } from "../config/lifecycle";
 import { fixSkillIssue } from "../components/layout/overlays/SkillIssueFix";
 import { getResultData } from "../test/engine/state";
-
-const adsCommands = buildCommands("ads");
 
 export const commands: CommandsSubgroup = {
   title: "",
@@ -101,9 +97,6 @@ export const commands: CommandsSubgroup = {
       "minAcc",
       ...MinBurstCommands,
       "britishEnglish",
-      ...FunboxCommands,
-      "customLayoutfluid",
-      "customPolyglot",
     ),
 
     //input
@@ -121,14 +114,6 @@ export const commands: CommandsSubgroup = {
       "lazyMode",
       "layout",
       "codeUnindentOnBackspace",
-    ),
-
-    //sound
-    ...buildCommands(
-      "soundVolume",
-      "playSoundOnClick",
-      "playSoundOnError",
-      "playTimeWarning",
     ),
 
     //caret
@@ -203,14 +188,9 @@ export const commands: CommandsSubgroup = {
       "showAverage",
       "showPb",
       "monkeyPowerLevel",
-      "monkey",
     ),
 
-    //danger zone
-    ...adsCommands,
-
     //other
-    ...LoadChallengeCommands,
     ...NavigationCommands,
     {
       id: "importSettingsJSON",
@@ -319,14 +299,6 @@ export const commands: CommandsSubgroup = {
       },
     },
     {
-      id: "joinDiscord",
-      display: "Join the Discord server",
-      fa: { icon: "fa-users" },
-      exec: (): void => {
-        window.open("https://discord.gg/monkeytype");
-      },
-    },
-    {
       id: "signOut",
       display: "Sign out",
       fa: { icon: "fa-sign-out-alt" },
@@ -342,11 +314,8 @@ export const commands: CommandsSubgroup = {
 
 const lists: Record<CommandlineListKey, CommandsSubgroup | undefined> = {
   themes: ThemesCommands[0]?.subgroup,
-  loadChallenge: LoadChallengeCommands[0]?.subgroup,
   minBurst: MinBurstCommands[0]?.subgroup,
-  funbox: FunboxCommands[0]?.subgroup,
   tags: TagsCommands[0]?.subgroup,
-  ads: adsCommands[0]?.subgroup,
 };
 
 const subgroupByConfigKey = Object.fromEntries(

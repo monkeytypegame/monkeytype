@@ -1,4 +1,3 @@
-import { checkCompatibility } from "@monkeytype/funbox";
 import * as ConfigSchemas from "@monkeytype/schemas/configs";
 import { KnownFontName } from "@monkeytype/schemas/fonts";
 import { areUnsortedArraysEqual } from "@monkeytype/util/arrays";
@@ -15,16 +14,9 @@ import { showNoticeNotification } from "../states/notifications";
 import { setRandomTheme } from "../theme/state";
 import { FaObject } from "../types/font-awesome";
 import { Validation } from "../types/validation";
-import { isDevEnvironment } from "../utils/env";
-import { reloadAfter } from "../utils/misc";
-import { capitalizeFirstLetter } from "../utils/strings";
 import { DeepReadonly } from "../utils/types";
 import { get as getTypingSpeedUnit } from "../utils/typing-speed-units";
 import { getOptions } from "../utils/zod";
-import {
-  canSetFunboxWithConfig,
-  getFunboxUnsupportedReason,
-} from "./funbox-validation";
 import { getConfig } from "./store";
 // type SetBlock = {
 //   [K in keyof ConfigSchemas.Config]?: ConfigSchemas.Config[K][];
@@ -137,8 +129,7 @@ export type ConfigMetadata<K extends keyof ConfigSchemas.Config> = {
 
   /**
    * Is a test restart required after this config change? A function narrows
-   * it to the configs where the setting matters (eg. only while a funbox is
-   * active). Either way the key is a test setting.
+   * it to the configs where the setting matters. Either way the key is a test setting.
    */
   changeRequiresRestart:
     | boolean
@@ -200,9 +191,6 @@ const caretOptionsMetadata = {
     visible: false,
   },
   carrot: {
-    visible: false,
-  },
-  monkey: {
     visible: false,
   },
   block: {},
@@ -639,87 +627,6 @@ const configMetadataEntries = {
       },
     },
   },
-  funbox: {
-    key: "funbox",
-    fa: { icon: "fa-gamepad" },
-    changeRequiresRestart: true,
-    group: "behavior",
-    description:
-      "These are special modes that change the website in some special way (by altering the word generation, behavior of the website or the looks). Give each one of them a try!",
-    isBlocked: ({ value, currentConfig }) => {
-      if (!checkCompatibility(value)) {
-        showNoticeNotification(
-          `${capitalizeFirstLetter(
-            value.join(", "),
-          )} is an invalid combination of funboxes`,
-        );
-        return true;
-      }
-
-      for (const funbox of value) {
-        const unsupportedReason = getFunboxUnsupportedReason(funbox);
-        if (unsupportedReason !== undefined) {
-          showNoticeNotification(unsupportedReason, { durationMs: 5000 });
-          return true;
-        }
-      }
-
-      for (const funbox of value) {
-        const check = canSetFunboxWithConfig(funbox, currentConfig);
-        if (!check.ok) {
-          showNoticeNotification(
-            `"${funbox}" cannot be enabled with the current config`,
-          );
-          return true;
-        }
-      }
-
-      return false;
-    },
-    // hand-built list (funbox): a special non schema command at the top clears funboxes
-    commandline: null,
-  },
-  customLayoutfluid: {
-    key: "customLayoutfluid",
-    fa: { icon: "fa-tint" },
-    displayString: "custom layoutfluid",
-    changeRequiresRestart: (config) => config.funbox.includes("layoutfluid"),
-    group: "behavior",
-    description:
-      "Select which layouts you want the layoutfluid funbox to cycle through.",
-    overrideValue: ({ value }) => {
-      return Array.from(new Set(value));
-    },
-    commandline: {
-      input: {
-        defaultValue: () => {
-          return getConfig.customLayoutfluid.join(" ");
-        },
-        inputValueConvert: (val) =>
-          val.trim().split(" ") as ConfigSchemas.CustomLayoutFluid,
-      },
-    },
-  },
-  customPolyglot: {
-    key: "customPolyglot",
-    fa: { icon: "fa-language" },
-    displayString: "polyglot languages",
-    changeRequiresRestart: true,
-    group: "behavior",
-    description: "Select which languages you want the polyglot funbox to use.",
-    overrideValue: ({ value }) => {
-      return Array.from(new Set(value));
-    },
-    commandline: {
-      input: {
-        defaultValue: () => {
-          return getConfig.customPolyglot.join(" ");
-        },
-        inputValueConvert: (val) =>
-          val.trim().split(" ") as ConfigSchemas.CustomPolyglot,
-      },
-    },
-  },
 
   // input
   freedomMode: {
@@ -947,117 +854,6 @@ const configMetadataEntries = {
     },
   },
 
-  // sound
-  soundVolume: {
-    key: "soundVolume",
-    fa: { icon: "fa-volume-down" },
-    displayString: "sound volume",
-    changeRequiresRestart: false,
-    group: "sound",
-    description: "Change the volume of the sound effects.",
-    commandline: {
-      subgroup: {
-        options: [0.1, 0.5, 1],
-        display: (val) =>
-          new Map([
-            [0.1, "quiet"],
-            [0.5, "medium"],
-            [1.0, "loud"],
-          ]).get(val) ?? "custom...",
-      },
-      input: {
-        inputValueConvert: Number,
-      },
-    },
-  },
-  playSoundOnClick: {
-    key: "playSoundOnClick",
-    optionsMetadata: {
-      off: {},
-      "1": { displayString: "click" },
-      "2": { displayString: "beep" },
-      "3": { displayString: "pop" },
-      "4": { displayString: "nk creams" },
-      "5": { displayString: "typewriter" },
-      "6": { displayString: "osu" },
-      "7": { displayString: "hitmarker" },
-      "8": { displayString: "sine" },
-      "9": { displayString: "sawtooth" },
-      "10": { displayString: "square" },
-      "11": { displayString: "triangle" },
-      "12": { displayString: "pentatonic" },
-      "13": { displayString: "wholetone" },
-      "14": { displayString: "fist fight" },
-      "15": { displayString: "rubber keys" },
-      "16": { displayString: "fart" },
-      "17": { displayString: "akko lavenders" },
-      "18": { displayString: "cherrymx black abs" },
-      "19": { displayString: "cherrymx black pbt" },
-      "20": { displayString: "cherrymx blue abs" },
-      "21": { displayString: "cherrymx blue pbt" },
-      "22": { displayString: "cherrymx brown pbt" },
-      "23": { displayString: "kalih box white" },
-      "24": { displayString: "razer green" },
-      "25": { displayString: "tealios v2" },
-      "26": { displayString: "trust gxt" },
-    },
-    fa: { icon: "fa-volume-up" },
-    displayString: "play sound on click",
-    changeRequiresRestart: false,
-    group: "sound",
-    description: "Plays a short sound when you press a key.",
-    commandline: {
-      alias: "play",
-      subgroup: {
-        options: "fromSchema",
-      },
-    },
-  },
-  playSoundOnError: {
-    key: "playSoundOnError",
-    optionsMetadata: {
-      off: {},
-      "1": { displayString: "damage" },
-      "2": { displayString: "triangle" },
-      "3": { displayString: "square" },
-      "4": { displayString: "missed punch" },
-    },
-    fa: { icon: "fa-volume-mute" },
-    displayString: "play sound on error",
-    changeRequiresRestart: false,
-    group: "sound",
-    description:
-      "Plays a short sound if you press an incorrect key or press space too early.",
-    commandline: {
-      alias: "play",
-      subgroup: {
-        options: "fromSchema",
-      },
-    },
-  },
-  playTimeWarning: {
-    key: "playTimeWarning",
-    optionsMetadata: {
-      off: {},
-      "1": { displayString: "1 second" },
-      "3": { displayString: "3 seconds" },
-      "5": { displayString: "5 seconds" },
-      "10": { displayString: "10 seconds" },
-    },
-    fa: { icon: "fa-exclamation-triangle" },
-    displayString: "play time warning",
-    changeRequiresRestart: false,
-    group: "sound",
-    description:
-      "Play a short warning sound if you are close to the end of a timed test.",
-    commandline: {
-      alias: "sound",
-      subgroup: {
-        options: "fromSchema",
-      },
-    },
-  },
-
   // caret
   smoothCaret: {
     key: "smoothCaret",
@@ -1083,7 +879,7 @@ const configMetadataEntries = {
     commandline: {
       subgroup: {
         options: "fromSchema",
-        isVisible: (value) => !["banana", "carrot", "monkey"].includes(value),
+        isVisible: (value) => !["banana", "carrot"].includes(value),
       },
     },
   },
@@ -1160,7 +956,7 @@ const configMetadataEntries = {
     commandline: {
       subgroup: {
         options: "fromSchema",
-        isVisible: (value) => !["banana", "carrot", "monkey"].includes(value),
+        isVisible: (value) => !["banana", "carrot"].includes(value),
       },
     },
   },
@@ -1203,14 +999,6 @@ const configMetadataEntries = {
     group: "appearance",
     description:
       "Change the style of the live speed displayed during the test.",
-    overrideConfig: ({ value }) => {
-      if (value === "text") {
-        return {
-          monkey: false,
-        };
-      }
-      return {};
-    },
     commandline: {
       subgroup: {
         options: "fromSchema",
@@ -1226,14 +1014,6 @@ const configMetadataEntries = {
     group: "appearance",
     description:
       "Change the style of the live accuracy displayed during the test.",
-    overrideConfig: ({ value }) => {
-      if (value === "text") {
-        return {
-          monkey: false,
-        };
-      }
-      return {};
-    },
     commandline: {
       subgroup: {
         options: "fromSchema",
@@ -1907,33 +1687,6 @@ const configMetadataEntries = {
     // set on the account page
     commandline: null,
   },
-  monkey: {
-    key: "monkey",
-    fa: { icon: "fa-egg" },
-    displayString: "monkey",
-    changeRequiresRestart: false,
-    group: "hidden",
-    overrideConfig: ({ value, currentConfig }) => {
-      if (value) {
-        return {
-          liveSpeedStyle:
-            currentConfig.liveSpeedStyle === "text"
-              ? "mini"
-              : currentConfig.liveSpeedStyle,
-          liveAccStyle:
-            currentConfig.liveAccStyle === "text"
-              ? "mini"
-              : currentConfig.liveAccStyle,
-        };
-      }
-      return {};
-    },
-    commandline: {
-      subgroup: {
-        options: "fromSchema",
-      },
-    },
-  },
   monkeyPowerLevel: {
     key: "monkeyPowerLevel",
     fa: { icon: "fa-egg" },
@@ -1950,28 +1703,6 @@ const configMetadataEntries = {
     commandline: {
       alias: "powermode",
       isVisible: false,
-      subgroup: {
-        options: "fromSchema",
-      },
-    },
-  },
-
-  // ads
-  ads: {
-    key: "ads",
-    fa: { icon: "fa-ad" },
-    changeRequiresRestart: false,
-    description: `You can disable or enable ads at any time. "Result" will show one ad on the result page, "on" will add floating vertical banners, and "sellout" will add multiple ads on every page.`,
-    group: "ads",
-    // dev: the slots show as placeholders, the ads integration loads no ad
-    // scripts
-    afterSet: ({ nosave }) => {
-      if (!nosave && !isDevEnvironment()) {
-        reloadAfter(3);
-        showNoticeNotification("Ad settings changed. Refreshing...");
-      }
-    },
-    commandline: {
       subgroup: {
         options: "fromSchema",
       },

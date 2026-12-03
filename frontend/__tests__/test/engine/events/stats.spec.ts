@@ -8,7 +8,7 @@ vi.mock("../../../../src/ts/test/test-stats", () => ({
 const mockState = vi.hoisted(() => ({ activeWordIndex: 0 }));
 
 vi.mock("../../../../src/ts/config/store", () => ({
-  getConfig: { mode: "words", funbox: [] as string[], words: 25, time: 0 },
+  getConfig: { mode: "words", words: 25, time: 0 },
 }));
 
 vi.mock("../../../../src/ts/test/engine/test-words", () => {
@@ -113,17 +113,14 @@ import type {
 import { getConfig } from "../../../../src/ts/config/store";
 import { Keycode } from "../../../../src/ts/constants/keys";
 import * as TestWords from "../../../../src/ts/test/engine/test-words";
-import { isFunboxActiveWithProperty } from "../../../../src/ts/test/funbox/list";
 
 // mirror the generator: each word carries a trailing space separator unless it
-// already ends with a newline, the nospace funbox is active, or it's the last
-// word (the final separator is stripped once all words are generated)
+// already ends with a newline or it's the last word (the final separator is
+// stripped once all words are generated)
 function pushWords(...words: string[]): void {
-  const nospace = isFunboxActiveWithProperty("nospace");
   words.forEach((word, i) => {
     const isLast = i === words.length - 1;
-    const withSeparator =
-      isLast || nospace || word.endsWith("\n") ? word : `${word} `;
+    const withSeparator = isLast || word.endsWith("\n") ? word : `${word} `;
     TestWords.pushWord(withSeparator, i);
   });
 }
@@ -227,7 +224,6 @@ function logFractionalKeypresses(): void {
 // the mocked store is a plain object the tests write to
 const mockConfig = getConfig as unknown as {
   mode: string;
-  funbox: string[];
   words: number;
   time: number;
 };
@@ -237,7 +233,6 @@ describe("stats.ts", () => {
     resetTestEvents();
     __testing.resetPressedKeys();
     mockConfig.mode = "words";
-    mockConfig.funbox = [];
     mockConfig.words = 25;
     mockConfig.time = 0;
     mockState.activeWordIndex = 0;
@@ -1484,41 +1479,6 @@ describe("stats.ts", () => {
       expect(wpm[0]).toBe(36);
       // at 2s: 3 + 2 ("cd") = 5 correctWord chars → (5/5)*60/2 = 30
       expect(wpm[1]).toBe(30);
-    });
-
-    it("counts non-last word as correct without trailing space when nospace funbox is active", () => {
-      mockConfig.funbox = ["nospace"];
-      pushWords("ab", "cd");
-      mockState.activeWordIndex = 1;
-
-      logTestEvent("timer", 1000, timer("start", 0));
-      // type "ab" then "cd" with no space between (nospace mode)
-      logTestEvent(
-        "input",
-        1100,
-        input({ charIndex: 0, wordIndex: 0, data: "a" }),
-      );
-      logTestEvent(
-        "input",
-        1200,
-        input({ charIndex: 1, wordIndex: 0, data: "b" }),
-      );
-      logTestEvent(
-        "input",
-        1300,
-        input({ charIndex: 0, wordIndex: 1, data: "c" }),
-      );
-      logTestEvent(
-        "input",
-        1400,
-        input({ charIndex: 1, wordIndex: 1, data: "d" }),
-      );
-      logTestEvent("timer", 2000, timer("step", 1));
-      logTestEvent("timer", 2000, timer("end", 1));
-
-      const wpm = getWpmHistory(buildEventLog());
-      // both words fully correct → 4 correctWord chars in 1s = (4/5)*60 = 48
-      expect(wpm).toEqual([48]);
     });
 
     it("counts multiline word as correct when target ends in newline", () => {

@@ -21,7 +21,7 @@ function prepare(): void {
     Replay.pauseReplay();
   }
 
-  // the result components and Funbox (crt) hide the buttons, replay, login tip and ads and show the watermark
+  // the result components hide the buttons, replay and login tip and show the watermark
   setIsScreenshotting(true);
   qs("noscript")?.hide();
   qs("#nocss")?.hide();
@@ -67,7 +67,7 @@ export async function captureAndDownload(): Promise<void> {
     if (data === null) return;
 
     const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
-    const filename = `monkeytype-result-${timestamp}.png`;
+    const filename = `beavertype-result-${timestamp}.png`;
 
     downloadFile({ data, filename });
 

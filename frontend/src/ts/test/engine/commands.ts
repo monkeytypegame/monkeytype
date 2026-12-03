@@ -39,7 +39,7 @@ import * as TestTimer from "./test-timer";
 
 /**
  * First keystroke: the test is active. test-logic starts the timer after the
- * funbox and pace caret start hooks.
+ * pace caret start hooks.
  */
 export function start(): void {
   batch(() => {

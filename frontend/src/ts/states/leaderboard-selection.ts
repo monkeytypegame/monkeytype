@@ -3,16 +3,13 @@ import { ModeSchema } from "@monkeytype/schemas/shared";
 import { z } from "zod";
 import { createLocalStorageSignal } from "../hooks/createLocalStorageSignal";
 
-import { get as getServerConfiguration } from "../ape/server-configuration";
 import { SearchFlagSchema } from "../router/search-params";
-import { getUserData } from "../queries/user";
 
 export const pageSize = 50;
 
 export type LeaderboardType = Selection["type"];
 const XpSelection = z.object({
   type: z.literal("weekly"),
-  friendsOnly: z.boolean(),
   previous: z.boolean(),
   language: z.never().optional(),
   mode: z.never().optional(),
@@ -20,7 +17,6 @@ const XpSelection = z.object({
 });
 const SpeedSelection = z.object({
   type: z.enum(["daily", "allTime"]),
-  friendsOnly: z.boolean(),
   previous: z.boolean(),
   mode: ModeSchema,
   mode2: z.string(),
@@ -41,7 +37,6 @@ export const LeaderboardSearchSchema = z.object({
   language: LanguageSchema.optional().catch(undefined),
   yesterday: SearchFlagSchema,
   lastWeek: SearchFlagSchema,
-  friendsOnly: SearchFlagSchema,
   /** 1-based */
   page: z.coerce.number().int().min(1).optional().catch(undefined),
   /** jump to the page containing the user once their rank is known */
@@ -68,7 +63,6 @@ export function toLeaderboardSearch(
     page: page + 1,
     lastWeek: selection.type === "weekly" ? previous : undefined,
     yesterday: selection.type === "daily" ? previous : undefined,
-    friendsOnly: selection.friendsOnly ? true : undefined,
   };
 }
 
@@ -80,20 +74,14 @@ export function getMissingLeaderboardSearch(
   return toLeaderboardSearch(getLastSelection());
 }
 
-/** The selection `search` shows (friends only needs a signed in user). */
+/** The selection `search` shows. */
 export function toSelection(search: LeaderboardSearch): Selection {
   if (search.type === undefined) return getLastSelection();
-  const friendsOnly =
-    (search.friendsOnly ?? false) &&
-    getUserData() !== undefined &&
-    getServerConfiguration()?.connections.enabled !== false;
-
   if (search.type === "weekly") {
-    return { type: "weekly", friendsOnly, previous: search.lastWeek ?? false };
+    return { type: "weekly", previous: search.lastWeek ?? false };
   }
   return {
     type: search.type,
-    friendsOnly,
     mode: search.mode ?? "time",
     mode2: search.mode2 ?? "15",
     language: search.language ?? "english",
@@ -110,7 +98,6 @@ function lsSelection(): ReturnType<typeof createLocalStorageSignal<Selection>> {
       mode: "time",
       mode2: "15",
       language: "english",
-      friendsOnly: false,
       previous: false,
     },
     migrate: (value) => {

@@ -1,14 +1,12 @@
 // The app's router instance: real auth and query client, the router type
-// registration, and app-only side effects (title, og:url, focus, ads).
+// registration, and app-only side effects (title, og:url, focus).
 // Importing it creates the router - tests use createAppRouter instead
 
-import { createEffect, createRoot, on } from "solid-js";
-import { reinstateAds } from "../integrations/ads";
 import { signOut } from "../auth/actions";
 import { getUserDataLoadState, reloadUserData } from "../session-data";
 import { getAuthState, isAuthAvailable } from "../auth/state";
 import { queryClient } from "../queries";
-import { getRoutePage, getVisiblePage } from "../states/router";
+import { getRoutePage } from "../states/router";
 import { setFocusMode } from "../states/test";
 import type { PageName } from "./routes";
 import { updateTitle } from "../utils/misc";
@@ -55,17 +53,11 @@ router.subscribe("onResolved", () => {
   setFocusMode(false);
 });
 
-// ads follow the page on screen: the old one has faded out (see
-// isTestPageHidingAds)
-createRoot(() =>
-  createEffect(on(getVisiblePage, () => void reinstateAds(), { defer: true })),
-);
-
 function updatePageTitle(page: PageName): void {
   if (page === "test") {
     updateTitle();
   } else {
-    updateTitle(`${capitalizeFirstLetterOfEachWord(page)} | Monkeytype`);
+    updateTitle(`${capitalizeFirstLetterOfEachWord(page)} | BeaverType`);
   }
 }
 

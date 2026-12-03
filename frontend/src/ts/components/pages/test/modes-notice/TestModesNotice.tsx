@@ -7,13 +7,11 @@ import { getCustomTextIndicator } from "../../../../states/core";
 import { hotkeys } from "../../../../states/hotkeys";
 import {
   isFocusMode,
-  getLoadedChallenge,
   getPaceCaretWpm,
   isPaceRepeat,
   isRepeated,
 } from "../../../../states/test";
 import { wordsHaveNewline, wordsHaveTab } from "../../../../test/engine/state";
-import { getActiveFunboxNames } from "../../../../test/funbox/list";
 import { cn } from "../../../../utils/cn";
 import { formatAccuracy, formatTypingSpeed } from "../../../../utils/format";
 import {
@@ -39,7 +37,6 @@ export function TestModesNotice() {
       <ResultSaving />
       <QuickRestart />
       <LongText />
-      <LoadedChallenge />
       <ZenMode />
       <Language />
       <Difficulty />
@@ -51,7 +48,6 @@ export function TestModesNotice() {
       <MinSpeed />
       <MinAcc />
       <MinBurst />
-      <Funbox />
       <ConfidenceMode />
       <StopOnError />
       <DeleteOnError />
@@ -100,12 +96,7 @@ function QuickRestart() {
         <Kbd hotkey={hotkeys.quickRestart} /> to restart
       </Notice>
 
-      <Notice
-        when={
-          getConfig.quickRestart === "enter" &&
-          (wordsHaveNewline() || getConfig.funbox.includes("58008"))
-        }
-      >
+      <Notice when={getConfig.quickRestart === "enter" && wordsHaveNewline()}>
         <Kbd hotkey={hotkeys.quickRestart} /> to restart
       </Notice>
     </>
@@ -124,17 +115,6 @@ function LongText() {
   );
 }
 
-function LoadedChallenge() {
-  return (
-    <Notice
-      when={getLoadedChallenge() !== null}
-      icon="fa-award"
-      openCommandline="loadChallenge"
-      text={getLoadedChallenge()?.display}
-    />
-  );
-}
-
 function ZenMode() {
   return (
     <Notice when={getConfig.mode === "zen"}>
@@ -144,32 +124,16 @@ function ZenMode() {
 }
 
 function Language() {
-  const isUsingPolyglot = createMemo(() =>
-    getActiveFunboxNames().includes("polyglot"),
-  );
-
   return (
-    <>
-      <Notice
-        when={getConfig.mode !== "zen" && !isUsingPolyglot()}
-        icon="fa-globe-americas"
-        openCommandline="language"
-        text={getLanguageDisplayString(
-          getConfig.language,
-          getConfig.mode === "quote",
-        )}
-      />
-      <Notice
-        when={getConfig.funbox.includes("polyglot")}
-        icon="fa-globe-americas"
-        onClick={() =>
-          showCommandline({ commandOverride: "setCustomPolyglotCustom" })
-        }
-        text={getConfig.customPolyglot
-          .map((lang) => getLanguageDisplayString(lang, true))
-          .join(", ")}
-      />
-    </>
+    <Notice
+      when={getConfig.mode !== "zen"}
+      icon="fa-globe-americas"
+      openCommandline="language"
+      text={getLanguageDisplayString(
+        getConfig.language,
+        getConfig.mode === "quote",
+      )}
+    />
   );
 }
 
@@ -290,23 +254,6 @@ function MinBurst() {
       icon="fa-bomb"
       openCommandline="minBurst"
       text={displaySpeed()}
-    />
-  );
-}
-
-function Funbox() {
-  const funboxes = createMemo(() => {
-    //getConfig.funbox doesn't work reactive, wrapping in a memo
-    if (getConfig.funbox.length === 0) return undefined;
-    return [...getConfig.funbox].map(replaceUnderscoresWithSpaces).join(", ");
-  });
-
-  return (
-    <Notice
-      when={funboxes() !== undefined}
-      icon="fa-gamepad"
-      openCommandline="funbox"
-      text={funboxes()}
     />
   );
 }

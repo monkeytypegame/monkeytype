@@ -277,13 +277,6 @@ describe("string utils", () => {
     });
   });
 
-  describe("reverseDirection", () => {
-    it("swaps the direction", () => {
-      expect(Strings.reverseDirection("ltr")).toBe("rtl");
-      expect(Strings.reverseDirection("rtl")).toBe("ltr");
-    });
-  });
-
   describe("isSpace", () => {
     it.each([
       // Should return true for directly typable spaces

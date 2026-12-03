@@ -24,17 +24,9 @@ vi.mock("../../src/ts/config/remote", () => ({
   applyFromServer: vi.fn(async () => undefined),
 }));
 vi.mock("../../src/ts/ape/user", () => ({ clearUserResponse: vi.fn() }));
-vi.mock("../../src/ts/integrations/sentry", () => ({
-  setSentryUser: vi.fn(),
-  clearSentryUser: vi.fn(),
-}));
 
 import { clearUserResponse } from "../../src/ts/ape/user";
 import * as RemoteConfig from "../../src/ts/config/remote";
-import {
-  clearSentryUser,
-  setSentryUser,
-} from "../../src/ts/integrations/sentry";
 import {
   getUserDataLoadState,
   reloadUserData,
@@ -70,7 +62,6 @@ describe("session data", () => {
     await settle();
 
     expect(getUserDataLoadState()).toEqual({ status: "loaded" });
-    expect(setSentryUser).toHaveBeenCalledWith("uid", "name");
   });
 
   it("is loading for whoever reacts to signing in before the load starts", () => {
@@ -136,12 +127,11 @@ describe("session data", () => {
     await reloaded;
   });
 
-  it("signing out resets the load and clears the Sentry user, and a load it overtook doesn't set it", async () => {
+  it("signing out resets the load, and a load it overtook doesn't set it", async () => {
     signIn();
     signOut();
 
     expect(getUserDataLoadState()).toEqual({ status: "idle" });
-    expect(clearSentryUser).toHaveBeenCalled();
 
     loads[0]?.resolve(undefined);
     await settle();

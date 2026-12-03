@@ -1,7 +1,7 @@
 import { getTestSettings } from "./engine/test-settings";
 import { getConfig } from "../config/store";
-import { setConfig, setQuoteLengthAll, toggleFunbox } from "../config/setters";
-import { Wordset, FunboxWordsFrequency, withWords } from "./wordset";
+import { setConfig, setQuoteLengthAll } from "../config/setters";
+import { Wordset, withWords } from "./wordset";
 import {
   Quote,
   QuoteWithTextSplit,
@@ -18,21 +18,12 @@ import * as Misc from "../utils/misc";
 import * as Strings from "../utils/strings";
 import * as Arrays from "../utils/arrays";
 import * as GetText from "../utils/generate";
-import { FunboxWordOrder } from "../utils/json-data";
-import {
-  findSingleActiveFunboxWithFunction,
-  getActiveFunboxes,
-  getActiveFunboxesWithFunction,
-  isFunboxActiveWithFunction,
-  isFunboxActiveWithProperty,
-} from "./funbox/list";
 import {
   GenerationSupersededError,
   WordGenError,
 } from "../utils/word-gen-error";
 
 import { showLoaderBar, hideLoaderBar } from "../states/loader-bar";
-import { PolyglotWordset } from "./funbox/funbox-functions";
 import { LanguageObject } from "@monkeytype/schemas/languages";
 import { getCurrentQuote, isRepeated, setCurrentQuote } from "../states/test";
 import * as TestWords from "./engine/test-words";
@@ -58,10 +49,6 @@ export async function punctuateWord(
   const lastChar =
     previousWord !== undefined ? Strings.getLastChar(previousWord) : undefined;
 
-  const funbox = findSingleActiveFunboxWithFunction("punctuateWord");
-  if (funbox) {
-    return funbox.functions.punctuateWord(word);
-  }
   if (
     currentLanguage !== "code" &&
     currentLanguage !== "georgian" &&
@@ -323,66 +310,6 @@ async function applyEnglishPunctuationToWord(word: string): Promise<string> {
   return EnglishPunctuation.replace(word);
 }
 
-function getFunboxWordsFrequency(): FunboxWordsFrequency | undefined {
-  const funbox = findSingleActiveFunboxWithFunction("getWordsFrequencyMode");
-  if (funbox) {
-    return funbox.functions.getWordsFrequencyMode();
-  }
-  return undefined;
-}
-
-async function getFunboxSection(): Promise<string[]> {
-  const ret = [];
-
-  const funbox = findSingleActiveFunboxWithFunction("pullSection");
-
-  if (funbox) {
-    const section = await funbox.functions.pullSection(
-      getTestSettings().language,
-    );
-
-    if (section === false || section === undefined) {
-      toggleFunbox(funbox.name);
-      throw new Error("Failed to pull section");
-    }
-
-    for (const word of section.words) {
-      if (
-        ret.length >= getTestSettings().words &&
-        getTestSettings().mode === "words"
-      ) {
-        break;
-      }
-      ret.push(word);
-    }
-  }
-  return ret;
-}
-
-function getFunboxWord(
-  word: string,
-  wordIndex: number,
-  wordset?: Wordset,
-): string {
-  const funbox = findSingleActiveFunboxWithFunction("getWord");
-
-  if (funbox) {
-    word = funbox.functions.getWord(wordset, wordIndex);
-  }
-  return word;
-}
-
-function applyFunboxesToWord(
-  word: string,
-  wordIndex: number,
-  wordsBound: number,
-): string {
-  for (const fb of getActiveFunboxesWithFunction("alterText")) {
-    word = fb.functions.alterText(word, wordIndex, wordsBound);
-  }
-  return word;
-}
-
 async function applyBritishEnglishToWord(
   word: string,
   previousWord: string | undefined,
@@ -402,36 +329,12 @@ async function applyBritishEnglishToWord(
 }
 
 function applyLazyModeToWord(word: string, language: LanguageObject): string {
-  // polyglot mode, use the word's actual language
-  if (currentWordset && currentWordset instanceof PolyglotWordset) {
-    const langName = currentWordset.wordsWithLanguage.get(word);
-    const langProps = langName
-      ? currentWordset.languageProperties.get(langName)
-      : undefined;
-    const allowLazyMode =
-      (langProps && !langProps.noLazyMode) === true ||
-      getTestSettings().mode === "custom";
-    if (getTestSettings().lazyMode && allowLazyMode && langProps) {
-      word = LazyMode.replaceAccents(word, langProps.additionalAccents);
-    }
-    return word;
-  }
-
-  // normal mode
   const allowLazyMode =
     !language.noLazyMode || getTestSettings().mode === "custom";
   if (getTestSettings().lazyMode && allowLazyMode) {
     word = LazyMode.replaceAccents(word, language.additionalAccents);
   }
   return word;
-}
-
-export function getWordOrder(): FunboxWordOrder {
-  const wordOrderProperty = getActiveFunboxes()
-    .flatMap((fb) => fb.properties ?? [])
-    .find((prop) => prop.startsWith("wordOrder:"));
-
-  return (wordOrderProperty?.split(":")[1] as FunboxWordOrder) ?? "normal";
 }
 
 export function getLimit(): number {
@@ -446,11 +349,6 @@ export function getLimit(): number {
   if (getTestSettings().mode === "quote" && currentQuote === null) {
     throw new WordGenError("Random quote is null");
   }
-
-  const funboxToPush =
-    getActiveFunboxes()
-      .flatMap((fb) => fb.properties ?? [])
-      .find((prop) => prop.startsWith("toPush:")) ?? "";
 
   if (getConfig.showAllLines) {
     if (getTestSettings().mode === "custom") {
@@ -484,11 +382,6 @@ export function getLimit(): number {
     }
   }
 
-  //funboxes
-  if (funboxToPush) {
-    limit = +(funboxToPush.split(":")[1] as string);
-  }
-
   //make sure the limit is not higher than the word count
   if (
     getTestSettings().mode === "words" &&
@@ -520,7 +413,6 @@ export function getLimit(): number {
 async function getQuoteWordList(
   language: LanguageObject,
   isCurrent: () => boolean,
-  wordOrder?: FunboxWordOrder,
 ): Promise<string[]> {
   if (isRepeated()) {
     if (currentWordset === null) {
@@ -528,14 +420,7 @@ async function getQuoteWordList(
     }
 
     setCurrentQuote(previousRandomQuote);
-
-    // need to re-reverse the words if the test is repeated
-    // because it will be reversed again in the generateWords function
-    if (wordOrder === "reverse") {
-      return currentWordset.words.reverse();
-    } else {
-      return currentWordset.words;
-    }
+    return currentWordset.words;
   }
   showLoaderBar();
   const languageQuotes = await getLanguageQuotes(language.name);
@@ -624,7 +509,6 @@ async function getQuoteWordList(
 
 let currentWordset: Wordset | null = null;
 let currentLanguage: LanguageObject | null = null;
-let isCurrentlyUsingFunboxSection = false;
 
 type TestWordFacts = {
   hasTab: boolean;
@@ -695,18 +579,13 @@ export async function generateWords(
     allJoiningScript: language.joiningScript ?? false,
   };
 
-  isCurrentlyUsingFunboxSection = isFunboxActiveWithFunction("pullSection");
-
-  const wordOrder = getWordOrder();
-  console.debug("Word order", wordOrder);
-
   let wordList = language.words;
   if (getTestSettings().mode === "custom") {
     // a copy: the test settings store reconciles this array in place, so the
     // cached Wordset (keyed by array identity) would keep a stale length
     wordList = [...getTestSettings().customText.text];
   } else if (getTestSettings().mode === "quote") {
-    wordList = await getQuoteWordList(language, isCurrent, wordOrder);
+    wordList = await getQuoteWordList(language, isCurrent);
   } else if (getTestSettings().mode === "zen") {
     wordList = [];
   }
@@ -720,30 +599,8 @@ export async function generateWords(
     `${customAndUsingPipeDelimiter ? "Section" : "Word"} limit ${limit}`,
   );
 
-  if (wordOrder === "reverse") {
-    // not in place: wordList is the cached language's or the store's array
-    wordList = [...wordList].reverse();
-  }
-
-  const funbox = findSingleActiveFunboxWithFunction("withWords");
-  if (funbox) {
-    const result = await funbox.functions.withWords(wordList);
-    assertCurrent(isCurrent);
-    // PolyglotWordset if polyglot otherwise Wordset
-    if (result instanceof PolyglotWordset) {
-      const polyglotResult = result;
-      currentWordset = polyglotResult;
-      // set allJoiningScript if any language in languageProperties has joiningScript: true
-      ret.allJoiningScript = Array.from(
-        polyglotResult.languageProperties.values(),
-      ).some((props) => !!props.joiningScript);
-    } else {
-      currentWordset = result;
-    }
-  } else {
-    currentWordset = await withWords(wordList);
-    assertCurrent(isCurrent);
-  }
+  currentWordset = await withWords(wordList);
+  assertCurrent(isCurrent);
 
   console.debug("Wordset", currentWordset);
 
@@ -881,8 +738,7 @@ export async function getNextWord(
     }
   }
 
-  const funboxFrequency = getFunboxWordsFrequency() ?? "normal";
-  let randomWord = currentWordset.randomWord(funboxFrequency);
+  let randomWord = currentWordset.randomWord();
   const previousWordRaw = previousWord
     ?.replace(/[.?!":\-,]/g, "")
     .toLowerCase();
@@ -891,9 +747,6 @@ export async function getNextWord(
     .toLowerCase();
 
   if (currentSection.length === 0) {
-    const funboxSection = await getFunboxSection();
-    assertCurrent(isCurrent);
-
     if (getTestSettings().mode === "quote") {
       randomWord = currentWordset.nextWord();
     } else if (
@@ -906,7 +759,7 @@ export async function getNextWord(
       getTestSettings().customText.mode === "random" &&
       (currentWordset.length < 4 || PractiseWords.before.mode !== null)
     ) {
-      randomWord = currentWordset.randomWord(funboxFrequency);
+      randomWord = currentWordset.randomWord();
     } else if (
       getTestSettings().mode === "custom" &&
       getTestSettings().customText.mode === "shuffle"
@@ -916,7 +769,7 @@ export async function getNextWord(
       getTestSettings().mode === "custom" &&
       getTestSettings().customText.limit.mode === "section"
     ) {
-      randomWord = currentWordset.randomWord(funboxFrequency);
+      randomWord = currentWordset.randomWord();
 
       const previousSection = Arrays.nthElementFromArray(sectionHistory, -1);
       const previousSection2 = Arrays.nthElementFromArray(sectionHistory, -2);
@@ -927,10 +780,8 @@ export async function getNextWord(
         (previousSection === randomWord || previousSection2 === randomWord)
       ) {
         regenerationCount++;
-        randomWord = currentWordset.randomWord(funboxFrequency);
+        randomWord = currentWordset.randomWord();
       }
-    } else if (isCurrentlyUsingFunboxSection) {
-      randomWord = funboxSection.join(" ");
     } else {
       let regenarationCount = 0; //infinite loop emergency stop button
       let firstAfterSplit = (randomWord.split(" ")[0] as string).toLowerCase();
@@ -954,7 +805,7 @@ export async function getNextWord(
             /[0-9]/i.test(randomWord)))
       ) {
         regenarationCount++;
-        randomWord = currentWordset.randomWord(funboxFrequency);
+        randomWord = currentWordset.randomWord();
         firstAfterSplit = randomWord.split(" ")[0] as string;
         firstAfterSplitLazy = applyLazyModeToWord(
           firstAfterSplit,
@@ -964,8 +815,6 @@ export async function getNextWord(
     }
     randomWord = randomWord.replace(/ +/g, " ");
     randomWord = randomWord.replace(/(^ )|( $)/g, "");
-
-    randomWord = getFunboxWord(randomWord, wordIndex, currentWordset);
 
     currentSection = [...randomWord.split(" ")];
     sectionHistory.push(randomWord);
@@ -987,11 +836,7 @@ export async function getNextWord(
     throw new WordGenError("Random word contains spaces");
   }
 
-  const usingFunboxWithGetWord = isFunboxActiveWithFunction("getWord");
-  const randomWordLanguage =
-    (currentWordset instanceof PolyglotWordset
-      ? currentWordset.wordsWithLanguage.get(randomWord)
-      : getTestSettings().language) ?? getTestSettings().language; // Fall back to getConfig language if per-word language is unavailable
+  const randomWordLanguage = getTestSettings().language;
 
   if (
     getTestSettings().mode !== "custom" &&
@@ -1001,9 +846,7 @@ export async function getNextWord(
     !randomWordLanguage.startsWith("german") &&
     !randomWordLanguage.startsWith("swiss_german") &&
     !randomWordLanguage.startsWith("code") &&
-    !randomWordLanguage.startsWith("klingon") &&
-    !isCurrentlyUsingFunboxSection &&
-    !usingFunboxWithGetWord
+    !randomWordLanguage.startsWith("klingon")
   ) {
     randomWord = randomWord.toLowerCase();
   }
@@ -1016,11 +859,7 @@ export async function getNextWord(
     randomWord = randomWord.replace(/ß/g, "ss");
   }
 
-  if (
-    getTestSettings().punctuation &&
-    !currentLanguage.originalPunctuation &&
-    !isCurrentlyUsingFunboxSection
-  ) {
+  if (getTestSettings().punctuation && !currentLanguage.originalPunctuation) {
     randomWord = await punctuateWord(
       previousWord,
       randomWord,
@@ -1049,8 +888,6 @@ export async function getNextWord(
     }
   }
 
-  randomWord = applyFunboxesToWord(randomWord, wordIndex, wordsBound);
-
   console.debug("Word:", randomWord);
 
   const ret = {
@@ -1066,12 +903,12 @@ export async function getNextWord(
 
 /**
  * Appends the inter-word commit separator the way the generator does: a trailing
- * space, unless the word already ends with a newline or the nospace funbox is
- * active. Callers that push words outside of getNextWord (e.g. section funbox
- * pulls) must use this so the separator is part of the target word.
+ * space, unless the word already ends with a newline. Callers that push words
+ * outside of getNextWord must use this so the separator is part of the target
+ * word.
  */
 export function appendCommitCharacter(word: string): string {
-  if (word.endsWith("\n") || isFunboxActiveWithProperty("nospace")) {
+  if (word.endsWith("\n")) {
     return word;
   }
   return `${word} `;

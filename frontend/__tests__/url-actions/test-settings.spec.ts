@@ -6,7 +6,6 @@ import * as Notifications from "../../src/ts/states/notifications";
 import * as TestLogic from "../../src/ts/test/test-logic";
 import * as TestState from "../../src/ts/states/test";
 import * as CustomText from "../../src/ts/test/custom-text";
-import { FunboxName } from "@monkeytype/schemas/configs";
 import { CustomTextSettings } from "@monkeytype/schemas/results";
 import { readUrlAction } from "../../src/ts/url-actions/action";
 import {
@@ -46,7 +45,6 @@ describe("buildTestSettingsLink", () => {
       numbers: false,
       language: "english",
       difficulty: "expert",
-      funbox: ["crt"],
     };
 
     expect(
@@ -78,7 +76,7 @@ describe("reading testSettingsAction", () => {
     expect(() => decodeTestSettings(compressToURI("null"))).toThrow();
   });
 
-  it("converts legacy custom text and funbox values", () => {
+  it("converts legacy custom text values and ignores funbox", () => {
     const settings = decodeTestSettings(
       compressToURI(
         JSON.stringify([
@@ -101,7 +99,6 @@ describe("reading testSettingsAction", () => {
         limit: { mode: "word", value: 5 },
         pipeDelimiter: true,
       },
-      funbox: ["crt", "choo_choo"],
     });
   });
 
@@ -119,7 +116,6 @@ describe("reading testSettingsAction", () => {
       numbers: "invalid",
       language: "invalid",
       difficulty: "invalid",
-      funbox: ["invalid"],
     } as any);
 
     const read = readUrlAction(testSettingsAction, { testSettings: url });
@@ -139,7 +135,6 @@ describe("reading testSettingsAction", () => {
       "testSettings.3",
       "testSettings.4",
       "testSettings.6",
-      "testSettings.7",
     ]);
   });
 });
@@ -284,32 +279,6 @@ describe("testSettingsAction", () => {
 
     //THEN
     expect(setConfigMock).toHaveBeenCalledWith("difficulty", "master", {
-      nosave: true,
-    });
-    expect(restartTestMock).toHaveBeenCalled();
-  });
-  it("sets funbox", async () => {
-    //GIVEN
-    url = urlData({ funbox: ["crt", "choo_choo"] });
-
-    //WHEN
-    await applyTestSettings(url);
-
-    //THEN
-    expect(setConfigMock).toHaveBeenCalledWith("funbox", ["crt", "choo_choo"], {
-      nosave: true,
-    });
-    expect(restartTestMock).toHaveBeenCalled();
-  });
-  it("sets funbox legacy", async () => {
-    //GIVEN
-    url = urlData({ funbox: "crt#choo_choo" });
-
-    //WHEN
-    await applyTestSettings(url);
-
-    //THEN
-    expect(setConfigMock).toHaveBeenCalledWith("funbox", ["crt", "choo_choo"], {
       nosave: true,
     });
     expect(restartTestMock).toHaveBeenCalled();
@@ -461,7 +430,6 @@ describe("testSettingsAction", () => {
       numbers: true,
       language: "english",
       difficulty: "master",
-      funbox: ["ascii", "crt"],
     });
 
     //WHEN
@@ -484,7 +452,6 @@ const urlData = (
     numbers: boolean;
     language: string;
     difficulty: Difficulty;
-    funbox: FunboxName[] | string;
   }>,
 ): string => {
   return compressToURI(
@@ -496,7 +463,7 @@ const urlData = (
       data.numbers ?? null,
       data.language ?? null,
       data.difficulty ?? null,
-      data.funbox ?? null,
+      null,
     ]),
   );
 };

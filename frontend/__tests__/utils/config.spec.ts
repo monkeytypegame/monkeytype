@@ -59,9 +59,15 @@ describe("config.ts", () => {
         },
         {
           given: {
-            favThemes: ["nord", "invalid", "serika_dark", "invalid2", "8008"],
+            favThemes: [
+              "nord",
+              "invalid",
+              "serika_dark",
+              "invalid2",
+              "dracula",
+            ],
           },
-          expected: { favThemes: ["nord", "serika_dark", "8008"] },
+          expected: { favThemes: ["nord", "serika_dark", "dracula"] },
         },
       ])(`$given`, ({ given, expected }) => {
         const description = `given: ${JSON.stringify(
@@ -124,14 +130,6 @@ describe("config.ts", () => {
         },
         { given: { showAverage: "wpm" }, expected: { showAverage: "speed" } },
         {
-          given: { playSoundOnError: true },
-          expected: { playSoundOnError: "1" },
-        },
-        {
-          given: { playSoundOnError: false },
-          expected: { playSoundOnError: "off" },
-        },
-        {
           given: { showTimerProgress: false },
           expected: { timerStyle: "off" },
         },
@@ -171,16 +169,6 @@ describe("config.ts", () => {
           given: { showLiveAcc: true, timerStyle: "off" },
           expected: { liveAccStyle: "mini" },
         },
-        { given: { soundVolume: "0.5" }, expected: { soundVolume: 0.5 } },
-        { given: { funbox: "none" }, expected: { funbox: [] } },
-        {
-          given: { funbox: "58008#read_ahead" },
-          expected: { funbox: ["58008", "read_ahead"] },
-        },
-        {
-          given: { customLayoutfluid: "qwerty#qwertz" },
-          expected: { customLayoutfluid: ["qwerty", "qwertz"] },
-        },
         { given: { indicateTypos: false }, expected: { indicateTypos: "off" } },
         {
           given: { indicateTypos: true },
@@ -188,10 +176,10 @@ describe("config.ts", () => {
         },
         {
           given: {
-            favThemes: ["purpurite", "80s_after_dark", "luna", "pulse"],
+            favThemes: ["purpurite", "nord", "dracula", "serika"],
           },
           expected: {
-            favThemes: ["80s_after_dark", "luna", "pulse"],
+            favThemes: ["nord", "dracula", "serika"],
           },
         },
         {

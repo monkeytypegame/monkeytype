@@ -79,7 +79,6 @@ export function completedEvent(
     bailedOut: false,
     blindMode: false,
     lazyMode: false,
-    funbox: [],
     language: "english",
     difficulty: "normal",
     numbers: false,

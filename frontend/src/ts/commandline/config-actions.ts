@@ -1,13 +1,5 @@
 import * as ConfigSchemas from "@monkeytype/schemas/configs";
-import {
-  playClick,
-  playError,
-  playTimeWarning,
-  previewClick,
-  previewError,
-} from "../audio";
 import * as TestLogic from "../test/test-logic";
-import { getRoutePage } from "../states/router";
 import { setFontPreview } from "../states/font";
 
 // side effects of config commands, kept out of config metadata because the
@@ -61,69 +53,12 @@ export const commandlineConfigActions: CommandlineConfigActionsObject = {
   britishEnglish: {
     subgroup: { afterExec: restart },
   },
-  customPolyglot: {
-    input: {
-      afterExec: () => {
-        if (getRoutePage() === "test") {
-          restart();
-        }
-      },
-    },
-  },
   //input
   lazyMode: {
     subgroup: { afterExec: restart },
   },
   layout: {
     subgroup: { afterExec: restart },
-  },
-  //sound
-  soundVolume: {
-    subgroup: {
-      afterExec: () => {
-        void playClick();
-      },
-    },
-  },
-  playSoundOnClick: {
-    subgroup: {
-      hover: (value) => {
-        if (value === "off") {
-          return;
-        }
-        void previewClick(value);
-      },
-      afterExec: () => {
-        void playClick();
-      },
-    },
-  },
-  playSoundOnError: {
-    subgroup: {
-      hover: (value) => {
-        if (value === "off") {
-          return;
-        }
-        void previewError(value);
-      },
-      afterExec: () => {
-        void playError();
-      },
-    },
-  },
-  playTimeWarning: {
-    subgroup: {
-      afterExec: (value) => {
-        if (value !== "off") {
-          void playTimeWarning();
-        }
-      },
-      hover: (value) => {
-        if (value !== "off") {
-          void playTimeWarning();
-        }
-      },
-    },
   },
   //caret
   paceCaret: {

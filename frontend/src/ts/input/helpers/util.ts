@@ -1,20 +1,18 @@
-import { isFunboxActiveWithProperty } from "../../test/funbox/list";
 import { areCharactersVisuallyEqual, isSpace } from "../../utils/strings";
 import { getConfig } from "../../config/store";
 
 /**
  * What kind of commit a character triggers, or false if it does not commit.
  * - "separator": a space or newline that ends the current word
- * - "nospace": the final letter of a word in a nospace funbox
  */
-export type CommitCharacterType = "separator" | "nospace";
+export type CommitCharacterType = "separator";
 
 export function getCommitCharacterType(options: {
   data: string;
   inputValue: string;
   targetWord: string;
 }): CommitCharacterType | false {
-  const { data, inputValue, targetWord } = options;
+  const { data } = options;
 
   if (isSpace(data)) {
     return "separator";
@@ -22,12 +20,6 @@ export function getCommitCharacterType(options: {
 
   if (data === "\n") {
     return "separator";
-  }
-
-  const nospace = isFunboxActiveWithProperty("nospace");
-
-  if (nospace && (inputValue + data).length === targetWord.length) {
-    return "nospace";
   }
 
   return false;

@@ -48,7 +48,7 @@ export function showRemoveAuthMethodModal(options: {
       },
       checked: {
         type: "checkbox",
-        label: `I understand I will lose access to my Monkeytype account if my ${getThirdParties()
+        label: `I understand I will lose access to my BeaverType account if my ${getThirdParties()
           .map((it) => it.display)
           .join("/")} account is lost or disabled.`,
         hidden: options.authMethod !== "password",

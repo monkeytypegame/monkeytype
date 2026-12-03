@@ -30,7 +30,6 @@ import {
   getTestEnd,
   scheduleLiveStatsFlush,
 } from "../state";
-import { getFunbox } from "@monkeytype/funbox";
 
 export function buildEventLog(): EventLog {
   const context = {
@@ -42,11 +41,6 @@ export function buildEventLog(): EventLog {
     ...(getTestSettings().mode === "custom" && {
       customTextLimitMode: getTestSettings().customText.limit.mode,
       customTextLimitValue: getTestSettings().customText.limit.value,
-    }),
-    ...(getTestSettings().funbox.length !== 0 && {
-      isFunboxWithNospacePropertyActive: getFunbox(
-        getTestSettings().funbox,
-      ).some((fb) => fb.properties?.includes("nospace") ?? false),
     }),
   };
 

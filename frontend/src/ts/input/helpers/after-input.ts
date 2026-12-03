@@ -1,8 +1,7 @@
 // What follows each test input: render buffer writes, keymap
-// highlight, focus mode and sounds. Buffered, rendered in the next words frame.
+// highlight, focus mode. Buffered, rendered in the next words frame.
 import { getConfig } from "../../config/store";
 import { createEvent } from "../../hooks/createEvent";
-import { playClick, playError } from "../../audio";
 import {
   getCompositionData,
   highlightKeymapKey,
@@ -40,24 +39,7 @@ function highlightNextKey(): void {
 }
 
 // this means input, delete or composition
-function afterAnyTestInput(
-  type: "textInput" | "delete" | "compositionUpdate",
-  correctInput: boolean | null,
-): void {
-  if (type === "textInput" || type === "compositionUpdate") {
-    if (
-      correctInput === true ||
-      getConfig.playSoundOnError === "off" ||
-      getConfig.blindMode
-    ) {
-      void playClick();
-    } else {
-      void playError();
-    }
-  } else if (type === "delete") {
-    void playClick();
-  }
-
+function afterAnyTestInput(): void {
   highlightNextKey();
 
   setFocusMode(true);
@@ -81,18 +63,17 @@ export function afterTestTextInput(
     inputOverride === undefined ? undefined : getCurrentInput().length,
   );
 
-  afterAnyTestInput("textInput", correct);
+  afterAnyTestInput();
 }
 
 export function afterTestCompositionUpdate(): void {
   updateWordLetters(getCurrentInput());
-  // correct needs to be true to get the normal click sound
-  afterAnyTestInput("compositionUpdate", true);
+  afterAnyTestInput();
 }
 
 export function afterTestDelete(): void {
   updateWordLetters(getCurrentInput());
-  afterAnyTestInput("delete", null);
+  afterAnyTestInput();
 }
 
 export function beforeTestWordChange(direction: "forward" | "back"): void {

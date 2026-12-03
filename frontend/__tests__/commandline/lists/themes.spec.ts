@@ -12,8 +12,8 @@ describe("themes commandline list config effects", () => {
   it("puts new favorites first", () => {
     setConfigStore("favThemes", ["nord"]);
     expect(firstTheme()).toBe("nord");
-    setConfigStore("favThemes", ["nord", "8008"]);
-    expect(firstTheme()).toBe("8008");
+    setConfigStore("favThemes", ["nord", "dracula"]);
+    expect(firstTheme()).toBe("dracula");
   });
 
   it("drops the random theme when the configured theme is re-picked", () => {

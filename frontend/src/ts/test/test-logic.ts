@@ -6,7 +6,6 @@ import {
 } from "../states/lazy-mode";
 import Ape from "../ape";
 import { createEffect, createMemo, createRoot, on, untrack } from "solid-js";
-import * as Strings from "../utils/strings";
 import * as Misc from "../utils/misc";
 import * as JSONData from "../utils/json-data";
 import * as Numbers from "@monkeytype/util/numbers";
@@ -18,13 +17,11 @@ import {
 } from "../states/notifications";
 import * as CustomText from "./custom-text";
 import * as PractiseWords from "./practise-words";
-import * as Funbox from "./funbox/funbox";
 import * as PaceCaret from "./pace-caret";
 import * as TestTimer from "./engine/test-timer";
 import { saveLocalResult, SaveLocalResultData } from "../collections/results";
 import * as Replay from "../components/pages/test/result/replay";
 import * as TodayTracker from "./today-tracker";
-import * as ChallengeContoller from "../controllers/challenge-controller";
 import { clearQuoteStats } from "../states/quote-rate";
 import {
   getPbEligibility,
@@ -39,7 +36,6 @@ import { getSarcasticResultMessage } from "../states/sarcastic-result-message";
 import { getCustomTextIndicator } from "../states/core";
 import { getUserId, isAuthenticated } from "../auth/state";
 import {
-  setIsDirectionReversed,
   setIsLanguageRightToLeft,
   getCurrentQuote,
   isPaceRepeat,
@@ -80,39 +76,26 @@ import {
   takeTestSettings,
 } from "./engine/test-settings";
 import { changeRequiresRestart } from "../config/metadata";
-import "./timer-effects";
 import * as TestWords from "./engine/test-words";
 import * as WordsGenerator from "./words-generator";
 import { isTestPageMounted } from "./test-page-bridge";
 import { canStartTest } from "../states/router";
 import objectHash from "object-hash";
-import { logAnalyticsEvent } from "../integrations/analytics";
 import { Mode } from "@monkeytype/schemas/shared";
 import { CompletedEvent } from "@monkeytype/schemas/results";
-import {
-  findSingleActiveFunboxWithFunction,
-  getActiveFunboxes,
-  getActiveFunboxesWithFunction,
-  getActiveFunboxNames,
-  isFunboxActive,
-  isFunboxActiveWithProperty,
-} from "./funbox/list";
-import { getFunbox } from "@monkeytype/funbox";
 import type { NormalizedLocalResult } from "../collections/results";
 import {
   GenerationSupersededError,
   WordGenError,
 } from "../utils/word-gen-error";
 import { tryCatch } from "@monkeytype/util/trycatch";
-import { captureSentryException } from "../integrations/sentry";
 import { showLoaderBar, hideLoaderBar } from "../states/loader-bar";
 import { canQuickRestart } from "../utils/quick-restart";
 import { ResultDetails, setResultState, setCrownType } from "../states/result";
 import { blurInputElement } from "../input/input-element";
-import { debounce } from "throttle-debounce";
 import { setAccountButtonSpinner } from "../states/header";
 import { getConfig } from "../config/store";
-import { setQuoteLengthAll, toggleFunbox, setConfig } from "../config/setters";
+import { setQuoteLengthAll, setConfig } from "../config/setters";
 import { buildEventLog } from "./engine/events/data";
 import {
   getIncompleteTestSeconds,
@@ -128,21 +111,11 @@ let slowTimerNotificationIds: number[] = [];
 export function startTest(now: number): boolean {
   if (!canStartTest()) return false;
 
-  if (isAuthenticated()) {
-    void logAnalyticsEvent("testStarted");
-  } else {
-    void logAnalyticsEvent("testStartedNoLogin");
-  }
-
   Engine.start();
   for (const id of slowTimerNotificationIds) {
     removeNotification(id, "clear");
   }
   slowTimerNotificationIds = [];
-
-  for (const fb of getActiveFunboxesWithFunction("start")) {
-    fb.functions.start();
-  }
 
   try {
     if (
@@ -187,7 +160,7 @@ function resetTestState(): void {
 
 /**
  * Stops the current test without generating a new one (e.g. when leaving the
- * test page). Ignores the no_quit funbox.
+ * test page).
  */
 export function stop(): void {
   if (isTestRestarting() || isResultPending()) return;
@@ -246,18 +219,6 @@ function requestRestart(options: RestartRequestOptions): void {
       void prepareRestart(Engine.requestRestart({}));
       return;
     }
-  }
-
-  const noQuit = isFunboxActive("no_quit");
-  if (isTestActive() && noQuit) {
-    showNoticeNotification(
-      "No quit funbox is active. Please finish the test.",
-      {
-        important: true,
-      },
-    );
-    options.event?.preventDefault();
-    return;
   }
 
   if (isResultPending()) {
@@ -361,18 +322,12 @@ function requestRestart(options: RestartRequestOptions): void {
 async function prepareRestart(token: number): Promise<void> {
   testReinitCount = 0;
 
-  await Funbox.rememberSettings();
-  if (!Engine.isCurrentRestart(token)) return;
-
   const initResult = await init(token);
   if (initResult === "superseded") return;
 
   if (initResult === "ok") {
     await PaceCaret.init();
     if (!Engine.isCurrentRestart(token)) return;
-    for (const fb of getActiveFunboxesWithFunction("restart")) {
-      fb.functions.restart();
-    }
   }
 
   if (initResult === "ok") {
@@ -388,7 +343,7 @@ async function prepareRestart(token: number): Promise<void> {
 // request steps above (no roadmap row yet).
 createRoot(() => {
   for (const key of TEST_SETTINGS_KEYS) {
-    // serialized, so changes inside arrays (funbox, quote length) count
+    // serialized, so changes inside arrays (quote length) count
     const value = createMemo(() => JSON.stringify(getConfig[key]));
     createEffect(
       on(
@@ -413,7 +368,6 @@ async function init(token: number): Promise<"ok" | "failed" | "superseded"> {
   testReinitCount++;
   if (testReinitCount > 3) {
     if (lastInitError) {
-      void captureSentryException(lastInitError);
       setTestInitError(`${lastInitError.name}: ${lastInitError.message}`);
     }
     setTestInitFailed(true);
@@ -437,12 +391,6 @@ async function init(token: number): Promise<"ok" | "failed" | "superseded"> {
     return await init(token);
   }
 
-  // the page may have unmounted while loading the language
-  if (untrack(isTestPageMounted)) {
-    await Funbox.activate();
-    if (!Engine.isCurrentRestart(token)) return "superseded";
-  }
-
   if (getConfig.mode === "quote") {
     if (getConfig.quoteLength.includes(-3) && !isAuthenticated()) {
       setQuoteLengthAll();
@@ -451,59 +399,19 @@ async function init(token: number): Promise<"ok" | "failed" | "superseded"> {
 
   const allowLazyMode = !language.noLazyMode || getConfig.mode === "custom";
 
-  // polyglot mode, check to enable lazy mode if any support it
-  if (getActiveFunboxNames().includes("polyglot")) {
-    const polyglotLanguages = getConfig.customPolyglot;
-    const languagePromises = polyglotLanguages.map(async (langName) => {
-      const { data: lang, error } = await tryCatch(
-        JSONData.getLanguage(langName),
-      );
-      if (error) {
-        showErrorNotification(`Failed to load language: ${langName}`, {
-          error,
-        });
-      }
-      return lang;
-    });
-
-    const anySupportsLazyMode = (await Promise.all(languagePromises))
-      .filter((lang) => lang !== null)
-      .some((lang) => !lang.noLazyMode);
-    if (!Engine.isCurrentRestart(token)) return "superseded";
-
-    if (getConfig.lazyMode && !anySupportsLazyMode) {
-      setRememberLazyMode(true);
-      if (!showedLazyModeNotification) {
-        showNoticeNotification(
-          "None of the selected polyglot languages support lazy mode.",
-          {
-            important: true,
-          },
-        );
-        showedLazyModeNotification = true;
-      }
-      setConfig("lazyMode", false);
-    } else if (getRememberLazyMode() && anySupportsLazyMode) {
-      setConfig("lazyMode", true);
-      setRememberLazyMode(false);
-      showedLazyModeNotification = false;
+  if (getConfig.lazyMode && !allowLazyMode) {
+    setRememberLazyMode(true);
+    if (!showedLazyModeNotification) {
+      showNoticeNotification("This language does not support lazy mode.", {
+        important: true,
+      });
+      showedLazyModeNotification = true;
     }
-  } else {
-    // normal mode
-    if (getConfig.lazyMode && !allowLazyMode) {
-      setRememberLazyMode(true);
-      if (!showedLazyModeNotification) {
-        showNoticeNotification("This language does not support lazy mode.", {
-          important: true,
-        });
-        showedLazyModeNotification = true;
-      }
-      setConfig("lazyMode", false);
-    } else if (getRememberLazyMode() && allowLazyMode) {
-      setConfig("lazyMode", true);
-      setRememberLazyMode(false);
-      showedLazyModeNotification = false;
-    }
+    setConfig("lazyMode", false);
+  } else if (getRememberLazyMode() && allowLazyMode) {
+    setConfig("lazyMode", true);
+    setRememberLazyMode(false);
+    showedLazyModeNotification = false;
   }
 
   if (!getConfig.lazyMode && !language.noLazyMode) {
@@ -525,13 +433,11 @@ async function init(token: number): Promise<"ok" | "failed" | "superseded"> {
     },
     mode: getConfig.mode,
     mode2: Misc.getMode2(getConfig, null),
-    funbox: getConfig.funbox,
     currentQuote: getCurrentQuote(),
   });
 
   // words resolve their direction from these as they're pushed
   setIsLanguageRightToLeft(language.rightToLeft ?? false);
-  setIsDirectionReversed(isFunboxActiveWithProperty("reverseDirection"));
 
   // the lazy mode fixes above are settings changes: they supersede this
   // generation, and the restart they requested generates instead
@@ -615,7 +521,6 @@ async function init(token: number): Promise<"ok" | "failed" | "superseded"> {
     );
   }
 
-  Funbox.toggleScript(TestWords.words.getCurrent()?.text ?? "");
   setJoiningScript(
     (allJoiningScript ?? language.joiningScript ?? false) ||
       getTestSettings().mode === "custom" ||
@@ -639,14 +544,6 @@ export async function addWord(): Promise<void> {
 
   let bound = 100; // how many extra words to aim for AFTER the current word
 
-  const funboxToPush =
-    getActiveFunboxes()
-      .flatMap((fb) => fb.properties ?? [])
-      .find((prop) => prop.startsWith("toPush:")) ?? "";
-
-  const toPushCount = funboxToPush?.split(":")[1];
-  if (toPushCount !== undefined) bound = +toPushCount - 1;
-
   if (TestWords.words.length - (getActiveWordIndex() + 1) > bound) {
     console.debug("Not adding word, enough words already");
     return;
@@ -655,43 +552,6 @@ export async function addWord(): Promise<void> {
     console.debug("Not adding word, all words generated");
     return;
   }
-  const sectionFunbox = findSingleActiveFunboxWithFunction("pullSection");
-  if (sectionFunbox) {
-    if (TestWords.words.length - getActiveWordIndex() < 20) {
-      const section = await sectionFunbox.functions.pullSection(
-        getTestSettings().language,
-      );
-
-      if (section === false) {
-        showErrorNotification(
-          "Error while getting section. Please try again later",
-        );
-        toggleFunbox(sectionFunbox.name);
-        void restartTest();
-        return;
-      }
-
-      if (section === undefined) return;
-
-      let wordCount = 0;
-      for (let i = 0; i < section.words.length; i++) {
-        const word = section.words[i] as string;
-        if (
-          wordCount >= getTestSettings().words &&
-          getTestSettings().mode === "words"
-        ) {
-          break;
-        }
-        wordCount++;
-        const newWord = TestWords.pushWord(
-          WordsGenerator.appendCommitCharacter(word),
-          i,
-        );
-        appendRenderedWord(newWord);
-      }
-    }
-  }
-
   try {
     const randomWord = await WordsGenerator.getNextWord(
       TestWords.words.length,
@@ -717,7 +577,6 @@ export async function addWord(): Promise<void> {
   }
 
   // strip the trailing commit separator once the final word has been generated
-  // (covers the section and lazy paths)
   if (WordsGenerator.areAllWordsGenerated()) {
     TestWords.removeCommitCharFromLastWord();
   }
@@ -852,29 +711,15 @@ function onResult({
   const uid = getUserId();
   if (uid !== null) {
     // logged in
-    if (dontSave) {
-      void logAnalyticsEvent("testCompletedInvalid");
-    } else {
+    if (!dontSave) {
       resetIncompleteTests();
-
-      if (!completedEvent.bailedOut) {
-        const challenge = ChallengeContoller.verify(completedEvent);
-        if (challenge !== null) completedEvent.challenge = challenge;
-      }
 
       completedEvent.uid = uid;
 
-      Engine.save(async (isRetrying) => {
-        const outcome = await saveResult(completedEvent, isRetrying);
-        if (outcome.saved && !isRetrying) {
-          void logAnalyticsEvent("testCompleted");
-        }
-        return outcome;
-      });
+      Engine.save(async (isRetrying) => saveResult(completedEvent, isRetrying));
     }
   } else {
     // logged out
-    void logAnalyticsEvent("testCompletedNoLogin");
     if (!dontSave) {
       // if its valid save it for later
       setLastSignedOutResult(completedEvent);
@@ -1042,7 +887,6 @@ async function saveResult(
       result.language,
       result.difficulty,
       result.lazyMode,
-      getFunbox(result.funbox),
     );
 
     if (localPb !== undefined) {
@@ -1077,32 +921,6 @@ export function fail(reason: string): void {
   finish({ type: "failed", reason });
 }
 
-const debouncedZipfCheck = debounce(250, async () => {
-  const supports = await JSONData.checkIfLanguageSupportsZipf(
-    getTestSettings().language,
-  );
-  if (supports === "no") {
-    showNoticeNotification(
-      `${Strings.capitalizeFirstLetter(
-        Strings.getLanguageDisplayString(getTestSettings().language),
-      )} does not support Zipf funbox, because the list is not ordered by frequency. Please try another word list.`,
-      {
-        durationMs: 7000,
-      },
-    );
-  }
-  if (supports === "unknown") {
-    showNoticeNotification(
-      `${Strings.capitalizeFirstLetter(
-        Strings.getLanguageDisplayString(getTestSettings().language),
-      )} may not support Zipf funbox, because we don't know if it's ordered by frequency or not. If you would like to add this label, please contact us.`,
-      {
-        durationMs: 7000,
-      },
-    );
-  }
-});
-
 export function onRestartButtonClick(): void {
   if (isResultPending()) return;
   if (
@@ -1131,8 +949,7 @@ export function repeatTest(): void {
 // ===============================
 
 // Config reactions on the test page. T8d moves them out of test-logic: arabic
-// lazy mode to the config area, the keymap highlight to Keymap, the zipf check
-// to its funbox definition
+// lazy mode to the config area, the keymap highlight to Keymap
 createRoot(() => {
   // automatically enable lazy mode for arabic
   createEffect(
@@ -1166,18 +983,6 @@ createRoot(() => {
             ) as string,
           );
         }, 0);
-      },
-      { defer: true },
-    ),
-  );
-
-  createEffect(
-    on(
-      // serialized, so changes inside the funbox array count
-      [() => getConfig.language, () => JSON.stringify(getConfig.funbox)],
-      () => {
-        if (!untrack(isTestPageMounted)) return;
-        if (getConfig.funbox.includes("zipf")) debouncedZipfCheck();
       },
       { defer: true },
     ),

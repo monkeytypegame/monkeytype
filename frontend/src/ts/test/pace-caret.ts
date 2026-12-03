@@ -5,7 +5,6 @@ import { getLocalPB } from "../queries/user";
 import { getActiveTagsPB } from "../queries/tags";
 import * as Misc from "../utils/misc";
 import { createEffectOn } from "../hooks/effects";
-import { getActiveFunboxes } from "./funbox/list";
 import { createRoot, createSignal } from "solid-js";
 import {
   getUserAverage10Once,
@@ -69,7 +68,6 @@ export async function init(): Promise<void> {
         getTestSettings().language,
         getTestSettings().difficulty,
         getTestSettings().lazyMode,
-        getActiveFunboxes(),
       )?.wpm ?? 0;
   } else if (getConfig.paceCaret === "tagPb") {
     wpm = getActiveTagsPB(

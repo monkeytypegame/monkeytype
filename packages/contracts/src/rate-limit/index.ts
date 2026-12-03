@@ -132,22 +132,10 @@ export const limits = {
     max: 60,
   },
 
-  // Results Routing
-  resultsGetApe: {
-    window: "day",
-    max: 30,
-  },
-
   // Result by id
   resultByIdGet: {
     window: "hour",
     max: 300,
-  },
-
-  // Result by id
-  resultByIdGetApe: {
-    window: "hour",
-    max: 60,
   },
 
   resultsAdd: {
@@ -281,16 +269,6 @@ export const limits = {
     max: 30,
   },
 
-  userDiscordLink: {
-    window: "hour",
-    max: 15,
-  },
-
-  userDiscordUnlink: {
-    window: "hour",
-    max: 15,
-  },
-
   userRequestVerificationEmail: {
     window: 15 * 60 * 1000, //15 minutes
     max: 1,
@@ -340,67 +318,11 @@ export const limits = {
     window: "hour",
     max: 60,
   },
-
-  userFriendGet: {
-    window: "hour",
-    max: 60,
-  },
-
-  // ApeKeys Routing
-  apeKeysGet: {
-    window: "hour",
-    max: 120,
-  },
-
-  apeKeysGenerate: {
-    window: "hour",
-    max: 15,
-  },
-
-  webhookLimit: {
-    window: "second",
-    max: 1,
-  },
-
-  connectionGet: {
-    window: "hour",
-    max: 60,
-  },
-
-  connectionCreate: {
-    window: "hour",
-    max: 60,
-  },
-
-  connectionDelete: {
-    window: "hour",
-    max: 60,
-  },
-
-  connectionUpdate: {
-    window: "hour",
-    max: 60,
-  },
 } satisfies Record<string, RateLimitOptions>;
 
 export type RateLimiterId = keyof typeof limits;
-export type RateLimitIds = {
-  /** Rate limiter options for non-apeKey requests */
-  normal: RateLimiterId;
-  /** Rate limiter options for apeKey requests */
-  apeKey: RateLimiterId;
-};
-
-export function getLimits(limit: RateLimiterId | RateLimitIds): {
+export function getLimits(limit: RateLimiterId): {
   limiter: RateLimitOptions;
-  apeKeyLimiter?: RateLimitOptions;
 } {
-  const isApeKeyLimiter = typeof limit === "object";
-  const limiter = isApeKeyLimiter ? limit.normal : limit;
-  const apeLimiter = isApeKeyLimiter ? limit.apeKey : undefined;
-
-  return {
-    limiter: limits[limiter],
-    apeKeyLimiter: apeLimiter !== undefined ? limits[apeLimiter] : undefined,
-  };
+  return { limiter: limits[limit] };
 }

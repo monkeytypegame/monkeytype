@@ -28,14 +28,6 @@ const PaginationQuerySchema = z.object({
 
 export type PaginationQuery = z.infer<typeof PaginationQuerySchema>;
 
-const FriendsOnlyQuerySchema = z.object({
-  friendsOnly: z
-    .boolean()
-    .optional()
-    .describe("include only users from your friends list, defaults to false."),
-});
-export type FriendsOnlyQuery = z.infer<typeof FriendsOnlyQuerySchema>;
-
 const LeaderboardResponseSchema = z.object({
   count: z.number().int().nonnegative(),
   pageSize: z.number().int().positive(),
@@ -45,7 +37,7 @@ const LeaderboardResponseSchema = z.object({
 
 export const GetLeaderboardQuerySchema = LanguageAndModeQuerySchema.merge(
   PaginationQuerySchema,
-).merge(FriendsOnlyQuerySchema);
+);
 export type GetLeaderboardQuery = z.infer<typeof GetLeaderboardQuerySchema>;
 
 export const GetLeaderboardResponseSchema = responseWithData(
@@ -59,9 +51,7 @@ export type GetLeaderboardResponse = z.infer<
 
 //--------------------------------------------------------------------------
 
-export const GetLeaderboardRankQuerySchema = LanguageAndModeQuerySchema.merge(
-  FriendsOnlyQuerySchema,
-);
+export const GetLeaderboardRankQuerySchema = LanguageAndModeQuerySchema;
 export type GetLeaderboardRankQuery = z.infer<
   typeof GetLeaderboardRankQuerySchema
 >;
@@ -76,7 +66,7 @@ export type GetLeaderboardRankResponse = z.infer<
 
 export const DailyLeaderboardQuerySchema = LanguageAndModeQuerySchema.extend({
   daysBefore: z.literal(1).optional(),
-}).merge(FriendsOnlyQuerySchema);
+});
 export type DailyLeaderboardQuery = z.infer<typeof DailyLeaderboardQuerySchema>;
 
 export const GetDailyLeaderboardQuerySchema = DailyLeaderboardQuerySchema.merge(
@@ -111,11 +101,9 @@ export type GetLeaderboardDailyRankResponse = z.infer<
 
 //--------------------------------------------------------------------------
 
-const WeeklyXpLeaderboardQuerySchema = z
-  .object({
-    weeksBefore: z.literal(1).optional(),
-  })
-  .merge(FriendsOnlyQuerySchema);
+const WeeklyXpLeaderboardQuerySchema = z.object({
+  weeksBefore: z.literal(1).optional(),
+});
 
 export const GetWeeklyXpLeaderboardQuerySchema =
   WeeklyXpLeaderboardQuerySchema.merge(PaginationQuerySchema);
@@ -175,9 +163,7 @@ export const leaderboardsContract = c.router(
       responses: {
         200: GetLeaderboardRankResponseSchema,
       },
-      metadata: meta({
-        authenticationOptions: { acceptApeKeys: true },
-      }),
+      metadata: meta({}),
     },
     getDaily: {
       summary: "get daily leaderboard",

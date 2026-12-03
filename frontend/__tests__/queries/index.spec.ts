@@ -19,7 +19,7 @@ import { setTestUserId } from "../__harness__/auth-user";
  *
  * Regression: resetting on sign *in* raced the collections' own initial
  * download (live queries fetch on first subscribe) and fetched the
- * connections collection twice on the test page. The reset is for sign out.
+ * collections twice. The reset is for sign out.
  */
 
 type ResetSpy = MockInstance<QueryClient["resetQueries"]>;

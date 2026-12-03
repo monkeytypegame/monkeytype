@@ -3,9 +3,7 @@
 import { showErrorNotification } from "../states/notifications";
 import { createErrorMessage } from "../utils/error";
 import { readUrlAction, UrlAction } from "./action";
-import { challengeAction } from "./actions/challenge";
 import { customThemeAction } from "./actions/custom-theme";
-import { discordTokenAction } from "./actions/discord-oauth";
 import { testSettingsAction } from "./actions/test-settings";
 
 /** The url as the test route sees it. */
@@ -16,17 +14,11 @@ type UrlParts = {
   hash: string;
 };
 
-// applied in order, each once the one before it is done: a challenge
-// overrides test settings
-const URL_ACTIONS: UrlAction[] = [
-  customThemeAction,
-  testSettingsAction,
-  challengeAction,
-  discordTokenAction,
-];
+// applied in order, each once the one before it is done
+const URL_ACTIONS: UrlAction[] = [customThemeAction, testSettingsAction];
 
 /**
- * The params of a raw search (eg. "?a=1&b=2") or hash. Unlike
+ * The params of a raw search (eg. "?a=1&b=2"). Unlike
  * URLSearchParams it keeps "+": base64 and lz values use it, not as a space.
  */
 function getRawParams(str: string): Record<string, string> {
@@ -42,15 +34,7 @@ function getRawParams(str: string): Record<string, string> {
   return params;
 }
 
-function getActionParams(
-  action: UrlAction,
-  url: UrlParts,
-): Record<string, string> {
-  return getRawParams(action.in === "search" ? url.searchStr : url.hash);
-}
-
 function dropAction(action: UrlAction, url: UrlParts): UrlParts {
-  if (action.in === "hash") return { ...url, hash: "" };
   return {
     ...url,
     search: Object.fromEntries(
@@ -87,7 +71,7 @@ export function applyUrlActions(
   url: UrlParts,
 ): Omit<UrlParts, "searchStr"> | undefined {
   const found = URL_ACTIONS.flatMap((action) => {
-    const params = getActionParams(action, url);
+    const params = getRawParams(url.searchStr);
     return Object.hasOwn(params, action.param) ? [{ action, params }] : [];
   });
 

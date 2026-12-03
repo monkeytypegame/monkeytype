@@ -52,9 +52,9 @@ describe("ThemeIndicator", () => {
     vi.useFakeTimers();
     const { text } = renderIndicator();
 
-    previewTheme("8008");
+    previewTheme("dracula");
     vi.advanceTimersByTime(250);
-    expect(text()).toBe("8008");
+    expect(text()).toBe("dracula");
 
     clearThemePreview();
     expect(text()).toBe("serika dark");

@@ -1,8 +1,6 @@
 import { createStore, produce } from "solid-js/store";
 
-import { playClick, playError } from "../../../../audio";
 import * as Arrays from "../../../../utils/arrays";
-import { getConfig } from "../../../../config/store";
 import { getResultData } from "../../../../test/engine/state";
 import {
   getEventsForWord,
@@ -181,23 +179,10 @@ export function pauseReplay(): void {
   }
 }
 
-function playSound(error = false): void {
-  if (error) {
-    if (getConfig.playSoundOnError !== "off") {
-      void playError();
-    } else {
-      void playClick();
-    }
-  } else {
-    void playClick();
-  }
-}
-
-function handleDisplayLogic(item: Replay, nosound = false): void {
+function handleDisplayLogic(item: Replay): void {
   if (replayState.words[wordPos] === undefined) return;
 
   if (item.action === "correctLetter") {
-    if (!nosound) playSound();
     const pos = curPos;
     updateReplayWord(wordPos, (word) => {
       const letter = word.letters[pos];
@@ -205,7 +190,6 @@ function handleDisplayLogic(item: Replay, nosound = false): void {
     });
     curPos++;
   } else if (item.action === "incorrectLetter") {
-    if (!nosound) playSound(true);
     const pos = curPos;
     updateReplayWord(wordPos, (word) => {
       if (pos >= word.letters.length) {
@@ -223,7 +207,6 @@ function handleDisplayLogic(item: Replay, nosound = false): void {
     item.action === "setLetterIndex" &&
     typeof item.value === "number"
   ) {
-    if (!nosound) playSound();
     const pos = item.value;
     curPos = pos;
     updateReplayWord(wordPos, (word) => {
@@ -235,14 +218,12 @@ function handleDisplayLogic(item: Replay, nosound = false): void {
       );
     });
   } else if (item.action === "submitCorrectWord") {
-    if (!nosound) playSound();
     updateReplayWord(wordPos, (word) => {
       word.typed = true;
     });
     wordPos++;
     curPos = 0;
   } else if (item.action === "submitErrorWord") {
-    if (!nosound) playSound(true);
     updateReplayWord(wordPos, (word) => {
       word.typed = true;
       word.error = true;
@@ -250,7 +231,6 @@ function handleDisplayLogic(item: Replay, nosound = false): void {
     wordPos++;
     curPos = 0;
   } else if (item.action === "backWord") {
-    if (!nosound) playSound();
     wordPos--;
 
     const letters = replayState.words[wordPos]?.letters ?? [];
@@ -272,7 +252,7 @@ function loadOldReplay(): number {
       wordPos < targetWordPos ||
       (wordPos === targetWordPos && curPos < targetCurPos)
     ) {
-      handleDisplayLogic(item, true);
+      handleDisplayLogic(item);
       startingIndex = i + 1;
     }
   });

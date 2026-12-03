@@ -1,12 +1,10 @@
 import { Link } from "@tanstack/solid-router";
 import { format } from "date-fns/format";
-import { JSXElement, Match, onMount, Show, Switch } from "solid-js";
+import { JSXElement, onMount, Show } from "solid-js";
 
 import { isAuthenticated } from "../../../../auth/state";
-import { getConfig } from "../../../../config/store";
 import { useRefWithUtils } from "../../../../hooks/useRefWithUtils";
 import { getUserData } from "../../../../queries/user";
-import { getAdBlock, getCookieBlocker } from "../../../../states/ads";
 import { getIsScreenshotting } from "../../../../states/core";
 import { getGlarsesMode } from "../../../../states/glarses-mode";
 import * as Engine from "../../../../test/engine/commands";
@@ -14,8 +12,6 @@ import { getResultData, getSaveStatus } from "../../../../test/engine/state";
 import { restartTest } from "../../../../test/test-logic";
 import { cn } from "../../../../utils/cn";
 import { scrollToCenterOrTop } from "../../../../utils/misc";
-import { AdIcon } from "../../../common/AdIcon";
-import { adSlotClass, adSlotRef } from "../../../common/Advertisement";
 import { Button } from "../../../common/Button";
 import { Fa } from "../../../common/Fa";
 import { UserFlags } from "../../../common/UserFlags";
@@ -110,7 +106,6 @@ export function TestResult(props: {
           </div>
         )}
       </Show>
-      <ResultAds />
     </div>
   );
 }
@@ -171,64 +166,10 @@ function Watermark(): JSXElement {
             </Show>
             <span>{date}</span>
             <span>|</span>
-            <span>monkeytype.com</span>
+            <span>beavertype.com</span>
           </div>
         );
       }}
     </Show>
-  );
-}
-
-/**
- * Ad slots are filled by the ads integration, so the markup must stay static.
- */
-function ResultAds(): JSXElement {
-  return (
-    <div
-      class={cn("full-width mt-4", {
-        hidden: getIsScreenshotting() || getConfig.ads === "off",
-      })}
-    >
-      <div
-        id="ad-result-wrapper"
-        ref={adSlotRef("ad-result-wrapper")}
-        class={cn(adSlotClass("h"), "full-width mx-auto")}
-      >
-        <div class="grid grid-cols-[auto_1fr] items-center justify-center gap-4 justify-self-center">
-          <AdIcon class="h-auto w-auto" />
-          <div class="text-base text-sub">
-            <Switch>
-              <Match when={getAdBlock()}>
-                Using an ad blocker? No worries
-                <div class="text-[0.7rem]">
-                  We understand ads can be annoying
-                  <br />
-                  You can <i>disable all ads</i> in the settings
-                </div>
-              </Match>
-              <Match when={getCookieBlocker()}>
-                Ads not working? Ooops
-                <div class="text-[0.7rem]">
-                  You may have a cookie popup blocker enabled - ads will not
-                  show without your consent
-                  <br />
-                  You can also <i>disable all ads</i> in the settings if you
-                  wish
-                </div>
-              </Match>
-            </Switch>
-          </div>
-        </div>
-        <div id="ad-result"></div>
-      </div>
-      <div
-        id="ad-result-small-wrapper"
-        ref={adSlotRef("ad-result-small-wrapper")}
-        class={cn(adSlotClass("hs"), "mx-auto")}
-      >
-        <AdIcon small />
-        <div id="ad-result-small"></div>
-      </div>
-    </div>
   );
 }

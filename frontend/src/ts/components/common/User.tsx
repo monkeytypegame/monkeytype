@@ -12,16 +12,15 @@ import { cn } from "../../utils/cn";
 import { Anime } from "./anime";
 import { AnimePresence } from "./anime/AnimePresence";
 import { Button } from "./Button";
-import { DiscordAvatar } from "./DiscordAvatar";
 import { Fa } from "./Fa";
-import { NotificationBubble } from "./NotificationBubble";
+import { UserAvatar } from "./UserAvatar";
 import { UserBadge } from "./UserBadge";
 import { UserFlags } from "./UserFlags";
 
 type Props = {
   class?: string;
   user: SupportsFlags &
-    Pick<UserType, "uid" | "name" | "discordId" | "discordAvatar" | "xp"> & {
+    Pick<UserType, "uid" | "name" | "xp"> & {
       badgeId?: number;
     };
   showAvatar?: boolean;
@@ -32,7 +31,6 @@ type Props = {
   linkToProfile?: boolean;
   level?: number;
   showSpinner?: boolean;
-  showNotificationBubble?: boolean;
   fontClass?: "text-em-xs" | "text-em-sm" | "text-em-md" | "text-em-lg";
   hideBadgeTextOnWidth?: BreakpointKey;
 } & UserFlagOptions;
@@ -81,11 +79,6 @@ export function User(props: Props): JSXElement {
     >
       <Show when={props.showAvatar ?? true}>
         <div class="relative w-[1.25em]" data-ui-element="navAvatar">
-          <NotificationBubble
-            variant="atCorner"
-            show={props.showNotificationBubble ?? false}
-            class="z-2 m-0.5"
-          />
           <div class="grid place-items-center">
             <AnimePresence exitBeforeEnter>
               <Show
@@ -96,10 +89,7 @@ export function User(props: Props): JSXElement {
                     animate={{ opacity: 1, duration: 125 }}
                     exit={{ opacity: 0, duration: 125 }}
                   >
-                    <DiscordAvatar
-                      size={64}
-                      discordId={props.user.discordId}
-                      discordAvatar={props.user.discordAvatar}
+                    <UserAvatar
                       fallbackIcon={props.avatarFallback ?? "user"}
                       class={cn(
                         props.avatarColor === "text" && "text-text",
@@ -137,12 +127,7 @@ export function User(props: Props): JSXElement {
         </Show>
       </div>
 
-      <Show
-        when={
-          getMatchingFlags({ ...props.user, isFriend: props.isFriend }).length >
-          0
-        }
-      >
+      <Show when={getMatchingFlags(props.user).length > 0}>
         <div
           class={cn(
             "flex items-center justify-center gap-[0.5em]",
@@ -152,11 +137,7 @@ export function User(props: Props): JSXElement {
             ),
           )}
         >
-          <UserFlags
-            {...props.user}
-            isFriend={props.isFriend}
-            iconsOnly={props.iconsOnly}
-          />
+          <UserFlags {...props.user} iconsOnly={props.iconsOnly} />
         </div>
       </Show>
       <Show when={props.user.badgeId !== undefined}>

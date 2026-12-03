@@ -56,7 +56,6 @@ export function shouldGoToNextWord(options: {
   if (getConfig.mode === "zen") return true;
 
   //strict space: a leading separator on empty input must not skip the word.
-  //nospace commits (final letter of a 1-letter word) are legitimate here.
   if (
     inputValue.length === 0 &&
     commitType === "separator" &&

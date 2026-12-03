@@ -122,17 +122,10 @@ function checkMode(mode: string, mode2: string, language: string): void {
   }
 }
 
-function checkNoFriends(friendsOnly: boolean | undefined): void {
-  if (friendsOnly === true) {
-    throw new MonkeyError(503, "This feature is currently unavailable.");
-  }
-}
-
 export const leaderboards: Handlers<typeof leaderboardsContract> = {
   async get({ query }, c) {
     const { mode, mode2, language, page, pageSize } = query;
     checkMode(mode, mode2, language);
-    checkNoFriends(query.friendsOnly);
     const rows = await c.var.db
       .select(entryColumns)
       .from(lb)
@@ -155,7 +148,6 @@ export const leaderboards: Handlers<typeof leaderboardsContract> = {
   },
 
   async getRank({ query }, c) {
-    checkNoFriends(query.friendsOnly);
     const rank = await getRank(
       c,
       query.mode,

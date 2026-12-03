@@ -3,7 +3,7 @@
 import { createSignal, untrack } from "solid-js";
 
 // Removed once test-logic stops asking (no roadmap row yet): its restart
-// guard, the funbox activation check, the config event subscriber (C4).
+// guard, the config event subscriber (C4).
 
 // the current mount's signal - a remount can register before the old one aborts
 const [getMountSignal, setMountSignal] = createSignal<AbortSignal>();

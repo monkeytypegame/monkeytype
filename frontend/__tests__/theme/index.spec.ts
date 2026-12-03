@@ -39,8 +39,8 @@ describe("theme", () => {
   });
 
   it("applies the theme", () => {
-    set("theme", "8008");
-    expect(getTheme().name).toBe("8008");
+    set("theme", "dracula");
+    expect(getTheme().name).toBe("dracula");
   });
 
   it("applies the custom theme and its colors", () => {
@@ -118,9 +118,9 @@ describe("theme", () => {
     });
 
     it("drops it on a new theme", () => {
-      setConfig("theme", "8008");
+      setConfig("theme", "dracula");
       expect(getRandomTheme()).toBeNull();
-      expect(getTheme().name).toBe("8008");
+      expect(getTheme().name).toBe("dracula");
     });
 
     it("drops it on picking custom", () => {
@@ -169,10 +169,10 @@ describe("theme", () => {
       replaceConfig({ theme: "serika_dark", randomTheme: "on" });
       randomizeTheme();
 
-      previewTheme("8008");
-      expect(getTheme().name).not.toBe("8008");
+      previewTheme("dracula");
+      expect(getTheme().name).not.toBe("dracula");
       vi.advanceTimersByTime(250);
-      expect(getTheme().name).toBe("8008");
+      expect(getTheme().name).toBe("dracula");
 
       clearThemePreview();
       expect(getTheme().name).toBe(getRandomTheme()?.name);
@@ -189,7 +189,7 @@ describe("theme", () => {
     });
 
     it("is dropped by a pending clear", () => {
-      previewTheme("8008");
+      previewTheme("dracula");
       clearThemePreview();
       vi.advanceTimersByTime(250);
       expect(getTheme().name).toBe("serika_dark");
@@ -219,9 +219,9 @@ describe("theme", () => {
 
     it("survives a cleared preview", () => {
       updateCustomThemeDraftColor("bg", "#111111");
-      previewTheme("8008");
+      previewTheme("dracula");
       vi.advanceTimersByTime(250);
-      expect(getTheme().name).toBe("8008");
+      expect(getTheme().name).toBe("dracula");
 
       clearThemePreview();
       expect(getTheme().bg).toBe("#111111");

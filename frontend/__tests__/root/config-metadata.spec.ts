@@ -40,9 +40,6 @@ describe("ConfigMeta", () => {
         "minBurst",
         "minBurstCustomSpeed",
         "britishEnglish",
-        "funbox",
-        "customLayoutfluid",
-        "customPolyglot",
         "strictSpace",
         "stopOnError",
         "lazyMode",
@@ -88,18 +85,6 @@ describe("ConfigMeta", () => {
           value: true,
           given: { mode: "quote" },
           expected: { numbers: false },
-        },
-      ],
-      customLayoutfluid: [
-        {
-          value: ["qwerty", "qwerty", "qwertz"],
-          expected: { customLayoutfluid: ["qwerty", "qwertz"] },
-        },
-      ],
-      customPolyglot: [
-        {
-          value: ["english", "polish", "english"],
-          expected: { customPolyglot: ["english", "polish"] },
         },
       ],
       keymapSize: [
@@ -155,26 +140,10 @@ describe("ConfigMeta", () => {
       given?: Partial<ConfigType>;
       fail?: true;
     }> = {
-      funbox: [
-        {
-          value: ["gibberish"],
-          given: { mode: "quote" },
-          fail: true,
-        },
-      ],
       showAllLines: [
         { value: true, given: { tapeMode: "off" } },
         { value: false, given: { tapeMode: "word" } },
         { value: true, given: { tapeMode: "word" }, fail: true },
-      ],
-      monkey: [{ value: false, given: { liveSpeedStyle: "text" } }],
-      liveSpeedStyle: [
-        { value: "mini", given: { monkey: true } },
-        { value: "text", given: { monkey: true } },
-      ],
-      liveAccStyle: [
-        { value: "mini", given: { monkey: true } },
-        { value: "text", given: { monkey: true } },
       ],
     };
 
@@ -257,45 +226,6 @@ describe("ConfigMeta", () => {
           expected: { freedomMode: false, stopOnError: "off" },
         },
       ],
-      monkey: [
-        {
-          value: false,
-          given: { liveSpeedStyle: "text", liveAccStyle: "text" },
-          expected: {
-            liveSpeedStyle: "text",
-            liveAccStyle: "text",
-          },
-        },
-        {
-          value: true,
-          given: { liveSpeedStyle: "text", liveAccStyle: "text" },
-          expected: { liveSpeedStyle: "mini", liveAccStyle: "mini" },
-        },
-      ],
-      liveSpeedStyle: [
-        {
-          value: "mini",
-          given: { monkey: true },
-          expected: { monkey: true },
-        },
-        {
-          value: "text",
-          given: { monkey: true },
-          expected: { monkey: false },
-        },
-      ],
-      liveAccStyle: [
-        {
-          value: "mini",
-          given: { monkey: true },
-          expected: { monkey: true },
-        },
-        {
-          value: "text",
-          given: { monkey: true },
-          expected: { monkey: false },
-        },
-      ],
       tapeMode: [
         {
           value: "off",
@@ -310,17 +240,17 @@ describe("ConfigMeta", () => {
       ],
       theme: [
         {
-          value: "8008",
+          value: "dracula",
           given: { customTheme: true },
           expected: { customTheme: false },
         },
         {
-          value: "8008",
+          value: "dracula",
           given: { autoSwitchTheme: true },
           expected: { autoSwitchTheme: false },
         },
         {
-          value: "8008",
+          value: "dracula",
           given: { customTheme: true, autoSwitchTheme: true },
           expected: { customTheme: false, autoSwitchTheme: false },
         },

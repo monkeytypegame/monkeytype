@@ -1,6 +1,5 @@
 // Loads the session data of the signed in user: user, tags, presets, custom
-// themes (the session queries, which hold it), remote config and the Sentry
-// user. Starts whenever the signed in user changes
+// themes (the session queries, which hold it) and remote config. Starts whenever the signed in user changes
 // (firebase.ts writes the auth signals); the router's auth context reads its
 // state for the blocking user-data step.
 
@@ -13,7 +12,6 @@ import { loadCustomThemes } from "./queries/custom-themes";
 import { loadPresets } from "./queries/presets";
 import { loadTags } from "./queries/tags";
 import { loadUserData } from "./queries/user";
-import { clearSentryUser, setSentryUser } from "./integrations/sentry";
 import { clearUserResponse } from "./ape/user";
 import { getUserId } from "./auth/state";
 import { UserDataLoadError } from "./utils/user-data-load-error";
@@ -59,15 +57,13 @@ async function getDataAndInit(): Promise<void> {
     throw new UserDataLoadError("forced by dev options", forcedFail);
   }
   // fetch everything in parallel, apply in order below
-  const [userData, , , , remoteConfig] = await Promise.all([
+  const [, , , , remoteConfig] = await Promise.all([
     loadUserData(),
     loadTags(),
     loadPresets(),
     loadCustomThemes(),
     RemoteConfig.fetchFromServer(),
   ]);
-
-  void setSentryUser(userData.uid, userData.name);
 
   await RemoteConfig.applyFromServer(remoteConfig);
 }
@@ -110,6 +106,5 @@ createRoot(() =>
     }
     // signing out resets the user-scoped queries (queries/index.ts)
     setLastLoad(undefined);
-    void clearSentryUser();
   }),
 );

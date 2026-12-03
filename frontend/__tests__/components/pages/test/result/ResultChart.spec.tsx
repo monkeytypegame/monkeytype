@@ -57,7 +57,6 @@ describe("ResultChart", () => {
             {
               mode: "time",
               mode2: "15",
-              funbox: [],
               chartData: "toolong",
             } as unknown as CompletedResult
           }

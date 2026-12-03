@@ -9,11 +9,9 @@ import {
   DefaultTimeModeSchema,
   QuoteLengthSchema,
   DifficultySchema,
-  PersonalBestSchema,
 } from "./shared";
-import { CustomThemeColorsSchema, FunboxNameSchema } from "./configs";
+import { CustomThemeColorsSchema } from "./configs";
 import { doesNotContainDisallowedWords } from "./validation/validation";
-import { ConnectionSchema } from "./connections";
 
 export const ResultFilterPresetNameSchema = slug().max(16);
 
@@ -55,7 +53,6 @@ export const ResultFiltersSchema = z.object({
     .strict(),
   tags: z.record(IdSchema.or(NoneFilterSchema), z.boolean()),
   language: z.record(LanguageSchema, z.boolean()),
-  funbox: z.record(FunboxNameSchema.or(NoneFilterSchema), z.boolean()),
 });
 export type ResultFilters = z.infer<typeof ResultFiltersSchema>;
 export type ResultFiltersKeys = keyof Omit<ResultFilters, "_id" | "name">;
@@ -265,8 +262,6 @@ export const UserSchema = z.object({
     .describe("time typing in seconds"),
   streak: UserStreakSchema.optional(),
   xp: z.number().int().nonnegative().optional(),
-  discordId: z.string().optional(),
-  discordAvatar: z.string().optional(),
   tags: z.array(UserTagSchema).optional(),
   profileDetails: UserProfileDetailsSchema.optional(),
   customThemes: z.array(CustomThemeSchema).optional(),
@@ -304,8 +299,6 @@ export const UserProfileSchema = UserSchema.pick({
   name: true,
   banned: true,
   addedAt: true,
-  discordId: true,
-  discordAvatar: true,
   xp: true,
   lbOptOut: true,
   isPremium: true,
@@ -380,27 +373,3 @@ export type NewPassword = z.infer<typeof NewPasswordSchema>;
 // lenient schema for existing passwords
 export const PasswordSchema = z.string().min(1, "Required");
 export type Password = z.infer<typeof PasswordSchema>;
-
-export const FriendSchema = UserSchema.pick({
-  uid: true,
-  name: true,
-  discordId: true,
-  discordAvatar: true,
-  startedTests: true,
-  completedTests: true,
-  timeTyping: true,
-  xp: true,
-  banned: true,
-  lbOptOut: true,
-})
-  .extend({
-    connectionId: IdSchema.optional(),
-    top15: PersonalBestSchema.optional(),
-    top60: PersonalBestSchema.optional(),
-    badgeId: z.number().int().optional(),
-    isPremium: z.boolean().optional(),
-    streak: UserStreakSchema.pick({ length: true, maxLength: true }).optional(),
-  })
-  .merge(ConnectionSchema.pick({ lastModified: true }).partial());
-
-export type Friend = z.infer<typeof FriendSchema>;

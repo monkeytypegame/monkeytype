@@ -10,25 +10,19 @@ import {
 } from "solid-js";
 import { debounce } from "throttle-debounce";
 
-import { clearAllSounds, playFartReverb } from "../../../audio";
 import { getConfig } from "../../../config/store";
 import * as MonkeyPower from "../../../elements/monkey-power";
 import { blurInputElement } from "../../../input/input-element";
-import { destroyResultAds, renderResultAds } from "../../../integrations/ads";
 import { isOnline, showOfflineBanner } from "../../../states/connection";
 import { getGlarsesMode } from "../../../states/glarses-mode";
 import { skipBreakdownEvent } from "../../../states/header";
 import { listenForModifierKeys } from "../../../states/modifiers";
-import { listenForMonkeyKeys } from "../../../states/monkey";
 import {
   isFocusMode,
-  getLayoutfluidTimerText,
-  isLayoutfluidTimerVisible,
   isTestInitFailed,
   isWordsWrapperHidden,
   resetIncompleteTests,
   setFocusMode,
-  setLayoutfluidTimerVisible,
   setRestartAnimating,
   setWordsInputPosition,
   setTestFocusState,
@@ -49,7 +43,6 @@ import {
   isLongTest,
 } from "../../../test/engine/test-settings";
 import * as TestWords from "../../../test/engine/test-words";
-import * as Funbox from "../../../test/funbox/funbox";
 import {
   leaveTestPage,
   onRestartButtonClick,
@@ -68,13 +61,10 @@ import { LoadingCircle } from "../../common/LoadingCircle";
 import { CapsWarning } from "./CapsWarning";
 import { CompositionDisplay } from "./CompositionDisplay";
 import { focusWordsEvent } from "./focus-words";
-import { FunboxTimer } from "./FunboxTimer";
 import { LiveStatsMini } from "./live-stats/LiveStatsMini";
 import { LiveStatsTextBottom } from "./live-stats/LiveStatsTextBottom";
 import { LiveStatsTextTop } from "./live-stats/LiveStatsTextTop";
-import { MemoryFunboxTimer } from "./MemoryFunboxTimer";
 import { TestModesNotice } from "./modes-notice/TestModesNotice";
-import { Monkey } from "./Monkey";
 import { OutOfFocusWarning } from "./OutOfFocusWarning";
 import { Premid } from "./Premid";
 import * as Replay from "./result/replay";
@@ -113,7 +103,6 @@ export function TestPage(): JSXElement {
 
     markTestPageMounted(signal);
     listenForModifierKeys(signal);
-    listenForMonkeyKeys(signal);
     // any previously rendered words are gone, start a fresh test
     void restartTest({ noAnim: true });
 
@@ -186,8 +175,7 @@ export function TestPage(): JSXElement {
   const [getDisplay, setDisplay] = createSignal<"test" | "spinner" | "result">(
     "test",
   );
-  // the ads follow it (isTestFadedOut): set together, before the ad
-  // controller renders the result's ads
+  // isTestFadedOut follows it
   const showDisplay = (display: "test" | "spinner" | "result"): void => {
     setDisplay(display);
     setTestFadedOut(display !== "test");
@@ -238,12 +226,10 @@ export function TestPage(): JSXElement {
     ) {
       toggleResultWords(true);
     }
-    void Funbox.clear();
     // fade sets the opacity before the result can paint
     showDisplay("result");
     // the test's input lets go of the focus
     blurInputElement();
-    void renderResultAds();
     // the result is shown: free the test words DOM
     resetWordsRender();
   };
@@ -256,7 +242,6 @@ export function TestPage(): JSXElement {
     showDisplay("test");
     setWordsInputPosition((position) => ({ ...position, left: 0 }));
     setFocusMode(false);
-    setLayoutfluidTimerVisible(false);
     if (!isOnline()) showOfflineBanner();
     const zen = getTestSettings().mode === "zen";
     replaceWords(zen ? [{ display: "" }] : TestWords.words.get(), {
@@ -319,8 +304,6 @@ export function TestPage(): JSXElement {
         }
         skipBreakdownEvent.dispatch();
       }
-      destroyResultAds();
-      void clearAllSounds();
       MonkeyPower.reset();
     }
     // fade hides the test synchronously, before the new words paint
@@ -375,18 +358,6 @@ export function TestPage(): JSXElement {
     Misc.scrollToCenterOrTop(typingTestRef ?? null);
   });
 
-  createEffect(
-    on(
-      isTestFinished,
-      (finished) => {
-        if (finished && getConfig.playSoundOnClick === "16") {
-          void playFartReverb();
-        }
-      },
-      { defer: true },
-    ),
-  );
-
   const isFullWidth = (): boolean =>
     getConfig.maxLineWidth === 0 || getConfig.tapeMode !== "off";
   const fontSize = (): string => `${getConfig.fontSize}rem`;
@@ -413,12 +384,6 @@ export function TestPage(): JSXElement {
         <div>
           <CapsWarning />
         </div>
-        <MemoryFunboxTimer />
-        <FunboxTimer
-          id="layoutfluidTimer"
-          visible={isLayoutfluidTimerVisible()}
-          text={getLayoutfluidTimerText()}
-        />
         <div>
           <TestModesNotice />
         </div>
@@ -451,9 +416,6 @@ export function TestPage(): JSXElement {
         </div>
         <div>
           <TestKeymap />
-        </div>
-        <div>
-          <Monkey />
         </div>
 
         <Button
