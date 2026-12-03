@@ -27,6 +27,7 @@ import { tooltip as tooltipExtension } from "@tanstack/charts/tooltip";
 import { eachDayOfInterval, getDayOfYear, parseISO } from "date-fns";
 
 import {
+  activityLevelColors,
   calendarChartHeight,
   calendarMargin,
   getActivityBuckets,
@@ -37,10 +38,14 @@ import {
   getActivityWindow,
   buildActivityCalendarDefinition,
 } from "../../../../src/ts/components/pages/profile/ActivityCalendar";
+import { Theme } from "../../../../src/ts/constants/themes";
 import {
   TestActivityDay,
   toTestActivityDays,
 } from "../../../../src/ts/states/test-activity";
+
+/** Fixed level colours for the definition tests (levels 0-4). */
+const LEVEL_COLORS = ["#000000", "#333333", "#808080", "#bfbfbf", "#ffffff"];
 
 describe("getActivityWindow", () => {
   beforeEach(() => {
@@ -425,6 +430,26 @@ describe("calendarMargin / calendarChartHeight", () => {
   });
 });
 
+describe("activityLevelColors", () => {
+  it("bg, main at 20/50/75% over sub-alt, then main", () => {
+    // pure black/white extremes: the blends read off the weights directly
+    const theme: Theme = {
+      bg: "#000000",
+      main: "#ffffff",
+      caret: "#000000",
+      sub: "#000000",
+      subAlt: "#000000",
+      text: "#000000",
+      error: "#000000",
+      errorExtra: "#000000",
+      colorfulError: "#000000",
+      colorfulErrorExtra: "#000000",
+    };
+
+    expect(activityLevelColors(theme)).toEqual(LEVEL_COLORS);
+  });
+});
+
 describe("buildActivityCalendarDefinition", () => {
   it("maps every in-window day to a cell on the week x weekday band scales", () => {
     vi.setSystemTime(getDate("2024-04-10"));
@@ -437,7 +462,7 @@ describe("buildActivityCalendarDefinition", () => {
     const months = getActivityMonths(window, 0);
 
     const scene = sceneAt(
-      buildActivityCalendarDefinition(model, months, 0),
+      buildActivityCalendarDefinition(model, months, 0, LEVEL_COLORS),
       1200,
       160,
     );
@@ -468,7 +493,7 @@ describe("buildActivityCalendarDefinition", () => {
     });
   });
 
-  it("colours levels 0-4 with the shared activity level variables", () => {
+  it("colours levels 0-4 with the passed level colours", () => {
     vi.setSystemTime(getDate("2024-04-10"));
     const days = fixtureDays("2023-04-10", "2024-04-10");
     const window = getActivityWindow(days, "current", 0);
@@ -478,16 +503,21 @@ describe("buildActivityCalendarDefinition", () => {
     const model = rows.map((it, i) => ({ ...it, level: levels[i] ?? 0 }));
 
     const scene = sceneAt(
-      buildActivityCalendarDefinition(model, getActivityMonths(window, 0), 0),
+      buildActivityCalendarDefinition(
+        model,
+        getActivityMonths(window, 0),
+        0,
+        LEVEL_COLORS,
+      ),
       1200,
       160,
     );
 
     // buckets over this window are 91 / 182 / 274
-    expect(scene.points[0]?.color).toEqual("var(--activity-level-0)"); // 0 tests
-    expect(scene.points[267]?.color).toEqual("var(--activity-level-1)"); // 2024-01-01: 1 test
-    expect(scene.points[266]?.color).toEqual("var(--activity-level-4)"); // 2023-12-31: 365 tests
-    expect(scene.points[367]?.color).toEqual("var(--activity-level-2)"); // 2024-04-10: 101 tests
+    expect(scene.points[0]?.color).toEqual(LEVEL_COLORS[0]); // 0 tests
+    expect(scene.points[267]?.color).toEqual(LEVEL_COLORS[1]); // 2024-01-01: 1 test
+    expect(scene.points[266]?.color).toEqual(LEVEL_COLORS[4]); // 2023-12-31: 365 tests
+    expect(scene.points[367]?.color).toEqual(LEVEL_COLORS[2]); // 2024-04-10: 101 tests
   });
 
   it("keeps the tooltip and keyboard as definition options, not spec keys", () => {
@@ -503,6 +533,7 @@ describe("buildActivityCalendarDefinition", () => {
       model,
       getActivityMonths(window, 0),
       0,
+      LEVEL_COLORS,
     ) as unknown as {
       chart: (context: { width: number; height: number }) => object;
       keyboard: boolean;

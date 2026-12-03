@@ -70,24 +70,9 @@
   }
 
   .legend div {
+    // swatch colors are bound inline by ActivityCalendar (theme blends)
     width: 1em;
     height: 1em;
     border-radius: 2px;
-
-    &[data-level="0"] {
-      background-color: var(--activity-level-0);
-    }
-    &[data-level="1"] {
-      background-color: var(--activity-level-1);
-    }
-    &[data-level="2"] {
-      background-color: var(--activity-level-2);
-    }
-    &[data-level="3"] {
-      background-color: var(--activity-level-3);
-    }
-    &[data-level="4"] {
-      background-color: var(--activity-level-4);
-    }
   }
 }

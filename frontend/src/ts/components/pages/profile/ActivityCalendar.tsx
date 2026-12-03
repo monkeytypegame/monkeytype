@@ -24,12 +24,14 @@ import {
   createEffect,
   createMemo,
   createSignal,
+  For,
   JSXElement,
   on,
   Show,
 } from "solid-js";
 
 import { get as getSeverConfiguration } from "../../../ape/server-configuration";
+import { Theme } from "../../../constants/themes";
 import { useRefWithUtils } from "../../../hooks/useRefWithUtils";
 import { getUserData } from "../../../queries/user";
 import {
@@ -37,6 +39,8 @@ import {
   loadAllYearsTestActivity,
   type TestActivityDay,
 } from "../../../states/test-activity";
+import { getTheme } from "../../../theme/state";
+import { blendTwoHexColors } from "../../../utils/colors";
 import { getFirstDayOfTheWeek } from "../../../utils/date-and-time";
 import SlimSelect, { SlimSelectProps } from "../../common/SlimSelect";
 
@@ -250,15 +254,21 @@ export function getActivityDayLabel(date: Date, tests: number): string {
     : `no activity on ${day}`;
 }
 
-// shared by the color scale (the cells) and the Solid legend, defined in
-// tanstack-charts.scss on the .testActivity root
-const ACTIVITY_LEVEL_COLORS = [
-  "var(--activity-level-0)",
-  "var(--activity-level-1)",
-  "var(--activity-level-2)",
-  "var(--activity-level-3)",
-  "var(--activity-level-4)",
-];
+/**
+ * The five level colours: the background, the main colour at 20/50/75% over
+ * the sub-alt (the same mixes the legacy calendar's color-mix tokens used),
+ * then the main colour. Shared by the chart's colour scale (the cell fills)
+ * and the Solid legend swatches.
+ */
+export function activityLevelColors(theme: Theme): string[] {
+  return [
+    theme.bg,
+    blendTwoHexColors(theme.subAlt, theme.main, 0.2),
+    blendTwoHexColors(theme.subAlt, theme.main, 0.5),
+    blendTwoHexColors(theme.subAlt, theme.main, 0.75),
+    theme.main,
+  ];
+}
 
 const DAY_NAMES = [
   "sunday",
@@ -330,6 +340,7 @@ export function buildActivityCalendarDefinition(
   days: ActivityCalendarDay[],
   months: ActivityCalendarMonth[],
   firstDayOfWeek: Day,
+  levelColors: string[],
 ) {
   const weekCount = Math.max(0, ...days.map((it) => it.week)) + 1;
   const monthLabels = new Map(months.map((it) => [it.week, it.text]));
@@ -383,7 +394,7 @@ export function buildActivityCalendarDefinition(
       color: {
         scale: scaleOrdinal<number, string>()
           .domain([0, 1, 2, 3, 4])
-          .range(ACTIVITY_LEVEL_COLORS),
+          .range(levelColors),
       },
       margin: calendarMargin(width),
     }),
@@ -466,6 +477,9 @@ export function ActivityCalendar(props: {
     };
   });
 
+  // the five level colours from the theme; the legend swatches bind the same
+  const levelColors = createMemo(() => activityLevelColors(getTheme()));
+
   const definition = createMemo(() => {
     const m = model();
     if (m === undefined) return undefined;
@@ -473,6 +487,7 @@ export function ActivityCalendar(props: {
       m.cells,
       m.months,
       firstDayOfTheWeek,
+      levelColors(),
     );
   });
 
@@ -580,11 +595,9 @@ export function ActivityCalendar(props: {
             </div>
             <div class="legend">
               <span>less</span>
-              <div data-level="0"></div>
-              <div data-level="1"></div>
-              <div data-level="2"></div>
-              <div data-level="3"></div>
-              <div data-level="4"></div>
+              <For each={levelColors()}>
+                {(color) => <div style={{ background: color }}></div>}
+              </For>
               <span>more</span>
             </div>
           </div>

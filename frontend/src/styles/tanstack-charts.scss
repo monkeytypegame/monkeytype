@@ -1,29 +1,6 @@
 // TanStack Charts theme tokens (docs/specs/tanstack-charts): the library
 // reads these off its chart host element (.ts-chart-host), so a theme change
 // repaints the charts without touching chart definitions.
-.testActivity {
-  // activity calendar levels: shared by the chart's ordinal colour scale
-  // (cell fills) and the Solid legend swatches; the same color-mix values
-  // the legacy calendar used
-  --activity-level-0: var(--bg-color);
-  --activity-level-1: color-mix(
-    in srgb,
-    var(--main-color) 20%,
-    var(--sub-alt-color)
-  );
-  --activity-level-2: color-mix(
-    in srgb,
-    var(--main-color) 50%,
-    var(--sub-alt-color)
-  );
-  --activity-level-3: color-mix(
-    in srgb,
-    var(--main-color) 75%,
-    var(--sub-alt-color)
-  );
-  --activity-level-4: var(--main-color);
-}
-
 .ts-chart-host {
   // foreground for ticks, labels, titles and default grid lines
   color: var(--sub-color);
