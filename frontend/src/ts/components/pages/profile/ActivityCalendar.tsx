@@ -567,7 +567,7 @@ export function ActivityCalendar(props: {
         <div class="grid w-full max-w-[80em] grid-cols-1 gap-[1em]">
           <div class="flex items-center gap-4">
             <Show when={props.isAccountPage}>
-              <div class="[&_.ss-main]:border-[0.2em] [&_.ss-main]:border-solid [&_.ss-main]:border-bg">
+              <div class="text-em-xs [&_.ss-main]:border-[0.2em] [&_.ss-main]:border-solid [&_.ss-main]:border-bg">
                 <SlimSelect
                   options={yearOptions()}
                   selected={selectedYear()}
@@ -577,7 +577,7 @@ export function ActivityCalendar(props: {
                 />
               </div>
             </Show>
-            <div class="text-left text-sub">
+            <div class="text-left text-em-xs text-sub">
               <Show when={model()}>
                 {(m) => (
                   <>
@@ -587,7 +587,7 @@ export function ActivityCalendar(props: {
                 )}
               </Show>
             </div>
-            <div class="ml-auto flex items-center gap-[2px] text-sub">
+            <div class="ml-auto flex items-center gap-[2px] text-em-xs text-sub">
               <span class="mr-[2px]">less</span>
               <For each={levelColors()}>
                 {(color) => (
