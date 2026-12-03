@@ -407,12 +407,7 @@ export function buildActivityCalendarDefinition(
         // tooltip points are annotated (the static overload infers them);
         // `value` is a required row field the legacy single-line label doesn't
         // use, like SpeedHistogram's `value: ""`
-        content: (
-          points: readonly {
-            datum: ActivityCalendarDay;
-            color: string | undefined;
-          }[],
-        ) => {
+        content: (points: readonly { datum: ActivityCalendarDay }[]) => {
           const point = points[0];
           if (point === undefined) return { rows: [] };
           return {
@@ -420,7 +415,6 @@ export function buildActivityCalendarDefinition(
               {
                 label: getActivityDayLabel(point.datum.date, point.datum.tests),
                 value: "",
-                color: point.color,
               },
             ],
           };

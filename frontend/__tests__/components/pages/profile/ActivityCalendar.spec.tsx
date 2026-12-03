@@ -549,14 +549,11 @@ describe("buildActivityCalendarDefinition", () => {
     expect(definition.tooltip.content([])).toEqual({ rows: [] });
     // rows[367] for this window: 2024-04-10, 101 tests (the grid opens on
     // 2023-04-09, so the day-of-year indexing differs from the 04-30 window)
-    expect(
-      definition.tooltip.content([{ datum: model[367], color: "#fff" }]),
-    ).toEqual({
+    expect(definition.tooltip.content([{ datum: model[367] }])).toEqual({
       rows: [
         {
           label: "101 tests on Wednesday 10 Apr 2024",
           value: "",
-          color: "#fff",
         },
       ],
     });
