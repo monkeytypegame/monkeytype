@@ -54,3 +54,17 @@ createRoot(() =>
     }),
   ),
 );
+
+// Mod is Command on macOS and Ctrl elsewhere. Restarts even on a long test
+// and from the result screen, where the configurable quick-restart key does not.
+function restartOnModEnter(e: KeyboardEvent): void {
+  if (isAnyPopupVisible()) return;
+
+  if (getRoutePage() === "test") {
+    void restartTest({ event: e });
+  } else {
+    void navigate({ to: "/" });
+  }
+}
+
+createRoot(() => createHotkey("Mod+Enter", restartOnModEnter));
