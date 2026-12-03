@@ -68,13 +68,7 @@ export type HistoryChartSettings = {
 
 const WPM_MARK_ID = "wpm";
 const ACC_MARK_ID = "acc";
-
-/**
- * Chart.js's global `tension: 0.5` (the wrapper sets it on every line chart):
- * a cardinal curve with the same tension on the average lines. The PB line
- * uses its own step curve instead.
- */
-const cardinalTensionHalfCurve = d3Curve(curveCardinal.tension(0.5));
+const cardinalTensionHalfCurve = d3Curve(curveCardinal.tension(0.1));
 
 /**
  * Chart.js's `stepped: true` (step-after): horizontal to the next x, then
