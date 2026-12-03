@@ -270,9 +270,10 @@ const HALF_DAY_MS = DAY_MS / 2;
 /**
  * The TanStack definition of the daily activity chart: the continuous-scale
  * minutes bars (72% of the smallest bar-or-tick gap) over a utc day x scale
- * padded half a day each end (the old `offset: true`) and a zero-based count
- * scale, the average-speed line and dots on a named right scale, and the
- * trendline the old plugin drew over the bars. Pure: asserted in
+ * padded half a day each end (the old `offset: true`) and a count scale
+ * pinned to start at zero (the trendline would otherwise drag it below), the
+ * average-speed line and dots on a named right scale, and the trendline the
+ * old plugin drew over the bars. Pure: asserted in
  * __tests__/components/pages/account/DailyActivityChart.spec.tsx.
  */
 export function buildDailyActivityChartDefinition(
@@ -286,6 +287,7 @@ export function buildDailyActivityChartDefinition(
   const minutes = (it: DailyActivityDay) => it.timeTyping / 60;
   const speed = (it: DailyActivityDay) => unit.fromWpm(it.avgWpm);
   const maxSpeed = Math.max(0, ...days.map((it) => unit.fromWpm(it.avgWpm)));
+  const maxMinutes = Math.max(0, ...days.map(minutes));
   const formatDay = (value: Date) => dateFormat(value, "d MMM");
   const day = (it: DailyActivityDay) => new Date(it.dayTimestamp);
   const firstTs =
@@ -366,6 +368,14 @@ export function buildDailyActivityChartDefinition(
         channel: "y",
         scale: () => scaleLinear(),
         nice: true,
+        // Pinned to [0, max minutes], like the old count axis' min: 0.
+        // linearRegressionY's fitted line feeds this scale's domain
+        // (chartjs-plugin-trendline only drew, it never moved the axis), so
+        // when activity falls over time the fit ends below zero and nice
+        // rounds the floor down to eg. -100. The viewport keeps the floor at
+        // 0 and clips the trendline there. Skipped when every day is 0: the
+        // library rejects a [0, 0] viewport.
+        ...(maxMinutes > 0 ? { viewport: { domain: [0, maxMinutes] } } : {}),
         grid: false,
         axis: {
           label: "Time typing (minutes)",

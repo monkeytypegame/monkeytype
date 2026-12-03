@@ -241,6 +241,21 @@ describe("buildDailyActivityChartDefinition", () => {
     expect(free[1]).toBeGreaterThanOrEqual(74.5);
   });
 
+  it("floors the count scale at zero under a falling trendline, like the old min: 0", () => {
+    // falling minutes: the fitted line (500, 200, -100) ends below zero
+    const falling = [600, 0, 0].map((seconds, i) => ({
+      ...(mockDays[0] as DailyActivityDay),
+      dayTimestamp: Date.parse("2025-12-01") + i * 24 * 60 * 60 * 1000,
+      timeTyping: seconds * 60,
+    }));
+    const domain = createChartScene(
+      buildDailyActivityChartDefinition(falling, theme, false, "wpm", unit),
+      { width: 800, height: 200 },
+    ).scales["y"]?.domain as [number, number];
+    expect(domain[0]).toBe(0);
+    expect(domain[1]).toBeGreaterThanOrEqual(600);
+  });
+
   it("renders all-zero days without crashing (the zero viewport is skipped)", () => {
     const zeroDays = [
       {
