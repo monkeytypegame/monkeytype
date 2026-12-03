@@ -12,15 +12,14 @@ import { debounce } from "throttle-debounce";
 
 import { clearAllSounds, playFartReverb } from "../../../audio";
 import { getConfig } from "../../../config/store";
-import * as MonkeyPower from "../../../elements/monkey-power";
 import { blurInputElement } from "../../../input/input-element";
 import { destroyResultAds, renderResultAds } from "../../../integrations/ads";
 import { isOnline, showOfflineBanner } from "../../../states/connection";
-import { getCustomTextIndicator } from "../../../states/core";
 import { getGlarsesMode } from "../../../states/glarses-mode";
 import { skipBreakdownEvent } from "../../../states/header";
 import { listenForModifierKeys } from "../../../states/modifiers";
 import { listenForMonkeyKeys } from "../../../states/monkey";
+import { setHighlightedWordRange } from "../../../states/result";
 import {
   isFocusMode,
   getLayoutfluidTimerText,
@@ -36,7 +35,6 @@ import {
   setTestFadedOut,
 } from "../../../states/test";
 import { replaceWords, resetWordsRender } from "../../../states/words-render";
-import * as CustomText from "../../../test/custom-text";
 import {
   getActiveWordIndex,
   getRestartOptions,
@@ -46,7 +44,10 @@ import {
   isTestActive,
   isTestFinished,
 } from "../../../test/engine/state";
-import { getTestSettings } from "../../../test/engine/test-settings";
+import {
+  getTestSettings,
+  isLongTest,
+} from "../../../test/engine/test-settings";
 import * as TestWords from "../../../test/engine/test-words";
 import * as Funbox from "../../../test/funbox/funbox";
 import {
@@ -62,27 +63,26 @@ import {
 import { randomizeTheme } from "../../../theme";
 import { cn } from "../../../utils/cn";
 import * as Misc from "../../../utils/misc";
-import { canQuickRestart } from "../../../utils/quick-restart";
 import { Button } from "../../common/Button";
 import { LoadingCircle } from "../../common/LoadingCircle";
 import { CapsWarning } from "./CapsWarning";
 import { CompositionDisplay } from "./CompositionDisplay";
 import { focusWordsEvent } from "./focus-words";
 import { FunboxTimer } from "./FunboxTimer";
-import { Keymap } from "./Keymap";
 import { LiveStatsMini } from "./live-stats/LiveStatsMini";
 import { LiveStatsTextBottom } from "./live-stats/LiveStatsTextBottom";
 import { LiveStatsTextTop } from "./live-stats/LiveStatsTextTop";
 import { MemoryFunboxTimer } from "./MemoryFunboxTimer";
 import { TestModesNotice } from "./modes-notice/TestModesNotice";
 import { Monkey } from "./Monkey";
+import { MonkeyPower } from "./MonkeyPower";
 import { OutOfFocusWarning } from "./OutOfFocusWarning";
 import { Premid } from "./Premid";
 import * as Replay from "./result/replay";
-import * as ResultWordHighlight from "./result/result-word-highlight";
 import { TestResult } from "./result/TestResult";
 import { TestConfig } from "./TestConfig";
 import { TestInitFailed } from "./TestInitFailed";
+import { TestKeymap } from "./TestKeymap";
 import { Words, wordsModeClasses } from "./Words";
 import { WordsInput } from "./WordsInput";
 
@@ -130,15 +130,7 @@ export function TestPage(): JSXElement {
       "beforeunload",
       (event) => {
         if (!isTestActive()) return;
-        if (
-          canQuickRestart(
-            getConfig.mode,
-            getConfig.words,
-            getConfig.time,
-            CustomText.getData(),
-            getCustomTextIndicator()?.isLong ?? false,
-          )
-        ) {
+        if (!isLongTest()) {
           return;
         }
         event.preventDefault();
@@ -241,13 +233,7 @@ export function TestPage(): JSXElement {
     setFocusMode(false);
     if (
       getConfig.alwaysShowWordsHistory &&
-      canQuickRestart(
-        getTestSettings().mode,
-        getTestSettings().words,
-        getTestSettings().time,
-        getTestSettings().customText,
-        getCustomTextIndicator()?.isLong ?? false,
-      ) &&
+      !isLongTest() &&
       !getGlarsesMode()
     ) {
       toggleResultWords(true);
@@ -326,7 +312,7 @@ export function TestPage(): JSXElement {
       // the fade-in (isRestartAnimating)
       focusWordsEvent.dispatch({ force: true });
       // the restart's side effects
-      ResultWordHighlight.destroy();
+      setHighlightedWordRange(undefined);
       if (source === "resultPage") {
         if (getConfig.randomTheme !== "off") {
           randomizeTheme();
@@ -335,7 +321,6 @@ export function TestPage(): JSXElement {
       }
       destroyResultAds();
       void clearAllSounds();
-      MonkeyPower.reset();
     }
     // fade hides the test synchronously, before the new words paint
     await fade(typingTestRef, "in", untrack(getRestartOptions).noAnim);
@@ -407,6 +392,7 @@ export function TestPage(): JSXElement {
 
   return (
     <>
+      <MonkeyPower />
       <div class="full-width">
         <TestConfig />
       </div>
@@ -464,7 +450,7 @@ export function TestPage(): JSXElement {
           <CompositionDisplay />
         </div>
         <div>
-          <Keymap />
+          <TestKeymap />
         </div>
         <div>
           <Monkey />

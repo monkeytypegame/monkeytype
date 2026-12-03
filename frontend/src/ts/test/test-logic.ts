@@ -37,7 +37,7 @@ import * as Arrays from "../utils/arrays";
 import { getGlarsesMode } from "../states/glarses-mode";
 import { getSarcasticResultMessage } from "../states/sarcastic-result-message";
 import { getCustomTextIndicator } from "../states/core";
-import { isAuthenticated } from "../auth/state";
+import { getUserId, isAuthenticated } from "../auth/state";
 import {
   setIsDirectionReversed,
   setIsLanguageRightToLeft,
@@ -87,7 +87,6 @@ import { isTestPageMounted } from "./test-page-bridge";
 import { canStartTest } from "../states/router";
 import objectHash from "object-hash";
 import { logAnalyticsEvent } from "../integrations/analytics";
-import { getAuthenticatedUser } from "../firebase";
 import { Mode } from "@monkeytype/schemas/shared";
 import { CompletedEvent } from "@monkeytype/schemas/results";
 import {
@@ -100,7 +99,10 @@ import {
 } from "./funbox/list";
 import { getFunbox } from "@monkeytype/funbox";
 import type { NormalizedLocalResult } from "../collections/results";
-import { WordGenError } from "../utils/word-gen-error";
+import {
+  GenerationSupersededError,
+  WordGenError,
+} from "../utils/word-gen-error";
 import { tryCatch } from "@monkeytype/util/trycatch";
 import { captureSentryException } from "../integrations/sentry";
 import { showLoaderBar, hideLoaderBar } from "../states/loader-bar";
@@ -531,6 +533,10 @@ async function init(token: number): Promise<"ok" | "failed" | "superseded"> {
   setIsLanguageRightToLeft(language.rightToLeft ?? false);
   setIsDirectionReversed(isFunboxActiveWithProperty("reverseDirection"));
 
+  // the lazy mode fixes above are settings changes: they supersede this
+  // generation, and the restart they requested generates instead
+  if (!Engine.isCurrentRestart(token)) return "superseded";
+
   // the words are generated from the settings as they are now: a settings
   // change from here on supersedes this generation
   takeTestSettings(CustomText.getData());
@@ -546,7 +552,9 @@ async function init(token: number): Promise<"ok" | "failed" | "superseded"> {
   let generatedWords: string[] = [];
   let generatedSectionIndexes: number[] = [];
   try {
-    const gen = await WordsGenerator.generateWords(language);
+    const gen = await WordsGenerator.generateWords(language, () =>
+      Engine.isCurrentRestart(token),
+    );
     if (!Engine.isCurrentRestart(token)) return "superseded";
     generatedWords = gen.words;
     generatedSectionIndexes = gen.sectionIndexes;
@@ -557,6 +565,7 @@ async function init(token: number): Promise<"ok" | "failed" | "superseded"> {
     ({ allJoiningScript } = gen);
   } catch (e) {
     hideLoaderBar();
+    if (e instanceof GenerationSupersededError) return "superseded";
     if (e instanceof WordGenError || e instanceof Error) {
       lastInitError = e;
     }
@@ -840,8 +849,8 @@ function onResult({
     completedEvent.testDuration - completedEvent.afkDuration,
   );
 
-  const user = getAuthenticatedUser();
-  if (user !== null) {
+  const uid = getUserId();
+  if (uid !== null) {
     // logged in
     if (dontSave) {
       void logAnalyticsEvent("testCompletedInvalid");
@@ -853,7 +862,7 @@ function onResult({
         if (challenge !== null) completedEvent.challenge = challenge;
       }
 
-      completedEvent.uid = user.uid;
+      completedEvent.uid = uid;
 
       Engine.save(async (isRetrying) => {
         const outcome = await saveResult(completedEvent, isRetrying);

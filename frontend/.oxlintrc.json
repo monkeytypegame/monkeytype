@@ -14,15 +14,39 @@
     {
       "files": ["src/**/*.ts", "src/**/*.tsx"],
       "rules": {
-        "monkeytype-rules/no-module-scope-dom-query": "error",
+        "monkeytype-rules/no-module-scope-dom-query": "error"
+      }
+    },
+    {
+      // auth layers: only auth/actions calls auth/system, and only auth/system
+      // calls the provider (docs/specs/solid-monkeytype/spec.md); only
+      // integrations/firebase-app initialises the Firebase app, only
+      // integrations/analytics uses Firebase analytics. Overrides below that set
+      // no-restricted-imports repeat these paths and patterns.
+      "files": ["src/ts/**"],
+      "rules": {
         "no-restricted-imports": [
           "error",
           {
+            "paths": [
+              {
+                "name": "firebase/app",
+                "importNames": ["initializeApp", "getApp", "getApps"],
+                "message": "Only integrations/firebase-app initialises the Firebase app: call getFirebaseApp()."
+              },
+              {
+                "name": "firebase/analytics",
+                "message": "Only integrations/analytics uses Firebase analytics: call logAnalyticsEvent."
+              }
+            ],
             "patterns": [
               {
-                "group": ["**/config/store"],
-                "importNames": ["Config"],
-                "message": "Read config through the getConfig store; the mutable Config object is config/'s own (deleted in C4)."
+                "group": ["**/auth/system"],
+                "message": "Only auth/actions (and the API adapter, for the token) import auth/system: call an auth action, or read auth/state."
+              },
+              {
+                "group": ["**/auth/providers/*", "!**/auth/providers/types"],
+                "message": "Never call the auth provider directly: it bypasses auth/system's sign-up hold and auth signals. Call an auth action instead."
               }
             ]
           }
@@ -30,10 +54,137 @@
       }
     },
     {
-      // the mutable config object lives here until C4
-      "files": ["src/ts/config/**"],
+      // boot picks the provider
+      "files": ["src/ts/boot.ts"],
       "rules": {
-        "no-restricted-imports": "off"
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "firebase/app",
+                "importNames": ["initializeApp", "getApp", "getApps"],
+                "message": "Only integrations/firebase-app initialises the Firebase app: call getFirebaseApp()."
+              },
+              {
+                "name": "firebase/analytics",
+                "message": "Only integrations/analytics uses Firebase analytics: call logAnalyticsEvent."
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["**/auth/system"],
+                "message": "Only auth/actions (and the API adapter, for the token) import auth/system: call an auth action, or read auth/state."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // analytics may use its SDK
+      "files": ["src/ts/integrations/analytics.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "firebase/app",
+                "importNames": ["initializeApp", "getApp", "getApps"],
+                "message": "Only integrations/firebase-app initialises the Firebase app: call getFirebaseApp()."
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["**/auth/system"],
+                "message": "Only auth/actions (and the API adapter, for the token) import auth/system: call an auth action, or read auth/state."
+              },
+              {
+                "group": ["**/auth/providers/*", "!**/auth/providers/types"],
+                "message": "Never call the auth provider directly: it bypasses auth/system's sign-up hold and auth signals. Call an auth action instead."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // the one place the Firebase app is initialised
+      "files": ["src/ts/integrations/firebase-app.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "firebase/analytics",
+                "message": "Only integrations/analytics uses Firebase analytics: call logAnalyticsEvent."
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["**/auth/system"],
+                "message": "Only auth/actions (and the API adapter, for the token) import auth/system: call an auth action, or read auth/state."
+              },
+              {
+                "group": ["**/auth/providers/*", "!**/auth/providers/types"],
+                "message": "Never call the auth provider directly: it bypasses auth/system's sign-up hold and auth signals. Call an auth action instead."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // the API adapter needs the token; it can't use auth/actions, which
+      // imports the API
+      "files": ["src/ts/ape/adapters/ts-rest-adapter.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "firebase/app",
+                "importNames": ["initializeApp", "getApp", "getApps"],
+                "message": "Only integrations/firebase-app initialises the Firebase app: call getFirebaseApp()."
+              },
+              {
+                "name": "firebase/analytics",
+                "message": "Only integrations/analytics uses Firebase analytics: call logAnalyticsEvent."
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["**/auth/providers/*", "!**/auth/providers/types"],
+                "message": "Never call the auth provider directly: it bypasses auth/system's sign-up hold and auth signals. Call an auth action instead."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // the auth layer rules don't apply inside auth/; the Firebase ones do
+      "files": ["src/ts/auth/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "firebase/app",
+                "importNames": ["initializeApp", "getApp", "getApps"],
+                "message": "Only integrations/firebase-app initialises the Firebase app: call getFirebaseApp()."
+              },
+              {
+                "name": "firebase/analytics",
+                "message": "Only integrations/analytics uses Firebase analytics: call logAnalyticsEvent."
+              }
+            ]
+          }
+        ]
       }
     },
     {
@@ -44,15 +195,29 @@
         "no-restricted-imports": [
           "error",
           {
-            "patterns": [
+            "paths": [
               {
-                "group": ["**/config/store"],
-                "importNames": ["Config"],
-                "message": "Read config through the getConfig store; the mutable Config object is config/'s own (deleted in C4)."
+                "name": "firebase/app",
+                "importNames": ["initializeApp", "getApp", "getApps"],
+                "message": "Only integrations/firebase-app initialises the Firebase app: call getFirebaseApp()."
               },
+              {
+                "name": "firebase/analytics",
+                "message": "Only integrations/analytics uses Firebase analytics: call logAnalyticsEvent."
+              }
+            ],
+            "patterns": [
               {
                 "group": ["**/components/**", "**/elements/**"],
                 "message": "The input layer never imports UI: write to states or the render buffer instead."
+              },
+              {
+                "group": ["**/auth/system"],
+                "message": "Only auth/actions (and the API adapter, for the token) import auth/system: call an auth action, or read auth/state."
+              },
+              {
+                "group": ["**/auth/providers/*", "!**/auth/providers/types"],
+                "message": "Never call the auth provider directly: it bypasses auth/system's sign-up hold and auth signals. Call an auth action instead."
               }
             ]
           }
@@ -67,12 +232,18 @@
         "no-restricted-imports": [
           "error",
           {
-            "patterns": [
+            "paths": [
               {
-                "group": ["**/config/store"],
-                "importNames": ["Config"],
-                "message": "Read config through the getConfig store; the mutable Config object is config/'s own (deleted in C4)."
+                "name": "firebase/app",
+                "importNames": ["initializeApp", "getApp", "getApps"],
+                "message": "Only integrations/firebase-app initialises the Firebase app: call getFirebaseApp()."
               },
+              {
+                "name": "firebase/analytics",
+                "message": "Only integrations/analytics uses Firebase analytics: call logAnalyticsEvent."
+              }
+            ],
+            "patterns": [
               {
                 "group": [
                   "**/components/**",
@@ -90,7 +261,8 @@
                   "**/integrations/ads/**",
                   "**/integrations/analytics",
                   "**/pages/**",
-                  "**/anim"
+                  // animation settings: the engine renders nothing
+                  "**/states/fps-limit"
                 ],
                 "message": "The engine never imports UI or input: expose a signal and react to it outside the engine."
               },
@@ -105,6 +277,14 @@
                   "**/custom-text"
                 ],
                 "message": "The engine never imports the test modules around it (test-logic, funbox, custom text): they call the engine."
+              },
+              {
+                "group": ["**/auth/system"],
+                "message": "Only auth/actions (and the API adapter, for the token) import auth/system: call an auth action, or read auth/state."
+              },
+              {
+                "group": ["**/auth/providers/*", "!**/auth/providers/types"],
+                "message": "Never call the auth provider directly: it bypasses auth/system's sign-up hold and auth signals. Call an auth action instead."
               }
             ]
           }
