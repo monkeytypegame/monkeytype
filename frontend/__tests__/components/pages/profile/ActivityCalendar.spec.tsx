@@ -36,6 +36,9 @@ import {
 /** Fixed level colours for the definition tests (levels 0-4). */
 const LEVEL_COLORS = ["#000000", "#333333", "#808080", "#bfbfbf", "#ffffff"];
 
+/** The focus outline colour for the definition tests. */
+const FOCUS_STROKE = "#444444";
+
 describe("__testing.getActivityWindow", () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -451,7 +454,13 @@ describe("__testing.buildActivityCalendarDefinition", () => {
     const months = __testing.getActivityMonths(window, 0);
 
     const scene = sceneAt(
-      __testing.buildActivityCalendarDefinition(model, months, 0, LEVEL_COLORS),
+      __testing.buildActivityCalendarDefinition(
+        model,
+        months,
+        0,
+        LEVEL_COLORS,
+        FOCUS_STROKE,
+      ),
       1200,
       160,
     );
@@ -497,6 +506,7 @@ describe("__testing.buildActivityCalendarDefinition", () => {
         __testing.getActivityMonths(window, 0),
         0,
         LEVEL_COLORS,
+        FOCUS_STROKE,
       ),
       1200,
       160,
@@ -523,6 +533,7 @@ describe("__testing.buildActivityCalendarDefinition", () => {
       __testing.getActivityMonths(window, 0),
       0,
       LEVEL_COLORS,
+      FOCUS_STROKE,
     ) as unknown as {
       chart: (context: { width: number; height: number }) => object;
       keyboard: boolean;

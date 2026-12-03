@@ -328,8 +328,10 @@ function calendarChartHeight(width: number, weeks: number): number {
  * The TanStack definition of the activity calendar: one `cell` mark per
  * in-window day on a week x weekday band grid, an ordinal colour scale over
  * the five levels, the months row as x-axis ticks and the weekday column as
- * responsive y-axis ticks, the explicit `calendarMargin`. The tooltip and
- * keyboard options are the definition's second argument: the responsive
+ * responsive y-axis ticks, the explicit `calendarMargin`. A primary-focus
+ * state on the cell outlines the whole square (the built-in focus ring is a
+ * scene dot and is disabled). The tooltip, keyboard and focusRing options
+ * are the definition's second argument: the responsive
  * builder's returned spec is a `ChartSpecBase`, which has no `tooltip` or
  * `keyboard` keys, so the runtime ignores them there (the static
  * `SpeedHistogram` definition is not affected).
@@ -341,6 +343,7 @@ function buildActivityCalendarDefinition(
   months: ActivityCalendarMonth[],
   firstDayOfWeek: Day,
   levelColors: string[],
+  focusStroke: string,
 ) {
   const weekCount = Math.max(0, ...days.map((it) => it.week)) + 1;
   const monthLabels = new Map(months.map((it) => [it.week, it.text]));
@@ -356,6 +359,17 @@ function buildActivityCalendarDefinition(
           // the legacy gap is 0.25em wide, shrinking as the container narrows
           inset: width >= 1000 ? 2 : width >= 680 ? 1.5 : 1,
           radius: width >= 1000 ? 2 : width >= 680 ? 1.5 : 1,
+          // primary focus (hover or keyboard) outlines the whole cell instead
+          // of the built-in dot ring
+          states: [
+            {
+              when: { focus: "primary" },
+              style: {
+                stroke: focusStroke,
+                strokeWidth: width >= 1000 ? 2 : width >= 680 ? 1.5 : 1,
+              },
+            },
+          ],
         }),
       ],
       scales: {
@@ -401,6 +415,8 @@ function buildActivityCalendarDefinition(
     {
       // an improvement over the legacy balloon: keyboard focus + pinning
       keyboard: true,
+      // the cell's primary-focus state replaces the built-in dot ring
+      focusRing: false,
       tooltip: {
         use: tooltip,
         // the responsive definition overload erases the spec types, so the
@@ -482,6 +498,7 @@ export function ActivityCalendar(props: {
       m.months,
       firstDayOfTheWeek,
       levelColors(),
+      getTheme().text,
     );
   });
 
