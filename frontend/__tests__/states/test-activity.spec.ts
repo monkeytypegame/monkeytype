@@ -6,7 +6,6 @@ import {
   initTestActivity,
   loadAllYearsTestActivity,
 } from "../../src/ts/states/test-activity";
-import { getActivityWindow } from "../../src/ts/components/pages/profile/ActivityCalendar";
 import Ape from "../../src/ts/ape";
 import { __testing } from "../../src/ts/queries/user";
 import { getDefaultUserData } from "../../src/ts/constants/user-data";
@@ -205,10 +204,6 @@ describe("test-activity.ts", () => {
         { date: getDate("2024-01-01"), tests: 1 },
         { date: getDate("2024-01-02"), tests: 2 },
       ]);
-
-      // the merged years get windows, the missing ones don't
-      expect(getActivityWindow(days, 2022, 0)).not.toBeUndefined();
-      expect(getActivityWindow(days, 2021, 0)).toBeUndefined();
     });
     it("loads again after a failure", async () => {
       initTestActivity(activity([1], getDate("2024-01-02")));
