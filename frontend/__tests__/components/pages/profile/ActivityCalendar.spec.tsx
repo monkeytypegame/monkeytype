@@ -23,9 +23,12 @@ vi.mock("@tanstack/charts/scene", async (importOriginal) => {
 
 import { UTCDateMini } from "@date-fns/utc/date/mini";
 import { createChartScene } from "@tanstack/charts/scene";
+import { tooltip as tooltipExtension } from "@tanstack/charts/tooltip";
 import { eachDayOfInterval, getDayOfYear, parseISO } from "date-fns";
 
 import {
+  calendarChartHeight,
+  calendarMargin,
   getActivityBuckets,
   getActivityDayLabel,
   getActivityDays,
@@ -385,6 +388,43 @@ describe("getActivityDayLabel", () => {
   });
 });
 
+describe("calendarMargin / calendarChartHeight", () => {
+  it("sizes the left margin to the weekday labels shown at the width", () => {
+    // full names, 3 letters, hidden (the responsive y-axis breakpoints)
+    expect(calendarMargin(1000)).toMatchObject({ left: 70 });
+    expect(calendarMargin(680)).toMatchObject({ left: 30 });
+    expect(calendarMargin(679)).toMatchObject({ left: 10 });
+    // the other sides are constant: month labels below, small gutters
+    expect(calendarMargin(1000)).toMatchObject({
+      top: 6,
+      right: 6,
+      bottom: 21,
+    });
+  });
+
+  it("keeps the cells square: the y-band step equals the x-band step", () => {
+    const weeks = 53;
+    for (const width of [1248, 900, 700, 500]) {
+      const margin = calendarMargin(width);
+      const height = calendarChartHeight(width, weeks);
+      const plotWidth = width - margin.left - margin.right;
+      const plotHeight = height - margin.top - margin.bottom;
+      // the ceil in calendarChartHeight may leave at most 1px for the rows
+      expect(plotHeight / 7).toBeLessThanOrEqual(plotWidth / weeks + 1 / 7);
+      expect(plotHeight / 7).toBeGreaterThanOrEqual(plotWidth / weeks - 1 / 7);
+    }
+  });
+
+  it("grows the height with the width (53 weeks, full mode)", () => {
+    // plotWidth 1248 - 70 - 6 = 1172: x-step 1172/53, height = 6 + 7·step + 21
+    expect(calendarChartHeight(1248, 53)).toEqual(182);
+    // more week columns at the same width: shorter rows
+    expect(calendarChartHeight(1248, 54)).toBeLessThan(
+      calendarChartHeight(1248, 53),
+    );
+  });
+});
+
 describe("buildActivityCalendarDefinition", () => {
   it("maps every in-window day to a cell on the week x weekday band scales", () => {
     vi.setSystemTime(getDate("2024-04-10"));
@@ -448,6 +488,47 @@ describe("buildActivityCalendarDefinition", () => {
     expect(scene.points[267]?.color).toEqual("var(--activity-level-1)"); // 2024-01-01: 1 test
     expect(scene.points[266]?.color).toEqual("var(--activity-level-4)"); // 2023-12-31: 365 tests
     expect(scene.points[367]?.color).toEqual("var(--activity-level-2)"); // 2024-04-10: 101 tests
+  });
+
+  it("keeps the tooltip and keyboard as definition options, not spec keys", () => {
+    vi.setSystemTime(getDate("2024-04-10"));
+    const days = fixtureDays("2023-04-10", "2024-04-10");
+    const window = getActivityWindow(days, "current", 0);
+    if (window === undefined) throw new Error("no window");
+    const rows = getActivityDays(days, window, 0);
+    const levels = getActivityLevels(rows.map((it) => it.tests));
+    const model = rows.map((it, i) => ({ ...it, level: levels[i] ?? 0 }));
+
+    const definition = buildActivityCalendarDefinition(
+      model,
+      getActivityMonths(window, 0),
+      0,
+    ) as unknown as {
+      chart: (context: { width: number; height: number }) => object;
+      keyboard: boolean;
+      tooltip: { use: unknown; content: (points: unknown[]) => object };
+    };
+
+    // the responsive builder's spec is a ChartSpecBase: a tooltip (or
+    // keyboard) key inside it would be ignored by the runtime
+    const spec = definition.chart({ width: 1200, height: 160 });
+    expect(spec).not.toHaveProperty("tooltip");
+    expect(definition.keyboard).toBe(true);
+    expect(definition.tooltip.use).toBe(tooltipExtension);
+    expect(definition.tooltip.content([])).toEqual({ rows: [] });
+    // rows[367] for this window: 2024-04-10, 101 tests (the grid opens on
+    // 2023-04-09, so the day-of-year indexing differs from the 04-30 window)
+    expect(
+      definition.tooltip.content([{ datum: model[367], color: "#fff" }]),
+    ).toEqual({
+      rows: [
+        {
+          label: "101 tests on Wednesday 10 Apr 2024",
+          value: "",
+          color: "#fff",
+        },
+      ],
+    });
   });
 });
 

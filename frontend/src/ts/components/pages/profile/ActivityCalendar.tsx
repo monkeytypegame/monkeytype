@@ -20,9 +20,17 @@ import {
   startOfYear,
   subWeeks,
 } from "date-fns";
-import { createMemo, createSignal, JSXElement, Show } from "solid-js";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  JSXElement,
+  on,
+  Show,
+} from "solid-js";
 
 import { get as getSeverConfiguration } from "../../../ape/server-configuration";
+import { useRefWithUtils } from "../../../hooks/useRefWithUtils";
 import { getUserData } from "../../../queries/user";
 import {
   getCurrentYear,
@@ -274,10 +282,48 @@ function weekdayLabel(
 }
 
 /**
+ * The chart margins: explicit, so the plot area is fully determined by the
+ * surface size (the auto margins measure the painted labels instead, which
+ * `calendarChartHeight` can't account for). The left side sizes to the
+ * widest weekday label the responsive y-axis shows at `width` (12px theme
+ * font, verified in the browser); the bottom holds the 12px month labels.
+ */
+export function calendarMargin(width: number): {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+} {
+  return {
+    top: 6,
+    right: 6,
+    bottom: 21,
+    left: width < 680 ? 10 : width < 1000 ? 30 : 70,
+  };
+}
+
+/**
+ * The host height that keeps the cells square: the x-band step
+ * (plot width over the week columns, no band padding) must equal the y-band
+ * step (plot height over the 7 weekday rows), catalog 118's
+ * `calendarChartHeight`. Rounded up; the last row absorbs at most 1px.
+ */
+export function calendarChartHeight(width: number, weeks: number): number {
+  const margin = calendarMargin(width);
+  const plotWidth = Math.max(1, width - margin.left - margin.right);
+  return Math.ceil(margin.top + (plotWidth * 7) / weeks + margin.bottom);
+}
+
+/**
  * The TanStack definition of the activity calendar: one `cell` mark per
  * in-window day on a week x weekday band grid, an ordinal colour scale over
  * the five levels, the months row as x-axis ticks and the weekday column as
- * responsive y-axis ticks. Pure: asserted in
+ * responsive y-axis ticks, the explicit `calendarMargin`. The tooltip and
+ * keyboard options are the definition's second argument: the responsive
+ * builder's returned spec is a `ChartSpecBase`, which has no `tooltip` or
+ * `keyboard` keys, so the runtime ignores them there (the static
+ * `SpeedHistogram` definition is not affected).
+ * Pure: asserted in
  * __tests__/components/pages/profile/ActivityCalendar.spec.tsx.
  */
 export function buildActivityCalendarDefinition(
@@ -288,76 +334,89 @@ export function buildActivityCalendarDefinition(
   const weekCount = Math.max(0, ...days.map((it) => it.week)) + 1;
   const monthLabels = new Map(months.map((it) => [it.week, it.text]));
 
-  return defineChart(({ width }) => ({
-    marks: [
-      cell(days, {
-        x: "week",
-        y: "weekday",
-        color: "level",
-        key: "key",
-        // the legacy gap is 0.25em wide, shrinking as the container narrows
-        inset: width >= 1000 ? 2 : width >= 680 ? 1.5 : 1,
-        radius: width >= 1000 ? 2 : width >= 680 ? 1.5 : 1,
-      }),
-    ],
-    scales: {
-      x: {
-        scale: () =>
-          scaleBand<number>().domain(
-            Array.from({ length: weekCount }, (_, i) => i),
-          ),
-        axis: {
-          line: false,
-          ticks: {
-            size: 0,
-            values: months.map((it) => it.week),
-            format: (week: number) => monthLabels.get(week) ?? "",
+  return defineChart(
+    ({ width }) => ({
+      marks: [
+        cell(days, {
+          x: "week",
+          y: "weekday",
+          color: "level",
+          key: "key",
+          // the legacy gap is 0.25em wide, shrinking as the container narrows
+          inset: width >= 1000 ? 2 : width >= 680 ? 1.5 : 1,
+          radius: width >= 1000 ? 2 : width >= 680 ? 1.5 : 1,
+        }),
+      ],
+      scales: {
+        x: {
+          scale: () =>
+            scaleBand<number>().domain(
+              Array.from({ length: weekCount }, (_, i) => i),
+            ),
+          axis: {
+            line: false,
+            ticks: {
+              size: 0,
+              values: months.map((it) => it.week),
+              format: (week: number) => monthLabels.get(week) ?? "",
+            },
           },
         },
-      },
-      y: {
-        scale: () => scaleBand<number>().domain([0, 1, 2, 3, 4, 5, 6]),
-        // full names, then 3 letters, then hidden, like the legacy media
-        // queries
-        axis:
-          width < 680
-            ? false
-            : {
-                line: false,
-                ticks: {
-                  size: 0,
-                  values: [0, 1, 2, 3, 4, 5, 6],
-                  format: (weekday: number) =>
-                    weekdayLabel(weekday, firstDayOfWeek, width < 1000),
+        y: {
+          scale: () => scaleBand<number>().domain([0, 1, 2, 3, 4, 5, 6]),
+          // full names, then 3 letters, then hidden, like the legacy media
+          // queries
+          axis:
+            width < 680
+              ? false
+              : {
+                  line: false,
+                  ticks: {
+                    size: 0,
+                    values: [0, 1, 2, 3, 4, 5, 6],
+                    format: (weekday: number) =>
+                      weekdayLabel(weekday, firstDayOfWeek, width < 1000),
+                  },
                 },
+        },
+      },
+      color: {
+        scale: scaleOrdinal<number, string>()
+          .domain([0, 1, 2, 3, 4])
+          .range(ACTIVITY_LEVEL_COLORS),
+      },
+      margin: calendarMargin(width),
+    }),
+    {
+      // an improvement over the legacy balloon: keyboard focus + pinning
+      keyboard: true,
+      tooltip: {
+        use: tooltip,
+        // the responsive definition overload erases the spec types, so the
+        // tooltip points are annotated (the static overload infers them);
+        // `value` is a required row field the legacy single-line label doesn't
+        // use, like SpeedHistogram's `value: ""`
+        content: (
+          points: readonly {
+            datum: ActivityCalendarDay;
+            color: string | undefined;
+          }[],
+        ) => {
+          const point = points[0];
+          if (point === undefined) return { rows: [] };
+          return {
+            rows: [
+              {
+                label: getActivityDayLabel(point.datum.date, point.datum.tests),
+                value: "",
+                color: point.color,
               },
+            ],
+          };
+        },
       },
     },
-    color: {
-      scale: scaleOrdinal<number, string>()
-        .domain([0, 1, 2, 3, 4])
-        .range(ACTIVITY_LEVEL_COLORS),
-    },
-    tooltip: {
-      use: tooltip,
-      // the responsive definition overload erases the spec types, so the
-      // tooltip points are annotated (the static overload infers them)
-      content: (
-        points: { datum: ActivityCalendarDay; color: string | undefined }[],
-      ) => {
-        const point = points[0];
-        if (point === undefined) return { rows: [] };
-        return {
-          rows: [
-            {
-              label: getActivityDayLabel(point.datum.date, point.datum.tests),
-              color: point.color,
-            },
-          ],
-        };
-      },
-    },
-  }));
+  );
 }
 
 const firstDayOfTheWeek = getFirstDayOfTheWeek();
@@ -366,7 +425,9 @@ const firstDayOfTheWeek = getFirstDayOfTheWeek();
  * The activity calendar: a TanStack Charts `cell` grid over the visible
  * window, with the Solid chrome around it (year dropdown, total-tests title,
  * less→more legend, UTC note, no-data state). Works only on `days` and
- * computes the window, levels, months and weekdays itself.
+ * computes the window, levels, months and weekdays itself. The chart host's
+ * width is measured so `calendarChartHeight` can keep the cells square: an
+ * `aspectRatio` alone can't, because the axis space eats into the plot area.
  */
 export function ActivityCalendar(props: {
   days: TestActivityDay[] | undefined;
@@ -413,6 +474,41 @@ export function ActivityCalendar(props: {
       m.months,
       firstDayOfTheWeek,
     );
+  });
+
+  // the chart host's measured width, for the square-cell height: the
+  // measuring div stays mounted while the model exists, the chart itself
+  // waits for the first measurement. The width is applied on the next frame:
+  // setting it synchronously inside the ResizeObserver callback resizes the
+  // host mid-RO-loop, which trips the browser's benign "ResizeObserver loop
+  // completed with undelivered notifications" guard when the page mounts
+  const [ref, el] = useRefWithUtils<HTMLElement>();
+  const [hostWidth, setHostWidth] = createSignal(0);
+  createEffect(
+    on(el, (element) => {
+      if (element === undefined) return undefined;
+      let frame: number | undefined;
+      const observer = new ResizeObserver(() => {
+        if (frame !== undefined) return;
+        frame = requestAnimationFrame(() => {
+          frame = undefined;
+          setHostWidth(element.native.clientWidth);
+        });
+      });
+      observer.observe(element.native);
+      return () => {
+        if (frame !== undefined) cancelAnimationFrame(frame);
+        observer.disconnect();
+      };
+    }),
+  );
+
+  // a value, not a boolean: the Show children accessor hands back the
+  // truthy `when` value, so a compound `a && b > 0` condition would pass
+  // `true` where the definition is expected
+  const chartReady = createMemo(() => {
+    const d = definition();
+    return d !== undefined && hostWidth() > 0 ? d : undefined;
   });
 
   // account page only: the year dropdown triggers the past-years merge; the
@@ -493,18 +589,26 @@ export function ActivityCalendar(props: {
             </div>
           </div>
           <Show
-            when={definition()}
+            when={model()}
             fallback={<div class="nodata">No data found.</div>}
           >
-            {(def) => (
-              <Chart
-                definition={def()}
-                ariaLabel="Activity calendar"
-                ariaDescription="One square per UTC day, coloured by test count"
-                // the week x weekday grid keeps square cells
-                aspectRatio={(model()?.weeks ?? 53) / 7}
-                initialWidth={900}
-              />
+            {(m) => (
+              <div ref={ref}>
+                <Show when={chartReady()}>
+                  {(def) => (
+                    <Chart
+                      definition={def()}
+                      ariaLabel="Activity calendar"
+                      ariaDescription="One square per UTC day, coloured by test count"
+                      // the week x weekday grid keeps square cells: the host
+                      // height follows the measured width over the explicit
+                      // margins
+                      height={calendarChartHeight(hostWidth(), m().weeks)}
+                      initialWidth={900}
+                    />
+                  )}
+                </Show>
+              </div>
             )}
           </Show>
           <div class="note">Note: All activity data is using UTC time.</div>
