@@ -536,14 +536,13 @@ export function buildHistoryChartDefinition(
     : null;
 
   const marks = [
+    pbMark,
+    wpmMark,
+    accMark,
     wpmAvg10Mark,
     accAvg10Mark,
     wpmAvg100Mark,
     accAvg100Mark,
-
-    wpmMark,
-    accMark,
-    pbMark,
   ].filter((it) => it !== null);
 
   return defineChart({

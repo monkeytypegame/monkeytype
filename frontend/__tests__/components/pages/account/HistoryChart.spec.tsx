@@ -303,12 +303,12 @@ describe("buildHistoryChartDefinition", () => {
 
     const polylines = findNodes(scene.nodes, "polyline") as { path?: string }[];
     expect(polylines).toHaveLength(5);
-    // the PB line (topmost, last mark) is a step line: no bezier segments
-    const pb = polylines[polylines.length - 1];
+    // the PB line (bottommost, first mark) is a step line: no bezier segments
+    const pb = polylines[0];
     expect(pb?.path).toBeDefined();
     expect(pb?.path).not.toContain("C");
     // the average lines are curved (the Chart.js tension 0.5)
-    for (const line of polylines.slice(0, 4)) {
+    for (const line of polylines.slice(1)) {
       expect(line.path).toContain("C");
     }
     // step-after: M x0 y0 L x1 y0 L x1 y1 - horizontal keeps the start y,
