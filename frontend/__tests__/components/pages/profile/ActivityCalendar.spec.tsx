@@ -26,18 +26,7 @@ import { createChartScene } from "@tanstack/charts/scene";
 import { tooltip as tooltipExtension } from "@tanstack/charts/tooltip";
 import { eachDayOfInterval, getDayOfYear, parseISO } from "date-fns";
 
-import {
-  activityLevelColors,
-  calendarChartHeight,
-  calendarMargin,
-  getActivityBuckets,
-  getActivityDayLabel,
-  getActivityDays,
-  getActivityLevels,
-  getActivityMonths,
-  getActivityWindow,
-  buildActivityCalendarDefinition,
-} from "../../../../src/ts/components/pages/profile/ActivityCalendar";
+import { __testing } from "../../../../src/ts/components/pages/profile/ActivityCalendar";
 import { Theme } from "../../../../src/ts/constants/themes";
 import {
   TestActivityDay,
@@ -47,7 +36,7 @@ import {
 /** Fixed level colours for the definition tests (levels 0-4). */
 const LEVEL_COLORS = ["#000000", "#333333", "#808080", "#bfbfbf", "#ffffff"];
 
-describe("getActivityWindow", () => {
+describe("__testing.getActivityWindow", () => {
   beforeEach(() => {
     vi.useFakeTimers();
   });
@@ -58,7 +47,7 @@ describe("getActivityWindow", () => {
   it("last 12 months: 52 weeks ending today (UTC), starting on firstDayOfWeek", () => {
     vi.setSystemTime(getDate("2024-04-10")); // a Wednesday
 
-    const window = getActivityWindow([], "current", 0);
+    const window = __testing.getActivityWindow([], "current", 0);
 
     expect(window?.start).toEqual(getDate("2023-04-09")); // the Sunday before
     expect(window?.end).toEqual(getDate("2024-04-10"));
@@ -68,7 +57,7 @@ describe("getActivityWindow", () => {
     // no trailing partial week: a Sunday ends the firstDayOfWeek=1 week
     vi.setSystemTime(getDate("2024-04-14"));
 
-    const window = getActivityWindow([], "current", 1);
+    const window = __testing.getActivityWindow([], "current", 1);
 
     expect(window?.start).toEqual(getDate("2023-04-17"));
     expect(window?.end).toEqual(getDate("2024-04-14"));
@@ -77,7 +66,7 @@ describe("getActivityWindow", () => {
   it("a full UTC year", () => {
     vi.setSystemTime(getDate("2024-08-01"));
 
-    const window = getActivityWindow([], 2024, 0);
+    const window = __testing.getActivityWindow([], 2024, 0);
 
     expect(window?.start).toEqual(getDate("2024-01-01"));
     expect(window?.end).toEqual(getDate("2024-12-31"));
@@ -86,28 +75,28 @@ describe("getActivityWindow", () => {
   it("the current year has a window before its first test", () => {
     vi.setSystemTime(getDate("2025-03-01"));
 
-    expect(getActivityWindow([], 2025, 0)).not.toBeUndefined();
+    expect(__testing.getActivityWindow([], 2025, 0)).not.toBeUndefined();
   });
 
   it("a past year without activity has no window", () => {
     vi.setSystemTime(getDate("2025-03-01"));
     const days: TestActivityDay[] = [{ date: getDate("2024-12-31"), tests: 2 }];
 
-    expect(getActivityWindow(days, 2023, 0)).toBeUndefined();
-    expect(getActivityWindow(days, 2024, 0)).not.toBeUndefined();
+    expect(__testing.getActivityWindow(days, 2023, 0)).toBeUndefined();
+    expect(__testing.getActivityWindow(days, 2024, 0)).not.toBeUndefined();
   });
 });
 
-describe("getActivityDays", () => {
+describe("__testing.getActivityDays", () => {
   it("zero-fills the window and places days on the week x weekday grid", () => {
     // dataset: one test per day from 2023-04-10 to 2024-04-10, the count is
     // the day of the year (the legacy test fixture)
     vi.setSystemTime(getDate("2024-04-30"));
     const days = fixtureDays("2023-04-10", "2024-04-10");
-    const window = getActivityWindow(days, "current", 0);
+    const window = __testing.getActivityWindow(days, "current", 0);
     if (window === undefined) throw new Error("no window");
 
-    const rows = getActivityDays(days, window, 0);
+    const rows = __testing.getActivityDays(days, window, 0);
 
     // 2023-04-30 (a Sunday) opens the window; data before it is ignored, and
     // the final week is completed to Saturday, like the legacy fillers
@@ -159,10 +148,10 @@ describe("getActivityDays", () => {
   it("places weekday 0 on firstDayOfWeek when weeks start on Monday", () => {
     vi.setSystemTime(getDate("2024-04-30"));
     const days = fixtureDays("2023-04-10", "2024-04-10");
-    const window = getActivityWindow(days, "current", 1);
+    const window = __testing.getActivityWindow(days, "current", 1);
     if (window === undefined) throw new Error("no window");
 
-    const rows = getActivityDays(days, window, 1);
+    const rows = __testing.getActivityDays(days, window, 1);
 
     expect(rows[0]).toMatchObject({
       date: getDate("2023-05-01"), // a Monday
@@ -181,10 +170,10 @@ describe("getActivityDays", () => {
   it("zero-fills gaps in the data inside the window", () => {
     vi.setSystemTime(getDate("2024-04-30"));
     const days = fixtureDays("2024-04-01", "2024-04-10");
-    const window = getActivityWindow(days, "current", 0);
+    const window = __testing.getActivityWindow(days, "current", 0);
     if (window === undefined) throw new Error("no window");
 
-    const rows = getActivityDays(days, window, 0);
+    const rows = __testing.getActivityDays(days, window, 0);
 
     expect(rows[0]?.tests).toEqual(0);
     expect(rows[337]).toMatchObject({
@@ -203,10 +192,10 @@ describe("getActivityDays", () => {
     // partial one
     vi.setSystemTime(getDate("2024-04-07")); // a Sunday
     const days = fixtureDays("2024-04-01", "2024-04-07");
-    const window = getActivityWindow(days, "current", 0);
+    const window = __testing.getActivityWindow(days, "current", 0);
     if (window === undefined) throw new Error("no window");
 
-    const rows = getActivityDays(days, window, 0);
+    const rows = __testing.getActivityDays(days, window, 0);
 
     expect(rows).toHaveLength(371);
     expect(rows[363]).toMatchObject({ week: 51, weekday: 6 });
@@ -216,15 +205,15 @@ describe("getActivityDays", () => {
   });
 });
 
-describe("getActivityLevels", () => {
+describe("__testing.getActivityLevels", () => {
   it("keeps the legacy levels over the fixture dataset (outlier trimming)", () => {
     vi.setSystemTime(getDate("2024-04-30"));
     const days = fixtureDays("2023-04-10", "2024-04-10");
-    const window = getActivityWindow(days, "current", 0);
+    const window = __testing.getActivityWindow(days, "current", 0);
     if (window === undefined) throw new Error("no window");
-    const rows = getActivityDays(days, window, 0);
+    const rows = __testing.getActivityDays(days, window, 0);
 
-    const levels = getActivityLevels(rows.map((it) => it.tests));
+    const levels = __testing.getActivityLevels(rows.map((it) => it.tests));
 
     // worked from the legacy behaviour: the trimmed middle of the
     // day-of-year counts averages ~188, so the thresholds land at
@@ -244,26 +233,26 @@ describe("getActivityLevels", () => {
     // 21 non-zero counts, 10..30: trims two off each end, middle 12..28
     const tests = Array.from({ length: 21 }, (_, i) => i + 10);
 
-    expect(getActivityBuckets(tests)).toEqual([10, 20, 30]);
+    expect(__testing.getActivityBuckets(tests)).toEqual([10, 20, 30]);
   });
 
   it("levels 1-4 against the thresholds, zero stays 0", () => {
     const tests = [0, 1, 10, 20, 30, 100];
 
-    expect(getActivityLevels(tests)).toEqual([0, 1, 1, 2, 3, 4]);
+    expect(__testing.getActivityLevels(tests)).toEqual([0, 1, 1, 2, 3, 4]);
   });
 });
 
-describe("getActivityMonths", () => {
+describe("__testing.getActivityMonths", () => {
   // known-good literals ported from the legacy getMonths spec
   it("last 12 months ending 2024-04-10, weeks start Sunday", () => {
     vi.setSystemTime(getDate("2024-04-10"));
-    const window = getActivityWindow([], "current", 0);
+    const window = __testing.getActivityWindow([], "current", 0);
     if (window === undefined) throw new Error("no window");
 
     // spans of 4,4,4,5,4,4,5,4,5,4,4,5 weeks; the trailing 1-week partial
     // (Apr 2024) is not labelled
-    expect(getActivityMonths(window, 0)).toEqual([
+    expect(__testing.getActivityMonths(window, 0)).toEqual([
       { week: 0, text: "apr" },
       { week: 4, text: "may" },
       { week: 8, text: "jun" },
@@ -281,10 +270,10 @@ describe("getActivityMonths", () => {
 
   it("last 12 months ending 2024-04-10, weeks start Monday", () => {
     vi.setSystemTime(getDate("2024-04-10"));
-    const window = getActivityWindow([], "current", 1);
+    const window = __testing.getActivityWindow([], "current", 1);
     if (window === undefined) throw new Error("no window");
 
-    expect(getActivityMonths(window, 1)).toEqual([
+    expect(__testing.getActivityMonths(window, 1)).toEqual([
       { week: 0, text: "apr" },
       { week: 3, text: "may" },
       { week: 8, text: "jun" },
@@ -302,12 +291,12 @@ describe("getActivityMonths", () => {
 
   it("keeps an empty first label when the window opens mid-month", () => {
     vi.setSystemTime(getDate("2024-04-24"));
-    const window = getActivityWindow([], "current", 0);
+    const window = __testing.getActivityWindow([], "current", 0);
     if (window === undefined) throw new Error("no window");
 
     // the 2-week April partial opens the window with an empty name, keeping
     // the later labels on their columns
-    expect(getActivityMonths(window, 0)).toEqual([
+    expect(__testing.getActivityMonths(window, 0)).toEqual([
       { week: 0, text: "" },
       { week: 2, text: "may" },
       { week: 6, text: "jun" },
@@ -326,10 +315,10 @@ describe("getActivityMonths", () => {
 
   it("a full UTC year (2023, weeks start Monday)", () => {
     vi.setSystemTime(getDate("2023-05-10"));
-    const window = getActivityWindow([], 2023, 1);
+    const window = __testing.getActivityWindow([], 2023, 1);
     if (window === undefined) throw new Error("no window");
 
-    expect(getActivityMonths(window, 1)).toEqual([
+    expect(__testing.getActivityMonths(window, 1)).toEqual([
       { week: 0, text: "jan" },
       { week: 6, text: "feb" },
       { week: 10, text: "mar" },
@@ -347,10 +336,10 @@ describe("getActivityMonths", () => {
 
   it("a full UTC year (2024, weeks start Sunday)", () => {
     vi.setSystemTime(getDate("2024-05-10"));
-    const window = getActivityWindow([], 2024, 0);
+    const window = __testing.getActivityWindow([], 2024, 0);
     if (window === undefined) throw new Error("no window");
 
-    expect(getActivityMonths(window, 0)).toEqual([
+    expect(__testing.getActivityMonths(window, 0)).toEqual([
       { week: 0, text: "jan" },
       { week: 5, text: "feb" },
       { week: 9, text: "mar" },
@@ -367,18 +356,18 @@ describe("getActivityMonths", () => {
   });
 });
 
-describe("getActivityDayLabel", () => {
+describe("__testing.getActivityDayLabel", () => {
   it("with activity", () => {
-    expect(getActivityDayLabel(getDate("2025-05-12"), 3)).toEqual(
+    expect(__testing.getActivityDayLabel(getDate("2025-05-12"), 3)).toEqual(
       "3 tests on Monday 12 May 2025",
     );
-    expect(getActivityDayLabel(getDate("2025-05-12"), 1)).toEqual(
+    expect(__testing.getActivityDayLabel(getDate("2025-05-12"), 1)).toEqual(
       "1 test on Monday 12 May 2025",
     );
   });
 
   it("without activity", () => {
-    expect(getActivityDayLabel(getDate("2024-04-08"), 0)).toEqual(
+    expect(__testing.getActivityDayLabel(getDate("2024-04-08"), 0)).toEqual(
       "no activity on Monday 08 Apr 2024",
     );
   });
@@ -387,20 +376,20 @@ describe("getActivityDayLabel", () => {
     // 2025-01-01T00:00Z is still Dec 31 for anyone west of UTC
     const date = new UTCDateMini(parseISO("2025-01-01T00:00:00Z"));
 
-    expect(getActivityDayLabel(date, 1)).toEqual(
+    expect(__testing.getActivityDayLabel(date, 1)).toEqual(
       "1 test on Wednesday 01 Jan 2025",
     );
   });
 });
 
-describe("calendarMargin / calendarChartHeight", () => {
+describe("__testing.calendarMargin / __testing.calendarChartHeight", () => {
   it("sizes the left margin to the weekday labels shown at the width", () => {
     // full names, 3 letters, hidden (the responsive y-axis breakpoints)
-    expect(calendarMargin(1000)).toMatchObject({ left: 70 });
-    expect(calendarMargin(680)).toMatchObject({ left: 30 });
-    expect(calendarMargin(679)).toMatchObject({ left: 10 });
+    expect(__testing.calendarMargin(1000)).toMatchObject({ left: 70 });
+    expect(__testing.calendarMargin(680)).toMatchObject({ left: 30 });
+    expect(__testing.calendarMargin(679)).toMatchObject({ left: 10 });
     // the other sides are constant: month labels below, small gutters
-    expect(calendarMargin(1000)).toMatchObject({
+    expect(__testing.calendarMargin(1000)).toMatchObject({
       top: 6,
       right: 6,
       bottom: 21,
@@ -410,11 +399,11 @@ describe("calendarMargin / calendarChartHeight", () => {
   it("keeps the cells square: the y-band step equals the x-band step", () => {
     const weeks = 53;
     for (const width of [1248, 900, 700, 500]) {
-      const margin = calendarMargin(width);
-      const height = calendarChartHeight(width, weeks);
+      const margin = __testing.calendarMargin(width);
+      const height = __testing.calendarChartHeight(width, weeks);
       const plotWidth = width - margin.left - margin.right;
       const plotHeight = height - margin.top - margin.bottom;
-      // the ceil in calendarChartHeight may leave at most 1px for the rows
+      // the ceil in __testing.calendarChartHeight may leave at most 1px for the rows
       expect(plotHeight / 7).toBeLessThanOrEqual(plotWidth / weeks + 1 / 7);
       expect(plotHeight / 7).toBeGreaterThanOrEqual(plotWidth / weeks - 1 / 7);
     }
@@ -422,15 +411,15 @@ describe("calendarMargin / calendarChartHeight", () => {
 
   it("grows the height with the width (53 weeks, full mode)", () => {
     // plotWidth 1248 - 70 - 6 = 1172: x-step 1172/53, height = 6 + 7·step + 21
-    expect(calendarChartHeight(1248, 53)).toEqual(182);
+    expect(__testing.calendarChartHeight(1248, 53)).toEqual(182);
     // more week columns at the same width: shorter rows
-    expect(calendarChartHeight(1248, 54)).toBeLessThan(
-      calendarChartHeight(1248, 53),
+    expect(__testing.calendarChartHeight(1248, 54)).toBeLessThan(
+      __testing.calendarChartHeight(1248, 53),
     );
   });
 });
 
-describe("activityLevelColors", () => {
+describe("__testing.activityLevelColors", () => {
   it("bg, main at 20/50/75% over sub-alt, then main", () => {
     // pure black/white extremes: the blends read off the weights directly
     const theme: Theme = {
@@ -446,23 +435,23 @@ describe("activityLevelColors", () => {
       colorfulErrorExtra: "#000000",
     };
 
-    expect(activityLevelColors(theme)).toEqual(LEVEL_COLORS);
+    expect(__testing.activityLevelColors(theme)).toEqual(LEVEL_COLORS);
   });
 });
 
-describe("buildActivityCalendarDefinition", () => {
+describe("__testing.buildActivityCalendarDefinition", () => {
   it("maps every in-window day to a cell on the week x weekday band scales", () => {
     vi.setSystemTime(getDate("2024-04-10"));
     const days = fixtureDays("2023-04-10", "2024-04-10");
-    const window = getActivityWindow(days, "current", 0);
+    const window = __testing.getActivityWindow(days, "current", 0);
     if (window === undefined) throw new Error("no window");
-    const rows = getActivityDays(days, window, 0);
-    const levels = getActivityLevels(rows.map((it) => it.tests));
+    const rows = __testing.getActivityDays(days, window, 0);
+    const levels = __testing.getActivityLevels(rows.map((it) => it.tests));
     const model = rows.map((it, i) => ({ ...it, level: levels[i] ?? 0 }));
-    const months = getActivityMonths(window, 0);
+    const months = __testing.getActivityMonths(window, 0);
 
     const scene = sceneAt(
-      buildActivityCalendarDefinition(model, months, 0, LEVEL_COLORS),
+      __testing.buildActivityCalendarDefinition(model, months, 0, LEVEL_COLORS),
       1200,
       160,
     );
@@ -496,16 +485,16 @@ describe("buildActivityCalendarDefinition", () => {
   it("colours levels 0-4 with the passed level colours", () => {
     vi.setSystemTime(getDate("2024-04-10"));
     const days = fixtureDays("2023-04-10", "2024-04-10");
-    const window = getActivityWindow(days, "current", 0);
+    const window = __testing.getActivityWindow(days, "current", 0);
     if (window === undefined) throw new Error("no window");
-    const rows = getActivityDays(days, window, 0);
-    const levels = getActivityLevels(rows.map((it) => it.tests));
+    const rows = __testing.getActivityDays(days, window, 0);
+    const levels = __testing.getActivityLevels(rows.map((it) => it.tests));
     const model = rows.map((it, i) => ({ ...it, level: levels[i] ?? 0 }));
 
     const scene = sceneAt(
-      buildActivityCalendarDefinition(
+      __testing.buildActivityCalendarDefinition(
         model,
-        getActivityMonths(window, 0),
+        __testing.getActivityMonths(window, 0),
         0,
         LEVEL_COLORS,
       ),
@@ -523,15 +512,15 @@ describe("buildActivityCalendarDefinition", () => {
   it("keeps the tooltip and keyboard as definition options, not spec keys", () => {
     vi.setSystemTime(getDate("2024-04-10"));
     const days = fixtureDays("2023-04-10", "2024-04-10");
-    const window = getActivityWindow(days, "current", 0);
+    const window = __testing.getActivityWindow(days, "current", 0);
     if (window === undefined) throw new Error("no window");
-    const rows = getActivityDays(days, window, 0);
-    const levels = getActivityLevels(rows.map((it) => it.tests));
+    const rows = __testing.getActivityDays(days, window, 0);
+    const levels = __testing.getActivityLevels(rows.map((it) => it.tests));
     const model = rows.map((it, i) => ({ ...it, level: levels[i] ?? 0 }));
 
-    const definition = buildActivityCalendarDefinition(
+    const definition = __testing.buildActivityCalendarDefinition(
       model,
-      getActivityMonths(window, 0),
+      __testing.getActivityMonths(window, 0),
       0,
       LEVEL_COLORS,
     ) as unknown as {

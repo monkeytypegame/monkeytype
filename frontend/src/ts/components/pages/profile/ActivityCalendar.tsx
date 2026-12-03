@@ -45,13 +45,13 @@ import { getFirstDayOfTheWeek } from "../../../utils/date-and-time";
 import SlimSelect, { SlimSelectProps } from "../../common/SlimSelect";
 
 /** The visible window, in UTC days. */
-export type ActivityCalendarWindow = {
+type ActivityCalendarWindow = {
   start: Date;
   end: Date;
 };
 
 /** A window day placed on the week (x) by weekday (y) grid. */
-export type ActivityCalendarDay = {
+type ActivityCalendarDay = {
   /** The UTC day, e.g. `2025-05-13` */
   key: string;
   date: Date;
@@ -64,7 +64,7 @@ export type ActivityCalendarDay = {
 };
 
 /** A months-row label at an explicit week column. */
-export type ActivityCalendarMonth = {
+type ActivityCalendarMonth = {
   /** The week column the month's span starts at */
   week: number;
   text: string;
@@ -79,7 +79,7 @@ export type ActivityCalendarMonth = {
  * getMonths. Undefined for past years without activity; the current year has
  * a window before its first test.
  */
-export function getActivityWindow(
+function getActivityWindow(
   days: readonly TestActivityDay[],
   year: number | "current",
   firstDayOfWeek: Day,
@@ -112,7 +112,7 @@ export function getActivityWindow(
  * ends on the week's last day, and the week column counts full weeks from the
  * grid start.
  */
-export function getActivityDays(
+function getActivityDays(
   days: readonly TestActivityDay[],
   window: ActivityCalendarWindow,
   firstDayOfWeek: Day,
@@ -153,7 +153,7 @@ export function getActivityDays(
  * flatten the rest. Thresholds at mid/2, mid, 1.5·mid for levels 1–3; above
  * is 4.
  */
-export function getActivityBuckets(tests: readonly number[]): number[] {
+function getActivityBuckets(tests: readonly number[]): number[] {
   const sorted = [...tests].filter((it) => it > 0).sort((a, b) => a - b);
   const trimmed = sorted.slice(
     Math.round(sorted.length * 0.1),
@@ -165,7 +165,7 @@ export function getActivityBuckets(tests: readonly number[]): number[] {
 }
 
 /** The level per window day: 0 for no tests, 1–4 against the thresholds. */
-export function getActivityLevels(
+function getActivityLevels(
   tests: readonly number[],
 ): ActivityCalendarDay["level"][] {
   const buckets = getActivityBuckets(tests);
@@ -188,10 +188,10 @@ const monthName = new Intl.DateTimeFormat("en-US", {
  * The months-row labels: one per month the window covers, at the week column
  * where the month's week-aligned span starts. Spans connect without gaps, so
  * a label's column is the sum of all earlier spans, rendered or not; short
- * (≤2 week) partials render only when they open the window (with an empty
+ * (≤L 2 week) partials render only when they open the window (with an empty
  * name, keeping the later labels aligned).
  */
-export function getActivityMonths(
+function getActivityMonths(
   window: ActivityCalendarWindow,
   firstDayOfWeek: Day,
 ): ActivityCalendarMonth[] {
@@ -243,7 +243,7 @@ const activityDayParts = new Intl.DateTimeFormat("en-GB", {
   year: "numeric",
 });
 
-export function getActivityDayLabel(date: Date, tests: number): string {
+function getActivityDayLabel(date: Date, tests: number): string {
   const day = activityDayParts
     .formatToParts(date)
     .filter((it) => it.type !== "literal")
@@ -260,7 +260,7 @@ export function getActivityDayLabel(date: Date, tests: number): string {
  * then the main colour. Shared by the chart's colour scale (the cell fills)
  * and the Solid legend swatches.
  */
-export function activityLevelColors(theme: Theme): string[] {
+function activityLevelColors(theme: Theme): string[] {
   return [
     theme.bg,
     blendTwoHexColors(theme.subAlt, theme.main, 0.2),
@@ -298,7 +298,7 @@ function weekdayLabel(
  * widest weekday label the responsive y-axis shows at `width` (12px theme
  * font, verified in the browser); the bottom holds the 12px month labels.
  */
-export function calendarMargin(width: number): {
+function calendarMargin(width: number): {
   top: number;
   right: number;
   bottom: number;
@@ -318,7 +318,7 @@ export function calendarMargin(width: number): {
  * step (plot height over the 7 weekday rows), catalog 118's
  * `calendarChartHeight`. Rounded up; the last row absorbs at most 1px.
  */
-export function calendarChartHeight(width: number, weeks: number): number {
+function calendarChartHeight(width: number, weeks: number): number {
   const margin = calendarMargin(width);
   const plotWidth = Math.max(1, width - margin.left - margin.right);
   return Math.ceil(margin.top + (plotWidth * 7) / weeks + margin.bottom);
@@ -336,7 +336,7 @@ export function calendarChartHeight(width: number, weeks: number): number {
  * Pure: asserted in
  * __tests__/components/pages/profile/ActivityCalendar.spec.tsx.
  */
-export function buildActivityCalendarDefinition(
+function buildActivityCalendarDefinition(
   days: ActivityCalendarDay[],
   months: ActivityCalendarMonth[],
   firstDayOfWeek: Day,
@@ -624,3 +624,16 @@ export function ActivityCalendar(props: {
     </Show>
   );
 }
+
+export const __testing = {
+  getActivityWindow,
+  getActivityDays,
+  getActivityBuckets,
+  getActivityLevels,
+  getActivityMonths,
+  getActivityDayLabel,
+  activityLevelColors,
+  calendarMargin,
+  calendarChartHeight,
+  buildActivityCalendarDefinition,
+};
