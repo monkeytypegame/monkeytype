@@ -563,11 +563,11 @@ export function ActivityCalendar(props: {
 
   return (
     <Show when={props.days !== undefined}>
-      <div class="testActivity">
-        <div class="wrapper">
-          <div class="top">
+      <div class="flex justify-center rounded bg-sub-alt p-4 max-xs:hidden">
+        <div class="grid w-full max-w-[80em] grid-cols-1 gap-[1em]">
+          <div class="flex items-center gap-4">
             <Show when={props.isAccountPage}>
-              <div class="year">
+              <div class="[&_.ss-main]:border-[0.2em] [&_.ss-main]:border-solid [&_.ss-main]:border-bg">
                 <SlimSelect
                   options={yearOptions()}
                   selected={selectedYear()}
@@ -577,7 +577,7 @@ export function ActivityCalendar(props: {
                 />
               </div>
             </Show>
-            <div class="title">
+            <div class="text-left text-sub">
               <Show when={model()}>
                 {(m) => (
                   <>
@@ -587,12 +587,17 @@ export function ActivityCalendar(props: {
                 )}
               </Show>
             </div>
-            <div class="legend">
-              <span>less</span>
+            <div class="ml-auto flex items-center gap-[2px] text-sub">
+              <span class="mr-[2px]">less</span>
               <For each={levelColors()}>
-                {(color) => <div style={{ background: color }}></div>}
+                {(color) => (
+                  <div
+                    class="h-[1em] w-[1em] rounded-[2px]"
+                    style={{ background: color }}
+                  ></div>
+                )}
               </For>
-              <span>more</span>
+              <span class="ml-[2px]">more</span>
             </div>
           </div>
           <Show
@@ -618,7 +623,9 @@ export function ActivityCalendar(props: {
               </div>
             )}
           </Show>
-          <div class="note">Note: All activity data is using UTC time.</div>
+          <div class="text-center text-[0.6em] text-sub">
+            Note: All activity data is using UTC time.
+          </div>
         </div>
       </div>
     </Show>
