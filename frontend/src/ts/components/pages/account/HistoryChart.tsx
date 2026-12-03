@@ -1,15 +1,6 @@
 import { AccountChart, TypingSpeedUnit } from "@monkeytype/schemas/configs";
 import { Mode } from "@monkeytype/schemas/shared";
-import {
-  type ChartCurve,
-  type ChartPoint,
-  type SceneArea,
-  type SceneGroup,
-  createMark,
-  defineChart,
-  dot,
-  lineY,
-} from "@tanstack/charts";
+import { type ChartCurve, defineChart, dot, lineY } from "@tanstack/charts";
 import { d3Curve } from "@tanstack/charts/d3/shape";
 import { decorative } from "@tanstack/charts/mark/decorative";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
@@ -34,6 +25,7 @@ import {
 } from "../../../utils/format";
 import { findLineByLeastSquares } from "../../../utils/numbers";
 import { TypingSpeedUnitSettings } from "../../../utils/typing-speed-units";
+import { accTriangles } from "../../charts/acc-triangles";
 import { Button } from "../../common/Button";
 import { ChartJs } from "../../common/ChartJs";
 
@@ -103,84 +95,6 @@ const stepAfterCurve: ChartCurve = {
   },
   area: () => "",
 };
-
-/**
- * The filled triangle accuracy markers: the Chart.js acc dataset's
- * `pointStyle: "triangle"` at its 3.5 radius. The built-in `dot` only paints
- * circles, so the triangles are a `createMark` of one scene area per row
- * (the hexagon mark's geometry), with one interaction point per row.
- */
-function accTriangles(rows: readonly HistoryChartRow[], color: string) {
-  return createMark<HistoryChartRow, number, number, "x", "acc">(() => ({
-    id: ACC_MARK_ID,
-    channels: {
-      x: { scale: "x", values: rows.map((it) => it.x) },
-      y: { scale: "acc", values: rows.map((it) => it.acc) },
-    },
-    render({ scales }) {
-      const xScale = scales["x"];
-      const yScale = scales["acc"];
-      if (xScale === undefined || yScale === undefined) return { nodes: [] };
-
-      const areas: SceneArea[] = [];
-      const points: ChartPoint<HistoryChartRow, number, number>[] = [];
-
-      rows.forEach((row, index) => {
-        const x = xScale.map(row.x);
-        const y = yScale.map(row.acc);
-        if (!Number.isFinite(x) || !Number.isFinite(y)) return;
-
-        const key = `${ACC_MARK_ID}:${row.key}`;
-        const point: ChartPoint<HistoryChartRow, number, number> = {
-          key,
-          markId: ACC_MARK_ID,
-          group: null,
-          groupLabel: ACC_MARK_ID,
-          datum: row,
-          datumIndex: index,
-          xValue: row.x,
-          yValue: row.acc,
-          x,
-          y,
-          color,
-        };
-        points.push(point);
-        // the Chart.js "triangle" vertices: 0/120/240° clockwise from the top
-        const r = 3.5;
-        areas.push({
-          kind: "area",
-          key,
-          points: [
-            [x, y - r],
-            [
-              x + Math.sin((2 * Math.PI) / 3) * r,
-              y - Math.cos((2 * Math.PI) / 3) * r,
-            ],
-            [
-              x + Math.sin((4 * Math.PI) / 3) * r,
-              y - Math.cos((4 * Math.PI) / 3) * r,
-            ],
-          ],
-          interaction: { point },
-          style: { fill: color },
-        });
-      });
-
-      return {
-        nodes: [
-          {
-            kind: "group",
-            key: ACC_MARK_ID,
-            className: "ts-chart__acc-triangles",
-            ariaHidden: true,
-            children: areas,
-          } satisfies SceneGroup,
-        ],
-        points,
-      };
-    },
-  }));
-}
 
 /** The average of the `windowSize` results at and after each index, clipped at the oldest. */
 function movingAverage(data: number[], windowSize: number): number[] {
@@ -527,8 +441,10 @@ export function buildHistoryChartDefinition(
     max: 100,
   });
 
-  // paint order is the Chart.js dataset order (order, then index): the
-  // average-100 lines, the average-10 lines, the base series, PB line on top
+  // the marks array is the paint order, back to front. avg-10 under
+  // avg-100 as in Chart.js, which sorts datasets by (order, index) and
+  // draws that list in reverse - higher order ends behind, so the
+  // order-1 avg-100 lines are over the order-2 avg-10 lines
   const wpmAvg100Mark =
     isSpeed && isAvg100
       ? decorative(
@@ -600,7 +516,16 @@ export function buildHistoryChartDefinition(
         fill: wpmDotColor,
       })
     : null;
-  const accMark = isAcc ? accTriangles(rows, accDotColor) : null;
+  const accMark = isAcc
+    ? accTriangles(rows, {
+        id: ACC_MARK_ID,
+        x: "x",
+        y: "acc",
+        yScale: "acc",
+        key: "key",
+        color: accDotColor,
+      })
+    : null;
   const pbMark = isSpeed
     ? decorative(
         lineY(rows, {
@@ -617,10 +542,11 @@ export function buildHistoryChartDefinition(
     : null;
 
   const marks = [
-    wpmAvg100Mark,
-    accAvg100Mark,
     wpmAvg10Mark,
     accAvg10Mark,
+    wpmAvg100Mark,
+    accAvg100Mark,
+
     wpmMark,
     accMark,
     pbMark,
