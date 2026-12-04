@@ -11,13 +11,11 @@ import {
   differenceInWeeks,
   eachMonthOfInterval,
   endOfMonth,
-  endOfYear,
   isBefore,
   nextDay,
   previousDay,
   startOfDay,
   startOfMonth,
-  startOfYear,
   subWeeks,
 } from "date-fns";
 import {
@@ -94,8 +92,12 @@ function getActivityWindow(
     return { start, end };
   }
 
-  const start = startOfYear(new UTCDateMini(Date.UTC(year, 0, 1)));
-  const end = startOfDay(endOfYear(start));
+  // built directly (not startOfYear/endOfYear): date-fns' constructFrom
+  // checks `instanceof Date`, which drops the UTCDateMini subclass (and the
+  // UTC semantics) under some Date mocks, eg. vitest's auto-installed fake
+  // timers
+  const start = new UTCDateMini(Date.UTC(year, 0, 1));
+  const end = new UTCDateMini(Date.UTC(year, 11, 31));
   if (
     year !== getCurrentYear() &&
     !days.some((it) => it.date.getUTCFullYear() === year)
