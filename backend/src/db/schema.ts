@@ -117,7 +117,23 @@ export const leaderboardEntries = sqliteTable(
       sql`${t.acc} desc`,
       t.timestamp,
     ),
+    index("leaderboard_entries_uid").on(t.uid),
   ],
+);
+
+// cached total count and 0.5-WPM bucket histogram per leaderboard (1 row per board)
+export const leaderboardStats = sqliteTable(
+  "leaderboard_stats",
+  {
+    mode: text("mode").notNull(),
+    mode2: text("mode2").notNull(),
+    language: text("language").notNull(),
+    count: integer("count").notNull().default(0),
+    // map of `b${Math.floor(wpm * 2)}` -> eligible entry count in [bucket/2, (bucket+1)/2)
+    buckets: json<Record<string, number>>("buckets").notNull().default({}),
+    updatedAt: integer("updated_at").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.mode, t.mode2, t.language] })],
 );
 
 export const configs = sqliteTable("configs", {

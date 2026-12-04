@@ -24,4 +24,6 @@
   ],
   // ponytail: unused, reserved for keystroke logs
   "r2_buckets": [{ "binding": "BLOBS", "bucket_name": "beavertype-blobs" }],
+  // reconcile leaderboard_stats periodically for out-of-band SQL edits (e.g. manual bans)
+  "triggers": { "crons": ["0 */6 * * *"] },
 }

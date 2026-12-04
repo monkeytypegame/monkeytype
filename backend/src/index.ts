@@ -7,6 +7,7 @@ import {
   COMPATIBILITY_CHECK_HEADER,
 } from "@monkeytype/contracts";
 import * as schema from "./db/schema";
+import { CONFIGURATION } from "./configuration";
 import type { AppEnv, Bindings } from "./env";
 import { MonkeyError } from "./error";
 import { ValidationError, mount } from "./contract";
@@ -14,7 +15,10 @@ import { users } from "./routes/users";
 import { results } from "./routes/results";
 import { configs } from "./routes/configs";
 import { presets } from "./routes/presets";
-import { leaderboards } from "./routes/leaderboards";
+import {
+  leaderboards,
+  rebuildAllLeaderboardStats,
+} from "./routes/leaderboards";
 import { psas } from "./routes/psas";
 import { quotes } from "./routes/quotes";
 import { publicStats } from "./routes/public";
@@ -78,6 +82,12 @@ app.onError((error, c) => {
   );
 });
 
-export default { fetch: app.fetch } satisfies ExportedHandler<
-  AppEnv["Bindings"]
->;
+export default {
+  fetch: app.fetch,
+  async scheduled(_controller, env, ctx) {
+    const db = drizzle(env.DB, { schema });
+    const minTime =
+      env.MODE === "dev" ? 0 : CONFIGURATION.leaderboards.minTimeTyping;
+    ctx.waitUntil(rebuildAllLeaderboardStats(db, minTime));
+  },
+} satisfies ExportedHandler<AppEnv["Bindings"]>;

@@ -163,6 +163,8 @@ export async function generateResults(
     const chunk = statements.slice(i, i + 50);
     await db.batch(chunk as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]]);
   }
+  // invalidate cached stats so the next leaderboard read rebuilds from the generated rows
+  await db.delete(t.leaderboardStats);
 }
 
 export const dev: Handlers<typeof devContract> = {

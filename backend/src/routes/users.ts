@@ -1,4 +1,5 @@
 import { eq, sql } from "drizzle-orm";
+import type { BatchItem } from "drizzle-orm/batch";
 import type { usersContract } from "@monkeytype/contracts/users";
 import type { User } from "@monkeytype/schemas/users";
 import { MILLISECONDS_IN_DAY } from "@monkeytype/util/date-and-time";
@@ -11,7 +12,7 @@ import { identityToolkit, verifyCaptcha } from "../firebase";
 import { newId } from "../utils/misc";
 import { emptyPersonalBests } from "../utils/pb";
 import { generateCurrentTestActivity } from "../utils/test-activity";
-import { getRank } from "./leaderboards";
+import { removeUserFromLeaderboardStats } from "./leaderboards";
 
 export type DBUser = typeof t.users.$inferSelect;
 
@@ -47,24 +48,24 @@ async function isNameAvailable(
 }
 
 /** Delete everything a user owns except the user row (results, lbs, presets, config). */
-async function deleteUserData(c: AppContext, uid: string): Promise<void> {
+async function deleteUserData(
+  c: AppContext,
+  uid: string,
+  extra: BatchItem<"sqlite">[] = [],
+): Promise<void> {
   const { db } = c.var;
   await db.batch([
     db.delete(t.results).where(eq(t.results.uid, uid)),
     db.delete(t.leaderboardEntries).where(eq(t.leaderboardEntries.uid, uid)),
     db.delete(t.presets).where(eq(t.presets.uid, uid)),
     db.delete(t.configs).where(eq(t.configs.uid, uid)),
+    ...extra,
   ]);
 }
 
-async function toApiUser(c: AppContext, user: DBUser): Promise<User> {
+function toApiUser(user: DBUser): User {
+  // ranks are loaded lazily via GET /leaderboards/rank to keep profile loads O(1)
   const lbs = { time: { "15": {}, "60": {} } } as User["allTimeLbs"];
-  for (const mode2 of ["15", "60"] as const) {
-    const rank = await getRank(c, "time", mode2, "english", user.uid);
-    if (rank !== null) {
-      lbs.time[mode2] = { english: { rank: rank.rank, count: rank.count } };
-    }
-  }
   return {
     uid: user.uid,
     name: user.name,
@@ -102,7 +103,7 @@ export const users: Handlers<typeof usersContract> = {
   async get(_req, c) {
     const user = await getUser(c, uid(c));
     return ok("User data retrieved", {
-      ...(await toApiUser(c, user)),
+      ...toApiUser(user),
       inboxUnreadSize: 0,
     });
   },
@@ -137,7 +138,15 @@ export const users: Handlers<typeof usersContract> = {
   },
 
   async delete(_req, c) {
-    await c.var.db.delete(t.users).where(eq(t.users.uid, uid(c)));
+    const user = await c.var.db.query.users.findFirst({
+      where: eq(t.users.uid, uid(c)),
+    });
+    const statsStatements =
+      user === undefined ? [] : await removeUserFromLeaderboardStats(c, user);
+    await c.var.db.batch([
+      c.var.db.delete(t.users).where(eq(t.users.uid, uid(c))),
+      ...statsStatements,
+    ]);
     await identityToolkit(c.env, "delete", { idToken: c.var.idToken });
     return ok("User deleted", null);
   },
@@ -147,7 +156,8 @@ export const users: Handlers<typeof usersContract> = {
     if (user.banned) {
       throw new MonkeyError(403, "Banned users cannot reset their account");
     }
-    await deleteUserData(c, user.uid);
+    const statsStatements = await removeUserFromLeaderboardStats(c, user);
+    await deleteUserData(c, user.uid, statsStatements);
     await updateUser(c, {
       personalBests: emptyPersonalBests(),
       completedTests: 0,
@@ -243,18 +253,40 @@ export const users: Handlers<typeof usersContract> = {
   },
 
   async deletePersonalBests(_req, c) {
-    await updateUser(c, { personalBests: emptyPersonalBests() });
-    await c.var.db
-      .delete(t.leaderboardEntries)
-      .where(eq(t.leaderboardEntries.uid, uid(c)));
+    const user = await c.var.db.query.users.findFirst({
+      where: eq(t.users.uid, uid(c)),
+    });
+    const statsStatements =
+      user === undefined ? [] : await removeUserFromLeaderboardStats(c, user);
+    await c.var.db.batch([
+      c.var.db
+        .update(t.users)
+        .set({ personalBests: emptyPersonalBests() })
+        .where(eq(t.users.uid, uid(c))),
+      c.var.db
+        .delete(t.leaderboardEntries)
+        .where(eq(t.leaderboardEntries.uid, uid(c))),
+      ...statsStatements,
+    ]);
     return ok("User's PB cleared", null);
   },
 
   async optOutOfLeaderboards(_req, c) {
-    await updateUser(c, { lbOptOut: true });
-    await c.var.db
-      .delete(t.leaderboardEntries)
-      .where(eq(t.leaderboardEntries.uid, uid(c)));
+    const user = await c.var.db.query.users.findFirst({
+      where: eq(t.users.uid, uid(c)),
+    });
+    const statsStatements =
+      user === undefined ? [] : await removeUserFromLeaderboardStats(c, user);
+    await c.var.db.batch([
+      c.var.db
+        .update(t.users)
+        .set({ lbOptOut: true })
+        .where(eq(t.users.uid, uid(c))),
+      c.var.db
+        .delete(t.leaderboardEntries)
+        .where(eq(t.leaderboardEntries.uid, uid(c))),
+      ...statsStatements,
+    ]);
     return ok("User opted out of leaderboards", null);
   },
 

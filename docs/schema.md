@@ -9,6 +9,7 @@ Rule of thumb: a field gets its own column when a query filters, sorts or aggreg
 | `users` | `users` | One row per account, keyed by Firebase uid. |
 | `results` | `results` | Test history. |
 | `leaderboard_entries` | `leaderboards.*` + `users.lbPersonalBests` | Best result per user per leaderboard. |
+| `leaderboard_stats` | — | Cached total count and 0.5-WPM bucket histogram per leaderboard (1 row per board). |
 | `configs` | `configs` | Synced settings, one row per user. |
 | `presets` | `presets` | Saved settings presets. |
 | `announcements` | `psa` | Site wide banners (upstream "PSAs"). |
@@ -30,17 +31,20 @@ All per-user tables cascade on user delete.
 - `chart_data`, `key_spacing_stats`, `key_duration_stats` (JSON): only read when one result is opened, so the history list skips them.
 - Index `(uid, timestamp)`: history, last result, result spacing check.
 
-## leaderboard_entries
+## leaderboard_entries & leaderboard_stats
 
-- PK `(mode, mode2, language, uid)`. Stores `wpm`, `acc`, `raw`, `consistency`, `timestamp`.
+- `leaderboard_entries`: PK `(mode, mode2, language, uid)`, indexes `leaderboard_rank` `(mode, mode2, language, wpm DESC, acc DESC, timestamp ASC)` and `leaderboard_entries_uid` `(uid)`. Stores `wpm`, `acc`, `raw`, `consistency`, `timestamp`.
 - Written only when a result is a PB in a leaderboard mode (time 15/60, no lazy mode) and beats the stored entry, so it costs at most one write per PB.
-- Read live: `ORDER BY wpm DESC, acc DESC, timestamp ASC` with the index `leaderboard_rank`, joined to `users` to hide banned/opted out users and users under `minTimeTyping` (2h, skipped in dev). Rank = position in that order.
-- Upstream rebuilt leaderboards hourly with a job (cron). Not needed here: no cron trigger.
-- Known ceiling: the total `count` and a user's rank scan the leaderboard (D1 bills rows read). Fine up to ~10k entries per leaderboard; past that, cache the count or materialize ranks with a Cron Trigger.
+- `leaderboard_stats`: PK `(mode, mode2, language)` — one row per board holding total eligible `count` and a JSON `buckets` map of 0.5-WPM buckets (`b${Math.floor(wpm * 2)}` -> eligible count).
+- Maintained atomically via SQLite JSON1 updates (`json_set` / `json_remove`) inside the write batches (`addResult`, `users.delete`, `users.reset`, `deletePersonalBests`, `optOutOfLeaderboards`), lazily built on first read if absent, and reconciled every 6 hours by a Cron Trigger (`0 */6 * * *`) for out-of-band SQL edits (e.g. manual bans).
+- Reads:
+  - `GET /users` does **not** query `leaderboard_entries` or `leaderboard_stats` (ranks on `/account` are fetched lazily via `GET /leaderboards/rank`).
+  - `GET /leaderboards` reads `count` in 1 row from `leaderboard_stats` and paginates via `leaderboard_rank`.
+  - `GET /leaderboards/rank` reads the user's entry by PK, reads `leaderboard_stats` (1 row) to sum higher 0.5-WPM buckets in memory, and scans only eligible entries in `[entry.wpm, (bucket + 1) / 2)` via `leaderboard_rank`.
 
-## Free tier budget (100k rows written/day)
+## Free tier budget (100k rows written/day, 5M rows read/day)
 
-Saving a result writes: 1 result row (+1 index), 1 user row, 1 `public_stats` row, and on a leaderboard PB 1 entry (+1 index). About 4 to 6 row writes, so roughly 15k+ results/day fit in the free tier.
+Saving a result writes: 1 result row (+1 index), 1 user row, 1 `public_stats` row, and on a leaderboard PB 1 entry (+2 indexes) plus at most 1 `leaderboard_stats` row (when moving across a 0.5-WPM bucket). Roughly 15k+ results/day fit in the write limit. Profile loads (`GET /users`) read 1 row (`users` PK) and never scan `leaderboard_entries`.
 
 ## R2
 

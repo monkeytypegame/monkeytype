@@ -20,6 +20,11 @@ import { newId } from "../utils/misc";
 import { isLeaderboardMode, updatePersonalBests } from "../utils/pb";
 import { incrementTestActivity } from "../utils/test-activity";
 import { calculateXp } from "../utils/xp";
+import {
+  addStatsEntryStatement,
+  minTimeTyping,
+  moveStatsEntryStatement,
+} from "./leaderboards";
 import { getUser, type DBUser } from "./users";
 
 const FIRST_RESULT_GRACE_MS = 10 * 60 * 1000;
@@ -278,38 +283,116 @@ export async function addResult(
       }),
   ];
 
-  if (isPb && isLeaderboardMode(ce) && !user.banned && !user.lbOptOut) {
-    statements.push(
-      db
-        .insert(t.leaderboardEntries)
-        .values({
-          mode: ce.mode,
-          mode2: ce.mode2,
-          language: ce.language,
-          uid,
-          wpm: ce.wpm,
-          acc: ce.acc,
-          raw: ce.rawWpm,
-          consistency: ce.consistency,
-          timestamp: ce.timestamp,
-        })
-        .onConflictDoUpdate({
-          target: [
-            t.leaderboardEntries.mode,
-            t.leaderboardEntries.mode2,
-            t.leaderboardEntries.language,
-            t.leaderboardEntries.uid,
-          ],
-          set: {
-            wpm: sql`excluded.wpm`,
-            acc: sql`excluded.acc`,
-            raw: sql`excluded.raw`,
-            consistency: sql`excluded.consistency`,
-            timestamp: sql`excluded.timestamp`,
-          },
-          setWhere: sql`excluded.wpm > ${t.leaderboardEntries.wpm}`,
-        }),
-    );
+  const minTime = minTimeTyping(c);
+  const wasEligible =
+    !user.banned && !user.lbOptOut && user.timeTyping >= minTime;
+  const isEligible =
+    !user.banned && !user.lbOptOut && user.timeTyping + timeTyped >= minTime;
+  const isLbPb =
+    isPb && isLeaderboardMode(ce) && !user.banned && !user.lbOptOut;
+
+  let existingEntry: { wpm: number } | undefined;
+  let beatsEntry = false;
+  if (isLbPb) {
+    existingEntry = await db
+      .select({ wpm: t.leaderboardEntries.wpm })
+      .from(t.leaderboardEntries)
+      .where(
+        and(
+          eq(t.leaderboardEntries.mode, ce.mode),
+          eq(t.leaderboardEntries.mode2, ce.mode2),
+          eq(t.leaderboardEntries.language, ce.language),
+          eq(t.leaderboardEntries.uid, uid),
+        ),
+      )
+      .get();
+    beatsEntry = existingEntry === undefined || ce.wpm > existingEntry.wpm;
+    if (beatsEntry) {
+      statements.push(
+        db
+          .insert(t.leaderboardEntries)
+          .values({
+            mode: ce.mode,
+            mode2: ce.mode2,
+            language: ce.language,
+            uid,
+            wpm: ce.wpm,
+            acc: ce.acc,
+            raw: ce.rawWpm,
+            consistency: ce.consistency,
+            timestamp: ce.timestamp,
+          })
+          .onConflictDoUpdate({
+            target: [
+              t.leaderboardEntries.mode,
+              t.leaderboardEntries.mode2,
+              t.leaderboardEntries.language,
+              t.leaderboardEntries.uid,
+            ],
+            set: {
+              wpm: sql`excluded.wpm`,
+              acc: sql`excluded.acc`,
+              raw: sql`excluded.raw`,
+              consistency: sql`excluded.consistency`,
+              timestamp: sql`excluded.timestamp`,
+            },
+            setWhere: sql`excluded.wpm > ${t.leaderboardEntries.wpm}`,
+          }),
+      );
+    }
+  }
+
+  if (!wasEligible && isEligible) {
+    // user just crossed minTimeTyping: add all of their existing entries (plus this new PB if any)
+    const priorEntries = await db
+      .select({
+        mode: t.leaderboardEntries.mode,
+        mode2: t.leaderboardEntries.mode2,
+        language: t.leaderboardEntries.language,
+        wpm: t.leaderboardEntries.wpm,
+      })
+      .from(t.leaderboardEntries)
+      .where(eq(t.leaderboardEntries.uid, uid));
+    for (const entry of priorEntries) {
+      const sameBoard =
+        isLbPb &&
+        beatsEntry &&
+        entry.mode === ce.mode &&
+        entry.mode2 === ce.mode2 &&
+        entry.language === ce.language;
+      statements.push(
+        addStatsEntryStatement(
+          db,
+          entry.mode,
+          entry.mode2,
+          entry.language,
+          sameBoard ? ce.wpm : entry.wpm,
+          now,
+        ),
+      );
+    }
+    if (isLbPb && existingEntry === undefined) {
+      statements.push(
+        addStatsEntryStatement(db, ce.mode, ce.mode2, ce.language, ce.wpm, now),
+      );
+    }
+  } else if (wasEligible && isEligible && isLbPb && beatsEntry) {
+    if (existingEntry === undefined) {
+      statements.push(
+        addStatsEntryStatement(db, ce.mode, ce.mode2, ce.language, ce.wpm, now),
+      );
+    } else {
+      const move = moveStatsEntryStatement(
+        db,
+        ce.mode,
+        ce.mode2,
+        ce.language,
+        existingEntry.wpm,
+        ce.wpm,
+        now,
+      );
+      if (move !== null) statements.push(move);
+    }
   }
 
   await db.batch(statements);

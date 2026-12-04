@@ -56,7 +56,9 @@ export type GetLeaderboardRankQuery = z.infer<
   typeof GetLeaderboardRankQuerySchema
 >;
 export const GetLeaderboardRankResponseSchema = responseWithNullableData(
-  LeaderboardEntrySchema,
+  LeaderboardEntrySchema.extend({
+    count: z.number().int().nonnegative().optional(),
+  }),
 );
 export type GetLeaderboardRankResponse = z.infer<
   typeof GetLeaderboardRankResponseSchema
