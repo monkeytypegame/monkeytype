@@ -97,6 +97,10 @@ _Avoid_: test config, config snapshot
 A setting whose change restarts the test: the test fades out, the change applies while it's hidden, and a new test fades in. Changes made during one restart share it.
 _Avoid_: restarting setting, test-affecting config
 
+**Event log**:
+The full record of one test's key presses, key releases, inputs and timer ticks, in order, with their timing. Enough to replay the test and recompute its result.
+_Avoid_: replay (the playback of an event log), input log, keylog
+
 ## Theming
 
 **Theme attributes**:
