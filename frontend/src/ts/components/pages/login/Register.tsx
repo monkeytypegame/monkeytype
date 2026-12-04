@@ -158,6 +158,10 @@ export function Register(): JSXElement {
         />
         <form.Field
           name="email"
+          // Keep async validation (education/typo/disposable warnings) running
+          // while the linked verify-email field reports a mismatch; without
+          // this, form-core aborts it when the sync pass has errored.
+          asyncAlways
           validators={{
             onChange: fromSchema(UserEmailSchema),
             onChangeAsyncDebounceMs: 0,
