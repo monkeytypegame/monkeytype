@@ -94,7 +94,8 @@ function getValidators(
     validators.onChangeAsync = async ({ value, fieldApi }) => {
       const result = await isValid(String(value));
       if (result === true) {
-        return undefined;
+        // clear any stale warning meta from a previous pass
+        return handleResult(fieldApi, undefined);
       }
       if (typeof result === "string") {
         return result;

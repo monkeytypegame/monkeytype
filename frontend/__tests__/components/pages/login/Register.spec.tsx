@@ -22,6 +22,7 @@ vi.mock(
  * form-core aborts a field's async validation when its sync pass — which
  * includes `onChangeListenTo` linked fields — has errored, unless
  * `asyncAlways` is set (regression from #7816, commit 1cefe7cf40).
+ * The warning meta must also clear again once the value stops matching.
  */
 describe("Register email warning", () => {
   afterEach(() => {
@@ -29,7 +30,7 @@ describe("Register email warning", () => {
     vi.clearAllMocks();
   });
 
-  it("sets the education email warning while typing, despite the verify mismatch", async () => {
+  it("sets the education email warning while typing, despite the verify mismatch, and clears it again", async () => {
     const { container } = render(() => <Register />);
     const email = container.querySelector<HTMLInputElement>(
       "input[name='email']",
@@ -37,15 +38,19 @@ describe("Register email warning", () => {
     expect(email).not.toBeNull();
     if (!email) throw new Error("email input not found");
 
-    email.value = "test@example.edu";
-    email.dispatchEvent(new Event("input", { bubbles: true }));
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    const type = async (value: string): Promise<void> => {
+      email.value = value;
+      email.dispatchEvent(new Event("input", { bubbles: true }));
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    };
 
     const handleResultMock = vi.mocked(handleResult);
+
+    await type("test@example.edu");
     expect(handleResultMock).toHaveBeenCalled();
-    const lastCall = handleResultMock.mock.calls.at(-1);
-    expect(lastCall).toBeDefined();
-    const [fieldApi, results] = lastCall as [
+    const firstCall = handleResultMock.mock.calls.at(-1);
+    expect(firstCall).toBeDefined();
+    const [fieldApi, results] = firstCall as [
       Parameters<typeof handleResult>[0],
       { type: string; message: string }[] | undefined,
     ];
@@ -57,6 +62,14 @@ describe("Register email warning", () => {
     // oxlint-disable-next-line typescript/no-unnecessary-type-assertion
     expect((fieldApi.getMeta() as Record<string, unknown>)["hasWarning"]).toBe(
       true,
+    );
+
+    // a plain valid email must clear the warning again
+    await type("plain@example.com");
+    expect(handleResultMock.mock.calls.at(-1)?.[1]).toBeUndefined();
+    // oxlint-disable-next-line typescript/no-unnecessary-type-assertion
+    expect((fieldApi.getMeta() as Record<string, unknown>)["hasWarning"]).toBe(
+      false,
     );
   });
 });

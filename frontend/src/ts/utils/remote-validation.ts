@@ -69,7 +69,8 @@ export function remoteValidationForm<V, T>(
     }
 
     if (validationResult === true || validationResult === undefined) {
-      return undefined;
+      // clear any stale warning meta from a previous pass
+      return handleResult(val.fieldApi, undefined);
     }
     if (typeof validationResult === "string") return validationResult;
 
