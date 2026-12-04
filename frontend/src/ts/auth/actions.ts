@@ -19,6 +19,7 @@ import {
   createProviderUser,
   deleteProviderUser,
   finishSignUp,
+  getIdToken,
   getProviderUser,
   initAuth,
   linkMethod,
@@ -61,6 +62,11 @@ function notifyUnavailable(): AuthActionResult {
  */
 export async function startAuth(provider: AuthProvider): Promise<void> {
   await initAuth(provider);
+}
+
+/** Returns the current user's auth ID token, or null while signed out. */
+export async function getAuthToken(): Promise<string | null> {
+  return getIdToken();
 }
 
 export async function sendVerificationEmail(): Promise<AuthActionResult> {

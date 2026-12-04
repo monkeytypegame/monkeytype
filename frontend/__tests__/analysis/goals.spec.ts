@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+  applySyncedGoals,
   buildGoalInputFromTestContext,
   createGoal,
   deleteGoal,
@@ -7,9 +8,11 @@ import {
   getActiveGoal,
   getActiveGoalId,
   getGoals,
+  getGoalsSyncPayload,
   resetGoalsStoreForTesting,
   resolveGoalForCapture,
   setActiveGoalId,
+  subscribeGoalsChanged,
   toGoalSpec,
   updateGoal,
 } from "../../src/ts/analysis/goals";
@@ -136,5 +139,46 @@ describe("analysis/goals", () => {
     expect(spec.id).toBe(saved.id);
     expect("label" in spec).toBe(false);
     expect("createdAt" in spec).toBe(false);
+  });
+
+  it("tracks updatedAt for cloud sync and applies remote goals without echoing change notifications", () => {
+    ensureGoalsInitialized();
+    expect(getGoalsSyncPayload().updatedAt).toBe(0);
+
+    let notifications = 0;
+    const unsubscribe = subscribeGoalsChanged(() => {
+      notifications += 1;
+    });
+
+    createGoal({
+      label: "Local Goal",
+      mode: "words",
+      mode2: 10,
+      language: "english",
+      kind: "peak",
+    });
+    expect(notifications).toBe(1);
+    expect(getGoalsSyncPayload().updatedAt).toBeGreaterThan(0);
+
+    // Applying synced remote goals reconstructs missing labels and does NOT re-trigger notifications.
+    applySyncedGoals({
+      updatedAt: 9999999999999,
+      activeGoalId: "goal_remote",
+      goals: [
+        {
+          id: "goal_remote",
+          mode: "time",
+          mode2: 60,
+          language: "english",
+          targetWpm: 220,
+          kind: "sustained",
+        },
+      ],
+    });
+    expect(notifications).toBe(1);
+    expect(getActiveGoal()?.id).toBe("goal_remote");
+    expect(getActiveGoal()?.label).toContain("60s English");
+    expect(getGoalsSyncPayload().updatedAt).toBe(9999999999999);
+    unsubscribe();
   });
 });

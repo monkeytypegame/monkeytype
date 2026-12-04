@@ -48,4 +48,10 @@ Saving a result writes: 1 result row (+1 index), 1 user row, 1 `public_stats` ro
 
 ## R2
 
-Binding `BLOBS` (bucket `beavertype-blobs`) is wired but unused in V1. Reserved for raw keystroke logs (opt-in uploads), one gzipped JSON per test at `logs/{userId}/{yyyy-mm}/{testId}.json.gz`; format in [ARCHITECTURE.md](./ARCHITECTURE.md#raw-keystroke-log-v1-locked). Logs never go in D1: D1 holds results and, later, the derived per-user stats. Deleting a user's logs = deleting the `logs/{userId}/` prefix (not wired yet: account delete doesn't touch R2 since nothing is written there).
+Binding `BLOBS` (bucket `beavertype-blobs`) stores synced keystroke logs and analysis goals for signed-in accounts, strictly isolated under `logs/{userId}/`:
+
+- **Batches:** `logs/{userId}/{yyyy-mm}/{batchId}.json.gz` — gzipped JSON session batches (`{ v: "1.1", batchId, uploadedAt, logs: RawLogV1_1[] }`, up to 200 logs / 2 MB compressed) covering both completed and aborted runs. Format in [ARCHITECTURE.md](./ARCHITECTURE.md#raw-keystroke-log-v11-locked).
+- **Goals:** `logs/{userId}/goals.json` — JSON payload (`{ updatedAt, activeGoalId?, goals }`, max 50 goals).
+- **Endpoints:** `POST /keystroke-logs/batches`, `GET /keystroke-logs/batches`, `GET /keystroke-logs/batches/:month/:batchId`, `DELETE /keystroke-logs`, `GET /keystroke-logs/goals`, and `PUT /keystroke-logs/goals` (all Firebase Bearer-authenticated and scoped to the caller's `uid`).
+- **Zero D1 scans:** Discovery uses R2 prefix listing (`logs/{userId}/`), and client-side `align()` / `accumulate()` keeps Worker CPU well below the 10 ms cap.
+- **Full deletion:** `purgeUserKeystrokeLogs(blobs, uid)` paginates through `logs/{userId}/` and deletes up to 1,000 keys per call. Wired into `DELETE /keystroke-logs`, `users.delete`, and `users.reset`.

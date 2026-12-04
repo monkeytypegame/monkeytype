@@ -1,4 +1,8 @@
 import type { GoalKind, GoalSpec } from "@monkeytype/analysis";
+import type {
+  KeystrokeLogGoalsPayload,
+  SyncedGoal,
+} from "@monkeytype/contracts/keystroke-logs";
 import { createSignal } from "solid-js";
 import { z } from "zod";
 import { generateUlid } from "./ulid";
@@ -53,6 +57,7 @@ const LocalGoalSchema = z.object({
 const GoalsPersistedStateSchema = z.object({
   v: z.literal(1),
   activeGoalId: z.string().min(1).nullable(),
+  updatedAt: z.number().finite().nonnegative().optional(),
   goals: z.array(LocalGoalSchema),
 });
 
@@ -216,17 +221,31 @@ function writePersistedState(state: GoalsPersistedState): void {
 }
 
 let initialized = false;
+let goalsUpdatedAt = 0;
+const goalsChangeListeners = new Set<() => void>();
 const [goalsSignal, setGoalsSignal] = createSignal<LocalGoal[]>([]);
 const [activeGoalIdSignal, setActiveGoalIdSignal] = createSignal<string | null>(
   null,
 );
 
-function persistCurrent(): void {
+function persistCurrent(options?: {
+  touchUpdatedAt?: boolean;
+  notifySync?: boolean;
+}): void {
+  if (options?.touchUpdatedAt === true) {
+    goalsUpdatedAt = Date.now();
+  }
   writePersistedState({
     v: 1,
     activeGoalId: activeGoalIdSignal(),
+    updatedAt: goalsUpdatedAt,
     goals: goalsSignal(),
   });
+  if (options?.notifySync === true) {
+    for (const listener of goalsChangeListeners) {
+      listener();
+    }
+  }
 }
 
 /**
@@ -250,10 +269,14 @@ export function ensureGoalsInitialized(
         ? persisted.activeGoalId
         : null;
     setActiveGoalIdSignal(validActive);
+    goalsUpdatedAt =
+      persisted.updatedAt ??
+      persisted.goals.reduce((max, g) => Math.max(max, g.createdAt), 1);
     return persisted.goals;
   }
 
   const seed = createSeedGoal(seedContext);
+  goalsUpdatedAt = 0;
   setGoalsSignal([seed]);
   setActiveGoalIdSignal(seed.id);
   persistCurrent();
@@ -282,7 +305,7 @@ export function setActiveGoalId(id: string | null): void {
     return;
   }
   setActiveGoalIdSignal(id);
-  persistCurrent();
+  persistCurrent({ touchUpdatedAt: true, notifySync: true });
 }
 
 function sanitizeGoalInput(input: GoalInput): GoalInput {
@@ -355,7 +378,7 @@ export function createGoal(
   if (options?.activate !== false) {
     setActiveGoalIdSignal(created.id);
   }
-  persistCurrent();
+  persistCurrent({ touchUpdatedAt: true, notifySync: true });
   return created;
 }
 
@@ -388,7 +411,7 @@ export function updateGoal(
   };
 
   setGoalsSignal((prev) => prev.map((g) => (g.id === id ? updated : g)));
-  persistCurrent();
+  persistCurrent({ touchUpdatedAt: true, notifySync: true });
   return updated;
 }
 
@@ -402,7 +425,7 @@ export function deleteGoal(id: string): boolean {
   if (activeGoalIdSignal() === id) {
     setActiveGoalIdSignal(next[0]?.id ?? null);
   }
-  persistCurrent();
+  persistCurrent({ touchUpdatedAt: true, notifySync: true });
   return true;
 }
 
@@ -480,9 +503,65 @@ export function resolveGoalForCapture(ctx: CaptureTestContext): GoalSpec {
   };
 }
 
+function fromSyncedGoal(goal: SyncedGoal): LocalGoal {
+  const sanitized = sanitizeGoalInput({
+    label: goal.label ?? "",
+    mode: goal.mode,
+    mode2: goal.mode2,
+    language: goal.language,
+    punctuation: goal.punctuation,
+    numbers: goal.numbers,
+    layout: goal.layout,
+    targetWpm: goal.targetWpm,
+    kind: goal.kind,
+    wordlistHash: goal.wordlistHash,
+  });
+  return {
+    id: goal.id ?? `goal_${generateUlid()}`,
+    ...sanitized,
+    createdAt: goal.createdAt ?? Date.now(),
+  };
+}
+
+/** Returns the current goals payload for cloud sync (updatedAt === 0 means auto-seeded default). */
+export function getGoalsSyncPayload(): KeystrokeLogGoalsPayload {
+  ensureGoalsInitialized();
+  return {
+    updatedAt: goalsUpdatedAt,
+    activeGoalId: activeGoalIdSignal(),
+    goals: goalsSignal().map((g) => ({ ...g })),
+  };
+}
+
+/** Applies a cloud-synced goals payload locally without re-triggering a cloud push. */
+export function applySyncedGoals(payload: KeystrokeLogGoalsPayload): void {
+  ensureGoalsInitialized();
+  const converted = payload.goals.map(fromSyncedGoal);
+  const nextActive =
+    payload.activeGoalId !== undefined &&
+    payload.activeGoalId !== null &&
+    converted.some((g) => g.id === payload.activeGoalId)
+      ? payload.activeGoalId
+      : (converted[0]?.id ?? null);
+  goalsUpdatedAt = payload.updatedAt;
+  setGoalsSignal(converted);
+  setActiveGoalIdSignal(nextActive);
+  persistCurrent();
+}
+
+/** Subscribes to local user-initiated goal edits for cloud sync. */
+export function subscribeGoalsChanged(listener: () => void): () => void {
+  goalsChangeListeners.add(listener);
+  return () => {
+    goalsChangeListeners.delete(listener);
+  };
+}
+
 /** Test-only helper to reset localStorage and in-memory signals. */
 export function resetGoalsStoreForTesting(): void {
   initialized = false;
+  goalsUpdatedAt = 0;
+  goalsChangeListeners.clear();
   setGoalsSignal([]);
   setActiveGoalIdSignal(null);
   if (typeof window !== "undefined") {

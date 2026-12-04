@@ -7,8 +7,13 @@ import {
   type RawLogV1_1,
 } from "@monkeytype/analysis";
 import { envConfig } from "virtual:env-config";
+import { isAuthenticated } from "../auth/state";
 import { resolveGoalForCapture, type CaptureTestContext } from "./goals";
-import { analysisStorage, type AnalysisStorage } from "./storage";
+import {
+  analysisStorage,
+  type AnalysisStorage,
+  type LogSyncState,
+} from "./storage";
 import { generateUlid } from "./ulid";
 
 export const FINISH_GRACE_WINDOW_MS = 250;
@@ -120,7 +125,9 @@ export type CaptureControllerOptions = {
   getTimelineNow?: () => number | null;
   scheduleRaf?: (cb: (ts: number) => void) => number;
   cancelRaf?: (id: number) => void;
+  isSignedIn?: () => boolean;
   onLogSealed?: (log: RawLogV1_1) => void;
+  onLogSaved?: (log: RawLogV1_1) => void;
 };
 
 function round1(value: number): number {
@@ -273,7 +280,9 @@ export class KeystrokeCaptureController {
   private readonly getTimelineNow: () => number | null;
   private readonly scheduleRaf: ((cb: (ts: number) => void) => number) | null;
   private readonly cancelRaf: ((id: number) => void) | null;
+  private isSignedIn: () => boolean;
   private readonly onLogSealed?: (log: RawLogV1_1) => void;
+  private onLogSaved?: (log: RawLogV1_1) => void;
 
   private activeRun: ActiveRunBuffer | null = null;
   private preStartModifiers = new Map<string, PreStartModifier>();
@@ -303,7 +312,14 @@ export class KeystrokeCaptureController {
       (typeof cancelAnimationFrame === "function"
         ? (id) => cancelAnimationFrame(id)
         : null);
+    this.isSignedIn = options.isSignedIn ?? (() => false);
     this.onLogSealed = options.onLogSealed;
+    this.onLogSaved = options.onLogSaved;
+  }
+
+  /** Registers a callback invoked after a sealed log is saved to local storage. */
+  setOnLogSaved(listener: ((log: RawLogV1_1) => void) | undefined): void {
+    this.onLogSaved = listener;
   }
 
   /** Records when fresh test words became visible for `previewMs`. */
@@ -692,9 +708,18 @@ export class KeystrokeCaptureController {
 
     this.onLogSealed?.(validated.value);
 
+    const syncState: LogSyncState = this.isSignedIn()
+      ? "pending"
+      : "awaiting-consent";
+
     const savePromise = this.storage
-      .saveLog(validated.value)
-      .then(() => undefined)
+      .saveLog(validated.value, { syncState })
+      .then((saved) => {
+        if (saved) {
+          this.onLogSaved?.(validated.value);
+        }
+        return undefined;
+      })
       .catch((err: unknown) => {
         console.error("Failed to save RawLogV1_1 to local storage", err);
       });
@@ -706,7 +731,9 @@ export class KeystrokeCaptureController {
   }
 }
 
-export const keystrokeCapture = new KeystrokeCaptureController();
+export const keystrokeCapture = new KeystrokeCaptureController({
+  isSignedIn: isAuthenticated,
+});
 
 let windowListenersInstalled = false;
 

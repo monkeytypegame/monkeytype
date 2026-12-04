@@ -28,7 +28,7 @@
       "migrations_dir": "migrations",
     },
   ],
-  // ponytail: unused, reserved for keystroke logs
+  // Raw keystroke log batches (logs/{uid}/{yyyy-mm}/{batchId}.json.gz) and synced goals
   "r2_buckets": [{ "binding": "BLOBS", "bucket_name": "beavertype-blobs" }],
   // reconcile leaderboard_stats periodically for out-of-band SQL edits (e.g. manual bans)
   "triggers": { "crons": ["0 */6 * * *"] },

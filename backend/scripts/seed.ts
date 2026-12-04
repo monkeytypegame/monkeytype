@@ -10,7 +10,7 @@ const res = await fetch(`${backend}/dev/generateData`, {
   headers: { "Content-Type": "application/json" },
   body: JSON.stringify({ username: "test", createUser: true }),
 });
-const body = (await res.json()) as { message: string };
+const body = await res.json<{ message: string }>();
 if (!res.ok) {
   console.error(`generateData failed (${res.status}): ${body.message}`);
   process.exit(1);

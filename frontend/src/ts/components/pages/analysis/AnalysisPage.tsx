@@ -14,6 +14,7 @@ import {
   createResource,
   createSignal,
   JSXElement,
+  onMount,
 } from "solid-js";
 
 import {
@@ -29,10 +30,14 @@ import {
   type LogFilter,
   type StorageSummary,
 } from "../../../analysis/storage";
+import { cloudSync } from "../../../analysis/sync";
+import { isAuthenticated } from "../../../auth/state";
 import { getConfig } from "../../../config/store";
 import * as JSONData from "../../../utils/json-data";
 import * as Misc from "../../../utils/misc";
 import { BottlenecksTable } from "./BottlenecksTable";
+import { CloudSyncBar } from "./CloudSyncBar";
+import { CloudSyncConsentBanner } from "./CloudSyncConsentBanner";
 import { GoalBar } from "./GoalBar";
 import { LocalDataBar } from "./LocalDataBar";
 import { SummaryStrip } from "./SummaryStrip";
@@ -150,15 +155,25 @@ export function AnalysisPage(): JSXElement {
     setManualTick((n) => n + 1);
   };
 
+  onMount(() => {
+    void cloudSync.refreshCounts();
+    if (isAuthenticated()) {
+      void cloudSync.syncDown();
+    }
+  });
+
   return (
     <div class="content flex min-w-0 flex-col gap-5 py-2">
       <header class="flex flex-col gap-1">
         <h1 class="text-2xl font-semibold text-text">Overall Diagnostics</h1>
         <p class="text-xs text-sub">
-          Local-first keystroke analysis across your captured tests. Raw logs
-          stay in your browser IndexedDB.
+          {isAuthenticated()
+            ? "Local-first keystroke analysis across your captured tests. New logs sync automatically to your account and can be deleted anytime."
+            : "Local-first keystroke analysis across your captured tests. Signed-out logs stay strictly in your browser IndexedDB until you sign in and agree."}
         </p>
       </header>
+
+      <CloudSyncConsentBanner onResolved={triggerReload} />
 
       <GoalBar
         totalLogs={summary().totalLogs}
@@ -187,6 +202,8 @@ export function AnalysisPage(): JSXElement {
         onFilterChange={setLogFilter}
         onPageChange={setLogPage}
       />
+
+      <CloudSyncBar onDataChanged={triggerReload} />
 
       <LocalDataBar summary={summary()} onDataChanged={triggerReload} />
     </div>

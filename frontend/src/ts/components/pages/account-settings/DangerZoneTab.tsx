@@ -19,7 +19,8 @@ function ResetAccount() {
       title="reset account"
       fa={{ icon: "fa-redo-alt" }}
       description=<>
-        Completely resets your account to a blank state.
+        Completely resets your account to a blank state, including synced cloud
+        keystroke logs.
         <br />
         <span class="text-error">You can&apos;t undo this action!</span>
       </>
@@ -39,7 +40,8 @@ function DeleteAccount() {
       title="delete account"
       fa={{ icon: "fa-trash" }}
       description=<>
-        Deletes your account and all data connected to it.
+        Deletes your account and all data connected to it, including synced
+        cloud keystroke logs.
         <br />
         <span class="text-error">You can&apos;t undo this action!</span>
       </>

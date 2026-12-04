@@ -20,11 +20,13 @@ vi.mock("../../src/ts/utils/version", () => ({
 }));
 vi.mock("../../src/ts/elements/psa", () => ({ init: vi.fn() }));
 vi.mock("../../src/ts/states/connection", () => ({ initConnection: vi.fn() }));
+vi.mock("../../src/ts/analysis/sync", () => ({ initCloudSync: vi.fn() }));
 vi.mock("../../src/ts/ape/server-configuration", () => ({
   sync: vi.fn(async () => undefined),
 }));
 vi.mock("../../src/ts/utils/env", () => ({ isDevEnvironment: () => false }));
 
+import { initCloudSync } from "../../src/ts/analysis/sync";
 import * as ServerConfiguration from "../../src/ts/ape/server-configuration";
 import { boot } from "../../src/ts/boot";
 import { loadFromLocalStorage } from "../../src/ts/config/lifecycle";
@@ -40,6 +42,7 @@ describe("boot", () => {
     // started before awaiting, so the first auth state change shows PSAs
     expect(initConnection).toHaveBeenCalledOnce();
     expect(Psa.init).toHaveBeenCalledOnce();
+    expect(initCloudSync).toHaveBeenCalledOnce();
     expect(loadFromLocalStorage).toHaveBeenCalledOnce();
     expect(startAuth).toHaveBeenCalledOnce();
 

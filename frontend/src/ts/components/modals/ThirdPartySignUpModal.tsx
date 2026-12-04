@@ -80,6 +80,11 @@ export function ThirdPartySignUpModal() {
           )}
         />
 
+        <p class="text-xs leading-snug text-sub">
+          Signed-in accounts sync keystroke timing logs to cloud storage for
+          diagnostics and multi-device backup. You can delete your cloud logs
+          anytime.
+        </p>
         <SubmitButton form={form} text="continue" />
       </form>
     </AnimatedModal>

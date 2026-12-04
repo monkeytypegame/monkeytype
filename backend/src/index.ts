@@ -24,6 +24,10 @@ import { quotes } from "./routes/quotes";
 import { publicStats } from "./routes/public";
 import { configuration } from "./routes/configuration";
 import { dev } from "./routes/dev";
+import {
+  keystrokeLogs,
+  registerKeystrokeLogStreamRoutes,
+} from "./routes/keystroke-logs";
 
 export const app = new Hono<AppEnv>();
 
@@ -58,6 +62,8 @@ mount(app, contract.quotes, quotes);
 mount(app, contract.public, publicStats);
 mount(app, contract.configuration, configuration);
 mount(app, contract.dev, dev);
+mount(app, contract.keystrokeLogs, keystrokeLogs);
+registerKeystrokeLogStreamRoutes(app);
 
 app.notFound((c) =>
   c.json({ message: "Unknown request URL", data: null }, 404),

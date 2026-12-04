@@ -571,4 +571,62 @@ describe("analysis/capture", () => {
     expect(detectPlatform({ platform: "Linux x86_64" })).toBe("linux");
     expect(detectPlatform({ platform: "FreeBSD" })).toBe("other");
   });
+
+  it("marks sealed logs awaiting-consent while signed out and pending while signed in (completed + aborted)", async () => {
+    const storage = createAnalysisStorage(new MemoryAnalysisDriver());
+    let signedIn = false;
+    const savedLogs: RawLogV1_1[] = [];
+    const controller = new KeystrokeCaptureController({
+      storage,
+      isSignedIn: () => signedIn,
+      onLogSaved: (log) => savedLogs.push(log),
+    });
+
+    // Signed out completed run -> awaiting-consent
+    controller.handleKeyDown(
+      makeKeyEvent("keydown", { code: "KeyA", key: "a", timeStamp: 10 }),
+    );
+    controller.handleKeyUp(
+      makeKeyEvent("keyup", { code: "KeyA", key: "a", timeStamp: 50 }),
+    );
+    controller.finishRun(makeMeta({ aborted: false }));
+    await controller.flushPendingSaves();
+
+    // Signed in completed + aborted runs -> pending
+    signedIn = true;
+    controller.handleKeyDown(
+      makeKeyEvent("keydown", { code: "KeyB", key: "b", timeStamp: 100 }),
+    );
+    controller.handleKeyUp(
+      makeKeyEvent("keyup", { code: "KeyB", key: "b", timeStamp: 140 }),
+    );
+    controller.finishRun(makeMeta({ aborted: false }));
+
+    for (const [idx, ch] of ["t", "e", "h"].entries()) {
+      controller.handleKeyDown(
+        makeKeyEvent("keydown", {
+          code: `Key${ch.toUpperCase()}`,
+          key: ch,
+          timeStamp: 200 + idx * 40,
+        }),
+      );
+      controller.handleKeyUp(
+        makeKeyEvent("keyup", {
+          code: `Key${ch.toUpperCase()}`,
+          key: ch,
+          timeStamp: 230 + idx * 40,
+        }),
+      );
+    }
+    controller.finishRun(makeMeta({ aborted: true }));
+    await controller.flushPendingSaves();
+
+    expect(savedLogs).toHaveLength(3);
+    expect(await storage.getSyncCounts()).toEqual({
+      pending: 2,
+      synced: 0,
+      localOnly: 0,
+      awaitingConsent: 1,
+    });
+  });
 });

@@ -318,6 +318,37 @@ export const limits = {
     window: "hour",
     max: 60,
   },
+
+  // Keystroke Logs Routing
+  keystrokeLogsBatchesList: {
+    window: "hour",
+    max: 300,
+  },
+
+  keystrokeLogsBatchesUpload: {
+    window: "hour",
+    max: 300,
+  },
+
+  keystrokeLogsBatchesGet: {
+    window: "hour",
+    max: 600,
+  },
+
+  keystrokeLogsDelete: {
+    window: "day",
+    max: 10,
+  },
+
+  keystrokeLogsGoalsGet: {
+    window: "hour",
+    max: 300,
+  },
+
+  keystrokeLogsGoalsPut: {
+    window: "hour",
+    max: 300,
+  },
 } satisfies Record<string, RateLimitOptions>;
 
 export type RateLimiterId = keyof typeof limits;

@@ -13,7 +13,8 @@ export type OpenApiTag =
   | "configuration"
   | "development"
   | "users"
-  | "quotes";
+  | "quotes"
+  | "keystrokeLogs";
 
 export type PermissionId = "quoteMod" | "canReport" | "admin";
 

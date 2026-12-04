@@ -19,21 +19,21 @@ raw keystroke log  →  aligned keystrokes  →  windowed mergeable stats  →  
 4. **Windowed mergeable statistics.** Updating a user's stats is an associative, commutative merge into ISO-week buckets with exponential recency decay (default 4-week half-life) rather than unweighted forever-cumulative sums. Fits D1's free tier.
 5. **Goal-relative, with uncertainty, traceable.** Every number is measured against the user's goal test, carries a sample-size confidence indicator / uncertainty band, and links directly back to the raw keystroke trace behind it.
 6. **Diagnosis is not prescription.** We measure what is slow and error-prone. A drill is promised to help only after experiments show it does.
-7. **Privacy in layers.** Raw logs live in the browser (IndexedDB) by default; uploading completed logs is opt-in and deletable (one R2 prefix per user). Aborted runs stay local-only. Keystroke timing can identify a person.
+7. **Privacy in layers.** Signed-out sessions keep raw logs strictly local in the browser (IndexedDB) with zero cloud requests. Signed-in accounts automatically sync captured logs (both completed and aborted runs) in gzipped session batches under an isolated R2 prefix per user (`logs/{userId}/`), with a one-time consent prompt before uploading any pre-existing local logs recorded prior to sign-in. Cloud logs can be deleted anytime via the standalone delete control or automatically on account reset/delete. Keystroke timing can identify a person.
 
 ## Raw keystroke log v1.1 (locked)
 
 Immutable, versioned JSON per test (completed or aborted with ≥3 keys).
 
-- **Local storage (Phase 1a):** IndexedDB in the browser, storing both completed and aborted runs (≥3 keys, capturing word-1 cold-start swaps like `teh` + `Tab`).
-- **Cloud storage (Phase 1b, opt-in):** One gzipped JSON file per **completed** test. R2 key: `logs/{userId}/{yyyy-mm}/{logId}.json.gz`. Aborted runs stay local-only and are never uploaded to R2.
+- **Local storage (Phase 1a):** IndexedDB in the browser, storing both completed and aborted runs (≥3 keys, capturing word-1 cold-start swaps like `teh` + `Tab`) along with per-log sync metadata (`pending` / `synced` / `local-only` / `awaiting-consent`).
+- **Cloud storage (Phase 1b, automatic when signed in):** Gzipped session batches of completed and aborted runs stored in Cloudflare R2 (`BLOBS`) under `logs/{userId}/{yyyy-mm}/{batchId}.json.gz` (payload: `{ v: "1.1", batchId, uploadedAt, logs: RawLogV1_1[] }`), plus synced goals at `logs/{userId}/goals.json` (`{ updatedAt, activeGoalId?, goals }`). Pre-existing signed-out local logs prompt once on sign-in before uploading ("Upload local logs" vs "Keep local only"). Batching keeps R2 Class A ops low (~10–20 ops/day even at 500 restarts/day) with zero D1 scans.
 
 ```jsonc
 {
   "v": "1.1",
   "logId": "01JDM8Z6N3K8Q7M4W2P9V1X0AB",               // client-generated ULID
   "resultId": "6b0bb5c2c84887812381d504",               // optional; present when a completed test has a saved result
-  "aborted": false,                                     // true for aborted/restarted runs (≥3 keys, local-only)
+  "aborted": false,                                     // true for aborted/restarted runs (≥3 keys)
   "abortedAt": 1420.5,                                  // optional; ms since first keydown when abort/Tab/Esc triggered
   "startedAt": 1795900000000,                           // epoch ms
   "appVersion": "26.43.0",
@@ -79,7 +79,7 @@ Immutable, versioned JSON per test (completed or aborted with ≥3 keys).
 - **Physical key and produced character are both kept:** `code` (`KeyboardEvent.code`) is the physical key (for finger/reach geometry across layouts); `key` is the produced character (post-emulation character when `emulatedLayout` is active) used to align against `target`. Together they reveal layout, Shift hand, and motor vs ordering errors.
 - **Timed & aborted target lookahead rule:** In timed and aborted tests, keep **at least 2 lookahead words past the last attempted word** in `target` (never hard-truncate right at the last typed word) so word-boundary transpositions right at timeout or abort are recognized rather than misclassified as random substitutions. `align()` never scores unreached lookahead words as skips.
 - **Platform:** Recorded explicitly (`"mac" | "win" | "linux" | "other"`) for deterministic word-delete alignment (`Alt+Backspace` on `mac`, `Ctrl+Backspace` on `win`/`linux`).
-- **Aborted runs:** Runs aborted or restarted after **≥3 keys** are captured locally (`aborted: true`, optional `abortedAt` timestamp from the Tab/Esc/abort trigger, `resultId` omitted, same ~100–250 ms post-abort keyup grace window) because fast typists disproportionately abort runs containing word-1 swaps (`teh` + `Tab`) or slow starts; excluding them biases bottleneck attribution. Aborted runs stay local-only and are never uploaded to R2.
+- **Aborted runs:** Runs aborted or restarted after **≥3 keys** are captured (`aborted: true`, optional `abortedAt` timestamp from the Tab/Esc/abort trigger, `resultId` omitted, same ~100–250 ms post-abort keyup grace window) because fast typists disproportionately abort runs containing word-1 swaps (`teh` + `Tab`) or slow starts; excluding them biases bottleneck attribution. Signed-out runs stay local-only; signed-in accounts sync both completed and aborted runs in session batches.
 - **Multiple goals:** `goal` is a structured reference distinguishing `"peak"` (PB) vs `"sustained"` goals so a user can track multiple training targets independently.
 - **Size & limits:** About 0.5–1 KB gzipped per 10-word test, ~10 KB per 60 s test at 235 WPM. The browser cannot observe which physical finger pressed a key, and timestamps are quantized by USB polling and the browser timer (Chrome 0.1 ms, Firefox 1 ms).
 
@@ -166,9 +166,19 @@ Day-1 attribution (`attribute()`) requires **zero external priors, zero tokenizi
 4. Excess cost over the self-ceiling (`max(0, effectiveCostMs - ceilingMs)`) is weighted by transition frequency (goal wordlist frequency when supplied, else empirical frequency in the user's logs) and converted to **estimated WPM gain** and **ms/word saved**.
 5. Output splits **intra-word** vs **word-boundary** bottleneck share and attaches an explicit confidence indicator (`low` / `medium` / `high`) plus wide uncertainty bounds when sample counts are small — never hiding results after 3–5 tests.
 
+## Cloud sync endpoints (Phase 1b)
+
+All endpoints require Firebase Bearer authentication and are strictly scoped to the authenticated `uid` (no `align()` or `accumulate()` ever runs in the Worker):
+
+- `POST /keystroke-logs/batches` — Accepts gzipped (`Content-Encoding: gzip`) or plain JSON batch payload (`≤ 2 MB` compressed, `≤ 200` logs), runs fast structural validation, gzips if needed, and idempotently writes `logs/{uid}/{yyyy-mm}/{batchId}.json.gz`.
+- `GET /keystroke-logs/batches` — Paginated R2 prefix list under `logs/{uid}/` (excluding `goals.json`), returning `{ batches: [{ batchId, month, size, uploadedAt }], cursor? }`.
+- `GET /keystroke-logs/batches/:month/:batchId` — Strictly validates `month` (`YYYY-MM`) and `batchId` (ULID) and streams the R2 object back (`Content-Encoding: gzip` when accepted, else decompressed JSON).
+- `DELETE /keystroke-logs` — Purges all objects under `logs/{uid}/` in paginated R2 delete batches (`purgeUserKeystrokeLogs`). Also invoked automatically on `users.delete` and `users.reset`.
+- `GET /keystroke-logs/goals` & `PUT /keystroke-logs/goals` — Reads/writes `logs/{uid}/goals.json` (max 50 goals, synced via last-write-wins on `updatedAt`).
+
 ## Future phases (draft)
 
-- **Phase 1b:** Opt-in R2 upload of completed logs (`logs/{userId}/{yyyy-mm}/{logId}.json.gz`) and cross-device sync of weekly stats.
+- **Phase 1b (implemented):** Batched R2 sync of completed + aborted logs (`logs/{userId}/{yyyy-mm}/{batchId}.json.gz`), synced goals (`logs/{userId}/goals.json`), one-time consent for pre-sign-in local logs, multi-device pull, and full R2 deletion on revoke / account reset / account delete.
 - **Phase 2+ (population priors & chunks):** Hierarchical shrinkage toward opt-in BeaverType population priors (and potentially Aalto "136M keystrokes", Dhakal et al., CHI 2018, pending license check), candidate BPE chunks, goal Monte Carlo simulation, and fatigue detection.
 - **Phase 3 (drills & experiments):** Targeted drills backed by controlled experiments proving WPM/hour improvement.
 

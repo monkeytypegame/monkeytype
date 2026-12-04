@@ -228,4 +228,79 @@ describe("analysis/storage", () => {
     expect(formatBytes(2048)).toBe("2.0 KB");
     expect(formatBytes(2 * 1024 * 1024)).toBe("2.00 MB");
   });
+
+  it("preserves legacy Phase 1a logs without syncState as awaiting-consent and preserves sync metadata on attachResultId", async () => {
+    const driver = new MemoryAnalysisDriver();
+    const legacyLog = makeSampleLog({ startedAt: 1795900001000 });
+
+    // Seed a Phase 1a record with no syncState field directly into the driver.
+    await driver.putLog({
+      logId: legacyLog.logId,
+      startedAt: legacyLog.startedAt,
+      aborted: 0,
+      goalId: "goal_words10",
+      byteSize: 512,
+      log: legacyLog,
+    });
+
+    const storage = createAnalysisStorage(driver);
+    const counts = await storage.getSyncCounts();
+    expect(counts).toEqual({
+      pending: 0,
+      synced: 0,
+      localOnly: 0,
+      awaitingConsent: 1,
+    });
+
+    const awaiting = await storage.getLogRecordsBySyncState("awaiting-consent");
+    expect(awaiting.map((r) => r.logId)).toEqual([legacyLog.logId]);
+
+    // Save a signed-in pending log and verify attachResultId keeps syncState intact.
+    const signedInLog = makeSampleLog({ startedAt: 1795900002000 });
+    await storage.saveLog(signedInLog, { syncState: "pending" });
+    await storage.attachResultId(signedInLog.logId, "res_attached");
+    const pendingAfter = await storage.getLogRecordsBySyncState("pending");
+    expect(pendingAfter).toHaveLength(1);
+    expect(pendingAfter[0]?.log.resultId).toBe("res_attached");
+  });
+
+  it("imports cloud batches with deduplication and incremental WindowedStats matching rebuild", async () => {
+    const driver = new MemoryAnalysisDriver();
+    const storage = createAnalysisStorage(driver);
+
+    const localLog = makeSampleLog({ startedAt: 1795900001000 });
+    const remoteOnly1 = makeSampleLog({ startedAt: 1795900002000 });
+    const remoteOnly2 = makeSampleLog({
+      startedAt: 1795900003000,
+      aborted: true,
+      abortedAt: 200,
+    });
+
+    await storage.saveLog(localLog, { syncState: "pending" });
+
+    const imported = await storage.importCloudBatchLogs(
+      [localLog, remoteOnly1, remoteOnly2, remoteOnly1],
+      generateUlid(1795900005000),
+      1795900005000,
+    );
+    expect(imported).toEqual({ importedCount: 2, skippedCount: 2 });
+
+    // Local log that matched the cloud batch is reconciled to synced without double-counting stats.
+    const counts = await storage.getSyncCounts();
+    expect(counts).toEqual({
+      pending: 0,
+      synced: 3,
+      localOnly: 0,
+      awaitingConsent: 0,
+    });
+
+    const incrementalAll = await storage.getCachedStats();
+    const incrementalGoal = await storage.getCachedStats("goal_words10");
+    const rebuilt = await storage.rebuildAllStats();
+    const rebuiltGoal = await storage.getCachedStats("goal_words10");
+
+    expect(rebuilt.logCount).toBe(3);
+    expect(incrementalAll).toEqual(rebuilt.stats);
+    expect(incrementalGoal).toEqual(rebuiltGoal);
+  });
 });

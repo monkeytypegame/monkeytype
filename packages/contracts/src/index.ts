@@ -10,6 +10,7 @@ import { configurationContract } from "./configuration";
 import { devContract } from "./dev";
 import { usersContract } from "./users";
 import { quotesContract } from "./quotes";
+import { keystrokeLogsContract } from "./keystroke-logs";
 
 const c = initContract();
 
@@ -25,6 +26,7 @@ export const contract = c.router({
   dev: devContract,
   users: usersContract,
   quotes: quotesContract,
+  keystrokeLogs: keystrokeLogsContract,
 });
 
 /**

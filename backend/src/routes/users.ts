@@ -12,6 +12,7 @@ import { identityToolkit, verifyCaptcha } from "../firebase";
 import { newId } from "../utils/misc";
 import { emptyPersonalBests } from "../utils/pb";
 import { generateCurrentTestActivity } from "../utils/test-activity";
+import { purgeUserKeystrokeLogs } from "./keystroke-logs";
 import { removeUserFromLeaderboardStats } from "./leaderboards";
 
 export type DBUser = typeof t.users.$inferSelect;
@@ -147,6 +148,7 @@ export const users: Handlers<typeof usersContract> = {
       c.var.db.delete(t.users).where(eq(t.users.uid, uid(c))),
       ...statsStatements,
     ]);
+    await purgeUserKeystrokeLogs(c.env.BLOBS, uid(c));
     await identityToolkit(c.env, "delete", { idToken: c.var.idToken });
     return ok("User deleted", null);
   },
@@ -173,6 +175,7 @@ export const users: Handlers<typeof usersContract> = {
       testActivity: {},
       lbOptOut: false,
     });
+    await purgeUserKeystrokeLogs(c.env.BLOBS, user.uid);
     return ok("User reset", null);
   },
 

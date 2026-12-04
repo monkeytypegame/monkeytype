@@ -241,6 +241,11 @@ export function Register(): JSXElement {
           text="sign up"
           disabled={!getLoginPageInputsEnabled()}
         />
+        <p class="text-[0.7rem] leading-snug text-sub">
+          Signed-in accounts sync keystroke timing logs to cloud storage for
+          diagnostics and multi-device backup. You can delete your cloud logs
+          anytime.
+        </p>
       </form>
     </div>
   );

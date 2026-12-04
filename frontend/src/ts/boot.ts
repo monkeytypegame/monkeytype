@@ -1,4 +1,5 @@
 import * as ServerConfiguration from "./ape/server-configuration";
+import { initCloudSync } from "./analysis/sync";
 import { loadFromLocalStorage } from "./config/lifecycle";
 import * as Psa from "./elements/psa";
 import { startAuth } from "./auth/actions";
@@ -15,6 +16,7 @@ export async function boot(): Promise<void> {
   // before awaiting: PSAs show on the first auth state change
   initConnection();
   Psa.init();
+  initCloudSync();
 
   const configLoaded = loadFromLocalStorage();
   void fetchLatestVersion().then((data) => {

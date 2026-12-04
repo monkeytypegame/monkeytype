@@ -10,6 +10,7 @@ import { Button } from "../../common/Button";
 import { Fa } from "../../common/Fa";
 import { ScrollToTop } from "../footer/ScrollToTop";
 import { Banners } from "./Banners";
+import { CloudSyncConsentOverlay } from "./CloudSyncConsentOverlay";
 import { FpsCounter } from "./FpsCounter";
 import { LoaderBar } from "./LoaderBar";
 import { MediaQueryDebugger } from "./MediaQueryDebugger";
@@ -38,6 +39,7 @@ export function Overlays(): JSXElement {
       </button>
       <Banners />
       <Notifications />
+      <CloudSyncConsentOverlay />
       <MediaQueryDebugger />
       <LoaderBar />
       <FpsCounter />
