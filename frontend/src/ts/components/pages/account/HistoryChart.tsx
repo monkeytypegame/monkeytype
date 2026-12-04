@@ -42,7 +42,7 @@ export type HistoryChartClickEvent = {
 };
 
 /** One prepared row of the account history chart (one per result, index 0 = latest). */
-export type HistoryChartRow = {
+type HistoryChartRow = {
   /** Position on the reversed x scale: the result's index. */
   x: number;
   /** The result's id: stable scene identity across data updates. */
@@ -64,7 +64,7 @@ export type HistoryChartRow = {
 };
 
 /** Everything the TanStack definition captures besides the rows. */
-export type HistoryChartSettings = {
+type HistoryChartSettings = {
   theme: Theme;
   beginAtZero: boolean;
   typingSpeedUnit: TypingSpeedUnitSettings;
@@ -190,7 +190,7 @@ function relativeLabelSize(value: number, minSpacing: number): number {
  * Same ticks and domain the Chart.js half draws, so the renderers stay
  * axis-aligned while both coexist.
  */
-export function historyLinearScale(options: {
+function historyLinearScale(options: {
   dataMin: number;
   dataMax: number;
   step: number;
@@ -403,7 +403,7 @@ function historyTooltipContent(
  * that keeps them out of the hover. Pure: asserted in
  * __tests__/components/pages/account/HistoryChart.spec.tsx.
  */
-export function buildHistoryChartDefinition(
+function buildHistoryChartDefinition(
   rows: HistoryChartRow[],
   {
     theme,
@@ -1046,3 +1046,8 @@ function Trend(props: { results: NormalizedLocalResult<Mode>[] }): JSXElement {
     </Show>
   );
 }
+
+export const __testing = {
+  historyLinearScale,
+  buildHistoryChartDefinition,
+};

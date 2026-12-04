@@ -38,11 +38,8 @@ vi.mock("@tanstack/charts/solid", () => ({
 import type { NormalizedLocalResult } from "../../../../src/ts/collections/results";
 
 import {
-  buildHistoryChartDefinition,
+  __testing,
   HistoryChart,
-  type HistoryChartRow,
-  historyLinearScale,
-  type HistoryChartSettings,
 } from "../../../../src/ts/components/pages/account/HistoryChart";
 import {
   getUseTanstackCharts,
@@ -55,6 +52,15 @@ import {
   formatDecimals,
 } from "../../../../src/ts/utils/format";
 import { get as getTypingSpeedUnit } from "../../../../src/ts/utils/typing-speed-units";
+
+// the row and settings shapes are module-internal: derive them from the
+// builder's signature instead of importing them
+type HistoryChartRow = Parameters<
+  typeof __testing.buildHistoryChartDefinition
+>[0][number];
+type HistoryChartSettings = Parameters<
+  typeof __testing.buildHistoryChartDefinition
+>[1];
 
 const unit = getTypingSpeedUnit("wpm");
 
@@ -163,9 +169,9 @@ function findNodes(nodes: readonly SceneNode[], kind: string): SceneNode[] {
   return found;
 }
 
-describe("historyLinearScale", () => {
+describe("__testing.historyLinearScale", () => {
   it("steps the wpm scale from zero in the unit's step size", () => {
-    const scale = historyLinearScale({
+    const scale = __testing.historyLinearScale({
       dataMin: 0,
       dataMax: 85.4,
       step: 10,
@@ -178,7 +184,7 @@ describe("historyLinearScale", () => {
   });
 
   it("zooms to the data without beginAtZero", () => {
-    const scale = historyLinearScale({
+    const scale = __testing.historyLinearScale({
       dataMin: 70,
       dataMax: 85.4,
       step: 10,
@@ -191,7 +197,7 @@ describe("historyLinearScale", () => {
   it("keeps the full 0..100 tick grid while the acc scale is pinned by the user bounds", () => {
     // speed toggle on: user bounds [0, 100] replace the data limits (92..100)
     // for tick generation: the stepSize maxTicks of the pinned range is 11
-    const scale = historyLinearScale({
+    const scale = __testing.historyLinearScale({
       dataMin: 92,
       dataMax: 100,
       step: 10,
@@ -206,7 +212,7 @@ describe("historyLinearScale", () => {
 
   it("zooms to the lowest accuracy in steps of five when speed is off", () => {
     // speed toggle off: acc min floor(97/5)*5 = 95, data 97..100
-    const scale = historyLinearScale({
+    const scale = __testing.historyLinearScale({
       dataMin: 97,
       dataMax: 100,
       step: 10,
@@ -220,7 +226,7 @@ describe("historyLinearScale", () => {
   });
 
   it("falls back to [0, 1] without data, like Chart.js's empty scale", () => {
-    const scale = historyLinearScale({
+    const scale = __testing.historyLinearScale({
       dataMin: NaN,
       dataMax: NaN,
       step: 10,
@@ -232,9 +238,9 @@ describe("historyLinearScale", () => {
   });
 });
 
-describe("buildHistoryChartDefinition", () => {
+describe("__testing.buildHistoryChartDefinition", () => {
   it("reverses the x scale and pads it one unit at each end", () => {
-    const definition = buildHistoryChartDefinition(rows, settings);
+    const definition = __testing.buildHistoryChartDefinition(rows, settings);
 
     const scene = createChartScene(definition as never, {
       width: 800,
@@ -249,7 +255,7 @@ describe("buildHistoryChartDefinition", () => {
   });
 
   it("keeps the accuracy axis reversed with the 0..50..100 ticks while speed shows", () => {
-    const definition = buildHistoryChartDefinition(rows, settings);
+    const definition = __testing.buildHistoryChartDefinition(rows, settings);
 
     const scene = createChartScene(definition as never, {
       width: 800,
@@ -263,7 +269,7 @@ describe("buildHistoryChartDefinition", () => {
   });
 
   it("emits one point per result for the speed dots and the accuracy triangles only", () => {
-    const definition = buildHistoryChartDefinition(rows, settings);
+    const definition = __testing.buildHistoryChartDefinition(rows, settings);
 
     const scene = createChartScene(definition as never, {
       width: 800,
@@ -287,7 +293,7 @@ describe("buildHistoryChartDefinition", () => {
   });
 
   it("paints the base series faded and the average lines one shade darker", () => {
-    const definition = buildHistoryChartDefinition(rows, settings);
+    const definition = __testing.buildHistoryChartDefinition(rows, settings);
     const theme = getTheme();
 
     const scene = createChartScene(definition as never, {
@@ -322,7 +328,7 @@ describe("buildHistoryChartDefinition", () => {
   });
 
   it("unifies the speed and accuracy tooltip, with the date as the title", () => {
-    const definition = buildHistoryChartDefinition(rows, settings);
+    const definition = __testing.buildHistoryChartDefinition(rows, settings);
     const content = definition.tooltip?.content;
     expect(content).toBeDefined();
 
@@ -360,7 +366,7 @@ describe("buildHistoryChartDefinition", () => {
 
   it("adds the new personal best row to the unified tooltip when the result is a PB", () => {
     const pbRow = row({ result: makeResult({ isPb: true }) });
-    const definition = buildHistoryChartDefinition([pbRow], {
+    const definition = __testing.buildHistoryChartDefinition([pbRow], {
       ...settings,
       accountChart: ["on", "off", "off", "off"],
     });
@@ -376,7 +382,7 @@ describe("buildHistoryChartDefinition", () => {
   });
 
   it("keeps the date title while the accuracy rows stand alone when the speed toggle is off", () => {
-    const definition = buildHistoryChartDefinition(rows, {
+    const definition = __testing.buildHistoryChartDefinition(rows, {
       ...settings,
       accountChart: ["off", "on", "off", "off"],
     });
@@ -401,7 +407,7 @@ describe("buildHistoryChartDefinition", () => {
   });
 
   it("drops every series when its toggle is off", () => {
-    const definition = buildHistoryChartDefinition(rows, {
+    const definition = __testing.buildHistoryChartDefinition(rows, {
       ...settings,
       accountChart: ["off", "off", "off", "off"],
     });
@@ -417,7 +423,7 @@ describe("buildHistoryChartDefinition", () => {
   });
 
   it("zooms the accuracy axis to the data when the speed toggle is off", () => {
-    const definition = buildHistoryChartDefinition(rows, {
+    const definition = __testing.buildHistoryChartDefinition(rows, {
       ...settings,
       accountChart: ["off", "on", "off", "off"],
     });
