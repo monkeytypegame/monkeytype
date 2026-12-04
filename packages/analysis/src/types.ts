@@ -25,6 +25,18 @@ export type GoalSpec = {
   kind: GoalKind;
 };
 
+export type AdaptiveKind = "adaptive" | "probe";
+
+/** Invisible adaptive word-selection metadata (absent = plain "free" run). */
+export type AdaptiveTestMeta = {
+  kind: AdaptiveKind;
+  policyVersion: string;
+  /** Exact per-word roll probability used (0 for "probe"); needed for off-policy/IPS analysis. */
+  p: number;
+  /** Targeted transitions, e.g. ["th", "␣e", "e␣"]. */
+  targets?: string[];
+};
+
 export type KeyEventV1_1 = {
   /** Press time in ms since first keydown, 0.1 ms resolution, from event.timeStamp. */
   t: number;
@@ -44,7 +56,7 @@ export type RawLogV1_1 = {
   logId: string;
   /** Saved result ID when a completed test has a persisted result. */
   resultId?: string;
-  /** True for aborted/restarted runs (captured locally when >= 3 keys; never uploaded to R2). */
+  /** True for aborted/restarted runs (captured locally when >= 3 keys; uploaded to R2 like completed runs). */
   aborted: boolean;
   /** Optional ms since first keydown when abort/Tab/Esc triggered (from event.timeStamp). */
   abortedAt?: number;
@@ -66,6 +78,8 @@ export type RawLogV1_1 = {
   target: string;
   /** Ordered raw key events. */
   events: KeyEventV1_1[];
+  /** Adaptive word-selection metadata; undefined = "free". */
+  adaptive?: AdaptiveTestMeta;
 };
 
 export type KeystrokeKind =
@@ -371,6 +385,10 @@ export type OverallDiagnostics = {
   overallCeilingMs: number | null;
   classCeilingsMs: Partial<Record<BiomechanicalClass, number>>;
   bottlenecks: BottleneckItem[];
+  /** Median meanIkiMs across word-end ("c␣") transitions, or null if none. */
+  wordEndMedianMs: number | null;
+  /** Median meanIkiMs across word-start ("␣c") transitions, or null if none. */
+  wordStartMedianMs: number | null;
 };
 
 export type ValidationIssue = {

@@ -221,6 +221,19 @@ function validateBatchPayload(
       if (!Array.isArray(item["events"])) {
         errors.push(`"logs.${i}.events" must be an array`);
       }
+      const adaptive = item["adaptive"];
+      if (
+        adaptive !== undefined &&
+        (!isPlainObject(adaptive) ||
+          (adaptive["kind"] !== "adaptive" && adaptive["kind"] !== "probe") ||
+          typeof adaptive["policyVersion"] !== "string" ||
+          typeof adaptive["p"] !== "number" ||
+          !(adaptive["p"] >= 0 && adaptive["p"] <= 1))
+      ) {
+        errors.push(
+          `"logs.${i}.adaptive" must be { kind: "adaptive" | "probe", policyVersion, p in [0, 1] }`,
+        );
+      }
       if (errors.length >= 10) break;
     }
   }

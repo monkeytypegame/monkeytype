@@ -1,4 +1,5 @@
 import type {
+  AdaptiveTestMeta,
   GoalKind,
   GoalSpec,
   KeyEventV1_1,
@@ -219,6 +220,57 @@ function validateGoal(
   return goal;
 }
 
+function validateAdaptive(
+  value: unknown,
+  issues: ValidationIssue[],
+): AdaptiveTestMeta | null {
+  if (!isRecord(value)) {
+    issues.push({
+      path: "adaptive",
+      message: "must be an object when present",
+    });
+    return null;
+  }
+  const startIssues = issues.length;
+  const kind = value["kind"];
+  if (kind !== "adaptive" && kind !== "probe") {
+    issues.push({
+      path: "adaptive.kind",
+      message: 'must be "adaptive" or "probe"',
+    });
+  }
+  const policyVersion = value["policyVersion"];
+  if (!isNonEmptyString(policyVersion)) {
+    issues.push({
+      path: "adaptive.policyVersion",
+      message: "must be a non-empty string",
+    });
+  }
+  const p = value["p"];
+  if (!isFiniteNonNegative(p) || p > 1) {
+    issues.push({ path: "adaptive.p", message: "must be a number in [0, 1]" });
+  }
+  const targets = value["targets"];
+  if (
+    targets !== undefined &&
+    (!Array.isArray(targets) || !targets.every(isNonEmptyString))
+  ) {
+    issues.push({
+      path: "adaptive.targets",
+      message: "must be an array of non-empty strings when present",
+    });
+  }
+  if (issues.length > startIssues) return null;
+
+  const meta: AdaptiveTestMeta = {
+    kind: kind as AdaptiveTestMeta["kind"],
+    policyVersion: policyVersion as string,
+    p: p as number,
+  };
+  if (targets !== undefined) meta.targets = [...(targets as string[])];
+  return meta;
+}
+
 function validateEvents(
   value: unknown,
   issues: ValidationIssue[],
@@ -403,6 +455,11 @@ export function validateRawLogV1_1(
   const events = validateEvents(input["events"], eventIssues);
   issues.push(...eventIssues);
 
+  const adaptive =
+    input["adaptive"] === undefined
+      ? undefined
+      : validateAdaptive(input["adaptive"], issues);
+
   if (
     issues.length > 0 ||
     settings === null ||
@@ -431,6 +488,9 @@ export function validateRawLogV1_1(
   }
   if (abortedAt !== undefined) {
     log.abortedAt = abortedAt as number;
+  }
+  if (adaptive) {
+    log.adaptive = adaptive;
   }
 
   return { ok: true, value: log };

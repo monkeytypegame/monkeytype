@@ -98,6 +98,8 @@ const ResultBaseSchema = z.object({
   difficulty: DifficultySchema.optional(),
   numbers: z.boolean().optional(),
   punctuation: z.boolean().optional(),
+  // BeaverType Phase 2: invisible adaptive word selection kind; absent = "free"
+  adaptiveKind: z.enum(["adaptive", "probe"]).optional(),
 });
 
 export const ResultSchema = ResultBaseSchema.extend({

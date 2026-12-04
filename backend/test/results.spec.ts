@@ -46,6 +46,55 @@ describe("results", () => {
     });
   });
 
+  it("stores optional adaptiveKind in results.data and accepts clients omitting it", async () => {
+    await signUp("r_adapt");
+    await setAddedAt("r_adapt", Date.now() - 60 * 60 * 1000);
+    const res = await call("POST", "/results", {
+      uid: "r_adapt",
+      body: { result: completedEvent({ adaptiveKind: "adaptive" }) },
+    });
+    expect(res.status).toBe(200);
+    const row = await env.DB.prepare(
+      "SELECT data FROM results WHERE uid = 'r_adapt'",
+    ).first<{ data: string }>();
+    expect(JSON.parse(row?.data ?? "{}")).toMatchObject({
+      adaptiveKind: "adaptive",
+    });
+    const last = await call("GET", "/results/last", { uid: "r_adapt" });
+    expect(last.body.data.adaptiveKind).toBe("adaptive");
+
+    const invalid = await call("POST", "/results", {
+      uid: "r_adapt",
+      body: { result: completedEvent({ adaptiveKind: "drill" as never }) },
+    });
+    expect(invalid.status).toBe(422);
+
+    // legacy client: no adaptiveKind, nothing stored
+    await signUp("r_legacy");
+    const legacy = await call("POST", "/results", {
+      uid: "r_legacy",
+      body: { result: completedEvent() },
+    });
+    expect(legacy.status).toBe(200);
+    const legacyLast = await call("GET", "/results/last", { uid: "r_legacy" });
+    expect(legacyLast.body.data).not.toHaveProperty("adaptiveKind");
+
+    // last_result_hashes duplicate check still applies with adaptiveKind
+    await signUp("r_dup");
+    await setAddedAt("r_dup", Date.now() - 60 * 60 * 1000);
+    const hash = "hdupadaptive";
+    await env.DB.prepare(
+      "UPDATE users SET last_result_hashes = ? WHERE uid = 'r_dup'",
+    )
+      .bind(JSON.stringify([hash]))
+      .run();
+    const dup = await call("POST", "/results", {
+      uid: "r_dup",
+      body: { result: completedEvent({ hash, adaptiveKind: "probe" }) },
+    });
+    expect(dup.status).toBe(466);
+  });
+
   it("rejects results too close to the previous one", async () => {
     await signUp("r2");
     await call("POST", "/results", {

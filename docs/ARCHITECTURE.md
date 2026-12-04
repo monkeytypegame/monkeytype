@@ -68,7 +68,13 @@ Immutable, versioned JSON per test (completed or aborted with ≥3 keys).
     { "t": 186.9, "d": 49.6, "code": "KeyE",  "key": "e" },
     { "t": 231.4, "d": 66.3, "code": "KeyN",  "key": "n" },
     { "t": 279.0, "d": null, "code": "KeyD",  "key": "d" } // null if keyup still unseen after ~100–250 ms tail wait
-  ]
+  ],
+  "adaptive": {                                         // optional (additive); absent = plain "free" run
+    "kind": "adaptive",                                 // "adaptive" | "probe"
+    "policyVersion": "d1.0",
+    "p": 0.4,                                           // exact per-word roll probability (0 on probes; for off-policy/IPS)
+    "targets": ["th", "␣e", "e␣"]                       // optional
+  }
 }
 ```
 
@@ -179,6 +185,7 @@ All endpoints require Firebase Bearer authentication and are strictly scoped to 
 ## Future phases (draft)
 
 - **Phase 1b (implemented):** Batched R2 sync of completed + aborted logs (`logs/{userId}/{yyyy-mm}/{batchId}.json.gz`), synced goals (`logs/{userId}/goals.json`), one-time consent for pre-sign-in local logs, multi-device pull, and full R2 deletion on revoke / account reset / account delete.
+- **Phase 2 Draft 1 (engine in `@monkeytype/analysis/src/adaptive`):** Invisible adaptive word selection. Per goal, a sticky session lock picks `"adaptive"` (each word rolls `p = 0.40` to come from 2–4 bottleneck transitions, incl. `␣c` / `c␣` boundaries) or a uniform `"probe"` (cold start < 5 completed tests, ~20% thereafter). The word-length distribution is identical either way, so every test stays leaderboard/PB-eligible. Aborts never re-roll the lock; completion, goal change, or 30 min idle do. Quiet cross-session milestones (≥ 6 h apart, ≥ 10% cost drop, ≥ +0.5 goal WPM, max 1/session). Logs carry `adaptive`; results carry `data.adaptiveKind`. Knobs live in `DEFAULT_ADAPTIVE_POLICY`.
 - **Phase 2+ (population priors & chunks):** Hierarchical shrinkage toward opt-in BeaverType population priors (and potentially Aalto "136M keystrokes", Dhakal et al., CHI 2018, pending license check), candidate BPE chunks, goal Monte Carlo simulation, and fatigue detection.
 - **Phase 3 (drills & experiments):** Targeted drills backed by controlled experiments proving WPM/hour improvement.
 

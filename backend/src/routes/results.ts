@@ -233,6 +233,7 @@ export async function addResult(
     ...(ce.difficulty !== "normal" && { difficulty: ce.difficulty }),
     ...(ce.numbers && { numbers: true }),
     ...(ce.punctuation && { punctuation: true }),
+    ...(ce.adaptiveKind !== undefined && { adaptiveKind: ce.adaptiveKind }),
   };
 
   const statements: [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]] = [

@@ -372,6 +372,8 @@ export function attribute(
       overallCeilingMs: null,
       classCeilingsMs: {},
       bottlenecks: [],
+      wordEndMedianMs: null,
+      wordStartMedianMs: null,
     };
   }
 
@@ -549,6 +551,13 @@ export function attribute(
     avgEffectiveMsPerChar = empSum;
   }
 
+  const boundaryMedian = (match: (key: string) => boolean): number | null => {
+    const m = median(
+      prepared.filter((p) => match(p.transition)).map((p) => p.meanIkiMs),
+    );
+    return m !== null ? round2(m) : null;
+  };
+
   const medianTransitionMs = median(prepared.map((p) => p.effectiveCostMs));
   const medianWpm =
     medianTransitionMs !== null && medianTransitionMs > 0
@@ -672,5 +681,7 @@ export function attribute(
       overallCeilingMs !== null ? round2(overallCeilingMs) : null,
     classCeilingsMs,
     bottlenecks: items.slice(0, Math.max(0, limit)),
+    wordEndMedianMs: boundaryMedian((k) => k.endsWith(SPACE_TOKEN)),
+    wordStartMedianMs: boundaryMedian((k) => k.startsWith(SPACE_TOKEN)),
   };
 }

@@ -239,6 +239,60 @@ describe("keystroke-logs R2 sync routes", () => {
     expect(afterGoals.body.data).toBeNull();
   });
 
+  it("preserves optional adaptive metadata on completed and aborted logs", async () => {
+    const uid = "kl_user_adaptive";
+    const batchId = makeUlid(7);
+    const payload = {
+      v: "1.1",
+      batchId,
+      uploadedAt: Date.UTC(2026, 11, 4, 15, 0, 0),
+      logs: [
+        makeRawLog(makeUlid(701), {
+          adaptive: {
+            kind: "adaptive",
+            policyVersion: "d1.0",
+            p: 0.4,
+            targets: ["th", "␣e", "e␣"],
+          },
+        }),
+        makeRawLog(makeUlid(702), {
+          aborted: true,
+          abortedAt: 90,
+          adaptive: { kind: "probe", policyVersion: "d1.0", p: 0 },
+        }),
+        makeRawLog(makeUlid(703)), // legacy log without adaptive
+      ],
+    };
+    const up = await call("POST", "/keystroke-logs/batches", {
+      uid,
+      body: payload,
+    });
+    expect(up.status).toBe(200);
+    expect(up.body.data.logCount).toBe(3);
+
+    const got = await call(
+      "GET",
+      `/keystroke-logs/batches/2026-12/${batchId}`,
+      { uid },
+    );
+    expect(got.status).toBe(200);
+    expect(got.body).toEqual(payload);
+
+    const bad = await call("POST", "/keystroke-logs/batches", {
+      uid,
+      body: {
+        ...payload,
+        batchId: makeUlid(8),
+        logs: [
+          makeRawLog(makeUlid(801), {
+            adaptive: { kind: "drill", policyVersion: "d1.0", p: 2 },
+          }),
+        ],
+      },
+    });
+    expect(bad.status).toBe(422);
+  });
+
   it("enforces strict uid isolation across batches, goals, and deletion", async () => {
     const uidA = "kl_iso_a";
     const uidB = "kl_iso_b";

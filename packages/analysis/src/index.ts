@@ -1,5 +1,7 @@
 export type {
   AccumulateOptions,
+  AdaptiveKind,
+  AdaptiveTestMeta,
   AlignedKeystroke,
   AlignedLog,
   AlignedLogSummary,
@@ -65,3 +67,4 @@ export {
   inferEmpiricalBiomechanicalClass,
 } from "./attribute";
 export { estimatePollingQuantum } from "./math";
+export * from "./adaptive";

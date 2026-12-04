@@ -27,7 +27,7 @@ All per-user tables cascade on user delete.
 ## results
 
 - Columns: `id` (24 hex chars, time sortable, same shape as upstream ObjectIds), `uid`, `timestamp`, `mode`, `mode2`, `language`, `wpm`, `acc`, `is_pb`.
-- `data` (JSON): the rest of the result (`rawWpm`, `charStats`, `consistency`, `tags`, ...), default values omitted like upstream.
+- `data` (JSON): the rest of the result (`rawWpm`, `charStats`, `consistency`, `tags`, ...), default values omitted like upstream. Optional `adaptiveKind` (`"adaptive" | "probe"`) marks adaptive-engine runs (absent = free run; no column, no migration).
 - `chart_data`, `key_spacing_stats`, `key_duration_stats` (JSON): only read when one result is opened, so the history list skips them.
 - Index `(uid, timestamp)`: history, last result, result spacing check.
 
