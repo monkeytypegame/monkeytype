@@ -1,96 +1,179 @@
 # BeaverType analysis architecture
 
-See also: VISION.md (coming in the frontend PR).
+See also: [VISION.md](./VISION.md).
 
-Status: **raw log v1 is locked** (approved 2026-11-28). Everything else here is a draft that can change.
+Status: **raw log v1.1 is locked** (supersedes v1). Everything else here is a draft that can change.
 
 ## Pipeline
 
 ```
-raw keystroke log  →  aligned keystrokes  →  mergeable stats  →  skill model  →  goal simulation  →  views
-(immutable)           (derived)               (per user)         (per user)        (per goal)          report · roadmap · drills · fatigue
+raw keystroke log  →  aligned keystrokes  →  windowed mergeable stats  →  attribution / skill model  →  views
+(immutable, v1.1)     (derived, client)       (per user, ISO-week)        (Tier 1 self-ceiling → …)     diagnostics · trace · drills
 ```
 
 ## Principles
 
 1. **Raw logs are the source of truth.** Immutable and versioned. Everything else is derived and can be recomputed for all history when the model improves.
-2. **Capture everything the browser gives us; store nothing derivable.** Missing data can never be recovered; derived fields (polling rate, rollover, errors) are computed, not stored.
-3. **One pure TypeScript analysis package, no I/O.** The same code runs in the browser (instant feedback, works without an account), in the Worker (stores aggregates) and in batch jobs (population priors, research).
-4. **Mergeable statistics.** Updating a user is one small write per test; the population prior is the sum of users' stats, computed by a cron job. Fits D1's free tier.
-5. **Goal-relative, with uncertainty, traceable.** Every number is measured against the user's goal test, carries an error bar, and links to the keystrokes behind it.
-6. **Diagnosis is not prescription.** We measure what is slow. A drill is promised to help only after experiments show it does.
-7. **Privacy in layers.** Raw logs live in the browser (IndexedDB) by default; uploading them is opt-in and deletable (one prefix per user). Keystroke timing can identify a person.
+2. **Capture everything the browser gives us; store nothing derivable.** Missing data can never be recovered; derived fields (polling quantum, rollover, flight time, errors, recovery cost) are computed, not stored.
+3. **One pure TypeScript analysis package (`@monkeytype/analysis`), no I/O.** Zero runtime dependencies. Runs identically in the browser (instant local-first diagnostics, works without an account, avoids Cloudflare Workers' 10 ms CPU cap), in Vitest, and in batch jobs.
+4. **Windowed mergeable statistics.** Updating a user's stats is an associative, commutative merge into ISO-week buckets with exponential recency decay (default 4-week half-life) rather than unweighted forever-cumulative sums. Fits D1's free tier.
+5. **Goal-relative, with uncertainty, traceable.** Every number is measured against the user's goal test, carries a sample-size confidence indicator / uncertainty band, and links directly back to the raw keystroke trace behind it.
+6. **Diagnosis is not prescription.** We measure what is slow and error-prone. A drill is promised to help only after experiments show it does.
+7. **Privacy in layers.** Raw logs live in the browser (IndexedDB) by default; uploading completed logs is opt-in and deletable (one R2 prefix per user). Aborted runs stay local-only. Keystroke timing can identify a person.
 
-## Raw keystroke log v1 (locked)
+## Raw keystroke log v1.1 (locked)
 
-One gzipped JSON file per test. R2 key: `logs/{userId}/{yyyy-mm}/{testId}.json.gz`. `testId` is the result's own id (the 24 hex char `results.id`).
+Immutable, versioned JSON per test (completed or aborted with ≥3 keys).
+
+- **Local storage (Phase 1a):** IndexedDB in the browser, storing both completed and aborted runs (≥3 keys, capturing word-1 cold-start swaps like `teh` + `Tab`).
+- **Cloud storage (Phase 1b, opt-in):** One gzipped JSON file per **completed** test. R2 key: `logs/{userId}/{yyyy-mm}/{logId}.json.gz`. Aborted runs stay local-only and are never uploaded to R2.
 
 ```jsonc
 {
-  "v": 1,
-  "testId": "6b0bb5c2c84887812381d504", "startedAt": 1795900000000, "app": "0.1.0",
-  "goal": { "mode": "words", "length": 10, "wordlist": "english",
-            "wordlistHash": "a1b2…", "punctuation": false, "numbers": false },
-  "target": "the end",                                   // exact text shown
-  "clock": "event.timeStamp",
-  "t": [0, 48.3, 91.7, 140.2, 186.9, 231.4, 279.0],      // press time, ms since first key, 0.1 ms
-  "d": [62.1, 55.4, 70.8, 58.0, 49.6, 66.3, 60.2],       // hold time (release − press); null if unseen
-  "c": ["KeyT","KeyH","KeyE","Space","KeyE","KeyN","KeyD"], // KeyboardEvent.code (physical key)
-  "k": ["t","h","e"," ","e","n","d"]                     // KeyboardEvent.key (incl. "Backspace", "Shift")
+  "v": "1.1",
+  "logId": "01JDM8Z6N3K8Q7M4W2P9V1X0AB",               // client-generated ULID
+  "resultId": "6b0bb5c2c84887812381d504",               // optional; present when a completed test has a saved result
+  "aborted": false,                                     // true for aborted/restarted runs (≥3 keys, local-only)
+  "abortedAt": 1420.5,                                  // optional; ms since first keydown when abort/Tab/Esc triggered
+  "startedAt": 1795900000000,                           // epoch ms
+  "appVersion": "26.43.0",
+  "clock": "event.timeStamp",                           // always event.timeStamp, never performance.now()
+  "previewMs": 412.5,                                   // ms from words rendered to first keypress
+  "platform": "mac",                                    // "mac" | "win" | "linux" | "other"
+  "settings": {
+    "stopOnError": "off",                               // string | boolean
+    "blindMode": false,
+    "lazyMode": false,
+    "emulatedLayout": null,                             // string | null
+    "source": "free"                                    // "free" | "assessment" | "drill"
+  },
+  "goal": {
+    "id": "goal_words10_pb",                            // optional; users may track multiple goals
+    "mode": "words",
+    "mode2": 10,
+    "language": "english",
+    "wordlistHash": "a1b2…",                            // optional
+    "punctuation": false,
+    "numbers": false,
+    "layout": "qwerty",
+    "targetWpm": 240,
+    "kind": "peak"                                      // "peak" (PB) | "sustained"
+  },
+  "target": "the end now later",                        // exact target shown (incl. ≥2 lookahead words past last attempted)
+  "events": [
+    { "t": 0.0,   "d": 62.1, "code": "KeyT",  "key": "t" },
+    { "t": 48.3,  "d": 55.4, "code": "KeyH",  "key": "h" },
+    { "t": 91.7,  "d": 70.8, "code": "KeyE",  "key": "e" },
+    { "t": 140.2, "d": 58.0, "code": "Space", "key": " " },
+    { "t": 186.9, "d": 49.6, "code": "KeyE",  "key": "e" },
+    { "t": 231.4, "d": 66.3, "code": "KeyN",  "key": "n" },
+    { "t": 279.0, "d": null, "code": "KeyD",  "key": "d" } // null if keyup still unseen after ~100–250 ms tail wait
+  ]
 }
 ```
 
-- Every press and release is recorded, including modifiers and Backspace. Auto-repeat events are dropped.
-- **Physical key and character are both kept:** the physical key drives finger/reach analysis and works across layouts (Colemak, Dvorak); the character is aligned with the target for correctness; together they reveal the layout, which Shift hand was used, and whether a mistake was a neighbouring-key (motor) error or an ordering error (`teh`).
-- Size: about 0.5 KB per 10-word test, about 10 KB per 60 s test at 235 wpm.
-- Limits: the browser cannot see which finger was used (needs the webcam research track), and timestamps are quantized by USB polling and the browser timer (Chrome 0.1 ms, Firefox 1 ms).
+### Capture invariants (v1.1)
 
-## Derived data (draft)
+- **Clock & hold resolution:** Press time `t` (ms since first keydown) and hold duration `d` (`keyup.timeStamp - keydown.timeStamp`) are recorded at 0.1 ms resolution directly from `event.timeStamp` — never `performance.now()`, never fabricated keyups. After test end **and after abort**, the capture listener waits ~100–250 ms in the background for trailing held keys to release; if a key is still held (or its `keyup` is never observed), `d` is `null`. Downstream analysis excludes `d === null` only from hold/overlap/flight denominators, never from IKI, alignment, or error counts.
+- **Events captured & auto-repeat rule:** Every press and release is recorded, including `Backspace` and modifiers (`Shift`, `Alt`, `Control`, `Meta`). Auto-repeat events (`event.repeat === true`) are dropped **for regular and modifier keys only — NEVER for `Backspace`** (holding `Backspace` deletes multiple characters, so dropping repeated `Backspace` events permanently desyncs replay alignment; optional `repeat: true` may be recorded on repeated `Backspace` events).
+- **Physical key and produced character are both kept:** `code` (`KeyboardEvent.code`) is the physical key (for finger/reach geometry across layouts); `key` is the produced character (post-emulation character when `emulatedLayout` is active) used to align against `target`. Together they reveal layout, Shift hand, and motor vs ordering errors.
+- **Timed & aborted target lookahead rule:** In timed and aborted tests, keep **at least 2 lookahead words past the last attempted word** in `target` (never hard-truncate right at the last typed word) so word-boundary transpositions right at timeout or abort are recognized rather than misclassified as random substitutions. `align()` never scores unreached lookahead words as skips.
+- **Platform:** Recorded explicitly (`"mac" | "win" | "linux" | "other"`) for deterministic word-delete alignment (`Alt+Backspace` on `mac`, `Ctrl+Backspace` on `win`/`linux`).
+- **Aborted runs:** Runs aborted or restarted after **≥3 keys** are captured locally (`aborted: true`, optional `abortedAt` timestamp from the Tab/Esc/abort trigger, `resultId` omitted, same ~100–250 ms post-abort keyup grace window) because fast typists disproportionately abort runs containing word-1 swaps (`teh` + `Tab`) or slow starts; excluding them biases bottleneck attribution. Aborted runs stay local-only and are never uploaded to R2.
+- **Multiple goals:** `goal` is a structured reference distinguishing `"peak"` (PB) vs `"sustained"` goals so a user can track multiple training targets independently.
+- **Size & limits:** About 0.5–1 KB gzipped per 10-word test, ~10 KB per 60 s test at 235 WPM. The browser cannot observe which physical finger pressed a key, and timestamps are quantized by USB polling and the browser timer (Chrome 0.1 ms, Firefox 1 ms).
+
+## Client-side compute & derived data (draft)
+
+`align()` and `accumulate()` run **client-side** in the browser via `@monkeytype/analysis`. This delivers instant local diagnostics (including without an account and on aborted runs) and keeps analysis completely outside Cloudflare Workers' 10 ms CPU cap.
 
 ```ts
-type Goal = { mode: "words" | "time"; length: number; wordlist: string; layout: string; targetWpm?: number };
-
-type Keystroke = {
-  from: string; to: string; ctx: string;     // previous key, this key, 2-key context (physical codes)
-  iki: number; hold: number; overlap: number; // time since previous press, hold time, rollover
-  err?: "sub" | "ins" | "skip" | "transpose" | "neighbour";
-  boundary: boolean;                          // crosses a word boundary
-  chunk?: string;                             // candidate chunk (BPE token) this key belongs to
+type AlignedKeystroke = {
+  eventIndex: number;
+  t: number;
+  d: number | null;
+  code: string;
+  key: string;
+  kind: "char" | "backspace" | "word_delete" | "modifier" | "other";
+  ikiMs: number | null;        // may be 0 on same-poll-tick chords
+  overlapMs: number | null;    // prev.d != null ? prev.d - ikiMs : null
+  flightMs: number | null;     // prev.d != null ? ikiMs - prev.d : null
+  targetPos: number | null;
+  expected: string | null;
+  transition: string | null;   // e.g. "th", "␣t", "e␣"
+  isWordBoundary: boolean;
+  error: "sub" | "ins" | "extra" | "skip" | "transpose" | "skipped_space" | null;
+  omittedChar: string | null;   // omitted target char on "skip" / "skipped_space"
+  bridgeIkiMs: number | null;   // IKI bridging across an omitted char (distinguishes dropped vs unactuated key)
+  intraSwapIkiMs: number | null; // t(second) - t(first) on adjacent transpositions
+  transposeCause: "a_late" | "b_early" | "ambiguous" | null; // whether target 'a' arrived late or 'b' arrived early
+  errRecoveryMs: number | null; // error press → recovery complete, attributed to triggering transition
+  isRecovery: boolean;
+  wasDeleted: boolean;
 };
-
-// Sufficient statistics per feature (key pair, finger pair, row jump, boundary, chunk…); mergeable.
-type Stats = Record<FeatureKey, { n: number; sumLog: number; sumLog2: number; errs: number }>;
 ```
 
-## Core functions (draft)
+Replay fidelity in `align()`:
+- Pure modifiers (`Shift`, `Alt`, `Control`, `Meta`, `AltGraph`, `CapsLock`) live on a parallel active-modifier track and never pollute letter-to-letter `ikiMs`.
+- Monkeytype Space cursor rules are preserved: `Space` at char 0 of a word is a true no-op (does not advance cursor or push onto the edit buffer), mid-word `Space` jumps to the next word, and `stopOnError: "letter"` / `true` does not advance on wrong keys.
+- Missing hold durations (`d === null`) are excluded **only** from hold/overlap/flight denominators, never from IKI, alignment, or error counts.
+
+### Windowed mergeable `Stats`
+
+Rather than unweighted forever-cumulative sums, `WindowedStats` groups sufficient statistics into **ISO-week buckets** (`"YYYY-Www"`), combined with exponential recency decay (default half-life: 4 weeks) at query time.
+
+Each transition in a weekly bucket stores commutative, associative sufficient statistics:
+
+- `n`: non-paused, non-recovery attempt count
+- `nZeroIki`: count of USB/browser poll-frame ties (`ikiMs === 0`)
+- `ikiLogN`, `sumLogIki`, `sumLogIki2`: log-IKI moments — **`ikiMs > 0` is strictly guarded before `Math.log(ikiMs)`** because high-speed same-poll-tick chords yield `ikiMs === 0` (which would otherwise poison moments with `-Infinity` / `NaN`)
+- `sumIkiMs`: raw non-paused IKI sum (includes `ikiMs === 0`)
+- `rolloverCount`, `rolloverN`: rollover frequency (`overlapMs > 0`, denominator excludes `d === null`)
+- `sumFlightMs`, `flightN`: flight-time moments (`flightMs = ikiMs - prev.d`, denominator excludes `d === null`)
+- `errs`, `nTrans`, `nOmit`, `errRecoveryMs`, `errRecoveryN`: total errors, transposition count, omission count, and total/count of error-recovery durations
+- `isWordBoundary`: intra-word vs word-boundary tag
+
+Each weekly bucket also tracks run metadata (completed/aborted test counts, total keystrokes, active typing ms, `previewMs` moments, and a mergeable polling-quantum hit histogram). Outlier pauses (above `2.5 × log median IKI`, clamped to `[250 ms, 2000 ms]`) are filtered before accumulating timing moments so distractions do not distort transition means while genuine slow transitions are preserved.
+
+## Core functions (`@monkeytype/analysis`)
 
 ```ts
-align(log: KeystrokeLog): Keystroke[]
-accumulate(s: Stats, ks: Keystroke[]): Stats
-merge(a: Stats, b: Stats): Stats
-fit(s: Stats, prior: Stats): SkillModel                       // hierarchical shrinkage toward the prior
-simulate(m: SkillModel, g: Goal, n: number): { wpm: Dist; pHitTarget: number }
-attribute(m: SkillModel, bench: SkillModel, g: Goal): { feature: FeatureKey; wpmDelta: Dist; examples: Ref[] }[]
-pickText(m: SkillModel, g: Goal, purpose: "measure" | "train"): string[]
-fatigue(session: TestResult[], m: SkillModel): "ok" | "slowing" | "break"
+// Phase 1a (implemented)
+validateRawLogV1_1(input: unknown): ValidationResult<RawLogV1_1>
+parseRawLogV1_1(input: unknown): RawLogV1_1
+align(log: RawLogV1_1): AlignedLog
+createEmptyStats(): WindowedStats
+accumulate(aligned: AlignedLog, existing?: WindowedStats, options?: AccumulateOptions): WindowedStats
+mergeStats(a: WindowedStats, b: WindowedStats): WindowedStats
+collapseWindowedStats(stats: WindowedStats, options?: CollapseOptions): CollapsedStats
+attribute(stats: WindowedStats, goal?: GoalSpec, options?: AttributeOptions): OverallDiagnostics
+
+// Future phases (draft)
+fit(stats: WindowedStats, prior: WindowedStats): SkillModel
+simulate(model: SkillModel, goal: GoalSpec, n: number): { wpm: Dist; pHitTarget: number }
+pickText(model: SkillModel, goal: GoalSpec, purpose: "measure" | "train"): string[]
+fatigue(session: TestResult[], model: SkillModel): "ok" | "slowing" | "break"
 ```
 
-## Two levels of analysis
+## Tier 1 self-ceiling attribution (Phase 1a)
 
-- **Key transitions** (physical, shared by everyone on a layout): where time and errors are measured. English 200 has 192 in-word letter pairs and 480 word-boundary pairs.
-- **Chunks** (personal): candidate tokens from byte-pair encoding of the word list (about 114 for English 200, starting `er, th, in, an, ou…`); a user's timing decides which are automated (fast and steady inside, pauses only at edges). Drills turn frequent un-automated tokens into chunks.
+Day-1 attribution (`attribute()`) requires **zero external priors, zero tokenizing/chunks, and zero prescribed fingering**:
 
-## Sparse data
+1. **Outcome-first biomechanical classification:** Transitions are grouped into descriptive biomechanical classes (`hand-alt` / IND, `same-hand-roll` / SHR, `same-finger` / SFB, `word-boundary`, `other`). When a transition has sufficient clean overlap and flight-time observations (`rolloverN >= 10` & `flightN >= 10`) and the user's typing exhibits rollover separation, its class is inferred **empirically from the user's own rollover ratio and flight time** (capturing alt-fingering and non-QWERTY layouts without prescribed fingering). QWERTY geometry is used only as a fallback for sparse pairs, and `"other"` falls back to the user's overall ceiling.
+2. Each class's benchmark ceiling is the **user's own 10th-percentile fastest `E[IKI]`** within that class (with safe fallback to the overall 10th percentile when sample counts are small).
+3. Each transition's effective cost prices both speed and error-recovery penalty:
+   `effectiveCostMs = E[IKI] + P(err) * E[recoveryMs]`
+4. Excess cost over the self-ceiling (`max(0, effectiveCostMs - ceilingMs)`) is weighted by transition frequency (goal wordlist frequency when supplied, else empirical frequency in the user's logs) and converted to **estimated WPM gain** and **ms/word saved**.
+5. Output splits **intra-word** vs **word-boundary** bottleneck share and attaches an explicit confidence indicator (`low` / `medium` / `high`) plus wide uncertainty bounds when sample counts are small — never hiding results after 3–5 tests.
 
-50 ten-word tests give about 2,500 transitions over about 670 types, under 4 samples each. The model pools similar transitions (same finger pair, hand, row jump) and the population prior until a user has enough data; assessments pick words that fill the gaps.
+## Future phases (draft)
 
-## Data sources for priors
-
-- Aalto "136M keystrokes" (Dhakal et al., CHI 2018; TypingMaster.com transcription test, 168k typists, mostly ~50 wpm): priors on physical transition difficulty. License must be checked before use.
-- BeaverType's own opt-in uploads, especially from fast typists: the only source for the elite tail.
+- **Phase 1b:** Opt-in R2 upload of completed logs (`logs/{userId}/{yyyy-mm}/{logId}.json.gz`) and cross-device sync of weekly stats.
+- **Phase 2+ (population priors & chunks):** Hierarchical shrinkage toward opt-in BeaverType population priors (and potentially Aalto "136M keystrokes", Dhakal et al., CHI 2018, pending license check), candidate BPE chunks, goal Monte Carlo simulation, and fatigue detection.
+- **Phase 3 (drills & experiments):** Targeted drills backed by controlled experiments proving WPM/hour improvement.
 
 ## Open questions
 
-- Exact feature set and prior structure for `fit`.
-- Fatigue model: thresholds, minimum session data.
-- Experiment framework for proving drills work (phase 3).
+- Exact hierarchical prior structure for Phase 2 `fit()`.
+- Fatigue model thresholds and minimum session window.
+- Experiment framework for proving drills work (Phase 3).
