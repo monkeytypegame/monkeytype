@@ -9,7 +9,7 @@ import { getUseTanstackCharts } from "../../dev/chart-parity";
 import { getTheme } from "../../theme/state";
 import { ChartJs } from "../common/ChartJs";
 
-export type SpeedHistogramData = {
+type SpeedHistogramData = {
   labels: string[];
   data: { x: number; y: number; topPercentage?: string }[];
 };
@@ -129,7 +129,7 @@ export function SpeedHistogram(props: {
  * bucket label, the user count and the cumulative top percentage.
  * Pure: asserted in __tests__/components/pages/SpeedHistogram.spec.tsx.
  */
-export function buildSpeedHistogramDefinition(rows: SpeedHistogramRow[]) {
+function buildSpeedHistogramDefinition(rows: SpeedHistogramRow[]) {
   const counts = rows.map((it) => it.count);
   const max = Math.max(1, ...counts);
   // no library minimum bar size: clamp tiny bars to a 2px minimum; zero stays zero
@@ -185,3 +185,7 @@ export function buildSpeedHistogramDefinition(rows: SpeedHistogramRow[]) {
     },
   });
 }
+
+export const __testing = {
+  buildSpeedHistogramDefinition,
+};
