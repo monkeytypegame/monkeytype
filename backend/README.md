@@ -18,9 +18,13 @@ Hono on Cloudflare Workers, implementing the ts-rest contracts in `packages/cont
 
 ## Deploy
 
+Full production setup (D1, R2, Firebase, Cloudflare Access, frontend static assets): [docs/DEPLOY.md](../docs/DEPLOY.md).
+
+Quick summary:
+
 1. `wrangler d1 create beavertype`, put the id in `wrangler.jsonc`; `wrangler r2 bucket create beavertype-blobs`
 2. In `wrangler.jsonc` vars: `FIREBASE_PROJECT_ID`, `FIREBASE_API_KEY` (public web key), `CORS_ORIGINS`
 3. `wrangler secret put RECAPTCHA_SECRET`
-4. `pnpm run deploy` (applies migrations, then deploys; plain `pnpm deploy` is a pnpm built-in)
+4. `pnpm deploy-be` from the repo root (builds workspace packages, applies remote migrations, then deploys)
 
 Announcements: `wrangler d1 execute DB --remote --command "INSERT INTO announcements (id, message, level) VALUES ('id', 'text', 1)"`.

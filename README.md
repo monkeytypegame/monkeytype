@@ -39,7 +39,7 @@ Sign up on the site (any email works, nothing is sent), take a test, and it show
 
 With `pnpm dev` running, `pnpm seed` (in another terminal) adds a user `test@example.com` / `password` with ~3 months of results, and an announcement. Local data survives restarts: accounts in `.firebase-emulator/`, the database in `backend/.wrangler/`. Delete both to start over.
 
-Backend details (schema, migrations, deploying): [backend/README.md](./backend/README.md) and [docs/schema.md](./docs/schema.md).
+Backend details (schema, migrations, deploying): [backend/README.md](./backend/README.md), [docs/schema.md](./docs/schema.md), and [docs/DEPLOY.md](./docs/DEPLOY.md).
 
 # Bug report or Feature request
 

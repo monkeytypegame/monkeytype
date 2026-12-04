@@ -30,9 +30,12 @@ export const app = new Hono<AppEnv>();
 app.use(
   cors({
     origin: (origin, c) =>
-      (c.env as Bindings).CORS_ORIGINS.split(",").includes(origin)
+      (c.env as Bindings).CORS_ORIGINS.split(",")
+        .map((o) => o.trim())
+        .includes(origin)
         ? origin
         : null,
+    credentials: true,
     exposeHeaders: [COMPATIBILITY_CHECK_HEADER],
     maxAge: 86400,
   }),
@@ -82,8 +85,23 @@ app.onError((error, c) => {
   );
 });
 
+/**
+ * Strip a leading `/api` segment so the same Worker serves both
+ * same-origin `beavertype.com/api/*` routes and unprefixed dev/subdomain requests.
+ */
+export function stripApiPrefix(request: Request): Request {
+  const url = new URL(request.url);
+  if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
+    url.pathname = url.pathname.slice(4) || "/";
+    return new Request(url, request);
+  }
+  return request;
+}
+
 export default {
-  fetch: app.fetch,
+  async fetch(request, env, ctx) {
+    return app.fetch(stripApiPrefix(request), env, ctx);
+  },
   async scheduled(_controller, env, ctx) {
     const db = drizzle(env.DB, { schema });
     const minTime =

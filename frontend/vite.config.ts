@@ -14,6 +14,10 @@ import { Fonts } from "./src/ts/constants/fonts";
 import { fontawesomeSubset } from "./vite-plugins/fontawesome-subset";
 import { fontPreview } from "./vite-plugins/font-preview";
 import { envConfig } from "./vite-plugins/env-config";
+import {
+  firebaseConfigPlugin,
+  hasFirebaseEnvConfig,
+} from "./vite-plugins/firebase-config";
 import { languageHashes } from "./vite-plugins/language-hashes";
 import { minifyJson } from "./vite-plugins/minify-json";
 import { versionFile } from "./vite-plugins/version-file";
@@ -96,6 +100,7 @@ function getPlugins({
 
   const plugins: PluginOption[] = [
     envConfig({ isDevelopment, clientVersion, env }),
+    firebaseConfigPlugin({ isDevelopment, env, frontendDir: __dirname }),
     languageHashes({ skip: isDevelopment }),
     injectHTML() as PluginOption,
     tailwindcss(),
@@ -149,19 +154,18 @@ function getPlugins({
         navigateFallback: "",
         runtimeCaching: [
           {
-            urlPattern: (options) => {
-              const isApi = options.url.hostname === "api.beavertype.com";
-              return options.sameOrigin && !isApi;
-            },
-            handler: "NetworkFirst",
+            urlPattern: (options) =>
+              options.url.pathname === "/version.json" ||
+              options.url.pathname === "/api" ||
+              options.url.pathname.startsWith("/api/") ||
+              options.url.pathname.startsWith("/cdn-cgi/") ||
+              options.url.hostname === "api.beavertype.com",
+            handler: "NetworkOnly",
             options: {},
           },
           {
-            urlPattern: (options) => {
-              //disable caching for version.json
-              return options.url.pathname === "/version.json";
-            },
-            handler: "NetworkOnly",
+            urlPattern: (options) => options.sameOrigin,
+            handler: "NetworkFirst",
             options: {},
           },
         ],
@@ -308,7 +312,7 @@ export default defineConfig(({ mode }): UserConfig => {
   const isDevelopment = mode !== "production";
 
   if (!isDevelopment) {
-    if (env["RECAPTCHA_SITE_KEY"] === undefined) {
+    if ((env["RECAPTCHA_SITE_KEY"] ?? "").trim() === "") {
       throw new Error(`${mode}: RECAPTCHA_SITE_KEY is not defined`);
     }
   }
@@ -335,10 +339,15 @@ export default defineConfig(({ mode }): UserConfig => {
                 },
               ]
           : [
-              {
-                find: /\/constants\/firebase-config$/,
-                replacement: "/constants/firebase-config-live",
-              },
+              hasFirebaseEnvConfig(env)
+                ? {
+                    find: /^.*\/constants\/firebase-config$/,
+                    replacement: "virtual:firebase-config",
+                  }
+                : {
+                    find: /\/constants\/firebase-config$/,
+                    replacement: "/constants/firebase-config-live",
+                  },
             ]),
       ],
     },

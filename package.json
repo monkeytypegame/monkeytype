@@ -53,7 +53,9 @@
     "update-oxc": "pnpm up -D -r oxlint@latest oxfmt@latest oxlint-tsgolint@latest",
     "emulator": "firebase emulators:start --only auth --project demo-beavertype --import .firebase-emulator --export-on-exit",
     "seed": "pnpm --filter @monkeytype/backend seed",
-    "dev-be": "turbo run dev emulator --force --filter @monkeytype/backend --filter //"
+    "dev-be": "turbo run dev emulator --force --filter @monkeytype/backend --filter //",
+    "deploy-be": "pnpm build-pkg && pnpm --filter @monkeytype/backend run deploy",
+    "deploy-fe": "pnpm build-fe && pnpm --filter @monkeytype/backend exec wrangler deploy --config ../frontend/wrangler.jsonc"
   },
   "devDependencies": {
     "@commitlint/cli": "20.5.2",

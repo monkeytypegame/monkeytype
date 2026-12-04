@@ -4,6 +4,12 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-11-09",
   "observability": { "enabled": true },
+  // disable *.workers.dev so all production traffic goes through beavertype.com (and Cloudflare Access)
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    { "pattern": "beavertype.com/api/*", "zone_name": "beavertype.com" },
+  ],
   "vars": {
     "MODE": "production",
     "FIREBASE_PROJECT_ID": "beavertype",

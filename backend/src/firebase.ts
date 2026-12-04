@@ -10,6 +10,9 @@ export async function identityToolkit(
   method: "update" | "delete" | "sendOobCode",
   body: Record<string, unknown>,
 ): Promise<void> {
+  if (env.MODE === "production" && !env.FIREBASE_API_KEY) {
+    throw new Error("FIREBASE_API_KEY is not set");
+  }
   const base =
     env.FIREBASE_AUTH_EMULATOR_HOST !== undefined
       ? `http://${env.FIREBASE_AUTH_EMULATOR_HOST}/identitytoolkit.googleapis.com`
@@ -51,7 +54,7 @@ export async function verifyCaptcha(
 ): Promise<void> {
   // dev uses Google's test site key, which always passes
   if (env.MODE !== "production") return;
-  if (env.RECAPTCHA_SECRET === undefined) {
+  if (env.RECAPTCHA_SECRET === undefined || env.RECAPTCHA_SECRET === "") {
     throw new Error("RECAPTCHA_SECRET is not set");
   }
   const res = await fetch("https://www.google.com/recaptcha/api/siteverify", {

@@ -70,6 +70,7 @@ node_modules_bak/
 # dotenv environment variables file
 .env
 .env*
+!.env.production.example
 
 #vs code
 .vscode/*
