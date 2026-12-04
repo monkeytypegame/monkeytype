@@ -10,6 +10,10 @@ import {
 } from "solid-js";
 import { debounce } from "throttle-debounce";
 
+import {
+  ensureCaptureWindowListeners,
+  keystrokeCapture,
+} from "../../../analysis/capture";
 import { getConfig } from "../../../config/store";
 import * as MonkeyPower from "../../../elements/monkey-power";
 import { blurInputElement } from "../../../input/input-element";
@@ -103,6 +107,7 @@ export function TestPage(): JSXElement {
 
     markTestPageMounted(signal);
     listenForModifierKeys(signal);
+    ensureCaptureWindowListeners();
     // any previously rendered words are gone, start a fresh test
     void restartTest({ noAnim: true });
 
@@ -248,6 +253,7 @@ export function TestPage(): JSXElement {
       activeWordIndex: getActiveWordIndex(),
       zen,
     });
+    keystrokeCapture.markWordsRendered();
   };
 
   /**

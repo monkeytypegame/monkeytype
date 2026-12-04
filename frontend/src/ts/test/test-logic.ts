@@ -105,8 +105,60 @@ import { getLiveCachedAccuracy } from "./engine/events/live-cache";
 import { resetModifierState } from "../states/modifiers";
 import { nthElementFromArray } from "../utils/arrays";
 import { appendRenderedWord } from "../states/words-render";
+import {
+  buildTargetText,
+  keystrokeCapture,
+  type CaptureRunMeta,
+} from "../analysis/capture";
 
 let slowTimerNotificationIds: number[] = [];
+let lastFinishedLogId: string | null = null;
+
+function buildCaptureMeta(
+  aborted: boolean,
+  abortEvent?: KeyboardEvent,
+): CaptureRunMeta {
+  const settings = getTestSettings();
+  let mode2: string | number = "custom";
+  if (settings.mode === "time") {
+    mode2 = settings.time;
+  } else if (settings.mode === "words") {
+    mode2 = settings.words;
+  } else if (settings.mode === "quote") {
+    mode2 = getCurrentQuote()?.id ?? settings.selectedQuoteId;
+  } else if (settings.mode === "zen") {
+    mode2 = "zen";
+  }
+
+  const isTimedMode =
+    settings.mode === "time" ||
+    (settings.mode === "custom" && settings.customText.limit.mode === "time");
+  const isFixedComplete =
+    !aborted && !isTimedMode && WordsGenerator.areAllWordsGenerated();
+
+  return {
+    testContext: {
+      mode: settings.mode,
+      mode2,
+      language: settings.language,
+      punctuation: settings.punctuation,
+      numbers: settings.numbers,
+      layout: getConfig.layout,
+    },
+    settings: {
+      stopOnError: settings.stopOnError,
+      blindMode: getConfig.blindMode,
+      lazyMode: settings.lazyMode,
+      layout: getConfig.layout,
+      source: "free",
+    },
+    target: buildTargetText(TestWords.words.get(), getActiveWordIndex(), {
+      isFixedComplete,
+    }),
+    aborted,
+    abortEvent,
+  };
+}
 
 export function startTest(now: number): boolean {
   if (!canStartTest()) return false;
@@ -148,6 +200,7 @@ function recordIncompleteTest(): void {
 }
 
 function resetTestState(): void {
+  keystrokeCapture.resetActiveRun();
   Engine.reset();
   resetModifierState();
   Replay.pauseReplay();
@@ -165,7 +218,10 @@ function resetTestState(): void {
 export function stop(): void {
   if (isTestRestarting() || isResultPending()) return;
 
-  if (isTestActive()) recordIncompleteTest();
+  if (isTestActive()) {
+    keystrokeCapture.finishRun(buildCaptureMeta(true));
+    recordIncompleteTest();
+  }
   resetTestState();
 }
 
@@ -265,6 +321,7 @@ function requestRestart(options: RestartRequestOptions): void {
       withSameWordset = true;
     }
 
+    keystrokeCapture.finishRun(buildCaptureMeta(true, options.event));
     recordIncompleteTest();
   }
 
@@ -585,6 +642,8 @@ export async function addWord(): Promise<void> {
 /** Ends the test: completed by default, or bailed out / failed (see fail()). */
 export function finish(end: TestEnd = { type: "completed" }): void {
   if (!isTestActive()) return;
+  const aborted = end.type === "failed";
+  lastFinishedLogId = keystrokeCapture.finishRun(buildCaptureMeta(aborted));
   // a repeated quote counts
   if (isRepeated() && getTestSettings().mode === "quote") {
     setIsRepeated(false);
@@ -715,8 +774,11 @@ function onResult({
       resetIncompleteTests();
 
       completedEvent.uid = uid;
+      const logIdForSave = lastFinishedLogId;
 
-      Engine.save(async (isRetrying) => saveResult(completedEvent, isRetrying));
+      Engine.save(async (isRetrying) =>
+        saveResult(completedEvent, isRetrying, logIdForSave),
+      );
     }
   } else {
     // logged out
@@ -801,6 +863,7 @@ createRoot(() => {
 async function saveResult(
   completedEvent: CompletedEvent,
   isRetrying: boolean,
+  logIdForSave: string | null = null,
 ): Promise<Engine.SaveOutcome> {
   if (!getConfig.resultSaving) {
     showErrorNotification("Result not saved: disabled by user", {
@@ -849,6 +912,9 @@ async function saveResult(
 
   const data = response.body.data;
   setResultState("resultId", data.insertedId);
+  if (logIdForSave !== null && data.insertedId !== undefined) {
+    void keystrokeCapture.attachResultId(logIdForSave, data.insertedId);
+  }
 
   const localDataToSave: SaveLocalResultData = {};
 

@@ -15,8 +15,16 @@ import {
   setLastBailoutAttempt,
 } from "../state";
 import { Keycode } from "../../constants/keys";
-import { loadKeymapLayout } from "../../states/test";
-import { wordsHaveTab } from "../../test/engine/state";
+import { isRestartAnimating, loadKeymapLayout } from "../../states/test";
+import {
+  isTestFinished,
+  isTestRestarting,
+  wordsHaveTab,
+} from "../../test/engine/state";
+import {
+  ensureCaptureWindowListeners,
+  keystrokeCapture,
+} from "../../analysis/capture";
 
 import { logTestEvent } from "../../test/engine/events/data";
 import { getTestEventCode, keysToTrack } from "../helpers/test-event-code";
@@ -84,6 +92,13 @@ export async function handleOppositeShift(event: KeyboardEvent): Promise<void> {
 }
 
 export async function onKeydown(event: KeyboardEvent): Promise<void> {
+  ensureCaptureWindowListeners();
+  keystrokeCapture.handleKeyDown(event, {
+    canRecord:
+      !isTestFinished() && !isTestRestarting() && !isRestartAnimating(),
+    wordsHaveTab: wordsHaveTab(),
+  });
+
   if (event.repeat) {
     // just ignore all repeats
     return;
@@ -120,6 +135,7 @@ export async function onKeydown(event: KeyboardEvent): Promise<void> {
   if (getConfig.layout !== "default") {
     const emulatedChar = await getCharFromEvent(event);
     if (emulatedChar !== null) {
+      keystrokeCapture.patchEmulatedKey(event, emulatedChar);
       await emulateInsertText({ data: emulatedChar, now });
       event.preventDefault();
       return;

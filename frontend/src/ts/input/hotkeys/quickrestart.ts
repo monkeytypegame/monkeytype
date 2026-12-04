@@ -7,6 +7,7 @@ import { getRoutePage } from "../../states/router";
 import { hotkeys, quickRestartHotkeyMap } from "../../states/hotkeys";
 import { createHotkey } from "./utils";
 import { getConfig } from "../../config/store";
+import { keystrokeCapture } from "../../analysis/capture";
 import { isLongTest } from "../../test/engine/test-settings";
 import { wordsHaveNewline, wordsHaveTab } from "../../test/engine/state";
 
@@ -18,6 +19,7 @@ function quickRestart(e: KeyboardEvent): void {
   e.preventDefault();
 
   if (getRoutePage() === "test") {
+    keystrokeCapture.noteAbortEvent(e);
     void restartTest({ isQuickRestart: !e.shiftKey });
   } else {
     void navigate({ to: "/" });

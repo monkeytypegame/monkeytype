@@ -104,6 +104,18 @@ export function Nav(): JSXElement {
       <Button
         variant="text"
         fa={{
+          icon: "fa-chart-bar",
+          fixedWidth: true,
+        }}
+        dataset={{
+          "data-nav-item": "analysis",
+        }}
+        class={buttonClass()}
+        to="/analysis"
+      />
+      <Button
+        variant="text"
+        fa={{
           icon: "fa-info",
           fixedWidth: true,
         }}
