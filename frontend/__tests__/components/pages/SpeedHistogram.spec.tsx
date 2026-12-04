@@ -1,3 +1,5 @@
+import type { ComponentProps } from "solid-js";
+
 import { render } from "@solidjs/testing-library";
 import { createChartScene } from "@tanstack/charts/scene";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -33,14 +35,18 @@ vi.mock("@tanstack/charts/solid", () => ({
 }));
 
 import {
-  buildSpeedHistogramDefinition,
   SpeedHistogram,
-  type SpeedHistogramData,
+  __testing,
 } from "../../../src/ts/components/pages/SpeedHistogram";
 import {
   getUseTanstackCharts,
   setUseTanstackCharts,
 } from "../../../src/ts/dev/chart-parity";
+
+// the component's data prop shape (the source type is not exported)
+type SpeedHistogramData = NonNullable<
+  ComponentProps<typeof SpeedHistogram>["data"]
+>;
 
 const data: SpeedHistogramData = {
   labels: ["80 - 89", "90 - 99", "100 - 109", "110 - 119", "120 - 129"],
@@ -61,7 +67,7 @@ const rows = data.data.map((it, i) => ({
 
 describe("buildSpeedHistogramDefinition", () => {
   it("places every bucket on the x scale and counts on a zero-based y scale", () => {
-    const definition = buildSpeedHistogramDefinition(rows);
+    const definition = __testing.buildSpeedHistogramDefinition(rows);
 
     const scene = createChartScene(definition as never, {
       width: 800,
@@ -81,7 +87,7 @@ describe("buildSpeedHistogramDefinition", () => {
   });
 
   it("keeps one bar per row; tiny buckets get a 2px minimum, zero stays zero", () => {
-    const definition = buildSpeedHistogramDefinition(rows);
+    const definition = __testing.buildSpeedHistogramDefinition(rows);
 
     const scene = createChartScene(definition as never, {
       width: 800,

@@ -28,7 +28,7 @@ import type {
  * (no built-in mark draws short free-standing segments), so it is a
  * `createMark`, not a `compositeMark`.
  */
-export type ErrorCrossOptions<TDatum> = {
+type ErrorCrossOptions<TDatum> = {
   /** Stable mark id. Defaults to a layer-derived `error-cross-<n>`. */
   id?: string;
   /** Stable identity per row. Defaults to the x value, then the row index. */

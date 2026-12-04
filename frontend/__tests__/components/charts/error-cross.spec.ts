@@ -25,10 +25,7 @@ vi.mock("@tanstack/charts/scene", async (importOriginal) => {
 });
 
 import type { SceneGroup, SceneNode } from "@tanstack/charts";
-import {
-  errorCross,
-  type ErrorCrossOptions,
-} from "../../../src/ts/components/charts/error-cross";
+import { errorCross } from "../../../src/ts/components/charts/error-cross";
 
 type ErrorRow = {
   second: number;
@@ -51,7 +48,7 @@ const definition = defineChart({
       x: "second",
       y: "err",
       color: COLOR,
-    } satisfies ErrorCrossOptions<ErrorRow>),
+    }),
   ],
   scales: {
     x: { scale: () => scaleLinear() },

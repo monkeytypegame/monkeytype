@@ -31,7 +31,7 @@ import type {
  * drops the exports of a source module whose name contains it (observed with
  * vitest 4 / vite 8; the import then reads as undefined).
  */
-export type ContinuousBarYOptions<TDatum> = {
+type ContinuousBarYOptions<TDatum> = {
   /** Stable mark id. Defaults to a layer-derived `continuous-bar-y-<n>`. */
   id?: string;
   /** Stable identity per row. Defaults to the x value, then the row index. */
