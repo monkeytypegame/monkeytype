@@ -60,4 +60,13 @@
     stroke-opacity: 1;
     color: var(--sub-alt-color);
   }
+
+  //hide the tooltip's color column if no swatch is present
+  .ts-chart-tooltip__row:not(:has(.ts-chart-tooltip__swatch)) {
+    grid-template-columns: minmax(0px, 1fr) auto !important;
+
+    > span:first-child {
+      display: none;
+    }
+  }
 }

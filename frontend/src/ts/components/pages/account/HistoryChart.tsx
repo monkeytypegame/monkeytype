@@ -28,6 +28,7 @@ import { blendTwoHexColors } from "../../../utils/colors";
 import {
   formatAccuracy,
   formatDecimals,
+  formatPercentage,
   formatTypingSpeed,
 } from "../../../utils/format";
 import { findLineByLeastSquares } from "../../../utils/numbers";
@@ -346,6 +347,25 @@ function historyTooltipContent(
   const rows: ChartTooltipRow[] = [];
 
   if (isSpeed) {
+    rows.push({
+      label: `${speedUnit}:`,
+      value: formatDecimals(row.wpm, { showDecimalPlaces: true }),
+    });
+  }
+  if (isAcc) {
+    if (!isSpeed) {
+      rows.push({
+        label: "error rate:",
+        value: formatAccuracy(100 - row.acc, { showDecimalPlaces: true }),
+      });
+    }
+    rows.push({
+      label: "accuracy:",
+      value: formatAccuracy(row.acc, { showDecimalPlaces: true }),
+    });
+  }
+
+  if (isSpeed) {
     const mode =
       result.mode === "time" || result.mode === "words"
         ? `${result.mode} ${result.mode2}`
@@ -353,12 +373,14 @@ function historyTooltipContent(
 
     rows.push(
       {
-        label: `${speedUnit}:`,
-        value: formatDecimals(row.wpm, { showDecimalPlaces: true }),
-      },
-      {
         label: "raw:",
         value: formatDecimals(row.rawWpm, { showDecimalPlaces: true }),
+      },
+      {
+        label: "consistency:",
+        value: formatPercentage(row.result.consistency, {
+          showDecimalPlaces: true,
+        }),
       },
       tooltipSpacer,
       { label: "mode:", value: mode },
@@ -372,23 +394,7 @@ function historyTooltipContent(
     }
   }
 
-  if (isAcc) {
-    // only while the speed section is above: the spacer separates the two
-    if (isSpeed) rows.push(tooltipSpacer);
-    rows.push(
-      {
-        label: "error rate:",
-        value: formatAccuracy(100 - row.acc, { showDecimalPlaces: true }),
-      },
-      {
-        label: "acc:",
-        value: formatAccuracy(row.acc, { showDecimalPlaces: true }),
-      },
-    );
-  }
-
   return {
-    // the tooltip's title: the result's date, always shown
     title: dateFormat(new Date(result.timestamp), "dd MMM yyyy HH:mm"),
     rows,
   };
@@ -464,10 +470,11 @@ function buildHistoryChartDefinition(
     max: 100,
   });
 
-  // the marks array is the paint order, back to front. avg-10 under
-  // avg-100 as in Chart.js, which sorts datasets by (order, index) and
-  // draws that list in reverse - higher order ends behind, so the
-  // order-1 avg-100 lines are over the order-2 avg-10 lines
+  // the marks array is the paint order, back to front: the accuracy family
+  // (triangles, avgs) behind the speed family (PB, dots, avgs); within each
+  // family avg-10 under avg-100, as in Chart.js, which sorts datasets by
+  // (order, index) and draws that list in reverse - higher order ends
+  // behind, so the order-1 avg-100 lines are over the order-2 avg-10 lines
   const wpmAvg100Mark =
     isSpeed && isAvg100
       ? decorative(
@@ -565,13 +572,13 @@ function buildHistoryChartDefinition(
     : null;
 
   const marks = [
+    accMark,
+    accAvg10Mark,
+    accAvg100Mark,
     pbMark,
     wpmMark,
-    accMark,
     wpmAvg10Mark,
-    accAvg10Mark,
     wpmAvg100Mark,
-    accAvg100Mark,
   ].filter((it) => it !== null);
 
   return defineChart({

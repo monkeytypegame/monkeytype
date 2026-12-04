@@ -50,6 +50,7 @@ import { blendTwoHexColors } from "../../../../src/ts/utils/colors";
 import {
   formatAccuracy,
   formatDecimals,
+  formatPercentage,
 } from "../../../../src/ts/utils/format";
 import { get as getTypingSpeedUnit } from "../../../../src/ts/utils/typing-speed-units";
 
@@ -85,6 +86,7 @@ function makeResult(
     difficulty: "normal",
     punctuation: true,
     language: "english",
+    consistency: 90,
     isPb: false,
     timestamp: 1747140000000,
     ...overrides,
@@ -309,14 +311,14 @@ describe("__testing.buildHistoryChartDefinition", () => {
 
     const polylines = findNodes(scene.nodes, "polyline") as { path?: string }[];
     expect(polylines).toHaveLength(5);
-    // the PB line (bottommost, first mark) is a step line: no bezier segments
-    const pb = polylines[0];
+    // the four average lines are curved (the Chart.js tension 0.5); the PB
+    // line is the only step line: no bezier segments
+    expect(polylines.filter((line) => line.path?.includes("C"))).toHaveLength(
+      4,
+    );
+    const pb = polylines.find((line) => !line.path?.includes("C"));
     expect(pb?.path).toBeDefined();
     expect(pb?.path).not.toContain("C");
-    // the average lines are curved (the Chart.js tension 0.5)
-    for (const line of polylines.slice(1)) {
-      expect(line.path).toContain("C");
-    }
     // step-after: M x0 y0 L x1 y0 L x1 y1 - horizontal keeps the start y,
     // vertical keeps the previous x
     const segments = (pb?.path ?? "").split("L");
@@ -337,30 +339,30 @@ describe("__testing.buildHistoryChartDefinition", () => {
     expect(result?.title).toBe(
       dateFormat(new Date(1747140000000), "dd MMM yyyy HH:mm"),
     );
-    // the speed rows above the accuracy rows, blank lines as spacer rows
+    // blank lines as spacer rows, the accuracy row between the speed value
+    // and the raw speed
     expect(result?.rows).toEqual([
       {
         label: `${settings.speedUnit}:`,
         value: formatDecimals(100, { showDecimalPlaces: true }),
       },
       {
+        label: "accuracy:",
+        value: formatAccuracy(97.5, { showDecimalPlaces: true }),
+      },
+      {
         label: "raw:",
         value: formatDecimals(105, { showDecimalPlaces: true }),
+      },
+      {
+        label: "consistency:",
+        value: formatPercentage(90, { showDecimalPlaces: true }),
       },
       { label: "\u200b", value: "" },
       { label: "mode:", value: "words 20" },
       { label: "difficulty:", value: "normal" },
       { label: "punctuation:", value: "true" },
       { label: "language:", value: "english" },
-      { label: "\u200b", value: "" },
-      {
-        label: "error rate:",
-        value: formatAccuracy(2.5, { showDecimalPlaces: true }),
-      },
-      {
-        label: "acc:",
-        value: formatAccuracy(97.5, { showDecimalPlaces: true }),
-      },
     ]);
   });
 
@@ -394,13 +396,14 @@ describe("__testing.buildHistoryChartDefinition", () => {
     expect(result?.title).toBe(
       dateFormat(new Date(1747140000000), "dd MMM yyyy HH:mm"),
     );
+    // the error rate row only shows while the speed section is hidden
     expect(result?.rows).toEqual([
       {
         label: "error rate:",
         value: formatAccuracy(2.5, { showDecimalPlaces: true }),
       },
       {
-        label: "acc:",
+        label: "accuracy:",
         value: formatAccuracy(97.5, { showDecimalPlaces: true }),
       },
     ]);
