@@ -190,6 +190,7 @@ export const ThemeNameSchema = z.enum(
     "witch_girl",
     "pale_nimbus",
     "spiderman",
+    "docs",
   ],
   {
     errorMap: customEnumErrorHandler("Must be a known theme"),
