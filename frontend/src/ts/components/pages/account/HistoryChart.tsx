@@ -1,6 +1,13 @@
 import { AccountChart, TypingSpeedUnit } from "@monkeytype/schemas/configs";
 import { Mode } from "@monkeytype/schemas/shared";
-import { type ChartCurve, defineChart, dot, lineY } from "@tanstack/charts";
+import {
+  type ChartCurve,
+  type ChartTooltipContent,
+  type ChartTooltipRow,
+  defineChart,
+  dot,
+  lineY,
+} from "@tanstack/charts";
 import { d3Curve } from "@tanstack/charts/d3/shape";
 import { decorative } from "@tanstack/charts/mark/decorative";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
@@ -318,51 +325,73 @@ export function historyLinearScale(options: {
 }
 
 /**
- * The big result tooltip (the Chart.js beforeLabel of the speed dataset):
- * speed, raw, accuracy, mode, difficulty, punctuation, language, PB, date.
+ * The tooltip's empty spacer row: the zero-width space generates a line
+ * box, so the grid row keeps one line of height - the blank lines of the
+ * Chart.js tooltip.
  */
-function speedTooltip(
+const tooltipSpacer: ChartTooltipRow = { label: "\u200b", value: "" };
+
+/**
+ * The unified result tooltip: the speed rows (the Chart.js beforeLabel of
+ * the speed dataset) above the accuracy rows (the acc dataset's beforeLabel).
+ * Value rows pair { label, value }; marker rows like the PB notice use a
+ * bare label (an empty value). The result's date is the tooltip's title.
+ */
+function historyTooltipContent(
   row: HistoryChartRow,
   speedUnit: TypingSpeedUnit,
-): string {
+  { isSpeed, isAcc }: { isSpeed: boolean; isAcc: boolean },
+): ChartTooltipContent {
   const result = row.result;
-  let label =
-    `${speedUnit}: ${formatDecimals(row.wpm, { showDecimalPlaces: true })}` +
-    "\n" +
-    `raw: ${formatDecimals(row.rawWpm, { showDecimalPlaces: true })}` +
-    "\n" +
-    `acc: ${formatAccuracy(row.acc, { showDecimalPlaces: true })}` +
-    "\n\n" +
-    `mode: ${result.mode} `;
+  const rows: ChartTooltipRow[] = [];
 
-  if (result.mode === "time") {
-    label += result.mode2;
-  } else if (result.mode === "words") {
-    label += result.mode2;
+  if (isSpeed) {
+    const mode =
+      result.mode === "time" || result.mode === "words"
+        ? `${result.mode} ${result.mode2}`
+        : result.mode;
+
+    rows.push(
+      {
+        label: `${speedUnit}:`,
+        value: formatDecimals(row.wpm, { showDecimalPlaces: true }),
+      },
+      {
+        label: "raw:",
+        value: formatDecimals(row.rawWpm, { showDecimalPlaces: true }),
+      },
+      tooltipSpacer,
+      { label: "mode:", value: mode },
+      { label: "difficulty:", value: result.difficulty ?? "normal" },
+      { label: "punctuation:", value: String(result.punctuation) },
+      { label: "language:", value: result.language },
+    );
+
+    if (result.isPb) {
+      rows.push(tooltipSpacer, { label: "new personal best", value: "" });
+    }
   }
 
-  const difficulty = result.difficulty ?? "normal";
-  label += `\ndifficulty: ${difficulty}`;
+  if (isAcc) {
+    // only while the speed section is above: the spacer separates the two
+    if (isSpeed) rows.push(tooltipSpacer);
+    rows.push(
+      {
+        label: "error rate:",
+        value: formatAccuracy(100 - row.acc, { showDecimalPlaces: true }),
+      },
+      {
+        label: "acc:",
+        value: formatAccuracy(row.acc, { showDecimalPlaces: true }),
+      },
+    );
+  }
 
-  label +=
-    "\n" +
-    `punctuation: ${result.punctuation}` +
-    "\n" +
-    `language: ${result.language}` +
-    `${result.isPb ? "\n\nnew personal best" : ""}` +
-    "\n\n" +
-    `date: ${dateFormat(new Date(result.timestamp), "dd MMM yyyy HH:mm")}`;
-
-  return label;
-}
-
-/** The accuracy tooltip (the Chart.js beforeLabel of the acc dataset). */
-function accTooltip(row: HistoryChartRow): string {
-  return (
-    `error rate: ${formatAccuracy(100 - row.acc, { showDecimalPlaces: true })}` +
-    "\n" +
-    `acc: ${formatAccuracy(row.acc, { showDecimalPlaces: true })}`
-  );
+  return {
+    // the tooltip's title: the result's date, always shown
+    title: dateFormat(new Date(result.timestamp), "dd MMM yyyy HH:mm"),
+    rows,
+  };
 }
 
 /**
@@ -581,10 +610,16 @@ export function buildHistoryChartDefinition(
     },
     tooltip: {
       use: tooltip,
-      format: (point) =>
-        point.markId === WPM_MARK_ID
-          ? speedTooltip(point.datum, speedUnit)
-          : accTooltip(point.datum),
+      // one unified tooltip regardless of the hovered mark: the speed rows
+      // above the accuracy rows, each section only while its series shows
+      content: (points) => {
+        const point = points[0];
+        if (point === undefined) return { rows: [] };
+        return historyTooltipContent(point.datum, speedUnit, {
+          isSpeed,
+          isAcc,
+        });
+      },
     },
     focus: "nearest",
     // the Chart.js hover mode is nearest without intersect and with no

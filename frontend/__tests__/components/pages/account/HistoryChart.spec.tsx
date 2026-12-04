@@ -321,57 +321,83 @@ describe("buildHistoryChartDefinition", () => {
     expect(vertical[0]).toBe(horizontal[0]);
   });
 
-  it("formats the speed tooltip like the Chart.js callback", () => {
+  it("unifies the speed and accuracy tooltip, with the date as the title", () => {
     const definition = buildHistoryChartDefinition(rows, settings);
-    const format = definition.tooltip?.format;
-    expect(format).toBeDefined();
+    const content = definition.tooltip?.content;
+    expect(content).toBeDefined();
 
-    const text = format?.(chartPoint("wpm", firstRow));
+    const result = content?.([chartPoint("wpm", firstRow)]);
 
-    expect(text).toBe(
-      `${settings.speedUnit}: ${formatDecimals(100, { showDecimalPlaces: true })}` +
-        "\n" +
-        `raw: ${formatDecimals(105, { showDecimalPlaces: true })}` +
-        "\n" +
-        `acc: ${formatAccuracy(97.5, { showDecimalPlaces: true })}` +
-        "\n\n" +
-        `mode: words 20` +
-        "\ndifficulty: normal" +
-        "\n" +
-        `punctuation: true` +
-        "\n" +
-        `language: english` +
-        "\n\n" +
-        `date: ${dateFormat(new Date(1747140000000), "dd MMM yyyy HH:mm")}`,
+    expect(result?.title).toBe(
+      dateFormat(new Date(1747140000000), "dd MMM yyyy HH:mm"),
     );
+    // the speed rows above the accuracy rows, blank lines as spacer rows
+    expect(result?.rows).toEqual([
+      {
+        label: `${settings.speedUnit}:`,
+        value: formatDecimals(100, { showDecimalPlaces: true }),
+      },
+      {
+        label: "raw:",
+        value: formatDecimals(105, { showDecimalPlaces: true }),
+      },
+      { label: "\u200b", value: "" },
+      { label: "mode:", value: "words 20" },
+      { label: "difficulty:", value: "normal" },
+      { label: "punctuation:", value: "true" },
+      { label: "language:", value: "english" },
+      { label: "\u200b", value: "" },
+      {
+        label: "error rate:",
+        value: formatAccuracy(2.5, { showDecimalPlaces: true }),
+      },
+      {
+        label: "acc:",
+        value: formatAccuracy(97.5, { showDecimalPlaces: true }),
+      },
+    ]);
   });
 
-  it("adds the new personal best line to the speed tooltip when the result is a PB", () => {
+  it("adds the new personal best row to the unified tooltip when the result is a PB", () => {
     const pbRow = row({ result: makeResult({ isPb: true }) });
     const definition = buildHistoryChartDefinition([pbRow], {
       ...settings,
       accountChart: ["on", "off", "off", "off"],
     });
-    const format = definition.tooltip?.format;
-    expect(format).toBeDefined();
+    const content = definition.tooltip?.content;
+    expect(content).toBeDefined();
 
-    const text = format?.(chartPoint("wpm", pbRow));
+    const result = content?.([chartPoint("wpm", pbRow)]);
 
-    expect(text).toContain("language: english\n\nnew personal best\n\ndate:");
+    expect(result?.rows?.slice(-2)).toEqual([
+      { label: "\u200b", value: "" },
+      { label: "new personal best", value: "" },
+    ]);
   });
 
-  it("formats the accuracy tooltip as the error rate and accuracy", () => {
-    const definition = buildHistoryChartDefinition(rows, settings);
-    const format = definition.tooltip?.format;
-    expect(format).toBeDefined();
+  it("keeps the date title while the accuracy rows stand alone when the speed toggle is off", () => {
+    const definition = buildHistoryChartDefinition(rows, {
+      ...settings,
+      accountChart: ["off", "on", "off", "off"],
+    });
+    const content = definition.tooltip?.content;
+    expect(content).toBeDefined();
 
-    const text = format?.(chartPoint("acc", firstRow));
+    const result = content?.([chartPoint("acc", firstRow)]);
 
-    expect(text).toBe(
-      `error rate: ${formatAccuracy(2.5, { showDecimalPlaces: true })}` +
-        "\n" +
-        `acc: ${formatAccuracy(97.5, { showDecimalPlaces: true })}`,
+    expect(result?.title).toBe(
+      dateFormat(new Date(1747140000000), "dd MMM yyyy HH:mm"),
     );
+    expect(result?.rows).toEqual([
+      {
+        label: "error rate:",
+        value: formatAccuracy(2.5, { showDecimalPlaces: true }),
+      },
+      {
+        label: "acc:",
+        value: formatAccuracy(97.5, { showDecimalPlaces: true }),
+      },
+    ]);
   });
 
   it("drops every series when its toggle is off", () => {
