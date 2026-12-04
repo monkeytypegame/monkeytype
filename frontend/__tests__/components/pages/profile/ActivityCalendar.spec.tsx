@@ -247,6 +247,13 @@ describe("__testing.getActivityLevels", () => {
 });
 
 describe("__testing.getActivityMonths", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   // known-good literals ported from the legacy getMonths spec
   it("last 12 months ending 2024-04-10, weeks start Sunday", () => {
     vi.setSystemTime(getDate("2024-04-10"));
@@ -573,6 +580,121 @@ type ActivityCalendarScene = {
 
 /** Compiles the responsive definition at a fixed surface size, the same
  * resolution the chart runtime performs before building the scene. */
+describe("TZ independence: UTC anchoring", () => {
+  // the chart's date model must not shift with the local timezone: `now` is
+  // pinned to non-midnight UTC instants, so the local wall-clock day differs
+  // from the UTC day in extreme offsets (+14, -3:30, +5:30, ...). Fake
+  // timers are installed explicitly: `vi.setSystemTime` alone auto-installs
+  // a Date mock that breaks date-fns' `instanceof Date` check, dropping the
+  // UTCDateMini subclass (and the UTC semantics) from some date-fns calls
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("current window ends on the UTC day of now, not the local day", () => {
+    // 2024-04-10T23:30Z: in Pacific/Kiritimati (+14) the local wall clock is
+    // 2024-04-11T13:30 (the NEXT UTC day). A local-anchored impl would end
+    // the window on 2024-04-11.
+    vi.setSystemTime(Date.parse("2024-04-10T23:30:00Z"));
+
+    const sunday = __testing.getActivityWindow([], "current", 0);
+    expect(sunday?.start.toISOString()).toBe("2023-04-09T00:00:00.000Z");
+    expect(sunday?.end.toISOString()).toBe("2024-04-10T00:00:00.000Z");
+
+    const monday = __testing.getActivityWindow([], "current", 1);
+    expect(monday?.start.toISOString()).toBe("2023-04-10T00:00:00.000Z");
+    expect(monday?.end.toISOString()).toBe("2024-04-10T00:00:00.000Z");
+  });
+
+  it("year window is the UTC calendar year", () => {
+    // 2024-06-15T12:00Z: in Pacific/Pago_Pago (-11) the local wall clock is
+    // 2024-06-14T23:00.
+    vi.setSystemTime(Date.parse("2024-06-15T12:00:00Z"));
+
+    const window = __testing.getActivityWindow([], 2024, 0);
+    expect(window?.start.toISOString()).toBe("2024-01-01T00:00:00.000Z");
+    expect(window?.end.toISOString()).toBe("2024-12-31T00:00:00.000Z");
+  });
+
+  it("day keys are UTC dates; tests land on the UTC day", () => {
+    // 2024-04-30T18:00Z: in Pacific/Kiritimati (+14) the local wall clock is
+    // 2024-05-01T08:00 (local "today" = May 1st, UTC today = April 30th).
+    vi.setSystemTime(Date.parse("2024-04-30T18:00:00Z"));
+    const days = fixtureDays("2023-04-10", "2024-04-10");
+    const window = __testing.getActivityWindow(days, "current", 0);
+    if (window === undefined) throw new Error("no window");
+
+    const rows = __testing.getActivityDays(days, window, 0);
+    expect(rows).toHaveLength(371); // 53 full weeks, grid 2023-04-30..2024-05-04
+
+    const byKey = new Map(rows.map((it) => [it.key, it]));
+    expect(byKey.get("2023-04-30")).toMatchObject({
+      week: 0,
+      weekday: 0,
+      tests: 120,
+    });
+    expect(byKey.get("2024-04-10")).toMatchObject({
+      week: 49,
+      weekday: 3,
+      tests: 101,
+    });
+    // UTC today is empty; the data day is the UTC date, not the local one
+    expect(byKey.get("2024-04-30")).toMatchObject({
+      week: 52,
+      weekday: 2,
+      tests: 0,
+    });
+  });
+
+  it("month labels are UTC months of the UTC window", () => {
+    // same UTC day as the known-good literal test (2024-04-10T00:00Z), but a
+    // non-midnight instant: in +14 the local day is 2024-04-11
+    vi.setSystemTime(Date.parse("2024-04-10T23:30:00Z"));
+    const window = __testing.getActivityWindow([], "current", 0);
+    if (window === undefined) throw new Error("no window");
+
+    expect(__testing.getActivityMonths(window, 0)).toEqual([
+      { week: 0, text: "apr" },
+      { week: 4, text: "may" },
+      { week: 8, text: "jun" },
+      { week: 12, text: "jul" },
+      { week: 17, text: "aug" },
+      { week: 21, text: "sep" },
+      { week: 25, text: "oct" },
+      { week: 30, text: "nov" },
+      { week: 34, text: "dec" },
+      { week: 39, text: "jan" },
+      { week: 43, text: "feb" },
+      { week: 47, text: "mar" },
+    ]);
+  });
+
+  it("the seeded data day is the UTC day of lastDay", () => {
+    const days = toTestActivityDays({
+      testsByDays: [null, 5],
+      // in Pacific/Kiritimati (+14) this instant is 2024-04-11T13:30 local
+      lastDay: Date.parse("2024-04-10T23:30:00Z"),
+    });
+    expect(days.map((it) => it.date.toISOString())).toEqual([
+      "2024-04-09T00:00:00.000Z",
+      "2024-04-10T00:00:00.000Z",
+    ]);
+    expect(days.map((it) => it.tests)).toEqual([0, 5]);
+  });
+
+  it("tooltip labels format the UTC date", () => {
+    expect(__testing.getActivityDayLabel(getDate("2025-05-13"), 3)).toBe(
+      "3 tests on Tuesday 13 May 2025",
+    );
+    expect(__testing.getActivityDayLabel(getDate("2025-05-13"), 0)).toBe(
+      "no activity on Tuesday 13 May 2025",
+    );
+  });
+});
+
 function sceneAt(
   definition: unknown,
   width: number,
