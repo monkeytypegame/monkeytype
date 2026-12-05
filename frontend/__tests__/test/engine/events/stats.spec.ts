@@ -81,7 +81,7 @@ import {
   findInputValueMismatches,
   getEventsForWord,
   getEventsPerWord,
-} from "../../../../src/ts/test/engine/events/helpers";
+} from "@monkeytype/event-log/helpers";
 import {
   getStartToFirstKeypressMs,
   getLastKeypressToEndMs,
@@ -102,16 +102,16 @@ import {
   getKeypressSpacing,
   getMissedWords,
   getMsSinceLastInputEvent,
-} from "../../../../src/ts/test/engine/events/stats";
+} from "@monkeytype/event-log/stats";
 import type {
   InputEventData,
   InputEventNoMs,
   KeydownEventData,
   KeyupEventData,
   TimerEventData,
-} from "../../../../src/ts/test/engine/events/types";
+} from "@monkeytype/schemas/event-log";
 import { getConfig } from "../../../../src/ts/config/store";
-import { Keycode } from "../../../../src/ts/constants/keys";
+import type { Keycode } from "@monkeytype/schemas/keys";
 import * as TestWords from "../../../../src/ts/test/engine/test-words";
 import { isFunboxActiveWithProperty } from "../../../../src/ts/test/funbox/list";
 

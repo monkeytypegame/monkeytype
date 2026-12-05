@@ -16,7 +16,7 @@ import * as Funbox from "../../test/funbox/funbox";
 import { showLoaderBar, hideLoaderBar } from "../../states/loader-bar";
 import { setInputElementValue } from "../input-element";
 import { setAwaitingNextWord } from "../state";
-import { DeleteInputType } from "../../test/engine/input-type";
+import { DeleteInputType } from "@monkeytype/schemas/event-log";
 import { measureWordBurst } from "../../test/engine/commands";
 import {
   getCurrentInput,

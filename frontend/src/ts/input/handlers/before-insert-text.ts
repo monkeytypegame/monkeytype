@@ -17,7 +17,7 @@ import { isSlowTimer } from "../../test/engine/test-timer";
 import { shouldGoToNextWord } from "../helpers/validation";
 import { getCommitCharacterType, normalizeData } from "../helpers/util";
 import { getCurrentInput } from "../../test/engine/events/data";
-import { isSpace } from "../../utils/strings";
+import { isSpace } from "@monkeytype/util/strings";
 
 /**
  * Handles logic before inserting text into the input element.

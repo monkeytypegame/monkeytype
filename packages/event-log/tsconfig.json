@@ -1,0 +1,11 @@
+{
+  "extends": "@monkeytype/typescript-config/base.json",
+  "compilerOptions": {
+    "outDir": "./dist",
+    "rootDir": "./src",
+    "target": "ES6",
+    "lib": ["ES2023"]
+  },
+  "include": ["src"],
+  "exclude": ["node_modules", "dist"]
+}

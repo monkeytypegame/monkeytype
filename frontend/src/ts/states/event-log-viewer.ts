@@ -1,6 +1,6 @@
 import { createSignal } from "solid-js";
 
-import type { EventLog, TestEventType } from "../test/engine/events/types";
+import type { EventLog, TestEventType } from "@monkeytype/schemas/event-log";
 import { compressEventLog } from "../test/engine/events/compress";
 
 /**
