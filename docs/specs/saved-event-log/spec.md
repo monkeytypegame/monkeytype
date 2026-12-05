@@ -42,9 +42,9 @@ For each user, keep one event log: the one from their fastest time 60 result at 
 ### Shared code
 
 9. Schemas, and types inferred from them, live in `@monkeytype/schemas/event-log`: the event and context schemas, `EventLogSchema`, `ColumnEventLogSchema`, the input type schemas, `CompressedEventLogSchema` (the marker then base64; the public backend never decompresses it), and the constants they're built from (`EVENT_LOG_VERSION`, `COMPRESSED_EVENT_LOG_PREFIX`, `SAVED_EVENT_LOG_SLOT`, which the admin contract uses). `Keycode` is in `@monkeytype/schemas/keys`. Functions live in the `@monkeytype/event-log` package: `compress` (`compressEventLog`, `decompressEventLog`, `isCompressedEventLog`: a marker check, a type guard) and `saved-event-log` (`qualifiesForSavedEventLog`, rules 1–3, shared by client and server so they can't disagree; it takes `funboxCanGetPb` from the caller). The codec uses Web APIs only (`CompressionStream`, `DecompressionStream`, `atob`/`btoa`), so the browser and the anticheat run the same code. The frontend keeps the live log's `ms` event types (`test/engine/events/types.ts`), the `Keycode` keymaps (`constants/keys.ts`) and `isSupportedInputType` (`test/engine/input-type.ts`).
-   Used by the frontend (eligibility, the codec), the backend (eligibility, the marker, the request and admin response schemas) and the anticheat (the codec). The stats functions are still frontend only (rule 11).
+   Used by the frontend (eligibility, the codec), the backend (eligibility, the marker, the request and admin response schemas) and the anticheat (the codec). The stats functions are in the same package (rule 11).
 10. Delete the leftover untracked `packages/test-events-codec/` (June build output only, no source in git). Done.
-11. The pure stats functions (`frontend/src/ts/test/engine/events/stats.ts`) are **not** moved in this work. That move belongs to the anticheat follow-up.
+11. The pure stats functions (`stats.ts`, `helpers.ts`, `timing-stats.ts`) moved to `@monkeytype/event-log` on master ahead of this work, for the anticheat follow-up to recompute results from a log.
 
 ### Upload
 
@@ -98,7 +98,6 @@ For each user, keep one event log: the one from their fastest time 60 result at 
 ## Out of scope
 
 - The actual checks inside `validateEventLog` (private module, see `backend/src/anticheat/private/EVENT_LOG_PLAN.md`).
-- Moving the stats functions out of the frontend (same follow-up).
 - Any user-facing read of the saved event log, and the admin panel UI itself.
 - More than one slot per user.
 
