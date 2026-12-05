@@ -24,21 +24,15 @@ export function handleResult(
   field: AnyFieldApi,
   results: ValidationResult[] | undefined,
 ): undefined | string[] {
-  if (results === undefined || results.length === 0) return undefined;
-
-  const byType = Object.groupBy(results, (it) => it.type);
-
-  if ((byType.warning?.length ?? 0) > 0) {
-    field.setMeta((meta) => ({
-      ...meta,
-      hasWarning: true,
-      warnings: byType.warning?.map((it) => it.message),
-    }));
-  }
-  if ((byType.error?.length ?? 0) > 0) {
-    return byType.error?.map((it) => it.message);
-  }
-  return undefined;
+  const byType = Object.groupBy(results ?? [], (it) => it.type);
+  const warnings = byType.warning?.map((it) => it.message);
+  // sync (or clear) the warning meta on every validation pass
+  field.setMeta((meta) => ({
+    ...meta,
+    hasWarning: warnings !== undefined,
+    warnings: warnings ?? [],
+  }));
+  return byType.error?.map((it) => it.message);
 }
 
 type ValidatorCallback<T> = (args: { value: T }) => string | undefined;

@@ -26,6 +26,9 @@ function makeField(
       };
     },
     options: { default: value },
+    store: {
+      subscribe: () => ({ unsubscribe: () => undefined }),
+    },
     handleBlur: vi.fn(),
     handleChange: vi.fn((v: unknown) => {
       current = v as typeof value;
