@@ -5,7 +5,7 @@ import {
   EventLogContextSchema,
   EventLogSchema,
   TestEventType,
-} from "./types";
+} from "@monkeytype/schemas/event-log";
 
 /**
  * 12 base64 chars, so exactly 9 bytes (`31 31 15 10 d4 cb 38 6f ff`): the
