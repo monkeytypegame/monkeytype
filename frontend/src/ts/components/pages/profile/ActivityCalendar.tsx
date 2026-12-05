@@ -342,11 +342,14 @@ function calendarChartHeight(width: number, weeks: number): number {
  */
 function buildActivityCalendarDefinition(
   days: ActivityCalendarDay[],
-  months: ActivityCalendarMonth[],
-  firstDayOfWeek: Day,
-  levelColors: string[],
-  focusStroke: string,
+  options: {
+    months: ActivityCalendarMonth[];
+    firstDayOfWeek: Day;
+    levelColors: string[];
+    focusStroke: string;
+  },
 ) {
+  const { months, firstDayOfWeek, levelColors, focusStroke } = options;
   const weekCount = Math.max(0, ...days.map((it) => it.week)) + 1;
   const monthLabels = new Map(months.map((it) => [it.week, it.text]));
 
@@ -495,13 +498,12 @@ export function ActivityCalendar(props: {
   const definition = createMemo(() => {
     const m = model();
     if (m === undefined) return undefined;
-    return buildActivityCalendarDefinition(
-      m.cells,
-      m.months,
-      firstDayOfTheWeek,
-      levelColors(),
-      getTheme().text,
-    );
+    return buildActivityCalendarDefinition(m.cells, {
+      months: m.months,
+      firstDayOfWeek: firstDayOfTheWeek,
+      levelColors: levelColors(),
+      focusStroke: getTheme().text,
+    });
   });
 
   // the chart host's measured width, for the square-cell height: the

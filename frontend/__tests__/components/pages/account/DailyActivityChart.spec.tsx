@@ -125,13 +125,12 @@ const mockDays: DailyActivityDay[] = [
 describe("buildDailyActivityChartDefinition", () => {
   const scene = (beginAtZero: boolean): ReturnType<typeof createChartScene> =>
     createChartScene(
-      buildDailyActivityChartDefinition(
-        mockDays,
+      buildDailyActivityChartDefinition(mockDays, {
         theme,
-        beginAtZero,
-        "wpm",
-        unit,
-      ),
+        beginAtZero: beginAtZero,
+        unitName: "wpm",
+        unit: unit,
+      }),
       { width: 800, height: 200 },
     );
 
@@ -249,7 +248,12 @@ describe("buildDailyActivityChartDefinition", () => {
       timeTyping: seconds * 60,
     }));
     const domain = createChartScene(
-      buildDailyActivityChartDefinition(falling, theme, false, "wpm", unit),
+      buildDailyActivityChartDefinition(falling, {
+        theme,
+        beginAtZero: false,
+        unitName: "wpm",
+        unit: unit,
+      }),
       { width: 800, height: 200 },
     ).scales["y"]?.domain as [number, number];
     expect(domain[0]).toBe(0);
@@ -283,13 +287,12 @@ describe("buildDailyActivityChartDefinition", () => {
     // the library rejects a [0, 0] viewport domain; the fitted scale handles
     // the zero content instead
     const scene = createChartScene(
-      buildDailyActivityChartDefinition(
-        zeroDays,
+      buildDailyActivityChartDefinition(zeroDays, {
         theme,
-        true,
-        "wpm",
-        getTypingSpeedUnit("wpm"),
-      ),
+        beginAtZero: true,
+        unitName: "wpm",
+        unit: getTypingSpeedUnit("wpm"),
+      }),
       { width: 800, height: 200 },
     );
     const domain = scene.scales["avgWpm"]?.domain as [number, number];
@@ -325,13 +328,12 @@ describe("buildDailyActivityChartDefinition", () => {
   });
 
   it("focuses by day (group-x) and reproduces the six-line tooltip", () => {
-    const definition = buildDailyActivityChartDefinition(
-      mockDays,
+    const definition = buildDailyActivityChartDefinition(mockDays, {
       theme,
-      false,
-      "wpm",
-      unit,
-    );
+      beginAtZero: false,
+      unitName: "wpm",
+      unit: unit,
+    });
 
     expect(definition.focus).toEqual("group-x");
 

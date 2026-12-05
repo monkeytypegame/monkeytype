@@ -98,18 +98,22 @@ describe("buildMiniResultChartDefinition", () => {
     data: ChartData = mockChart,
   ): ReturnType<typeof createChartScene> =>
     createChartScene(
-      buildMiniResultChartDefinition(data, theme, beginAtZero, "wpm", wpm),
+      buildMiniResultChartDefinition(data, {
+        theme,
+        beginAtZero,
+        unitName: "wpm",
+        unit: wpm,
+      }),
       { width: 800, height: 240 },
     );
 
   it("declares a left speed scale and a right error scale", () => {
-    const definition = buildMiniResultChartDefinition(
-      mockChart,
+    const definition = buildMiniResultChartDefinition(mockChart, {
       theme,
-      true,
-      "wpm",
-      wpm,
-    );
+      beginAtZero: true,
+      unitName: "wpm",
+      unit: wpm,
+    });
     expect(definition.scales.y?.side).toBe("left");
     expect(definition.scales.error?.side).toBe("right");
   });
@@ -162,13 +166,12 @@ describe("buildMiniResultChartDefinition", () => {
       beginAtZero: boolean,
     ): ReturnType<typeof createChartScene>["scales"] =>
       createChartScene(
-        buildMiniResultChartDefinition(
-          positiveErr,
+        buildMiniResultChartDefinition(positiveErr, {
           theme,
-          beginAtZero,
-          "wpm",
-          wpm,
-        ),
+          beginAtZero: beginAtZero,
+          unitName: "wpm",
+          unit: wpm,
+        }),
         { width: 800, height: 240 },
       ).scales;
 
@@ -279,13 +282,12 @@ describe("buildMiniResultChartDefinition", () => {
   });
 
   it("tooltips per second over all three series, like the chart.js index mode", () => {
-    const definition = buildMiniResultChartDefinition(
-      mockChart,
+    const definition = buildMiniResultChartDefinition(mockChart, {
       theme,
-      true,
-      "wpm",
-      wpm,
-    );
+      beginAtZero: true,
+      unitName: "wpm",
+      unit: wpm,
+    });
     expect(definition.focus).toEqual("group-x");
 
     const { points } = scene(true);

@@ -461,13 +461,12 @@ describe("__testing.buildActivityCalendarDefinition", () => {
     const months = __testing.getActivityMonths(window, 0);
 
     const scene = sceneAt(
-      __testing.buildActivityCalendarDefinition(
-        model,
+      __testing.buildActivityCalendarDefinition(model, {
         months,
-        0,
-        LEVEL_COLORS,
-        FOCUS_STROKE,
-      ),
+        firstDayOfWeek: 0,
+        levelColors: LEVEL_COLORS,
+        focusStroke: FOCUS_STROKE,
+      }),
       1200,
       160,
     );
@@ -508,13 +507,12 @@ describe("__testing.buildActivityCalendarDefinition", () => {
     const model = rows.map((it, i) => ({ ...it, level: levels[i] ?? 0 }));
 
     const scene = sceneAt(
-      __testing.buildActivityCalendarDefinition(
-        model,
-        __testing.getActivityMonths(window, 0),
-        0,
-        LEVEL_COLORS,
-        FOCUS_STROKE,
-      ),
+      __testing.buildActivityCalendarDefinition(model, {
+        months: __testing.getActivityMonths(window, 0),
+        firstDayOfWeek: 0,
+        levelColors: LEVEL_COLORS,
+        focusStroke: FOCUS_STROKE,
+      }),
       1200,
       160,
     );
@@ -535,13 +533,12 @@ describe("__testing.buildActivityCalendarDefinition", () => {
     const levels = __testing.getActivityLevels(rows.map((it) => it.tests));
     const model = rows.map((it, i) => ({ ...it, level: levels[i] ?? 0 }));
 
-    const definition = __testing.buildActivityCalendarDefinition(
-      model,
-      __testing.getActivityMonths(window, 0),
-      0,
-      LEVEL_COLORS,
-      FOCUS_STROKE,
-    ) as unknown as {
+    const definition = __testing.buildActivityCalendarDefinition(model, {
+      months: __testing.getActivityMonths(window, 0),
+      firstDayOfWeek: 0,
+      levelColors: LEVEL_COLORS,
+      focusStroke: FOCUS_STROKE,
+    }) as unknown as {
       chart: (context: { width: number; height: number }) => object;
       keyboard: boolean;
       tooltip: { use: unknown; content: (points: unknown[]) => object };

@@ -200,13 +200,12 @@ export function MiniResultChart(props: { resultId: string }): JSXElement {
                 }
               >
                 <Chart
-                  definition={buildMiniResultChartDefinition(
-                    data,
-                    getTheme,
-                    beginAtZero(),
-                    unitName(),
-                    typingSpeedUnit(),
-                  )}
+                  definition={buildMiniResultChartDefinition(data, {
+                    theme: getTheme,
+                    beginAtZero: beginAtZero(),
+                    unitName: unitName(),
+                    unit: typingSpeedUnit(),
+                  })}
                   ariaLabel="Result speed and errors"
                   // responsive per the TanStack guide: no width (the host
                   // follows the modal; initialWidth seeds the first frame) and
@@ -231,11 +230,14 @@ export function MiniResultChart(props: { resultId: string }): JSXElement {
  */
 export function buildMiniResultChartDefinition(
   chartData: ChartData,
-  theme: () => Theme,
-  beginAtZero: boolean,
-  unitName: TypingSpeedUnit,
-  unit: TypingSpeedUnitSettings,
+  options: {
+    theme: () => Theme;
+    beginAtZero: boolean;
+    unitName: TypingSpeedUnit;
+    unit: TypingSpeedUnitSettings;
+  },
 ) {
+  const { theme, beginAtZero, unitName, unit } = options;
   const rows = chartData.wpm.map((wpm, index): MiniResultRow => ({
     second: index + 1,
     wpm: unit.fromWpm(wpm),

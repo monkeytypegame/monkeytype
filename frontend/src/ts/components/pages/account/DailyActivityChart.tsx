@@ -81,13 +81,12 @@ export function DailyActivityChart(props: {
   );
 
   const definition = createMemo(() =>
-    buildDailyActivityChartDefinition(
-      days(),
-      getTheme,
-      props.beginAtZero,
-      getConfig.typingSpeedUnit,
-      props.typingSpeedUnit,
-    ),
+    buildDailyActivityChartDefinition(days(), {
+      theme: getTheme,
+      beginAtZero: props.beginAtZero,
+      unitName: getConfig.typingSpeedUnit,
+      unit: props.typingSpeedUnit,
+    }),
   );
 
   const formatSpeed = (wpm: number): string =>
@@ -278,11 +277,14 @@ const HALF_DAY_MS = DAY_MS / 2;
  */
 export function buildDailyActivityChartDefinition(
   days: readonly DailyActivityDay[],
-  theme: () => Theme,
-  beginAtZero: boolean,
-  unitName: TypingSpeedUnit,
-  unit: TypingSpeedUnitSettings,
+  options: {
+    theme: () => Theme;
+    beginAtZero: boolean;
+    unitName: TypingSpeedUnit;
+    unit: TypingSpeedUnitSettings;
+  },
 ) {
+  const { theme, beginAtZero, unitName, unit } = options;
   const UNIT = unitName.toUpperCase();
   const minutes = (it: DailyActivityDay) => it.timeTyping / 60;
   const speed = (it: DailyActivityDay) => unit.fromWpm(it.avgWpm);
