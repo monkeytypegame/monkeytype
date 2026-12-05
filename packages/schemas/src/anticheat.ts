@@ -53,5 +53,5 @@ export type AnticheatModule = {
   validateEventLog: (
     result: CompletedEvent,
     ctx: EventLogUploadContext,
-  ) => AnticheatVerdict;
+  ) => Promise<AnticheatVerdict>;
 };

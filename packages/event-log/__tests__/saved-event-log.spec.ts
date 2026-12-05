@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { qualifiesForSavedEventLog } from "../../src/event-log";
+import { qualifiesForSavedEventLog } from "../src/saved-event-log";
 
 const config = { enabled: true, minWpm: 130 };
 const result: Parameters<typeof qualifiesForSavedEventLog>[0] = {

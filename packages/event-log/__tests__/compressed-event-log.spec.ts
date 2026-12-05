@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isCompressedEventLog } from "../../src/event-log";
+import { isCompressedEventLog } from "../src/compress";
 
 describe("isCompressedEventLog", () => {
   it("accepts a string with the MTEVENTLOG// prefix", () => {

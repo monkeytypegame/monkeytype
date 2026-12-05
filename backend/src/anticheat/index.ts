@@ -36,10 +36,10 @@ export function validateKeys(
  * `ctx.eventLog` is the compressed event log, as uploaded. Every check,
  * decompressing included, happens here.
  */
-export function validateEventLog(
+export async function validateEventLog(
   _result: CompletedEvent,
   _ctx: EventLogUploadContext,
-): AnticheatVerdict {
+): Promise<AnticheatVerdict> {
   Logger.warning("No anticheat module found, event log will not be validated.");
   return { pass: true, logs: [] };
 }

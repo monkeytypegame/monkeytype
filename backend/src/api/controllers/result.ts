@@ -70,10 +70,8 @@ import { getFunbox, checkCompatibility } from "@monkeytype/funbox";
 import { tryCatch } from "@monkeytype/util/trycatch";
 import { getCachedConfiguration } from "../../init/configuration";
 import { getChallenges } from "@monkeytype/challenges";
-import {
-  SAVED_EVENT_LOG_SLOT,
-  qualifiesForSavedEventLog,
-} from "@monkeytype/schemas/event-log";
+import { SAVED_EVENT_LOG_SLOT } from "@monkeytype/schemas/event-log";
+import { qualifiesForSavedEventLog } from "@monkeytype/event-log/saved-event-log";
 
 try {
   if (!anticheatImplemented()) throw new Error("undefined");
@@ -461,7 +459,7 @@ export async function addResult(
   const savesEventLog = qualifies && eventLog !== undefined;
   if (savesEventLog) {
     // no autoban: the checks are new and will have false positives
-    const verdict = validateEventLog(completedEvent, { eventLog });
+    const verdict = await validateEventLog(completedEvent, { eventLog });
     writeAnticheatLogs(verdict.logs, uid);
     if (!verdict.pass) {
       const status = MonkeyStatusCodes.EVENT_LOG_INVALID;

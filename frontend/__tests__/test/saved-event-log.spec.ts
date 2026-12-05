@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { EventLog } from "@monkeytype/schemas/event-log";
-import { decompressEventLog } from "../../src/ts/test/engine/events/compress";
+import { decompressEventLog } from "@monkeytype/event-log/compress";
 import { CompletedEvent } from "@monkeytype/schemas/results";
 import { getEventLogUpload } from "../../src/ts/test/saved-event-log";
 

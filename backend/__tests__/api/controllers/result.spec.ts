@@ -873,7 +873,7 @@ describe("result controller test", () => {
         saveIfFasterMock.mockClear().mockResolvedValue(true);
         validateEventLogMock
           .mockClear()
-          .mockReturnValue({ pass: true, logs: [] });
+          .mockResolvedValue({ pass: true, logs: [] });
         incrementBananasMock.mockClear().mockResolvedValue();
         await enableSavedEventLog(true);
       });
@@ -923,7 +923,7 @@ describe("result controller test", () => {
 
       it("writes the event log check's logs, also when it rejects", async () => {
         //GIVEN
-        validateEventLogMock.mockReturnValue({
+        validateEventLogMock.mockResolvedValue({
           pass: false,
           logs: [
             { event: "event_log_check", message: "slow" },
@@ -984,7 +984,7 @@ describe("result controller test", () => {
       it("still validates and saves a sent log while logs aren't required", async () => {
         //GIVEN
         await enableSavedEventLog(true, false);
-        validateEventLogMock.mockReturnValue({ pass: false, logs: [] });
+        validateEventLogMock.mockResolvedValue({ pass: false, logs: [] });
 
         //WHEN
         await mockApp
@@ -992,7 +992,7 @@ describe("result controller test", () => {
           .set("Authorization", `Bearer ${uid}`)
           .send({ result: qualifying(), eventLog })
           .expect(468);
-        validateEventLogMock.mockReturnValue({ pass: true, logs: [] });
+        validateEventLogMock.mockResolvedValue({ pass: true, logs: [] });
         await mockApp
           .post("/results")
           .set("Authorization", `Bearer ${uid}`)
@@ -1005,7 +1005,7 @@ describe("result controller test", () => {
 
       it("rejects an invalid log before any write", async () => {
         //GIVEN
-        validateEventLogMock.mockReturnValue({ pass: false, logs: [] });
+        validateEventLogMock.mockResolvedValue({ pass: false, logs: [] });
         const updateLastHashesMock = vi.spyOn(UserDal, "updateLastHashes");
         updateLastHashesMock.mockClear();
 

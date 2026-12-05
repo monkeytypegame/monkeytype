@@ -23,6 +23,7 @@
     "@date-fns/utc": "1.2.0",
     "@monkeytype/challenges": "workspace:*",
     "@monkeytype/contracts": "workspace:*",
+    "@monkeytype/event-log": "workspace:*",
     "@monkeytype/funbox": "workspace:*",
     "@monkeytype/schemas": "workspace:*",
     "@monkeytype/util": "workspace:*",

@@ -1,10 +1,8 @@
 import { gunzipSync, gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
-import { type CompressedEventLog, EventLog } from "@monkeytype/schemas/event-log";
-import {
-  compressEventLog,
-  decompressEventLog,
-} from "../../../../src/ts/test/engine/events/compress";
+import { EventLog } from "@monkeytype/schemas/event-log";
+import type { CompressedEventLog } from "@monkeytype/schemas/event-log";
+import { compressEventLog, decompressEventLog } from "../src/compress";
 import { log } from "./compress-fixture";
 
 type Columns = {
@@ -86,7 +84,9 @@ describe("compressed event log", () => {
   });
 
   it("rejects a row-format log", async () => {
-    await expect(decompressEventLog(compressColumns(log))).rejects.toThrow();
+    await expect(decompressEventLog(compressColumns(log))).rejects.toThrow(
+      "decode failed",
+    );
   });
 
   it("rejects columns that don't match the event count", async () => {
@@ -105,8 +105,41 @@ describe("compressed event log", () => {
       "bogus",
       "end",
     ];
+    await expect(decompressEventLog(compressColumns(columns))).rejects.toThrow(
+      "decode failed",
+    );
+  });
+
+  it("rejects bytes that aren't gzip", async () => {
+    const notGzip = `MTEVENTLOG//${Buffer.from("hello").toString("base64")}`;
+    await expect(decompressEventLog(notGzip)).rejects.toThrow("gunzip failed");
+  });
+
+  it("rejects gzip that isn't JSON", async () => {
+    const notJson = `MTEVENTLOG//${gzipSync("{nope").toString("base64")}`;
+    await expect(decompressEventLog(notJson)).rejects.toThrow(
+      "JSON parse failed",
+    );
+  });
+
+  it("rejects more gzip bytes than maxCompressedBytes", async () => {
+    const compressed = await compressEventLog(log);
+    const size = Buffer.from(
+      compressed.slice("MTEVENTLOG//".length),
+      "base64",
+    ).length;
     await expect(
-      decompressEventLog(compressColumns(columns)),
-    ).rejects.toThrow();
+      decompressEventLog(compressed, { maxCompressedBytes: size - 1 }),
+    ).rejects.toThrow(`compressed size ${size} > ${size - 1} bytes`);
+    await expect(
+      decompressEventLog(compressed, { maxCompressedBytes: size }),
+    ).resolves.toEqual(log);
+  });
+
+  it("stops gunzipping past maxDecompressedBytes (zip bomb)", async () => {
+    const bomb = `MTEVENTLOG//${gzipSync(Buffer.alloc(5 * 1024 * 1024)).toString("base64")}`;
+    await expect(
+      decompressEventLog(bomb, { maxDecompressedBytes: 4 * 1024 * 1024 }),
+    ).rejects.toThrow("decompressed size > 4194304 bytes");
   });
 });

@@ -3,7 +3,7 @@ import { buildMonkeyMail } from "../../utils/monkey-mail";
 import * as UserDAL from "../../dal/user";
 import * as ReportDAL from "../../dal/report";
 import * as EventLogsDal from "../../dal/event-logs";
-import { isCompressedEventLog } from "@monkeytype/schemas/event-log";
+import { isCompressedEventLog } from "@monkeytype/event-log/compress";
 import GeorgeQueue from "../../queues/george-queue";
 import { sendForgotPasswordEmail as authSendForgotPasswordEmail } from "../../utils/auth";
 import {
