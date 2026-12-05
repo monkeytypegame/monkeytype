@@ -1,5 +1,6 @@
 import { isFunboxActiveWithProperty } from "../../test/funbox/list";
-import { areCharactersVisuallyEqual, isSpace } from "../../utils/strings";
+import { areCharactersVisuallyEqual } from "../../utils/strings";
+import { isSpace } from "@monkeytype/util/strings";
 import { getConfig } from "../../config/store";
 
 /**

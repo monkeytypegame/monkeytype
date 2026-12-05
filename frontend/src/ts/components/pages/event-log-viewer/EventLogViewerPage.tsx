@@ -1,3 +1,24 @@
+import { getInputFromDom } from "@monkeytype/event-log/helpers";
+import {
+  getKeypressDurations,
+  getKeypressSpacing,
+  getResultStats,
+} from "@monkeytype/event-log/stats";
+import {
+  computeBellness,
+  computeCrossStats,
+  computeDistStats,
+  probit,
+  type QuantumFit,
+  type Significant,
+} from "@monkeytype/event-log/timing-stats";
+import {
+  type EventLog,
+  EventLogSchema,
+  type InputEventNoMs,
+  type TestEventNoMs,
+  type TestEventType,
+} from "@monkeytype/schemas/event-log";
 import {
   BarController,
   BarElement,
@@ -63,27 +84,6 @@ import {
   decompressEventLog,
   isCompressedEventLog,
 } from "../../../test/engine/events/compress";
-import { getInputFromDom } from "../../../test/engine/events/helpers";
-import {
-  getKeypressDurations,
-  getKeypressSpacing,
-  getResultStats,
-} from "../../../test/engine/events/stats";
-import {
-  computeBellness,
-  computeCrossStats,
-  computeDistStats,
-  probit,
-  type QuantumFit,
-  type Significant,
-} from "../../../test/engine/events/timing-stats";
-import {
-  type EventLog,
-  EventLogSchema,
-  type InputEventNoMs,
-  type TestEventNoMs,
-  type TestEventType,
-} from "../../../test/engine/events/types";
 import { getResultData } from "../../../test/engine/state";
 import { getTheme } from "../../../theme/state";
 import { cn } from "../../../utils/cn";

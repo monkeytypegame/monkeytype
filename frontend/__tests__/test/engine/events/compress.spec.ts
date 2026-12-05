@@ -1,6 +1,6 @@
 import { gunzipSync, gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
-import { EventLog } from "../../../../src/ts/test/engine/events/types";
+import { EventLog } from "@monkeytype/schemas/event-log";
 import {
   type CompressedEventLog,
   compressEventLog,

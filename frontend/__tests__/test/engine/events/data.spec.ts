@@ -14,14 +14,16 @@ import {
 } from "../../../../src/ts/test/engine/events/data";
 import type {
   InputEventData,
-  KeydownEvent,
   KeydownEventData,
-  KeyupEvent,
   KeyupEventData,
   TimerEventData,
+} from "@monkeytype/schemas/event-log";
+import type {
+  KeydownEvent,
+  KeyupEvent,
 } from "../../../../src/ts/test/engine/events/types";
-import { Keycode } from "../../../../src/ts/constants/keys";
-import { getEventsPerWord } from "../../../../src/ts/test/engine/events/helpers";
+import type { Keycode } from "@monkeytype/schemas/keys";
+import { getEventsPerWord } from "@monkeytype/event-log/helpers";
 
 function keyDown(code: Keycode | "NoCode" = "KeyA"): KeydownEventData {
   return { code };

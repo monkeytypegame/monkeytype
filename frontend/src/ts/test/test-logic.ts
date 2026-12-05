@@ -117,7 +117,7 @@ import { buildEventLog } from "./engine/events/data";
 import {
   getIncompleteTestSeconds,
   getInputHistory,
-} from "./engine/events/stats";
+} from "@monkeytype/event-log/stats";
 import { getLiveCachedAccuracy } from "./engine/events/live-cache";
 import { resetModifierState } from "../states/modifiers";
 import { nthElementFromArray } from "../utils/arrays";
