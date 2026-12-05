@@ -685,6 +685,16 @@ const list: Partial<Record<FunboxName, FunboxFunctions>> = {
       return new PolyglotWordset(wordsWithLanguage, languageProperties);
     },
   },
+  space_balls: {
+    applyConfig(): void {
+      setConfig("theme", "serika_dark", {
+        nosave: true,
+      });
+    },
+    rememberSettings(): void {
+      save("theme", getConfig.theme);
+    },
+  },
 };
 
 export function getFunboxFunctions(): Record<FunboxName, FunboxFunctions> {
