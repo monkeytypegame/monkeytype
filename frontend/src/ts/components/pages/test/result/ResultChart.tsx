@@ -601,10 +601,7 @@ type ResultChartDefinitionOptions = {
   unit: TypingSpeedUnitSettings;
 };
 
-// chart.js curves every line with the global `tension: 0.5` default; the
-// spec settles the TanStack equivalent as cardinal at tension 0.5 (the same
-// constant the mini result chart uses)
-const resultSpeedCurve = d3Curve(curveCardinal.tension(0.5));
+const resultSpeedCurve = d3Curve(curveCardinal.tension(0.25));
 
 /**
  * The TanStack definition of the result chart: the wpm line with its dots,
@@ -694,6 +691,11 @@ function buildResultChartDefinition(
               y: (it) => it.burst,
               yScale: "burst",
               fill: burstFill,
+              // the Chart.js half fills this dataset to the origin through
+              // `Chart.defaults.elements.line.fill`, painting burstFill's own
+              // alpha: areaY's default fillOpacity of 0.2 would multiply it
+              // down to 10%, invisible over the plot background
+              fillOpacity: 1,
               curve: resultSpeedCurve,
             }),
           )
@@ -705,8 +707,21 @@ function buildResultChartDefinition(
             y: (it) => it.burst,
             yScale: "burst",
             fill: theme.sub,
-            r: 1,
+            r: 3,
           })
+        : null,
+      vis.burst
+        ? decorative(
+            lineY(rows, {
+              id: "burst-line",
+              x: "label",
+              y: (it) => it.burst,
+              yScale: "burst",
+              strokeWidth: 3,
+              stroke: theme.sub,
+              curve: resultSpeedCurve,
+            }),
+          )
         : null,
       vis.raw
         ? decorative(
@@ -739,7 +754,7 @@ function buildResultChartDefinition(
         y: (it) => it.wpm,
         yScale: "wpm",
         fill: theme.main,
-        r: 1,
+        r: 3,
       }),
       vis.errors
         ? decorative(
@@ -992,10 +1007,16 @@ export function ResultChart(props: {
   });
 
   return (
-    <div class={cn("group/chart relative h-50 w-full")}>
+    // the bottom padding is the band the legend overlay hangs into: without
+    // it the buttons sit on the x-axis line and its tick labels
+    <div class={cn("group/chart relative h-56 w-full pb-6")}>
       <div
         class={cn(
-          "pointer-events-none absolute right-0 bottom-[-0.75em] flex rounded bg-bg p-[0.25em] text-em-xs transition-opacity",
+          // z-1 lifts the overlay over the chart: the TanStack host is
+          // position: relative, so as a later positioned sibling it would
+          // otherwise paint over the axis labels beneath it (the Chart.js
+          // canvas is static, so the overlay wins there on its own)
+          "pointer-events-none absolute right-0 bottom-[-0.75em] z-1 flex rounded bg-bg p-[0.25em] text-em-xs transition-opacity",
           "opacity-0 group-hover/chart:pointer-events-auto group-hover/chart:opacity-100",
         )}
       >

@@ -268,6 +268,23 @@ describe("__testing.buildResultChartDefinition", () => {
     );
   });
 
+  it("paints the burst area at its fill's own alpha", () => {
+    const built = scene();
+
+    const areas = findNodes(built.nodes, "area");
+    expect(areas).toHaveLength(1);
+    const style = (
+      areas[0] as { style?: { fill?: string; fillOpacity?: number } }
+    ).style;
+    // the area's alpha lives in the fill colour (subAlt blended with a
+    // transparent stop): the mark's default 0.2 fillOpacity would multiply
+    // it down to 10%, invisible over the plot background
+    expect(style?.fill).toBe(
+      blendTwoHexColors(getTheme().subAlt, `${getTheme().subAlt}00`, 0.5),
+    );
+    expect(style?.fillOpacity).toBe(1);
+  });
+
   it("drops each series when its toggle is off", () => {
     const built = scene({
       vis: { ...vis, raw: false, burst: false, errors: false },
