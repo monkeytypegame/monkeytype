@@ -1,17 +1,32 @@
-import type {
-  AnnotationOptions,
-  LabelPosition,
-} from "chartjs-plugin-annotation";
+import type { AnnotationOptions } from "chartjs-plugin-annotation";
 
 import { getFunbox } from "@monkeytype/funbox";
+import { TypingSpeedUnit } from "@monkeytype/schemas/configs";
 import { roundTo2 } from "@monkeytype/util/numbers";
 import {
-  Chart,
+  areaY,
+  defineChart,
+  dot,
+  lineY,
+  ruleY,
+  text,
+  type ChartTooltipRow,
+  type TextAnchor,
+} from "@tanstack/charts";
+import { d3Curve } from "@tanstack/charts/d3/shape";
+import { decorative } from "@tanstack/charts/mark/decorative";
+import { scaleLinear } from "@tanstack/charts/scales/linear";
+import { scalePoint } from "@tanstack/charts/scales/point";
+import { Chart } from "@tanstack/charts/solid";
+import { tooltip } from "@tanstack/charts/tooltip";
+import {
+  Chart as ChartJsChart,
   type ChartData as ChartJsData,
   type ChartOptions,
   type ScriptableContext,
   type TooltipItem,
 } from "chart.js";
+import { curveCardinal } from "d3-shape";
 import {
   createMemo,
   createSignal,
@@ -26,6 +41,7 @@ import { isAuthenticated } from "../../../../auth/state";
 import { setConfig } from "../../../../config/setters";
 import { getConfig } from "../../../../config/store";
 import { Theme } from "../../../../constants/themes";
+import { getUseTanstackCharts } from "../../../../dev/chart-parity";
 import { createLocalStorageSignal } from "../../../../hooks/createLocalStorageSignal";
 import { getTag } from "../../../../queries/tags";
 import { getLocalPB } from "../../../../queries/user";
@@ -52,6 +68,7 @@ import {
   get as getTypingSpeedUnit,
   TypingSpeedUnitSettings,
 } from "../../../../utils/typing-speed-units";
+import { errorCross } from "../../../charts/error-cross";
 import { Button } from "../../../common/Button";
 import { ChartJs } from "../../../common/ChartJs";
 import { Fa } from "../../../common/Fa";
@@ -124,21 +141,34 @@ function buildChartData(
   };
 }
 
-function pbLine(
-  id: "lpb" | "tpb",
-  value: number,
-  content: string,
+/**
+ * One PB/tag annotation line, renderer-neutral: the value on the wpm scale,
+ * the label content, and where the label sits (the Chart.js label position).
+ * Both renderer halves derive their annotation/label marks from these rows.
+ */
+type ResultPbLine = {
+  id: string;
+  value: number;
+  content: string;
+  /** The label position: the Chart.js LabelPosition subset both renderers use. */
+  position: "start" | "center" | "end";
+  /** Horizontal shift of the label from its edge (the Chart.js xAdjust). */
+  xAdjust: number;
+  visible: boolean;
+};
+
+/** The Chart.js annotation options for one PB line row (removed in S12). */
+function pbAnnotation(
+  line: ResultPbLine,
   theme: Theme,
   fontFamily: string,
-  position: LabelPosition = "center",
-  xAdjust?: number,
 ): AnnotationOptions<"line"> {
   return {
-    display: true,
+    display: line.visible,
     type: "line",
-    id,
+    id: line.id,
     scaleID: "wpm",
-    value,
+    value: line.value,
     borderColor: `${theme.sub}55`,
     borderWidth: 1,
     label: {
@@ -147,15 +177,15 @@ function pbLine(
         family: fontFamily,
         size: 11,
         style: "normal",
-        weight: Chart.defaults.font.weight as string,
-        lineHeight: Chart.defaults.font.lineHeight as number,
+        weight: ChartJsChart.defaults.font.weight as string,
+        lineHeight: ChartJsChart.defaults.font.lineHeight as number,
       },
       color: theme.bg,
       padding: 3,
       borderRadius: 3,
-      position,
-      xAdjust,
-      content,
+      position: line.position,
+      xAdjust: line.xAdjust,
+      content: line.content,
       display: true,
     },
   };
@@ -178,33 +208,33 @@ function getLocalPbWpm(result: CompletedResult): number {
 function buildPbLines(
   localPbWpm: number,
   unit: TypingSpeedUnitSettings,
-  theme: Theme,
-  fontFamily: string,
   tagPbs: { name: string; pb: number }[],
-): AnnotationOptions<"line">[] {
-  const lines: AnnotationOptions<"line">[] = [];
+): ResultPbLine[] {
+  const lines: ResultPbLine[] = [];
 
   if (localPbWpm !== 0) {
     const value = roundTo2(unit.fromWpm(localPbWpm));
-    lines.push(
-      pbLine("lpb", value, ` PB: ${value.toFixed(2)} `, theme, fontFamily),
-    );
+    lines.push({
+      id: "lpb",
+      value,
+      content: ` PB: ${value.toFixed(2)} `,
+      position: "center",
+      xAdjust: 0,
+      visible: true,
+    });
   }
 
   tagPbs.forEach((tag, i) => {
     const value = unit.fromWpm(tag.pb);
     const start = i % 2 === 0;
-    lines.push(
-      pbLine(
-        "tpb",
-        value,
-        `${tag.name} PB: ${roundTo2(value).toFixed(2)}`,
-        theme,
-        fontFamily,
-        start ? "start" : "end",
-        start ? 15 : -15,
-      ),
-    );
+    lines.push({
+      id: "tpb",
+      value,
+      content: `${tag.name} PB: ${roundTo2(value).toFixed(2)}`,
+      position: start ? "start" : "end",
+      xAdjust: start ? 15 : -15,
+      visible: true,
+    });
   });
 
   return lines;
@@ -213,7 +243,7 @@ function buildPbLines(
 function getMinMax(
   data: ChartData,
   vis: ChartDataVisibility,
-  pbLines: AnnotationOptions<"line">[],
+  pbLines: ResultPbLine[],
   unit: TypingSpeedUnitSettings,
   startAtZero: boolean,
 ): { min: number; max: number } {
@@ -226,8 +256,8 @@ function getMinMax(
   let max = Math.max(...values);
 
   const lineValues = pbLines
-    .filter((line) => line.display === true)
-    .map((line) => line.value as number);
+    .filter((line) => line.visible)
+    .map((line) => line.value);
   if (lineValues.length > 0) {
     const maxLine = Math.max(...lineValues);
     const range = unit.fromWpm(20);
@@ -242,19 +272,24 @@ function getMinMax(
   return { min, max };
 }
 
-function funboxLabel(
-  result: CompletedResult,
-  min: number,
-  theme: Theme,
-  fontFamily: string,
-): AnnotationOptions<"line"> | undefined {
+/** The funbox label content (the names, with their result extras). */
+function getFunboxLabelContent(result: CompletedResult): string | undefined {
   if (result.funbox.length === 0) return undefined;
-  const content = getFunboxes(result.funbox)
+  return getFunboxes(result.funbox)
     .map((fb) => {
       const extra = fb.functions?.getResultContent?.();
       return extra !== undefined ? `${fb.name}(${extra})` : fb.name;
     })
     .join(" ");
+}
+
+/** The Chart.js annotation for the funbox label (removed in S12). */
+function funboxAnnotation(
+  content: string,
+  min: number,
+  theme: Theme,
+  fontFamily: string,
+): AnnotationOptions<"line"> {
   return {
     display: true,
     id: "funbox-label",
@@ -270,8 +305,8 @@ function funboxLabel(
         family: fontFamily,
         size: 11,
         style: "normal",
-        weight: Chart.defaults.font.weight as string,
-        lineHeight: Chart.defaults.font.lineHeight as number,
+        weight: ChartJsChart.defaults.font.weight as string,
+        lineHeight: ChartJsChart.defaults.font.lineHeight as number,
       },
       color: theme.sub,
       padding: 3,
@@ -545,6 +580,311 @@ function buildChartConfig(
   };
 }
 
+/** One second of the result chart: the per-second series on the shared x. */
+type ResultChartRow = {
+  /** The timer-boundary label: the x position and the tooltip title. */
+  label: string;
+  wpm: number;
+  raw: number;
+  burst: number;
+  err: number;
+};
+
+type ResultChartDefinitionOptions = {
+  theme: Theme;
+  vis: ChartDataVisibility;
+  pbLines: ResultPbLine[];
+  funboxContent: string | undefined;
+  min: number;
+  max: number;
+  unitName: TypingSpeedUnit;
+  unit: TypingSpeedUnitSettings;
+};
+
+// chart.js curves every line with the global `tension: 0.5` default; the
+// spec settles the TanStack equivalent as cardinal at tension 0.5 (the same
+// constant the mini result chart uses)
+const resultSpeedCurve = d3Curve(curveCardinal.tension(0.5));
+
+/**
+ * The TanStack definition of the result chart: the wpm line with its dots,
+ * the dashed raw line and the filled burst area on the left speed scales,
+ * the error crosses on the right scale, and the PB/funbox annotation lines
+ * as plain-text labels (the badge background is the recorded deviation).
+ * The wpm, raw and burst marks share one left domain (the Chart.js half
+ * stacks three scales with the same bounds); the x is a point scale over the
+ * timer-boundary labels, the category equivalent. Pure: asserted in
+ * __tests__/components/pages/test/result/ResultChart.spec.tsx.
+ */
+function buildResultChartDefinition(
+  data: ChartData,
+  options: ResultChartDefinitionOptions,
+) {
+  const { theme, vis, pbLines, funboxContent, min, max, unitName, unit } =
+    options;
+  const rows: ResultChartRow[] = data.labels.map((label, index) => ({
+    label,
+    wpm: data.wpm[index] ?? 0,
+    raw: data.raw[index] ?? 0,
+    burst: data.burst[index] ?? 0,
+    err: data.err[index] ?? 0,
+  }));
+  const labels = data.labels;
+  const burstFill = blendTwoHexColors(theme.subAlt, `${theme.subAlt}00`, 0.5);
+  const maxErr = Math.max(0, ...rows.map((it) => it.err));
+  const visiblePbLines = pbLines.filter((it) => it.visible);
+
+  // the annotation labels sit on the line's edge: start/end at the first/last
+  // label (shifted by the Chart.js xAdjust), centered at the middle one
+  const firstLabel = labels[0];
+  const lastLabel = labels[labels.length - 1];
+  const middleLabel = labels[Math.floor(labels.length / 2)];
+  const labelRows: {
+    x: string | undefined;
+    y: number;
+    text: string;
+    anchor: TextAnchor;
+    dx: number;
+  }[] = visiblePbLines.map((line) => ({
+    x:
+      line.position === "start"
+        ? firstLabel
+        : line.position === "end"
+          ? lastLabel
+          : middleLabel,
+    y: line.value,
+    text: line.content.trim(),
+    anchor: line.position === "center" ? "middle" : line.position,
+    dx: line.xAdjust,
+  }));
+  // the funbox label hugs the scale floor, at the left edge
+  if (funboxContent !== undefined && labels.length > 0) {
+    labelRows.push({
+      x: firstLabel,
+      y: min,
+      text: funboxContent,
+      anchor: "start",
+      dx: 0,
+    });
+  }
+
+  // the empty-result domain: the Chart.js half falls back to its own default
+  // scale bounds; keep the library's linear scale valid
+  const speedDomain: [number, number] =
+    rows.length > 0 && Number.isFinite(min) && Number.isFinite(max)
+      ? [min, max]
+      : [0, 1];
+  // a configured scale instance (not a factory): the library infers a
+  // factory's domain from the channel values and would drop the pinned
+  // getMinMax bounds
+  const speedScale = scaleLinear().domain(speedDomain);
+
+  return defineChart({
+    marks: [
+      // the paint order matches the Chart.js dataset order values, back to
+      // front: burst (4) under raw (3) under wpm (2) under the error
+      // crosses (1); the annotation lines draw over the datasets
+      // no mark binds the reserved y scale: the named scales own every
+      // vertical channel, so the spec's y entry is null
+      vis.burst
+        ? decorative(
+            areaY(rows, {
+              id: "burst",
+              x: "label",
+              y: (it) => it.burst,
+              yScale: "burst",
+              fill: burstFill,
+              curve: resultSpeedCurve,
+            }),
+          )
+        : null,
+      vis.burst
+        ? dot(rows, {
+            id: "burst-points",
+            x: "label",
+            y: (it) => it.burst,
+            yScale: "burst",
+            fill: theme.sub,
+            r: 1,
+          })
+        : null,
+      vis.raw
+        ? decorative(
+            lineY(rows, {
+              id: "raw",
+              x: "label",
+              y: (it) => it.raw,
+              yScale: "raw",
+              stroke: `${theme.main}99`,
+              strokeWidth: 2,
+              strokeDasharray: "8 8",
+              curve: resultSpeedCurve,
+            }),
+          )
+        : null,
+      decorative(
+        lineY(rows, {
+          id: "wpm",
+          x: "label",
+          y: (it) => it.wpm,
+          yScale: "wpm",
+          stroke: theme.main,
+          strokeWidth: 3,
+          curve: resultSpeedCurve,
+        }),
+      ),
+      dot(rows, {
+        id: "wpm-points",
+        x: "label",
+        y: (it) => it.wpm,
+        yScale: "wpm",
+        fill: theme.main,
+        r: 1,
+      }),
+      vis.errors
+        ? decorative(
+            errorCross(rows, {
+              id: "errors",
+              x: "label",
+              y: (it) => it.err,
+              yScale: "error",
+              color: theme.error,
+            }),
+          )
+        : null,
+      visiblePbLines.length > 0
+        ? ruleY(visiblePbLines, {
+            id: "pb-lines",
+            y: (it) => it.value,
+            yScale: "wpm",
+            stroke: `${theme.sub}55`,
+            strokeWidth: 1,
+          })
+        : null,
+      labelRows.length > 0
+        ? decorative(
+            text(labelRows, {
+              id: "pb-labels",
+              x: "x",
+              y: "y",
+              yScale: "wpm",
+              text: (it) => it.text,
+              anchor: (it) => it.anchor,
+              dx: (it) => it.dx,
+              fill: theme.sub,
+              fontSize: 11,
+            }),
+          )
+        : null,
+    ].filter((it) => it !== null),
+    scales: {
+      x: {
+        // the category equivalent: one slot per timer-boundary label, the
+        // ticks thin collision-aware like the old autoSkip
+        scale: () => scalePoint().domain(labels),
+        grid: true,
+      },
+      y: null,
+      wpm: {
+        channel: "y",
+        side: "left",
+        scale: speedScale,
+        grid: true,
+        axis: {
+          label: unit.fullUnitString,
+        },
+      },
+      // the raw and burst scales carry the same bounds as wpm (the Chart.js
+      // half stacks three identical left scales); hidden like their axes
+      raw: {
+        channel: "y",
+        side: "left",
+        scale: speedScale,
+        grid: false,
+        axis: false,
+      },
+      burst: {
+        channel: "y",
+        side: "left",
+        scale: speedScale,
+        grid: false,
+        axis: false,
+      },
+      error: {
+        channel: "y",
+        side: "right",
+        scale: () => scaleLinear(),
+        // the error axis always starts at zero and ends at the most errors
+        // in one second (the old beginAtZero + max), with 10% headroom like
+        // the mini result chart so the top crosses don't clip at the edge
+        ...(maxErr > 0
+          ? { viewport: { domain: [0, Math.round(maxErr * 1.1 * 100) / 100] } }
+          : {}),
+        grid: false,
+        axis: {
+          label: "Errors",
+          // whole counts only, the old precision: 0
+          ticks: {
+            values: Array.from({ length: maxErr + 1 }, (_, i) => i),
+            format: (value) => String(value),
+          },
+        },
+      },
+    },
+    focus: "group-x",
+    tooltip: {
+      use: tooltip,
+      content: (
+        points,
+      ): {
+        title?: string;
+        rows: ChartTooltipRow[];
+      } => {
+        const point = points[0];
+        if (point === undefined) return { rows: [] };
+        const it = point.datum;
+        const rows: ChartTooltipRow[] = [
+          {
+            label: `${unitName}:`,
+            value: String(it.wpm),
+            color: theme.main,
+          },
+        ];
+        // the hidden datasets stay out of the tooltip, like the Chart.js
+        // index mode; every row carries its series colour swatch, like the
+        // Chart.js tooltip's colour boxes
+        if (vis.raw) {
+          rows.push({
+            label: "raw:",
+            value: String(it.raw),
+            color: `${theme.main}99`,
+          });
+        }
+        if (vis.errors) {
+          rows.push({
+            label: "errors:",
+            value: String(it.err),
+            color: theme.error,
+          });
+        }
+        if (vis.burst) {
+          rows.push({
+            label: "burst:",
+            value: String(it.burst),
+            color: burstFill,
+          });
+        }
+        return { title: it.label, rows };
+      },
+    },
+  });
+}
+
+export const __testing = {
+  buildResultChartDefinition,
+  getMinMax,
+};
+
 export function ResultChart(props: {
   result: CompletedResult;
   eventLog: EventLog;
@@ -555,13 +895,12 @@ export function ResultChart(props: {
     return untrack(() => getLocalPbWpm(result));
   });
 
-  const chartConfig = createMemo(() => {
+  // the data preparation both renderer halves share
+  const prepared = createMemo(() => {
     const unit = getTypingSpeedUnit(getConfig.typingSpeedUnit);
-    const theme = getTheme();
     const vis = getChartDataVisibility();
 
     const result = props.result;
-    const fontFamily = getConfig.fontFamily.replace(/_/g, " ");
     // tag pb lines show up once their tag has loaded
     const tagPbs = resultState.tags.flatMap((tag) => {
       const name = getTag(tag.id)?.name;
@@ -578,9 +917,9 @@ export function ResultChart(props: {
       isFakeChartData(),
     );
 
-    const pbLines = buildPbLines(localPbWpm(), unit, theme, fontFamily, tagPbs);
+    const pbLines = buildPbLines(localPbWpm(), unit, tagPbs);
     for (const line of pbLines) {
-      line.display = line.id === "lpb" ? vis.pbLine : vis.tagPbLine;
+      line.visible = line.id === "lpb" ? vis.pbLine : vis.tagPbLine;
     }
 
     const { min, max } = getMinMax(
@@ -590,10 +929,66 @@ export function ResultChart(props: {
       unit,
       getConfig.startGraphsAtZero,
     );
-    const label = funboxLabel(result, min, theme, fontFamily);
-    const annotations = label !== undefined ? [...pbLines, label] : pbLines;
 
-    return buildChartConfig(data, vis, annotations, min, max, unit, theme);
+    return { unit, vis, data, pbLines, min, max };
+  });
+
+  const tanstackDefinition = createMemo(() => {
+    const { vis, data, pbLines, min, max, unit } = prepared();
+    return buildResultChartDefinition(data, {
+      theme: getTheme(),
+      vis,
+      pbLines,
+      funboxContent: getFunboxLabelContent(props.result),
+      min,
+      max,
+      unitName: getConfig.typingSpeedUnit,
+      unit,
+    });
+  });
+
+  // the word-highlight side effect moved off the tooltip callbacks: the focus
+  // group change carries the same x label the tooltip title had
+  let prevHighlightLabel: string | undefined;
+  const highlightWordsForFocusGroup = (
+    points: readonly { xValue: unknown }[],
+  ): void => {
+    const point = points[0];
+    if (point === undefined) return;
+    const label = String(point.xValue);
+    if (prevHighlightLabel === label) return;
+    prevHighlightLabel = label;
+    try {
+      const keypressIndex = Math.round(parseFloat(label)) - 1;
+      const eventLog = getResultData()?.eventLog;
+      if (eventLog === undefined) return;
+      const unique = [
+        ...new Set(getWordIndexesForSecond(eventLog, keypressIndex)),
+      ];
+      const first = unique[0];
+      const last = lastElementFromArray(unique);
+      if (first === undefined || last === undefined) return;
+      void ResultWordHighlight.highlightWordsInRange(first, last);
+    } catch {}
+  };
+
+  const chartConfig = createMemo(() => {
+    const theme = getTheme();
+    const fontFamily = getConfig.fontFamily.replace(/_/g, " ");
+    const { vis, data, pbLines, min, max, unit } = prepared();
+
+    const annotations = pbLines.map((line) =>
+      pbAnnotation(line, theme, fontFamily),
+    );
+    const funboxContent = getFunboxLabelContent(props.result);
+    const label =
+      funboxContent !== undefined
+        ? funboxAnnotation(funboxContent, min, theme, fontFamily)
+        : undefined;
+    const allAnnotations =
+      label !== undefined ? [...annotations, label] : annotations;
+
+    return buildChartConfig(data, vis, allAnnotations, min, max, unit, theme);
   });
 
   return (
@@ -672,13 +1067,30 @@ export function ResultChart(props: {
           ResultWordHighlight.clear();
         }}
       >
-        <ChartJs
-          class="h-full"
-          name="Result"
-          type="line"
-          data={chartConfig().data}
-          options={chartConfig().options}
-        />
+        <Show
+          when={getUseTanstackCharts()}
+          fallback={
+            // Stepping stone: replaced by the TanStack implementation; removed in S12
+            <ChartJs
+              class="h-full"
+              name="Result"
+              type="line"
+              data={chartConfig().data}
+              options={chartConfig().options}
+            />
+          }
+        >
+          <Chart
+            definition={tanstackDefinition()}
+            ariaLabel="Typing speed, raw speed, burst and errors per second"
+            // responsive per the TanStack guide: no width (the host follows
+            // the container; initialWidth seeds the first frame) and a fixed
+            // height, like the h-50 wrapper
+            height={200}
+            initialWidth={640}
+            onFocusGroupChange={highlightWordsForFocusGroup}
+          />
+        </Show>
       </div>
     </div>
   );
