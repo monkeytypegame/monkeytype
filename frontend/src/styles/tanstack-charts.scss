@@ -53,6 +53,15 @@
     fill-opacity: 1;
   }
 
+  // the result chart's annotation labels carry the Chart.js annotation size
+  // (11px); CSS beats the mark's font-size attribute, so the pin is lifted
+  // for them. Scoped by key prefix: the library gives every text mark's group
+  // the same class, so a class rule would reach every chart's labels
+  [data-ts-key^="pb-labels"],
+  [data-ts-key^="funbox-label"] {
+    font-size: 11px;
+  }
+
   // pin grid/axis line opacity to full; scoped to grid/axis groups so marks
   // keep their own paint and opacity
   .ts-chart__grid line,

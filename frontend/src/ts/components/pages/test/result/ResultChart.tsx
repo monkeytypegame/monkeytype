@@ -9,6 +9,7 @@ import {
   dot,
   lineY,
   ruleY,
+  text,
   type ChartTooltipRow,
   type TextAnchor,
 } from "@tanstack/charts";
@@ -601,6 +602,15 @@ type ResultChartDefinitionOptions = {
   unit: TypingSpeedUnitSettings;
 };
 
+/** One annotation label: where it sits and how it is aligned. */
+type ResultLabelRow = {
+  x: string | undefined;
+  y: number;
+  text: string;
+  anchor: TextAnchor;
+  dx: number;
+};
+
 const resultSpeedCurve = d3Curve(curveCardinal.tension(0.25));
 
 /**
@@ -636,13 +646,7 @@ function buildResultChartDefinition(
   const firstLabel = labels[0];
   const lastLabel = labels[labels.length - 1];
   const middleLabel = labels[Math.floor(labels.length / 2)];
-  const labelRows: {
-    x: string | undefined;
-    y: number;
-    text: string;
-    anchor: TextAnchor;
-    dx: number;
-  }[] = visiblePbLines.map((line) => ({
+  const labelRows: ResultLabelRow[] = visiblePbLines.map((line) => ({
     x:
       line.position === "start"
         ? firstLabel
@@ -654,16 +658,13 @@ function buildResultChartDefinition(
     anchor: line.position === "center" ? "middle" : line.position,
     dx: line.xAdjust,
   }));
-  // the funbox label hugs the scale floor, at the left edge
-  if (funboxContent !== undefined && labels.length > 0) {
-    labelRows.push({
-      x: firstLabel,
-      y: min,
-      text: funboxContent,
-      anchor: "start",
-      dx: 0,
-    });
-  }
+  // the funbox label hugs the scale floor, at the left edge. Chart.js paints
+  // it without a badge (`backgroundColor: "transparent"`), so it stays plain
+  // text: its own mark, not the badge's
+  const funboxLabelRows: ResultLabelRow[] =
+    funboxContent !== undefined && labels.length > 0
+      ? [{ x: firstLabel, y: min, text: funboxContent, anchor: "start", dx: 0 }]
+      : [];
 
   // the empty-result domain: the Chart.js half falls back to its own default
   // scale bounds; keep the library's linear scale valid
@@ -794,7 +795,24 @@ function buildResultChartDefinition(
               background: theme.sub,
               margin: 5,
               radius: 3,
-              fontSize: 12,
+              // the Chart.js annotation label size; tanstack-charts.scss keeps
+              // the pin off the badge labels so this one paints
+              fontSize: 11,
+            }),
+          )
+        : null,
+      funboxLabelRows.length > 0
+        ? decorative(
+            text(funboxLabelRows, {
+              id: "funbox-label",
+              x: "x",
+              y: "y",
+              yScale: "wpm",
+              text: (it) => it.text,
+              anchor: (it) => it.anchor,
+              dx: (it) => it.dx,
+              fill: theme.sub,
+              fontSize: 11,
             }),
           )
         : null,

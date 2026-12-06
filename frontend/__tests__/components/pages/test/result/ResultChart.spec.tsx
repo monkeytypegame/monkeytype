@@ -328,6 +328,19 @@ describe("__testing.buildResultChartDefinition", () => {
     expect(rect.style?.fill).toBe(getTheme().sub);
   });
 
+  it("keeps the funbox label plain, like the Chart.js annotation", () => {
+    const built = scene({ funboxContent: "dig" });
+
+    // the badge mark paints one rect per PB line; with no PB lines the funbox
+    // label is the chart's only label of its own, and paints no badge
+    expect(findNodes(built.nodes, "rect")).toHaveLength(0);
+    expect(
+      findNodes(built.nodes, "label").filter((it) =>
+        String((it as { text?: string }).text).includes("dig"),
+      ),
+    ).toHaveLength(1);
+  });
+
   it("drops each series when its toggle is off", () => {
     const built = scene({
       vis: { ...vis, raw: false, burst: false, errors: false },
