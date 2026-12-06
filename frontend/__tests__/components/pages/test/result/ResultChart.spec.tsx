@@ -285,6 +285,49 @@ describe("__testing.buildResultChartDefinition", () => {
     expect(style?.fillOpacity).toBe(1);
   });
 
+  it("badges the PB labels like the Chart.js annotation label", () => {
+    const built = scene({
+      pbLines: [
+        {
+          id: "lpb",
+          value: 110,
+          content: " PB: 110.00 ",
+          position: "center" as const,
+          xAdjust: 0,
+          visible: true,
+        },
+      ],
+    });
+
+    // the mock measurer reports text.length * 6 wide and 10 tall
+    const rects = findNodes(built.nodes, "rect");
+    expect(rects).toHaveLength(1);
+    // the axis tick labels are labels too: the badge's own label is the one
+    // carrying the PB line's content
+    const pbLabels = findNodes(built.nodes, "label").filter((it) =>
+      String((it as { text?: string }).text).includes("PB:"),
+    );
+    expect(pbLabels).toHaveLength(1);
+
+    const rect = rects[0] as {
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+      radius?: number;
+      style?: { fill?: string };
+    };
+    const label = pbLabels[0] as { x: number; y: number; text: string };
+    // the badge is the measured ink box plus the margin on every side
+    expect(rect.width).toBe(label.text.length * 6 + 10);
+    expect(rect.height).toBe(20);
+    expect(rect.radius).toBe(3);
+    // the pill sits behind its label: the label is centred in it
+    expect(rect.x).toBeLessThan(label.x);
+    expect(rect.y).toBeLessThan(label.y);
+    expect(rect.style?.fill).toBe(getTheme().sub);
+  });
+
   it("drops each series when its toggle is off", () => {
     const built = scene({
       vis: { ...vis, raw: false, burst: false, errors: false },

@@ -9,7 +9,6 @@ import {
   dot,
   lineY,
   ruleY,
-  text,
   type ChartTooltipRow,
   type TextAnchor,
 } from "@tanstack/charts";
@@ -38,6 +37,7 @@ import {
 import { z } from "zod";
 
 import { isAuthenticated } from "../../../../auth/state";
+import { labelBadge } from "../../../../components/charts/label-badge";
 import { setConfig } from "../../../../config/setters";
 import { getConfig } from "../../../../config/store";
 import { Theme } from "../../../../constants/themes";
@@ -778,7 +778,7 @@ function buildResultChartDefinition(
         : null,
       labelRows.length > 0
         ? decorative(
-            text(labelRows, {
+            labelBadge(labelRows, {
               id: "pb-labels",
               x: "x",
               y: "y",
@@ -786,8 +786,15 @@ function buildResultChartDefinition(
               text: (it) => it.text,
               anchor: (it) => it.anchor,
               dx: (it) => it.dx,
-              fill: theme.sub,
-              fontSize: 11,
+              // the Chart.js annotation label: a theme.sub pill, theme.bg text.
+              // The Chart.js padding is per side of the font box; the badge's
+              // margin sits outside the measured ink box, which is smaller
+              // than the font box, so the pill needs a little more of it
+              fill: theme.bg,
+              background: theme.sub,
+              margin: 5,
+              radius: 3,
+              fontSize: 12,
             }),
           )
         : null,
