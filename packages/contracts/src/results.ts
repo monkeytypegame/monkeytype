@@ -142,8 +142,6 @@ export const resultsContract = c.router(
         464: MonkeyClientError.describe("Missing key data"),
         465: MonkeyClientError.describe("Bot detected"),
         466: MonkeyClientError.describe("Duplicate result"),
-        467: MonkeyClientError.describe("Event log required"),
-        468: MonkeyClientError.describe("Event log invalid"),
       },
       metadata: meta({
         rateLimit: "resultsAdd",

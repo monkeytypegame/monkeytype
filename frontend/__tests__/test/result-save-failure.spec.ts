@@ -3,7 +3,7 @@ import { describeSaveFailure } from "../../src/ts/test/result-save-failure";
 
 describe("describeSaveFailure", () => {
   it("doesn't retry a missing event log, and asks to refresh", () => {
-    expect(describeSaveFailure(467, "Event log required")).toEqual({
+    expect(describeSaveFailure(464, "Event log required")).toEqual({
       canRetry: false,
       message:
         "Event log missing. Please refresh the page to download the new update. If the problem persists, please contact support.",
@@ -11,7 +11,7 @@ describe("describeSaveFailure", () => {
   });
 
   it("doesn't retry an invalid event log", () => {
-    expect(describeSaveFailure(468, "Event log invalid")).toEqual({
+    expect(describeSaveFailure(463, "Event log invalid")).toEqual({
       canRetry: false,
       message:
         "Your test's event log failed validation, so this result couldn't be saved. If this keeps happening, please contact support.",

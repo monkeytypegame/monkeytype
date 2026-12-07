@@ -56,11 +56,11 @@ For each user and configured key (default `time60`), keep one event log: the one
 ### Server: add result
 
 16. Validation happens before any write, in this order relative to the existing checks:
-    - a qualifying result (rules 1–3) with no `eventLog`, while `required` is on → reject `467 EVENT_LOG_MISSING` ("Event log required"); while it's off, the result is saved without a log,
-    - otherwise, when a qualifying result has a log, call anticheat `validateEventLog(completedEvent, { eventLog })` (in `AnticheatModule`, `@monkeytype/schemas/anticheat`) and write its verdict's `logs` → `pass: false` rejects `468 EVENT_LOG_INVALID` ("Event log invalid"), whatever `required` is. A log sent with a non-qualifying result (or with `enabled` off) is ignored: neither validated nor stored. No autoban (unlike `validateKeys`): new checks will have false positives at first; revisit once trusted.
+    - a qualifying result (rules 1–3) with no `eventLog`, while `required` is on → reject `464 MISSING_KEY_DATA` with "Event log required"; while it's off, the result is saved without a log,
+    - otherwise, when a qualifying result has a log, call anticheat `validateEventLog(completedEvent, { eventLog })` (in `AnticheatModule`, `@monkeytype/schemas/anticheat`) and write its verdict's `logs` → `pass: false` rejects `463 RESULT_DATA_INVALID` with "Event log invalid", whatever `required` is. A log sent with a non-qualifying result (or with `enabled` off) is ignored: neither validated nor stored. No autoban (unlike `validateKeys`): new checks will have false positives at first; revisit once trusted.
 17. **All** log checks live in anticheat: compressed and decompressed size caps (zip-bomb guard), decompressing (the shared `decompressEventLog`, given the caps: see rule 9), and the content checks. The public stub (`backend/src/anticheat/index.ts`) gains `validateEventLog` resolving `{ pass: true, logs: [] }` (async: decompressing is stream based), so dev and self-hosted setups store without checks. The public backend does no decoding on this path.
 18. Writes: insert the result first, then conditionally upsert the saved event log with the result's id. If the log write fails (a DB error), log the error and still return success: the result is saved without a saved log. With `required` on, validation already ran, so this is the only way a qualifying result ends up without one.
-19. New status codes in `backend/src/constants/monkey-status-codes.ts` (467 and 468 are free), listed in the add-result contract's responses.
+19. No new status codes: rejections reuse `464 MISSING_KEY_DATA` and `463 RESULT_DATA_INVALID`, with their own messages.
 
 ### Storage
 
@@ -80,19 +80,19 @@ For each user and configured key (default `time60`), keep one event log: the one
 ### Frontend
 
 26. `compressEventLog` the log at save time when the result qualifies, send it with the result.
-27. Add 467 and 468 to the no-retry list (retrying sends the same log). The list and the message rewrites moved from `test-logic.ts` into `frontend/src/ts/test/result-save-failure.ts` (`describeSaveFailure`), to be testable.
-28. Rewrite their messages, as the "Old key data format" one is:
-    - 467: "Event log missing. Please refresh the page to download the new update. If the problem persists, please contact support."
-    - 468: "Your test's event log failed validation, so this result couldn't be saved. If this keeps happening, please contact support."
+27. 463 and 464 are already on the no-retry list (retrying sends the same log). The list and the message rewrites moved from `test-logic.ts` into `frontend/src/ts/test/result-save-failure.ts` (`describeSaveFailure`), to be testable.
+28. Rewrite their messages, matched on the server's message as the "Old key data format" one is:
+    - "Event log required": "Event log missing. Please refresh the page to download the new update. If the problem persists, please contact support."
+    - "Event log invalid": "Your test's event log failed validation, so this result couldn't be saved. If this keeps happening, please contact support."
 
 ## Testing
 
 - `@monkeytype/event-log` `compress`: compress → decompress deep-equals the log (including a negative first `testMs`, composition and timer events, every optional flag) and starts with `MTEVENTLOG//`, decoding to the marker bytes then `1f 8b`; `deltaCentiMs` is always an integer; a char per event and a column per field with `null` where absent; rejects a string without the marker, the row format, mismatched column lengths and invalid rebuilt events; non-gzip bytes, non-JSON, gzip past `MAX_COMPRESSED_EVENT_LOG_BYTES` and output past `MAX_DECOMPRESSED_EVENT_LOG_BYTES` (a zip bomb, stopped while streaming: about the cap is produced, not the whole bomb) each throw naming the step.
 - `@monkeytype/event-log` `util`: `getSavedEventLogSlot` accepts and rejects per rules 1–3, and picks the first matching key.
-- Backend add-result (existing controller tests): qualifying result without a log → 467 while `required`, saved without one while not; stub `validateEventLog` mocked to `pass: false` → 468 with its logs written and nothing written (also while not `required`); below threshold, non-time-60, not PB-eligible or `enabled: false` → no log required and none stored; log write failure still returns 200 with the result saved; a log without the `MTEVENTLOG//` marker → 422; the stored bytes are the whole upload, base64 decoded. Faster/slower/equal replacement is covered by the DAL tests.
+- Backend add-result (existing controller tests): qualifying result without a log → 464 while `required`, saved without one while not; stub `validateEventLog` mocked to `pass: false` → 463 with its logs written and nothing written (also while not `required`); below threshold, non-time-60, not PB-eligible or `enabled: false` → no log required and none stored; log write failure still returns 200 with the result saved; a log without the `MTEVENTLOG//` marker → 422; the stored bytes are the whole upload, base64 decoded. Faster/slower/equal replacement is covered by the DAL tests.
 - DAL (integration, needs Docker): conditional upsert, tie keeps the older log, concurrent logs keep the fastest; `deleteAll` deletes only the user's. Lifecycle deletes (user deletion, reset, `clearPb`; nothing on `clearTagPb`) are covered by the user controller tests.
 - Admin endpoint: returns the stored bytes as a `CompressedEventLog`; 404 when none; 500 for stored bytes without the marker; rejects non-admins.
-- Frontend: the upload is a `CompressedEventLog` that decompresses back to the log for a qualifying result, and absent for a non-qualifying one or before the configuration loaded; 467/468 are not retried and show the rewritten messages. (Not covered: that `saveResult` puts the upload in the request body; the browser check does.)
+- Frontend: the upload is a `CompressedEventLog` that decompresses back to the log for a qualifying result, and absent for a non-qualifying one or before the configuration loaded; the two event log rejections are not retried and show the rewritten messages. (Not covered: that `saveResult` puts the upload in the request body; the browser check does.)
 - Browser check: a 130+ time 60 result in dev (lower `minWpm` in the dev configuration to test at a normal speed), then fetch it through the admin endpoint and load it in the event log viewer.
 
 ## Out of scope

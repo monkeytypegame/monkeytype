@@ -973,7 +973,7 @@ describe("result controller test", () => {
           .post("/results")
           .set("Authorization", `Bearer ${uid}`)
           .send({ result: qualifying(), eventLog })
-          .expect(468);
+          .expect(463);
 
         //THEN
         expect(addLogMock).toHaveBeenCalledWith("event_log_check", "slow", uid);
@@ -990,7 +990,7 @@ describe("result controller test", () => {
           .post("/results")
           .set("Authorization", `Bearer ${uid}`)
           .send({ result: qualifying() })
-          .expect(467);
+          .expect(464);
 
         //THEN
         expect(body.message).toEqual("Event log required");
@@ -1024,7 +1024,7 @@ describe("result controller test", () => {
           .post("/results")
           .set("Authorization", `Bearer ${uid}`)
           .send({ result: qualifying(), eventLog })
-          .expect(468);
+          .expect(463);
         validateEventLogMock.mockResolvedValue({ pass: true, logs: [] });
         await mockApp
           .post("/results")
@@ -1047,7 +1047,7 @@ describe("result controller test", () => {
           .post("/results")
           .set("Authorization", `Bearer ${uid}`)
           .send({ result: qualifying(), eventLog })
-          .expect(468);
+          .expect(463);
 
         //THEN
         expect(body.message).toEqual("Event log invalid");

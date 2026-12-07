@@ -1,5 +1,5 @@
 // statuses where retrying sends the same rejected data
-const NO_RETRY_STATUSES = new Set([460, 461, 463, 464, 465, 466, 467, 468]);
+const NO_RETRY_STATUSES = new Set([460, 461, 463, 464, 465, 466]);
 
 const REFRESH_HINT =
   "Please refresh the page to download the new update. If the problem persists, please contact support.";
@@ -15,8 +15,10 @@ export function describeSaveFailure(
   return { canRetry: !NO_RETRY_STATUSES.has(status), message: rewrite() };
 
   function rewrite(): string {
-    if (status === 467) return `Event log missing. ${REFRESH_HINT}`;
-    if (status === 468) {
+    if (message === "Event log required") {
+      return `Event log missing. ${REFRESH_HINT}`;
+    }
+    if (message === "Event log invalid") {
       return "Your test's event log failed validation, so this result couldn't be saved. If this keeps happening, please contact support.";
     }
     if (message === "Old key data format") {

@@ -625,8 +625,10 @@ async function validateEventLogIfSaved(
     eventLog === undefined &&
     savedEventLogConfig.required
   ) {
-    const status = MonkeyStatusCodes.EVENT_LOG_MISSING;
-    throw new MonkeyError(status.code, status.message);
+    throw new MonkeyError(
+      MonkeyStatusCodes.MISSING_KEY_DATA.code,
+      "Event log required",
+    );
   }
   if (slot === undefined || eventLog === undefined) return undefined;
 
@@ -634,8 +636,10 @@ async function validateEventLogIfSaved(
   const verdict = await validateEventLog(completedEvent, { eventLog });
   writeAnticheatLogs(verdict.logs, completedEvent.uid);
   if (!verdict.pass) {
-    const status = MonkeyStatusCodes.EVENT_LOG_INVALID;
-    throw new MonkeyError(status.code, status.message);
+    throw new MonkeyError(
+      MonkeyStatusCodes.RESULT_DATA_INVALID.code,
+      "Event log invalid",
+    );
   }
   return { eventLog, slot };
 }

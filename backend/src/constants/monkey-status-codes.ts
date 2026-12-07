@@ -11,8 +11,6 @@ type Statuses = {
   MISSING_KEY_DATA: Status;
   BOT_DETECTED: Status;
   DUPLICATE_RESULT: Status;
-  EVENT_LOG_MISSING: Status;
-  EVENT_LOG_INVALID: Status;
   GIT_GUD: Status;
   APE_KEY_INVALID: Status;
   APE_KEY_INACTIVE: Status;
@@ -48,14 +46,6 @@ const statuses: Statuses = {
   DUPLICATE_RESULT: {
     code: 466,
     message: "Duplicate result",
-  },
-  EVENT_LOG_MISSING: {
-    code: 467,
-    message: "Event log required",
-  },
-  EVENT_LOG_INVALID: {
-    code: 468,
-    message: "Event log invalid",
   },
   GIT_GUD: {
     code: 469,
