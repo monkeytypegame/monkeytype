@@ -23,6 +23,12 @@ import {
   get as getTypingSpeedUnit,
   TypingSpeedUnitSettings,
 } from "../../../utils/typing-speed-units";
+import {
+  AXIS_LIBRARY_TICK_STUBS_OFF,
+  axisTickStubs,
+  wholeErrorTicks,
+  wholeTwentyTicks,
+} from "../../charts/axis-tick-stubs";
 import { createCurve } from "../../charts/curves";
 import { errorCross } from "../../charts/error-cross";
 import { AnimatedModal } from "../../common/AnimatedModal";
@@ -220,8 +226,12 @@ export function MiniResultChart(props: { resultId: string }): JSXElement {
 
 /**
  * The TanStack definition of the mini result chart: the wpm and burst lines
- * with their 1 px dots on a left speed scale, the error crosses on a right
- * scale, and a per-second tooltip over all three series. Pure: asserted in
+ * with their dots on a left speed scale, the error crosses on a right scale,
+ * and a per-second tooltip over all three series. Follows the result chart's
+ * approach (ResultChart.tsx): the speed scale is pinned to whole-20s bounds
+ * with at most 5 ticks, the error scale to [0, maxErr] with at most 5 whole
+ * ticks (hidden axis when every count is zero), and the axis tick stubs paint
+ * under the marks. Pure: asserted in
  * __tests__/components/pages/account/MiniResultChart.spec.tsx.
  */
 export function buildMiniResultChartDefinition(
@@ -242,18 +252,40 @@ export function buildMiniResultChartDefinition(
   }));
 
   const second = (it: MiniResultRow) => it.second;
-  const maxSpeed = Math.max(0, ...rows.map((it) => Math.max(it.wpm, it.burst)));
   const maxErr = Math.max(0, ...rows.map((it) => it.err));
-  // the error axis ticks whole counts only (the old precision: 0)
-  const errTicks = Array.from({ length: maxErr + 1 }, (_, i) => i);
-  // 10% headroom above the max (rounded to keep the domain clean): without it
-  // the top line, dots and crosses sit on the plot edge and clip there
-  // (stroke width, dot radius, curve overshoot)
-  const speedTop = Math.round(maxSpeed * 1.1 * 100) / 100;
-  const errTop = Math.round(maxErr * 1.1 * 100) / 100;
+  // the result chart's approach: both speed scale bounds are whole-20s tick
+  // values - the max rounds up to the next one above the data, the min down
+  // (the floor pinned at zero when the graph starts at zero)
+  const maxSpeed =
+    Math.ceil(
+      Math.max(0, ...rows.map((it) => Math.max(it.wpm, it.burst))) / 20,
+    ) * 20;
+  const minSpeed = beginAtZero
+    ? 0
+    : rows.length > 0
+      ? Math.floor(Math.min(...rows.flatMap((it) => [it.wpm, it.burst])) / 20) *
+        20
+      : 0;
+  // the empty-result domain: keep the library's linear scale valid
+  const speedDomain: [number, number] =
+    rows.length > 0 && maxSpeed >= minSpeed ? [minSpeed, maxSpeed] : [0, 1];
+  // a configured scale instance (not a factory): the library infers a
+  // factory's domain from the channel values and would drop the pinned bounds
+  const speedScale = scaleLinear().domain(speedDomain);
+  const errScale = scaleLinear().domain([0, maxErr]);
+  // at most 5 wpm ticks: whole 20s from the scale floor to its ceiling,
+  // thinned by a multiple-of-20 step until the range fits
+  const wpmTicks =
+    maxSpeed >= minSpeed ? wholeTwentyTicks(minSpeed, maxSpeed) : undefined;
 
   return defineChart({
     marks: [
+      // the axes' tick stubs first, under every dataset like Chart.js ticks:
+      // the library paints its own above the marks, crossing a line along the
+      // plot edge (eg. wpm at 0)
+      axisTickStubs({ scale: "x", side: "bottom" }),
+      axisTickStubs({ scale: "wpm", side: "left" }),
+      maxErr > 0 ? axisTickStubs({ scale: "error", side: "right" }) : null,
       // the old draw order, back to front: burst (3) under wpm (2) under the
       // error crosses (1); the scene paints marks in array order
       decorative(
@@ -261,6 +293,7 @@ export function buildMiniResultChartDefinition(
           id: "burst",
           x: second,
           y: (it) => it.burst,
+          yScale: "wpm",
           stroke: theme().sub,
           strokeWidth: 3,
           curve: speedCurve,
@@ -270,6 +303,7 @@ export function buildMiniResultChartDefinition(
         id: "burst-points",
         x: second,
         y: (it) => it.burst,
+        yScale: "wpm",
         fill: theme().sub,
         r: 3,
       }),
@@ -278,6 +312,7 @@ export function buildMiniResultChartDefinition(
           id: "wpm",
           x: second,
           y: (it) => it.wpm,
+          yScale: "wpm",
           stroke: theme().main,
           strokeWidth: 3,
           curve: speedCurve,
@@ -287,6 +322,7 @@ export function buildMiniResultChartDefinition(
         id: "wpm-points",
         x: second,
         y: (it) => it.wpm,
+        yScale: "wpm",
         fill: theme().main,
         r: 3,
       }),
@@ -301,46 +337,64 @@ export function buildMiniResultChartDefinition(
           strokeWidth: 2,
         }),
       ),
-    ],
+    ].filter((it) => it !== null),
     scales: {
       x: {
         scale: () => scaleLinear(),
         grid: true,
+        // no axis line, like the y scales: the scene paints the axes above
+        // the marks
+        axis: { line: false, ticks: AXIS_LIBRARY_TICK_STUBS_OFF },
       },
-      y: {
+      // no mark binds the reserved y scale: the named scales own every
+      // vertical channel, like the result chart
+      y: null,
+      wpm: {
         channel: "y",
         side: "left",
-        scale: () => scaleLinear(),
-        nice: true,
-        ...(beginAtZero && maxSpeed > 0
-          ? { viewport: { domain: [0, speedTop] } }
-          : {}),
+        scale: speedScale,
         grid: true,
         axis: {
           label: unit.fullUnitString,
+          // the scene paints the axes above the marks: the axis line would
+          // bisect the edge error crosses, so the y-axis lines stay hidden
+          line: false,
+          ticks: AXIS_LIBRARY_TICK_STUBS_OFF,
+          ...(wpmTicks === undefined
+            ? {}
+            : {
+                ticks: {
+                  ...AXIS_LIBRARY_TICK_STUBS_OFF,
+                  values: wpmTicks,
+                  format: (value) => String(value),
+                },
+              }),
         },
       },
       error: {
         channel: "y",
         side: "right",
-        scale: () => scaleLinear(),
-        nice: true,
-        // the error axis always starts at zero, unlike the speed scale;
-        // the viewport only when the max is positive - the library rejects
-        // a [0, 0] domain
-        ...(maxErr > 0 ? { viewport: { domain: [0, errTop] } } : {}),
+        scale: errScale,
         // the old scale drew no grid
         grid: false,
-        axis: {
-          label: "Errors",
-          // whole-count candidates, the old precision: 0; the explicit
-          // format keeps the labels whole too (the default tickFormat would
-          // print "0.0" with few candidates)
-          ticks: {
-            values: errTicks,
-            format: (value) => String(value),
-          },
-        },
+        // the error scale hides entirely when every error count is zero
+        // (the crosses are invisible there anyway)
+        axis:
+          maxErr > 0
+            ? {
+                label: "Errors",
+                // no axis line: it would bisect the edge error crosses
+                line: false,
+                // whole counts only, thinned to at most 5 ticks; the explicit
+                // format keeps the labels whole too (the default tickFormat
+                // would print "0.0" with few candidates)
+                ticks: {
+                  ...AXIS_LIBRARY_TICK_STUBS_OFF,
+                  values: wholeErrorTicks(maxErr),
+                  format: (value) => String(value),
+                },
+              }
+            : false,
       },
     },
     focus: "group-x",

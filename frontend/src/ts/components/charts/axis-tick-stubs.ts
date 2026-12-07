@@ -24,6 +24,41 @@ type AxisTickStubsOptions = {
 /** Size of the library's own tick stubs, for the label padding to replace. */
 export const AXIS_TICK_STUB_SIZE = 8;
 
+/**
+ * An axis' ticks config that turns its own stubs off and raises the label
+ * padding by the stub size, so the {@link axisTickStubs} mark can paint
+ * them under the datasets instead, like Chart.js does.
+ */
+export const AXIS_LIBRARY_TICK_STUBS_OFF = {
+  line: false,
+  padding: AXIS_TICK_STUB_SIZE + 4,
+} as const;
+
+/**
+ * Speed-scale ticks: whole 20s from the scale floor to its ceiling, thinned
+ * by a multiple-of-20 step until at most 5 fit (the step grows so
+ * range/step <= 4).
+ */
+export function wholeTwentyTicks(min: number, max: number): number[] {
+  const step = 20 * Math.max(1, Math.ceil((max - min) / (20 * 4)));
+  return Array.from(
+    { length: Math.floor((max - min) / step) + 1 },
+    (_, i) => min + i * step,
+  );
+}
+
+/**
+ * Error-scale ticks: whole counts from 0 to the max error count, thinned by
+ * a whole step until at most 5 fit (the step grows so maxErr/step <= 4).
+ */
+export function wholeErrorTicks(maxErr: number): number[] {
+  const step = Math.max(1, Math.ceil(maxErr / 4));
+  return Array.from(
+    { length: Math.floor(maxErr / step) + 1 },
+    (_, i) => i * step,
+  );
+}
+
 export function axisTickStubs(
   options: AxisTickStubsOptions,
 ): ChartMark<never, never, never, never, never, never, never> {

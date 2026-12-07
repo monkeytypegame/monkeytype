@@ -69,8 +69,10 @@ import {
   TypingSpeedUnitSettings,
 } from "../../../../utils/typing-speed-units";
 import {
-  AXIS_TICK_STUB_SIZE,
+  AXIS_LIBRARY_TICK_STUBS_OFF,
   axisTickStubs,
+  wholeErrorTicks,
+  wholeTwentyTicks,
 } from "../../../charts/axis-tick-stubs";
 import { errorCross } from "../../../charts/error-cross";
 import { Button } from "../../../common/Button";
@@ -696,27 +698,10 @@ function buildResultChartDefinition(
   // getMinMax bounds
   const speedScale = scaleLinear().domain(speedDomain);
   const errScale = scaleLinear().domain([0, maxErr]);
-  // at most 5 error ticks: whole counts from 0 to the max error count,
-  // thinned by a whole step until the range fits (the step grows so
-  // maxErr/step <= 4, giving <= 5 ticks)
-  const errTickStep = Math.max(1, Math.ceil(maxErr / 4));
-  // at most 5 wpm ticks: whole-20s candidates from the scale floor to its
-  // ceiling, thinned by a multiple-of-20 step until the range fits (the
-  // step grows so range/step <= 4, giving <= 5 ticks); skipped for the
-  // empty-result bounds
-  const wpmTickStep = 20 * Math.max(1, Math.ceil((max - min) / (20 * 4)));
-  // the axisTickStubs marks draw the stubs; the padding takes over the
-  // stub length so the labels keep their place
-  const libraryTickStubsOff = {
-    line: false,
-    padding: AXIS_TICK_STUB_SIZE + 4,
-  } as const;
+  // at most 5 wpm ticks; skipped for the empty-result bounds
   const wpmTicks =
     Number.isFinite(min) && Number.isFinite(max) && max >= min
-      ? Array.from(
-          { length: Math.floor((max - min) / wpmTickStep) + 1 },
-          (_, i) => min + i * wpmTickStep,
-        )
+      ? wholeTwentyTicks(min, max)
       : undefined;
 
   return defineChart({
@@ -880,7 +865,7 @@ function buildResultChartDefinition(
         grid: true,
         // no axis line, like the y scales: the scene paints the axes above
         // the marks
-        axis: { line: false, ticks: libraryTickStubsOff },
+        axis: { line: false, ticks: AXIS_LIBRARY_TICK_STUBS_OFF },
       },
       y: null,
       wpm: {
@@ -894,12 +879,12 @@ function buildResultChartDefinition(
           // bisect the edge error crosses (the 1s/last-second ones sit on
           // the plot bounds), so the y-axis lines stay hidden
           line: false,
-          ticks: libraryTickStubsOff,
+          ticks: AXIS_LIBRARY_TICK_STUBS_OFF,
           ...(wpmTicks === undefined
             ? {}
             : {
                 ticks: {
-                  ...libraryTickStubsOff,
+                  ...AXIS_LIBRARY_TICK_STUBS_OFF,
                   values: wpmTicks,
                   format: (value) => String(value),
                 },
@@ -922,11 +907,8 @@ function buildResultChartDefinition(
                 line: false,
                 // whole counts only, thinned to at most 5 ticks
                 ticks: {
-                  ...libraryTickStubsOff,
-                  values: Array.from(
-                    { length: Math.floor(maxErr / errTickStep) + 1 },
-                    (_, i) => i * errTickStep,
-                  ),
+                  ...AXIS_LIBRARY_TICK_STUBS_OFF,
+                  values: wholeErrorTicks(maxErr),
                   format: (value) => String(value),
                 },
               }
