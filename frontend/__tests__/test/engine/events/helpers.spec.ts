@@ -3,9 +3,9 @@ import { describe, it, expect, beforeEach } from "vitest";
 import {
   findInputValueMismatches,
   getInputFromDom,
-} from "../../../../src/ts/test/engine/events/helpers";
+} from "@monkeytype/event-log/helpers";
 import type { InputEvent } from "../../../../src/ts/test/engine/events/types";
-import type { InsertInputType } from "../../../../src/ts/test/engine/input-type";
+import type { InsertInputType } from "@monkeytype/schemas/event-log";
 
 let nextMs = 0;
 let charIndex = 0;

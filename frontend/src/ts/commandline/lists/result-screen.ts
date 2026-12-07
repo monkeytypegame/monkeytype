@@ -8,7 +8,7 @@ import * as TestWords from "../../test/engine/test-words";
 import { getConfig } from "../../config/store";
 import * as PractiseWords from "../../test/practise-words";
 import { Command, CommandsSubgroup } from "../types";
-import { getInputHistory } from "../../test/engine/events/stats";
+import { getInputHistory } from "@monkeytype/event-log/stats";
 import { getResultData, isTestFinished } from "../../test/engine/state";
 import { showModal } from "../../states/modals";
 import {

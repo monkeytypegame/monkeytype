@@ -12,7 +12,7 @@ import {
   getInputHistory,
   getMissedWords,
   getWordBurstHistory,
-} from "./engine/events/stats";
+} from "@monkeytype/event-log/stats";
 import { setCustomTextIndicator } from "../states/core";
 import { getResultData } from "./engine/state";
 
