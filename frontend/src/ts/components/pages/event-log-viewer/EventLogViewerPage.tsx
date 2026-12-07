@@ -41,14 +41,18 @@ import {
   createDeferred,
   createEffect,
   createMemo,
+  createSelector,
   createSignal,
   For,
+  Index,
   JSXElement,
   on,
   onCleanup,
   Show,
   untrack,
 } from "solid-js";
+
+import type { LetterStatus } from "../test/WordLetter";
 
 import {
   EVENT_TYPES,
@@ -92,6 +96,7 @@ import { Button } from "../../common/Button";
 import { ChartJs } from "../../common/ChartJs";
 import { type KeyFlash, Keymap } from "../../common/keymap/Keymap";
 import { getKeymapLookFromConfig } from "../test/keymap-look";
+import { createLetters } from "../test/letters";
 
 // this modal is lazy loaded on its own, so it cannot rely on whatever else
 // happens to have registered these. register is idempotent
@@ -264,6 +269,56 @@ async function parseEventLogInput(raw: string): Promise<EventLog> {
     return decompressEventLog(trimmed);
   }
   return EventLogSchema.parse(JSON.parse(trimmed));
+}
+
+const LETTER_CLASS: Record<LetterStatus, string> = {
+  untyped: "text-sub",
+  correct: "text-text",
+  incorrect: "text-error",
+  extra: "text-error-extra",
+  dead: "text-sub",
+  deadCorrect: "text-text",
+};
+
+/**
+ * A test word as the test page would show it. Playback updates every frame:
+ * the letters rebuild only when this word's input changes
+ */
+function SimulatedWord(props: {
+  target: string;
+  input: string;
+  typed: boolean;
+  active: boolean;
+  ref: (el: HTMLDivElement) => void;
+}): JSXElement {
+  // target words carry their separator, and a committed word's input the
+  // space that committed it. the test page shows neither
+  const text = createMemo(() => props.target.replace(/ $/, ""));
+  const input = createMemo(() => props.input.replace(/ $/, ""));
+  const letters = createMemo(() =>
+    createLetters(
+      { text: text(), input: input(), composition: "" },
+      { replaceTypos: false, replaceComposition: false },
+    ),
+  );
+  return (
+    <div
+      ref={(el) => props.ref(el)}
+      class={cn(
+        "whitespace-pre",
+        props.typed &&
+          input() !== text() &&
+          "underline decoration-error underline-offset-4",
+        props.active && "underline decoration-sub underline-offset-4",
+      )}
+    >
+      <Index each={letters()}>
+        {(letter) => (
+          <span class={LETTER_CLASS[letter().status]}>{letter().text}</span>
+        )}
+      </Index>
+    </div>
+  );
 }
 
 function visualizeWhitespace(s: string): string {
@@ -523,6 +578,19 @@ function PreviewContent(props: {
   }));
   const statsLog = createDeferred(visibleLog, { timeoutMs: 250 });
 
+  // the hidden input's value at the playhead: the last input event's snapshot,
+  // which is taken after the event but before a word commit clears the input
+  const inputElementValue = createMemo((): string => {
+    const events = visibleEvents();
+    for (let i = events.length - 1; i >= 0; i--) {
+      const e = events[i];
+      if (e?.type !== "input") continue;
+      if ("commitsWord" in e.data && e.data.commitsWord === true) return " ";
+      return e.data.inputValue === "" ? " " : e.data.inputValue;
+    }
+    return " ";
+  });
+
   // keys held at the playhead: keydown adds, keyup removes
   const pressedCodes = createMemo((): ReadonlySet<string> => {
     const held = new Set<string>();
@@ -568,12 +636,29 @@ function PreviewContent(props: {
     inputsPerWord(visibleEvents(), props.ctx.context.targetWords.length),
   );
 
-  const simulatedInput = createMemo(() =>
-    visualizeWhitespace(
-      liveInputs()
-        .filter((w) => w.length > 0)
-        .join(""),
-    ),
+  // the word the test is on at the playhead: a word commit moves to the next
+  const activeWordIndex = createMemo(() => {
+    const ev = visibleEvents();
+    for (let i = ev.length - 1; i >= 0; i--) {
+      const e = ev[i];
+      if (e?.type !== "input") continue;
+      const commits = "commitsWord" in e.data && e.data.commitsWord === true;
+      return commits ? e.data.wordIndex + 1 : e.data.wordIndex;
+    }
+    return 0;
+  });
+
+  // the test words as the test page would show them at the playhead
+  let simulatedWordsRef: HTMLDivElement | undefined;
+  const simulatedWordRefs: HTMLElement[] = [];
+  // keep the active word in view, a line of context above it
+  createEffect(
+    on(activeWordIndex, (index) => {
+      const box = simulatedWordsRef;
+      const word = simulatedWordRefs[index];
+      if (box === undefined || word === undefined) return;
+      box.scrollTop = Math.max(0, word.offsetTop - word.offsetHeight);
+    }),
   );
 
   const currentWordIndex = createMemo(() => {
@@ -622,6 +707,13 @@ function PreviewContent(props: {
       }
     }
     return idx;
+  });
+
+  // the rows re-run only when these change, not on every playhead move
+  const isCurrentEvent = createSelector(currentEventIndex);
+  const playedUpToMs = createMemo(() => {
+    const idx = currentEventIndex();
+    return idx < 0 ? -Infinity : (filteredEvents()[idx]?.testMs ?? -Infinity);
   });
 
   let wordsScrollEl: HTMLDivElement | undefined;
@@ -1034,31 +1126,58 @@ function PreviewContent(props: {
         />
       </div>
 
+      {/* FINAL RESULT PANEL */}
+      <ResultPanel ctx={props.ctx} />
+
       {/* KEYMAP PANEL */}
       <div class="bg-bg-secondary flex shrink-0 flex-col gap-2 rounded-lg p-3">
         <Balloon
           class="cursor-help self-start text-xs tracking-wider text-sub uppercase"
-          text="Keys held at the playhead, by physical key (backspace flashes red on each deleteContentBackward input as the playhead moves forward) (the logged code) on the configured keymap layout and style. Keys logged without a code (NoCode: android, synthetic input) can't be placed."
           position="up"
           length="large"
           break
         >
-          Keymap
+          Input
         </Balloon>
         <Show
           when={getKeymapLookFromConfig()}
           fallback={<div class="text-xs text-sub">Loading layout...</div>}
         >
           {(look) => (
-            <Keymap
-              {...look()}
-              // modifiers and tab can be held, so always the whole keyboard
-              shownKeys="full"
-              scale={1}
-              highlightAnimationMs={75}
-              codeHighlights={pressedCodes()}
-              codeFlashes={{ Backspace: backspaceFlash() }}
-            />
+            <div class="flex gap-3">
+              <div class="w-sm min-w-min">
+                <div class="rounded bg-bg bg-sub-alt px-2 py-1 font-mono text-lg break-all whitespace-pre-wrap text-text">
+                  {visualizeWhitespace(inputElementValue())}
+                </div>
+                <Keymap
+                  {...look()}
+                  // modifiers and tab can be held, so always the whole keyboard
+                  shownKeys="full"
+                  scale={1}
+                  highlightAnimationMs={75}
+                  codeHighlights={pressedCodes()}
+                  codeFlashes={{ Backspace: backspaceFlash() }}
+                />
+              </div>
+              <div class="relative min-w-0 flex-1">
+                <div
+                  ref={(el) => (simulatedWordsRef = el)}
+                  class="absolute inset-0 flex flex-wrap content-start gap-x-3 gap-y-1 overflow-auto rounded bg-sub-alt px-3 py-2 font-mono text-xl"
+                >
+                  <Index each={props.ctx.context.targetWords}>
+                    {(target, index) => (
+                      <SimulatedWord
+                        target={target()}
+                        input={liveInputs()[index] ?? ""}
+                        typed={index < activeWordIndex()}
+                        active={index === activeWordIndex()}
+                        ref={(el) => (simulatedWordRefs[index] = el)}
+                      />
+                    )}
+                  </Index>
+                </div>
+              </div>
+            </div>
           )}
         </Show>
       </div>
@@ -1318,11 +1437,10 @@ function PreviewContent(props: {
                   {({ event, originalIndex }, i) => (
                     <tr
                       data-row={i()}
-                      class={cn(
-                        "border-t border-bg",
-                        i() === currentEventIndex() && "bg-main/20",
-                        event.testMs > currentMs() && "opacity-40",
-                      )}
+                      // hot path: thousands of rows re-run as the playhead
+                      // crosses events, so a plain join of fixed class names
+                      // (no tailwind-merge)
+                      class={`border-t border-bg${isCurrentEvent(i()) ? " bg-main/20" : ""}${event.testMs > playedUpToMs() ? " opacity-40" : ""}`}
                     >
                       <td class="p-2 text-right font-mono">
                         {event.testMs.toFixed(2)}
@@ -1407,19 +1525,6 @@ function PreviewContent(props: {
           </div>
         </div>
       </div>
-
-      {/* INSPECTOR: simulated input */}
-      <div class="bg-bg-secondary flex shrink-0 flex-col gap-2 rounded-lg p-3">
-        <div class="text-xs tracking-wider text-sub uppercase">
-          Simulated input
-        </div>
-        <div class="max-h-24 min-h-10 overflow-auto rounded bg-bg p-2 font-mono text-sm break-all whitespace-pre-wrap">
-          {simulatedInput()}
-        </div>
-      </div>
-
-      {/* FINAL RESULT PANEL */}
-      <ResultPanel ctx={props.ctx} />
 
       {/* KEY TIMING DISTRIBUTION PANEL */}
       <DistributionPanel ctx={statsLog()} fullCtx={props.ctx} />
@@ -1857,7 +1962,7 @@ function ResultPanel(props: { ctx: EventLog }): JSXElement {
       >
         Final result
       </Balloon>
-      <div class="flex flex-wrap gap-x-3 gap-y-1 font-mono text-xs">
+      <div class="flex flex-wrap gap-x-4 gap-y-1 font-mono text-sm">
         <Stat
           label="mode"
           value={`${context().mode} ${context().mode2}${context().bailedOut ? " (bailed out)" : ""}`}
