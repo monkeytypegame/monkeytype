@@ -72,6 +72,19 @@
     color: var(--sub-alt-color);
   }
 
+  // the library's viewport clip is a full-plot-rect clip-path, cutting
+  // content in both directions; stretch the clip rect horizontally via CSS
+  // geometry properties (x/width are presentation attributes, so a rule
+  // wins) to cut only vertically: the viewport still pins the wpm plot's
+  // floor to 0 and clips the curve's overshoot there, while the edge dots
+  // and lines paint whole like the Chart.js half's clip: false datasets.
+  // Scoped to the viewport clip defs: the library keys every clip group the
+  // same, and the focus clip keeps its full-rect cut
+  [data-ts-key^="viewport-clip:"][data-ts-key$=":clip-defs"] rect {
+    x: -100vmax;
+    width: 200vmax;
+  }
+
   //hide the tooltip's color column if no swatch is present
   .ts-chart-tooltip__row:not(:has(.ts-chart-tooltip__swatch)) {
     grid-template-columns: minmax(0px, 1fr) auto !important;
