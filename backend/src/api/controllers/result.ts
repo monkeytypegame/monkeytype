@@ -72,7 +72,7 @@ import { tryCatch } from "@monkeytype/util/trycatch";
 import { getCachedConfiguration } from "../../init/configuration";
 import { getChallenges } from "@monkeytype/challenges";
 import type { SavedEventLogSlot } from "@monkeytype/schemas/event-log";
-import { getSavedEventLogSlot } from "@monkeytype/event-log/saved-event-log";
+import { getSavedEventLogSlot } from "@monkeytype/event-log/util";
 
 try {
   if (!anticheatImplemented()) throw new Error("undefined");

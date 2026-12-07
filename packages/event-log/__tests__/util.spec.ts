@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getSavedEventLogSlot } from "../src/saved-event-log";
+import { getSavedEventLogSlot } from "../src/util";
 
 const config = { enabled: true, minWpm: 130, keys: ["time60"] };
 const result: Parameters<typeof getSavedEventLogSlot>[0] = {

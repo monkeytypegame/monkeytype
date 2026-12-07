@@ -3,7 +3,7 @@ import {
   type CompressedEventLog,
   type EventLog,
 } from "@monkeytype/schemas/event-log";
-import { getSavedEventLogSlot } from "@monkeytype/event-log/saved-event-log";
+import { getSavedEventLogSlot } from "@monkeytype/event-log/util";
 import { compressEventLog } from "@monkeytype/event-log/compress";
 import { Configuration } from "@monkeytype/schemas/configuration";
 import { CompletedEvent } from "@monkeytype/schemas/results";
