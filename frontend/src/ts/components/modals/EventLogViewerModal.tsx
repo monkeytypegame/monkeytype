@@ -1,8 +1,22 @@
 import {
+  barY,
+  type ChartTooltipRow,
+  defineChart,
+  dot,
+  link,
+  ruleX,
+  text,
+} from "@tanstack/charts";
+import { decorative } from "@tanstack/charts/mark/decorative";
+import { scaleBand } from "@tanstack/charts/scales/band";
+import { scaleLinear } from "@tanstack/charts/scales/linear";
+import { Chart } from "@tanstack/charts/solid";
+import { tooltip } from "@tanstack/charts/tooltip";
+import {
   BarController,
   BarElement,
   CategoryScale,
-  Chart,
+  Chart as ChartJsChart,
   LinearScale,
   LineElement,
   PointElement,
@@ -31,6 +45,8 @@ import type {
   TestEventType,
 } from "../../test/engine/events/types";
 
+import { Theme } from "../../constants/themes";
+import { getUseTanstackCharts } from "../../dev/chart-parity";
 import {
   EVENT_TYPES,
   getCurrentMs,
@@ -89,7 +105,7 @@ import { ChartJs } from "../common/ChartJs";
 
 // this modal is lazy loaded on its own, so it cannot rely on whatever else
 // happens to have registered these. register is idempotent
-Chart.register(
+ChartJsChart.register(
   BarController,
   BarElement,
   CategoryScale,
@@ -1900,6 +1916,148 @@ function DistributionPanel(props: {
   );
 }
 
+/** One histogram bar, tooltip-ready: the component prepares every string the
+ * Chart.js half computes in its tooltip callbacks. */
+type DistributionBarRow = {
+  /** the bucket's lower-edge label: the axis category */
+  label: string;
+  count: number;
+  cumulative: number;
+  total: number;
+  /** the tooltip title: the bucket's range */
+  title: string;
+  /** the spacing charts' leading median line; null for duration */
+  medianNote: string | null;
+};
+
+/** One percentile marker: a vertical rule plus its label. */
+type PercentileMarkerRow = {
+  /** category-index position, interpolated inside the bucket */
+  position: number;
+  label: string;
+  color: string;
+};
+
+/**
+ * Whole integer tick values from 0 up, at most five of them: the Chart.js y
+ * axis's `precision: 0` + `maxTicksLimit: 5`, so the axis ticks are integers
+ * like the Chart.js half's.
+ */
+function integerTicks(max: number): number[] {
+  const safeMax = Math.max(max, 1);
+  for (const step of [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000]) {
+    const top = Math.ceil(safeMax / step) * step;
+    if (top / step + 1 <= 5) {
+      const ticks: number[] = [];
+      for (let v = 0; v <= top; v += step) ticks.push(v);
+      return ticks;
+    }
+  }
+  return [0, safeMax];
+}
+
+/**
+ * The TanStack definition of a key timing histogram: bars over a band x of the
+ * fixed bucket labels, whole-integer y ticks, and the p10/p50/p90 markers as
+ * decorative vertical rules over a hidden linear scale that shares the band's
+ * category-index space (category i spans i-0.5 to i+0.5). The percentile labels
+ * are a decorative text mark. Pure: asserted in
+ * __tests__/components/modals/EventLogViewer.spec.tsx.
+ */
+function buildDistributionHistogramDefinition(
+  rows: readonly DistributionBarRow[],
+  percentiles: readonly PercentileMarkerRow[],
+  options: { theme: Theme; axisTitle: string },
+) {
+  const ticks = integerTicks(
+    rows.reduce((max, row) => Math.max(max, row.count), 0),
+  );
+  const yTop = ticks[ticks.length - 1] ?? 1;
+
+  const percentileMarks =
+    percentiles.length === 0
+      ? []
+      : [
+          decorative(
+            ruleX(percentiles, {
+              id: "percentiles",
+              x: "position",
+              xScale: "percentile",
+              stroke: (row) => row.color,
+              strokeWidth: 1,
+            }),
+          ),
+          decorative(
+            text(percentiles, {
+              id: "percentileLabels",
+              x: "position",
+              xScale: "percentile",
+              y: () => yTop,
+              text: "label",
+              fill: (row) => row.color,
+              fontSize: 9,
+              anchor: "start",
+              dx: 2,
+              dy: 4,
+            }),
+          ),
+        ];
+
+  return defineChart({
+    marks: [
+      barY(rows, {
+        x: "label",
+        y: "count",
+        fill: options.theme.main,
+      }),
+      ...percentileMarks,
+    ],
+    scales: {
+      x: {
+        // padding 0 like the Chart.js bars (barPercentage/categoryPercentage 1)
+        scale: () =>
+          scaleBand()
+            .domain(rows.map((row) => row.label))
+            .padding(0),
+        axis: { label: options.axisTitle },
+      },
+      percentile: {
+        channel: "x",
+        scale: scaleLinear().domain([-0.5, rows.length - 0.5]),
+        axis: false,
+      },
+      y: {
+        scale: scaleLinear().domain([0, yTop]),
+        grid: true,
+        axis: { label: "count", ticks: { values: ticks } },
+      },
+    },
+    tooltip: {
+      use: tooltip,
+      content: (points): { title?: string; rows: ChartTooltipRow[] } => {
+        const row = points[0]?.datum;
+        if (row === undefined) return { rows: [] };
+        const rows: ChartTooltipRow[] = [];
+        if (row.medianNote !== null) {
+          rows.push({ label: "", value: row.medianNote });
+        }
+        const pct = row.total > 0 ? (row.count / row.total) * 100 : 0;
+        const cumulativePct =
+          row.total > 0 ? (row.cumulative / row.total) * 100 : 0;
+        rows.push(
+          {
+            label: "",
+            value: `${row.count} of ${row.total} (${pct.toFixed(1)}%)`,
+          },
+          { label: "", value: `cumulative ${cumulativePct.toFixed(1)}%` },
+        );
+        return { title: row.title, rows };
+      },
+    },
+    focus: "nearest",
+  });
+}
+
 function DistributionChart(props: {
   label: string;
   kind: MetricKind;
@@ -1953,6 +2111,41 @@ function DistributionChart(props: {
     value !== null &&
     (stats()?.n ?? 0) >= MIN_SAMPLE_FOR_FLAGS &&
     value < limit;
+
+  const barRows = createMemo((): DistributionBarRow[] => {
+    const s = stats();
+    if (s === null) return [];
+    return bucketLabels(spec()).map((label, index) => ({
+      label,
+      count: histogram().bins[index] ?? 0,
+      cumulative: histogram().cumulative[index] ?? 0,
+      total: histogram().total,
+      title: bucketRangeLabel(spec(), index),
+      medianNote: spec().relativeToMedian
+        ? `median ${s.p50.toFixed(1)}ms, so ${bucketRangeMs(spec(), index, divisor())}`
+        : null,
+    }));
+  });
+
+  const percentileRows = createMemo((): PercentileMarkerRow[] => {
+    const s = stats();
+    if (s === null) return [];
+    const theme = getTheme();
+    const position = (value: number): number =>
+      categoryPosition(spec(), value / divisor());
+    return [
+      { position: position(s.p10), label: "p10", color: theme.sub },
+      { position: position(s.p50), label: "p50", color: theme.text },
+      { position: position(s.p90), label: "p90", color: theme.sub },
+    ];
+  });
+
+  const definition = createMemo(() =>
+    buildDistributionHistogramDefinition(barRows(), percentileRows(), {
+      theme: getTheme(),
+      axisTitle: spec().axisTitle,
+    }),
+  );
 
   const chartData = createMemo(() => ({
     labels: bucketLabels(spec()),
@@ -2021,66 +2214,84 @@ function DistributionChart(props: {
         {(s) => (
           <>
             <div style={{ height: `${HISTOGRAM_HEIGHT}px` }}>
-              <ChartJs
-                name={`${props.label}-distribution`}
-                type="bar"
-                data={chartData()}
-                options={{
-                  responsive: true,
-                  maintainAspectRatio: false,
-                  scales: {
-                    x: {
-                      type: "category",
-                      title: { display: true, text: spec().axisTitle },
-                      grid: { offset: false },
-                      // every bucket keeps its label, including empty ones -
-                      // an empty bucket is itself a finding
-                      ticks: {
-                        autoSkip: false,
-                        maxRotation: 0,
-                        minRotation: 0,
-                      },
-                    },
-                    y: {
-                      beginAtZero: true,
-                      title: { display: true, text: "count" },
-                      ticks: { precision: 0, maxTicksLimit: 5 },
-                    },
-                  },
-                  plugins: {
-                    legend: { display: false },
-                    annotation: { annotations: percentileAnnotations() },
-                    tooltip: {
-                      displayColors: false,
-                      callbacks: {
-                        title: (items) => {
-                          const index = items[0]?.dataIndex;
-                          if (index === undefined) return "";
-                          return bucketRangeLabel(spec(), index);
+              <Show
+                when={getUseTanstackCharts()}
+                fallback={
+                  // Stepping stone: replaced by the TanStack implementation; removed in S12
+                  <ChartJs
+                    name={`${props.label}-distribution`}
+                    type="bar"
+                    data={chartData()}
+                    options={{
+                      responsive: true,
+                      maintainAspectRatio: false,
+                      scales: {
+                        x: {
+                          type: "category",
+                          title: { display: true, text: spec().axisTitle },
+                          grid: { offset: false },
+                          // every bucket keeps its label, including empty ones -
+                          // an empty bucket is itself a finding
+                          ticks: {
+                            autoSkip: false,
+                            maxRotation: 0,
+                            minRotation: 0,
+                          },
                         },
-                        label: (item) => {
-                          const h = histogram();
-                          const count = h.bins[item.dataIndex] ?? 0;
-                          const cumulative = h.cumulative[item.dataIndex] ?? 0;
-                          const pct = h.total > 0 ? (count / h.total) * 100 : 0;
-                          const cumulativePct =
-                            h.total > 0 ? (cumulative / h.total) * 100 : 0;
-                          const lines = [
-                            `${count} of ${h.total} (${pct.toFixed(1)}%)`,
-                            `cumulative ${cumulativePct.toFixed(1)}%`,
-                          ];
-                          if (spec().relativeToMedian) {
-                            lines.unshift(
-                              `median ${s().p50.toFixed(1)}ms, so ${bucketRangeMs(spec(), item.dataIndex, divisor())}`,
-                            );
-                          }
-                          return lines;
+                        y: {
+                          beginAtZero: true,
+                          title: { display: true, text: "count" },
+                          ticks: { precision: 0, maxTicksLimit: 5 },
                         },
                       },
-                    },
-                  },
-                }}
-              />
+                      plugins: {
+                        legend: { display: false },
+                        annotation: { annotations: percentileAnnotations() },
+                        tooltip: {
+                          displayColors: false,
+                          callbacks: {
+                            title: (items) => {
+                              const index = items[0]?.dataIndex;
+                              if (index === undefined) return "";
+                              return bucketRangeLabel(spec(), index);
+                            },
+                            label: (item) => {
+                              const h = histogram();
+                              const count = h.bins[item.dataIndex] ?? 0;
+                              const cumulative =
+                                h.cumulative[item.dataIndex] ?? 0;
+                              const pct =
+                                h.total > 0 ? (count / h.total) * 100 : 0;
+                              const cumulativePct =
+                                h.total > 0 ? (cumulative / h.total) * 100 : 0;
+                              const lines = [
+                                `${count} of ${h.total} (${pct.toFixed(1)}%)`,
+                                `cumulative ${cumulativePct.toFixed(1)}%`,
+                              ];
+                              if (spec().relativeToMedian) {
+                                lines.unshift(
+                                  `median ${s().p50.toFixed(1)}ms, so ${bucketRangeMs(spec(), item.dataIndex, divisor())}`,
+                                );
+                              }
+                              return lines;
+                            },
+                          },
+                        },
+                      },
+                    }}
+                  />
+                }
+              >
+                <Chart
+                  definition={definition()}
+                  ariaLabel={`${props.label} distribution`}
+                  // responsive per the TanStack guide: no width (the host
+                  // follows the container) and the fixed height of the
+                  // wrapper and the canvas it replaces
+                  height={HISTOGRAM_HEIGHT}
+                  initialWidth={640}
+                />
+              </Show>
             </div>
             <div class="flex flex-wrap gap-x-3 gap-y-1 font-mono text-xs">
               <Stat
@@ -2529,6 +2740,116 @@ function ScatterPanel(props: {
   );
 }
 
+/** Everything the TanStack scatter definition captures besides the points. */
+type ScatterChartSettings = {
+  theme: Theme;
+  xTitle: string;
+  yTitle: string;
+  xMax?: number;
+  yMax?: number;
+  /** one label per physical key column (the per-key charts) */
+  xTickLabels?: string[];
+  identityLine: boolean;
+};
+
+/**
+ * The TanStack definition of a timing scatter: the points as dots over zero
+ * based linear scales, and the optional identity line as a decorative dashed
+ * link from (0, 0) to the shared axis limit. The per-key charts' key labels
+ * ride the x axis ticks. Pure: asserted in
+ * __tests__/components/modals/EventLogViewer.spec.tsx.
+ */
+function buildScatterChartDefinition(
+  points: readonly ScatterPoint[],
+  settings: ScatterChartSettings,
+) {
+  const { theme, xTickLabels } = settings;
+
+  const xDomain: [number, number] =
+    settings.xMax !== undefined
+      ? [0, settings.xMax]
+      : [0, Math.max(1, ...points.map((point) => point.x))];
+  const yDomain: [number, number] =
+    settings.yMax !== undefined
+      ? [0, settings.yMax]
+      : [0, Math.max(1, ...points.map((point) => point.y))];
+
+  const identityLimit = Math.min(
+    settings.xMax ?? Number.POSITIVE_INFINITY,
+    settings.yMax ?? Number.POSITIVE_INFINITY,
+  );
+
+  const marks = [
+    settings.identityLine && Number.isFinite(identityLimit)
+      ? decorative(
+          link([{ x1: 0, y1: 0, x2: identityLimit, y2: identityLimit }], {
+            x1: "x1",
+            y1: "y1",
+            x2: "x2",
+            y2: "y2",
+            stroke: theme.sub,
+            strokeWidth: 1,
+            strokeDasharray: "4 4",
+          }),
+        )
+      : null,
+    dot(points, {
+      x: "x",
+      y: "y",
+      r: 1.5,
+      fill: theme.main,
+    }),
+  ].filter((mark) => mark !== null);
+
+  return defineChart({
+    marks,
+    scales: {
+      x: {
+        scale: scaleLinear().domain(xDomain),
+        axis: {
+          label: settings.xTitle,
+          ...(xTickLabels === undefined
+            ? {}
+            : {
+                ticks: {
+                  values: xTickLabels.map((_, index) => index),
+                  format: (value: number) =>
+                    xTickLabels[Math.round(value)] ?? "",
+                },
+                tickLabels: { rotate: 90 },
+              }),
+        },
+      },
+      y: {
+        scale: scaleLinear().domain(yDomain),
+        grid: true,
+        axis: {
+          label: settings.yTitle,
+          ticks: { count: 5 },
+        },
+      },
+    },
+    tooltip: {
+      use: tooltip,
+      content: (focusedPoints): { title?: string; rows: ChartTooltipRow[] } => {
+        const point = focusedPoints[0]?.datum;
+        if (point === undefined) return { rows: [] };
+        const x =
+          xTickLabels === undefined
+            ? point.x.toFixed(1)
+            : (xTickLabels[Math.round(point.x)] ?? "");
+        return {
+          rows: [
+            { label: settings.xTitle, value: x },
+            { label: settings.yTitle, value: point.y.toFixed(1) },
+          ],
+        };
+      },
+    },
+    focus: "nearest",
+  });
+}
+
 function ScatterChart(props: {
   title: string;
   balloon: string;
@@ -2557,6 +2878,18 @@ function ScatterChart(props: {
     return { identity };
   });
 
+  const scatterDefinition = createMemo(() =>
+    buildScatterChartDefinition(props.points, {
+      theme: getTheme(),
+      xTitle: props.xTitle,
+      yTitle: props.yTitle,
+      xMax: props.xMax,
+      yMax: props.yMax,
+      xTickLabels: props.xTickLabels,
+      identityLine: props.identityLine === true,
+    }),
+  );
+
   return (
     <div class="flex flex-col gap-1">
       <Balloon
@@ -2580,71 +2913,88 @@ function ScatterChart(props: {
         }
       >
         <div style={{ height: `${SCATTER_HEIGHT}px` }}>
-          <ChartJs
-            name={props.title}
-            type="scatter"
-            data={{
-              datasets: [
-                {
-                  label: props.title,
-                  data: props.points,
-                  backgroundColor: getTheme().main,
-                  borderColor: getTheme().main,
-                  pointRadius: 1.5,
-                  pointHoverRadius: 4,
-                },
-              ],
-            }}
-            options={{
-              responsive: true,
-              maintainAspectRatio: false,
-              scales: {
-                x: {
-                  type: "linear",
-                  min: 0,
-                  max: props.xMax,
-                  title: { display: true, text: props.xTitle },
-                  ticks:
-                    props.xTickLabels !== undefined
-                      ? {
-                          stepSize: 1,
-                          autoSkip: false,
-                          maxRotation: 90,
-                          minRotation: 90,
-                          font: { size: 8 },
-                          callback: (value) =>
-                            props.xTickLabels?.[Math.round(Number(value))] ??
-                            "",
-                        }
-                      : { maxTicksLimit: 6 },
-                },
-                y: {
-                  type: "linear",
-                  min: 0,
-                  max: props.yMax,
-                  title: { display: true, text: props.yTitle },
-                  ticks: { maxTicksLimit: 5 },
-                },
-              },
-              plugins: {
-                legend: { display: false },
-                annotation: { annotations: annotations() },
-                tooltip: {
-                  displayColors: false,
-                  callbacks: {
-                    label: (item) => {
-                      const point = item.raw as ScatterPoint;
-                      const x =
+          <Show
+            when={getUseTanstackCharts()}
+            fallback={
+              // Stepping stone: replaced by the TanStack implementation; removed in S12
+              <ChartJs
+                name={props.title}
+                type="scatter"
+                data={{
+                  datasets: [
+                    {
+                      label: props.title,
+                      data: props.points,
+                      backgroundColor: getTheme().main,
+                      borderColor: getTheme().main,
+                      pointRadius: 1.5,
+                      pointHoverRadius: 4,
+                    },
+                  ],
+                }}
+                options={{
+                  responsive: true,
+                  maintainAspectRatio: false,
+                  scales: {
+                    x: {
+                      type: "linear",
+                      min: 0,
+                      max: props.xMax,
+                      title: { display: true, text: props.xTitle },
+                      ticks:
                         props.xTickLabels !== undefined
-                          ? (props.xTickLabels[Math.round(point.x)] ?? "")
-                          : point.x.toFixed(1);
-                      return `${props.xTitle}: ${x}, ${props.yTitle}: ${point.y.toFixed(1)}`;
+                          ? {
+                              stepSize: 1,
+                              autoSkip: false,
+                              maxRotation: 90,
+                              minRotation: 90,
+                              font: { size: 8 },
+                              callback: (value) =>
+                                props.xTickLabels?.[
+                                  Math.round(Number(value))
+                                ] ?? "",
+                            }
+                          : { maxTicksLimit: 6 },
+                    },
+                    y: {
+                      type: "linear",
+                      min: 0,
+                      max: props.yMax,
+                      title: { display: true, text: props.yTitle },
+                      ticks: { maxTicksLimit: 5 },
                     },
                   },
-                },
-              },
-            }}
-          />
+                  plugins: {
+                    legend: { display: false },
+                    annotation: { annotations: annotations() },
+                    tooltip: {
+                      displayColors: false,
+                      callbacks: {
+                        label: (item) => {
+                          const point = item.raw as ScatterPoint;
+                          const x =
+                            props.xTickLabels !== undefined
+                              ? (props.xTickLabels[Math.round(point.x)] ?? "")
+                              : point.x.toFixed(1);
+                          return `${props.xTitle}: ${x}, ${props.yTitle}: ${point.y.toFixed(1)}`;
+                        },
+                      },
+                    },
+                  },
+                }}
+              />
+            }
+          >
+            <Chart
+              definition={scatterDefinition()}
+              ariaLabel={props.title}
+              // responsive per the TanStack guide: no width (the host
+              // follows the container) and the fixed height of the wrapper
+              // and the canvas it replaces
+              height={SCATTER_HEIGHT}
+              initialWidth={640}
+            />
+          </Show>
         </div>
       </Show>
     </div>
@@ -2747,3 +3097,9 @@ function DriftChart(props: {
     </div>
   );
 }
+
+export const __testing = {
+  buildDistributionHistogramDefinition,
+  buildScatterChartDefinition,
+  integerTicks,
+};
