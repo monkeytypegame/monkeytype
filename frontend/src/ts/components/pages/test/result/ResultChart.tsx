@@ -13,7 +13,6 @@ import {
   type ChartTooltipRow,
   type TextAnchor,
 } from "@tanstack/charts";
-import { d3Curve } from "@tanstack/charts/d3/shape";
 import { decorative } from "@tanstack/charts/mark/decorative";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { scalePoint } from "@tanstack/charts/scales/point";
@@ -26,7 +25,6 @@ import {
   type ScriptableContext,
   type TooltipItem,
 } from "chart.js";
-import { curveMonotoneX } from "d3-shape";
 import {
   createMemo,
   createSignal,
@@ -38,6 +36,7 @@ import {
 import { z } from "zod";
 
 import { isAuthenticated } from "../../../../auth/state";
+import { createCurve } from "../../../../components/charts/curves";
 import { labelBadge } from "../../../../components/charts/label-badge";
 import { setConfig } from "../../../../config/setters";
 import { getConfig } from "../../../../config/store";
@@ -620,10 +619,7 @@ type ResultLabelRow = {
   dx: number;
 };
 
-// monotone never overshoots the data, so nothing paints below the scale floor
-// and the speed marks need no clipping (the line at the floor keeps its full
-// stroke, like the Chart.js half's clip: false datasets)
-const resultSpeedCurve = d3Curve(curveMonotoneX);
+const resultSpeedCurve = createCurve();
 
 /**
  * The TanStack definition of the result chart: the wpm line with its dots,

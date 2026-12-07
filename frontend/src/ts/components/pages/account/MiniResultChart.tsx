@@ -6,13 +6,11 @@ import {
   lineY,
   type ChartTooltipRow,
 } from "@tanstack/charts";
-import { d3Curve } from "@tanstack/charts/d3/shape";
 import { decorative } from "@tanstack/charts/mark/decorative";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { Chart } from "@tanstack/charts/solid";
 import { tooltip } from "@tanstack/charts/tooltip";
 import { useQuery } from "@tanstack/solid-query";
-import { curveCardinal } from "d3-shape";
 import { createMemo, JSXElement, Show } from "solid-js";
 
 import { getSingleResultQueryOptions } from "../../../collections/results";
@@ -25,15 +23,13 @@ import {
   get as getTypingSpeedUnit,
   TypingSpeedUnitSettings,
 } from "../../../utils/typing-speed-units";
+import { createCurve } from "../../charts/curves";
 import { errorCross } from "../../charts/error-cross";
 import { AnimatedModal } from "../../common/AnimatedModal";
 import AsyncContent from "../../common/AsyncContent";
 import { ChartJs } from "../../common/ChartJs";
 
-// chart.js curves every line with the global `tension: 0` default; the
-// spec settles the TanStack equivalent as cardinal at tension 0 (monotone
-// is the fallback if the comparison looks off)
-const speedCurve = d3Curve(curveCardinal.tension(0));
+const speedCurve = createCurve();
 
 /**
  * One second of the mini result chart: the per-second speeds, preconverted
