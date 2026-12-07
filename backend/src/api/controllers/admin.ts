@@ -11,7 +11,6 @@ import {
   AcceptReportsRequest,
   ClearStreakHourOffsetRequest,
   DeleteUserRequest,
-  GetSavedEventLogPathParams,
   GetSavedEventLogQuery,
   GetSavedEventLogResponse,
   RejectReportsRequest,
@@ -196,14 +195,9 @@ export async function sendForgotPasswordEmail(
 }
 
 export async function getSavedEventLog(
-  req: MonkeyRequest<
-    GetSavedEventLogQuery,
-    undefined,
-    GetSavedEventLogPathParams
-  >,
+  req: MonkeyRequest<GetSavedEventLogQuery>,
 ): Promise<GetSavedEventLogResponse> {
-  const { uid } = req.params;
-  const { slot } = req.query;
+  const { uid, slot } = req.query;
 
   const saved = await EventLogsDal.get(uid, slot);
   if (saved === null) {

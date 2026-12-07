@@ -75,7 +75,7 @@ For each user and configured key (default `time60`), keep one event log: the one
 
 ### Admin read
 
-25. `GET /admin/eventLogs/:uid` (optional `slot`, default `time60`), behind the same protection as the other `backend/src/api/routes/admin.ts` routes. Returns the metadata (`wpm`, `acc`, `timestamp`, `language`, `punctuation`, `numbers`, read from the result) and the `CompressedEventLog` (base64 of the stored bytes), ready to paste into the event log viewer, which decompresses it. 404 when there is none. The backend doesn't decompress, so it needs no zip-bomb guard here. A stored log without the marker (only one saved before it existed) returns a 500 "Saved event log has no marker".
+25. `GET /admin/eventLogs?uid=…&slot=…` (`uid` required; `slot` optional, default `time60`: a query, not a path, since a uid alone doesn't identify a log), behind the same protection as the other `backend/src/api/routes/admin.ts` routes. Returns the metadata (`wpm`, `acc`, `timestamp`, `language`, `punctuation`, `numbers`, read from the result) and the `CompressedEventLog` (base64 of the stored bytes), ready to paste into the event log viewer, which decompresses it. 404 when there is none. The backend doesn't decompress, so it needs no zip-bomb guard here. A stored log without the marker (only one saved before it existed) returns a 500 "Saved event log has no marker".
 
 ### Frontend
 

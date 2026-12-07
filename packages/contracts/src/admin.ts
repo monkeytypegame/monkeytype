@@ -73,17 +73,9 @@ export type SendForgotPasswordEmailRequest = z.infer<
   typeof SendForgotPasswordEmailRequestSchema
 >;
 
-export const GetSavedEventLogPathParamsSchema = z
-  .object({
-    uid: IdSchema,
-  })
-  .strict();
-export type GetSavedEventLogPathParams = z.infer<
-  typeof GetSavedEventLogPathParamsSchema
->;
-
 export const GetSavedEventLogQuerySchema = z
   .object({
+    uid: IdSchema,
     slot: SavedEventLogSlotSchema.default("time60"),
   })
   .strict();
@@ -186,8 +178,7 @@ export const adminContract = c.router(
       description:
         "Get a user's saved event log in a slot (their fastest result's matching that configured key, eg. `time60`), compressed.",
       method: "GET",
-      path: "/eventLogs/:uid",
-      pathParams: GetSavedEventLogPathParamsSchema,
+      path: "/eventLogs",
       query: GetSavedEventLogQuerySchema,
       responses: {
         200: GetSavedEventLogResponseSchema,

@@ -718,7 +718,7 @@ describe("AdminController", () => {
     it("should return the compressed log with its metadata", async () => {
       //WHEN
       const { body } = await mockApp
-        .get("/admin/eventLogs/someUid")
+        .get("/admin/eventLogs?uid=someUid")
         .set("Authorization", `Bearer ${uid}`)
         .expect(200);
 
@@ -747,7 +747,7 @@ describe("AdminController", () => {
 
       //WHEN
       const { body } = await mockApp
-        .get("/admin/eventLogs/someUid")
+        .get("/admin/eventLogs?uid=someUid")
         .set("Authorization", `Bearer ${uid}`)
         .expect(404);
 
@@ -763,7 +763,7 @@ describe("AdminController", () => {
 
       //WHEN
       const { body } = await mockApp
-        .get("/admin/eventLogs/someUid")
+        .get("/admin/eventLogs?uid=someUid")
         .set("Authorization", `Bearer ${uid}`)
         .expect(500);
 
@@ -773,30 +773,36 @@ describe("AdminController", () => {
     it("should get the requested slot", async () => {
       //WHEN
       await mockApp
-        .get("/admin/eventLogs/someUid?slot=englishtime60")
+        .get("/admin/eventLogs?uid=someUid&slot=englishtime60")
         .set("Authorization", `Bearer ${uid}`)
         .expect(200);
 
       //THEN
       expect(getMock).toHaveBeenCalledWith("someUid", "englishtime60");
     });
+    it("should fail without a uid", async () => {
+      await mockApp
+        .get("/admin/eventLogs")
+        .set("Authorization", `Bearer ${uid}`)
+        .expect(422);
+    });
     it("should fail for an empty slot", async () => {
       await mockApp
-        .get("/admin/eventLogs/someUid?slot=")
+        .get("/admin/eventLogs?uid=someUid&slot=")
         .set("Authorization", `Bearer ${uid}`)
         .expect(422);
     });
     it("should fail if user is no admin", async () => {
       await expectFailForNonAdmin(
         mockApp
-          .get("/admin/eventLogs/someUid")
+          .get("/admin/eventLogs?uid=someUid")
           .set("Authorization", `Bearer ${uid}`),
       );
     });
     it("should fail if admin endpoints are disabled", async () => {
       await expectFailForDisabledEndpoint(
         mockApp
-          .get("/admin/eventLogs/someUid")
+          .get("/admin/eventLogs?uid=someUid")
           .set("Authorization", `Bearer ${uid}`),
       );
     });
