@@ -1,20 +1,17 @@
 import { Binary, Collection, ObjectId } from "mongodb";
 import * as db from "../init/db";
 import { SavedEventLogSlot } from "@monkeytype/schemas/event-log";
-import { Language } from "@monkeytype/schemas/languages";
 
-/** A user's saved event log, as bytes, with its result's metadata. */
+/**
+ * A user's saved event log, as bytes, and its result's id. `wpm` duplicates
+ * the result's: the faster-only replace is a single conditional upsert on it.
+ */
 export type DBEventLog = {
   _id: ObjectId;
   uid: string;
   slot: SavedEventLogSlot;
   wpm: number;
-  acc: number;
-  timestamp: number;
   resultId: string;
-  language: Language;
-  punctuation: boolean;
-  numbers: boolean;
   /** the compressed event log base64-decoded: `MTEVENTLOG//` marker bytes, then gzip */
   eventLog: Binary;
 };

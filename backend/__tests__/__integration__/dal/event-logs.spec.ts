@@ -11,12 +11,7 @@ function entry(
     uid,
     slot: "time60",
     wpm,
-    acc: 97,
-    timestamp: 1000,
     resultId: new ObjectId().toHexString(),
-    language: "english",
-    punctuation: false,
-    numbers: false,
     eventLog: new Uint8Array(bytes),
   };
 }

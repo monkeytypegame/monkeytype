@@ -65,7 +65,7 @@ For each user and configured key (default `time60`), keep one event log: the one
 ### Storage
 
 20. Separate collection `eventLogs`, not the user document: `getUser` (`backend/src/dal/user.ts`) loads full user documents unprojected from 7 call sites, mongo caches the whole document even with a projection, and every result save rewrites the user document.
-21. Document: `{ _id, uid, slot, wpm, acc, timestamp, resultId, language, punctuation, numbers, eventLog: Binary }`, unique index on `{ uid, slot }`. `eventLog` holds the upload base64-decoded: the marker bytes then the gzip bytes.
+21. Document: `{ _id, uid, slot, wpm, resultId, eventLog: Binary }`, unique index on `{ uid, slot }`. The rest of the metadata is the result's, read through `resultId`; `wpm` is kept for the conditional upsert (rule 22). Results are only deleted with all of a user's saved logs (reset, account deletion), so `resultId` always resolves. `eventLog` holds the upload base64-decoded: the marker bytes then the gzip bytes.
 22. Replace rule as a single conditional upsert: match `{ uid, slot, wpm: { $lt: newWpm } }`, insert when none exists. A duplicate-key error means a log already exists: usually equal or faster ("not faster", not an error), but a concurrent slower one may have just been inserted, so it retries once as a plain conditional update (no upsert).
 
 ### Lifecycle
@@ -75,7 +75,7 @@ For each user and configured key (default `time60`), keep one event log: the one
 
 ### Admin read
 
-25. `GET /admin/eventLogs/:uid` (optional `slot`, default `time60`), behind the same protection as the other `backend/src/api/routes/admin.ts` routes. Returns the metadata and the `CompressedEventLog` (base64 of the stored bytes), ready to paste into the event log viewer, which decompresses it. 404 when there is none. The backend doesn't decompress, so it needs no zip-bomb guard here. A stored log without the marker (only one saved before it existed) returns a 500 "Saved event log has no marker".
+25. `GET /admin/eventLogs/:uid` (optional `slot`, default `time60`), behind the same protection as the other `backend/src/api/routes/admin.ts` routes. Returns the metadata (`wpm`, `acc`, `timestamp`, `language`, `punctuation`, `numbers`, read from the result) and the `CompressedEventLog` (base64 of the stored bytes), ready to paste into the event log viewer, which decompresses it. 404 when there is none. The backend doesn't decompress, so it needs no zip-bomb guard here. A stored log without the marker (only one saved before it existed) returns a 500 "Saved event log has no marker".
 
 ### Frontend
 

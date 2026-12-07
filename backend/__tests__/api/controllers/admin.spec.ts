@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import { setup } from "../../__testData__/controller-test";
 import { Binary, ObjectId } from "mongodb";
 import * as EventLogsDal from "../../../src/dal/event-logs";
+import * as ResultDal from "../../../src/dal/result";
+import { DBResult } from "../../../src/utils/result";
 import * as Configuration from "../../../src/init/configuration";
 import * as AdminUuidDal from "../../../src/dal/admin-uids";
 import * as UserDal from "../../../src/dal/user";
@@ -691,22 +693,26 @@ describe("AdminController", () => {
       2,
       3,
     ]);
+    const getResultMock = vi.spyOn(ResultDal, "getResult");
     const saved = {
       _id: new ObjectId(),
       uid: "someUid",
       slot: "time60",
       wpm: 150,
-      acc: 98,
-      timestamp: 1000,
       resultId: new ObjectId().toHexString(),
-      language: "english" as const,
-      punctuation: false,
-      numbers: true,
       eventLog: new Binary(stored),
     };
+    // stored results omit default values: english, no punctuation
+    const result = {
+      wpm: 150,
+      acc: 98,
+      timestamp: 1000,
+      numbers: true,
+    } as DBResult;
 
     beforeEach(() => {
       getMock.mockClear().mockResolvedValue(saved);
+      getResultMock.mockClear().mockResolvedValue(result);
     });
 
     it("should return the compressed log with its metadata", async () => {
@@ -733,6 +739,7 @@ describe("AdminController", () => {
         },
       });
       expect(getMock).toHaveBeenCalledWith("someUid", "time60");
+      expect(getResultMock).toHaveBeenCalledWith("someUid", saved.resultId);
     });
     it("should fail when the user has none", async () => {
       //GIVEN

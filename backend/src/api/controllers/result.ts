@@ -652,12 +652,7 @@ async function saveEventLog(
       uid: completedEvent.uid,
       slot,
       wpm: completedEvent.wpm,
-      acc: completedEvent.acc,
-      timestamp: completedEvent.timestamp,
       resultId,
-      language: completedEvent.language,
-      punctuation: completedEvent.punctuation,
-      numbers: completedEvent.numbers,
       // stored as bytes (marker then gzip): base64 is a third bigger
       eventLog: Buffer.from(eventLog, "base64"),
     }),

@@ -895,12 +895,7 @@ describe("result controller test", () => {
           uid,
           slot: "time60",
           wpm: 140,
-          acc: 86,
-          timestamp: expect.any(Number),
           resultId: insertedId.toHexString(),
-          language: "english",
-          punctuation: false,
-          numbers: false,
           eventLog: eventLogBytes,
         });
       });
