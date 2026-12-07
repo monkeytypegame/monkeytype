@@ -27,7 +27,7 @@ import type {
  * box. So the badge is a `createMark` that measures each label with the host's
  * own text measurer (`context.layout.measureText`, the one the scene uses for
  * its automatic margins) and emits a `rect` node behind it, sized from the
- * measured ink box plus `margin`. Renderers that supply no measurer get the
+ * measured ink box plus `paddingX`/`paddingY`. Renderers that supply no measurer get the
  * monospace estimate below.
  *
  * The rows are decorative: no interaction points are emitted, so the mark
@@ -61,8 +61,10 @@ type LabelBadgeOptions<TDatum> = {
   fill?: string;
   /** Badge paint, eg. the theme sub colour. */
   background: string;
-  /** Pixels between the label's ink box and the badge's edge. */
-  margin?: number;
+  /** Horizontal pixels between the label's ink box and the badge's edge. */
+  paddingX?: number;
+  /** Vertical pixels between the label's ink box and the badge's edge. */
+  paddingY?: number;
   /** Badge corner radius in pixels. Defaults to 0 (square). */
   radius?: number;
 };
@@ -199,7 +201,8 @@ export function labelBadge<
   const xScaleId = options.xScale ?? "x";
   const yScaleId = options.yScale ?? "y";
   const fontSize = options.fontSize ?? 11;
-  const margin = options.margin ?? 0;
+  const paddingX = options.paddingX ?? 0;
+  const paddingY = options.paddingY ?? 0;
   const radius = options.radius ?? 0;
 
   const xValues = source.map((datum, index) =>
@@ -274,10 +277,10 @@ export function labelBadge<
         badge: {
           kind: "rect",
           key: `${key}:badge`,
-          x: originX + ink.x - margin,
-          y: originY + ink.y - margin,
-          width: ink.width + margin * 2,
-          height: ink.height + margin * 2,
+          x: originX + ink.x - paddingX,
+          y: originY + ink.y - paddingY,
+          width: ink.width + paddingX * 2,
+          height: ink.height + paddingY * 2,
           ...(radius > 0 ? { radius } : {}),
           style: { fill: options.background },
         },

@@ -791,11 +791,12 @@ function buildResultChartDefinition(
               dx: (it) => it.dx,
               // the Chart.js annotation label: a theme.sub pill, theme.bg text.
               // The Chart.js padding is per side of the font box; the badge's
-              // margin sits outside the measured ink box, which is smaller
+              // padding sits outside the measured ink box, which is smaller
               // than the font box, so the pill needs a little more of it
               fill: theme.bg,
               background: theme.sub,
-              margin: 5,
+              paddingX: 10,
+              paddingY: 5,
               radius: 3,
               // the Chart.js annotation label size; tanstack-charts.scss keeps
               // the pin off the badge labels so this one paints

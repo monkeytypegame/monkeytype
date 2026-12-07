@@ -346,8 +346,8 @@ describe("__testing.buildResultChartDefinition", () => {
       style?: { fill?: string };
     };
     const label = pbLabels[0] as { x: number; y: number; text: string };
-    // the badge is the measured ink box plus the margin on every side
-    expect(rect.width).toBe(label.text.length * 6 + 10);
+    // the badge is the measured ink box plus the padding on every side
+    expect(rect.width).toBe(label.text.length * 6 + 20);
     expect(rect.height).toBe(20);
     expect(rect.radius).toBe(3);
     // the pill sits behind its label: the label is centred in it
