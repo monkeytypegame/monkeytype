@@ -17,7 +17,10 @@ export async function getEventLogUpload(
   result: CompletedEvent,
   eventLog: EventLog,
   config:
-    | Pick<Configuration["results"]["savedEventLog"], "enabled" | "minWpm">
+    | Pick<
+        Configuration["results"]["savedEventLog"],
+        "enabled" | "minWpm" | "keys"
+      >
     | undefined,
 ): Promise<CompressedEventLog | undefined> {
   const funboxCanGetPb = getFunbox(result.funbox).every((f) => f.canGetPb);

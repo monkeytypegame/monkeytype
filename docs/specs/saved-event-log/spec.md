@@ -23,10 +23,10 @@ For each user, keep one event log: the one from their fastest time 60 result at 
 
 ### Eligibility
 
-1. Only PB-eligible time 60 results count (the same funbox, stop on letter and bailed out exclusions as the personal best check; custom is excluded by being time 60), any language, punctuation, numbers or lazy mode. Lazy mode results qualify: it only splits leaderboard PBs, not personal bests.
+1. Only PB-eligible results matching one of `configuration.results.savedEventLog.keys` count (the same funbox, stop on letter and bailed out exclusions as the personal best check), any punctuation, numbers or lazy mode. A key is `${mode}${mode2}` for any language (`time60`) or `${language}${mode}${mode2}` for one (`englishtime60`); any mode. Default `["time60"]`. Lazy mode results qualify: it only splits leaderboard PBs, not personal bests.
 2. The result's wpm must be at or above `configuration.results.savedEventLog.minWpm`.
-3. New configuration: `results.savedEventLog: { enabled: boolean, required: boolean, minWpm: number }`, default `{ enabled: false, required: false, minWpm: 130 }`. `enabled: false` is a kill switch: logs are neither required, validated nor stored. `required` only controls rejecting a qualifying result that has no log (rule 16). Rollout: deploy, turn on `enabled` (logs from updated clients are validated and saved, older clients' results still save), wait for clients to update, then turn on `required`.
-4. One saved event log per user for now (`slot: "fastest60"`). A strictly faster result replaces it; a tie keeps the older one. The `slot` field leaves room for more logs per user later (eg. one per language), without a migration.
+3. New configuration: `results.savedEventLog: { enabled: boolean, required: boolean, minWpm: number, keys: string[] }`, default `{ enabled: false, required: false, minWpm: 130, keys: ["time60"] }`. `enabled: false` is a kill switch: logs are neither required, validated nor stored. `required` only controls rejecting a qualifying result that has no log (rule 16). Rollout: deploy, turn on `enabled` (logs from updated clients are validated and saved, older clients' results still save), wait for clients to update, then turn on `required`.
+4. One saved event log per user for now (`slot: "fastest60"`), whichever key its result matched: changing `keys` doesn't clear logs saved under the old ones. A strictly faster result replaces it; a tie keeps the older one. The `slot` field leaves room for more logs per user later (eg. one per language), without a migration.
 
 ### Compressed format
 
@@ -50,7 +50,7 @@ For each user, keep one event log: the one from their fastest time 60 result at 
 
 12. `AddResultRequestSchema` (`packages/contracts/src/results.ts`) gains `eventLog?: CompressedEventLog` (`CompressedEventLogSchema`: the marker then base64, else a 422), **beside** `result`, so the result hash (`objectHash(result)`) is unaffected.
 13. The client attaches it to **every** qualifying result (rule 1–2 with `enabled`), not just ones that beat the user's snapshot PB. The client can't know the saved log's wpm (eg. a PB set before this feature has no saved log), so the server decides whether to keep it.
-14. The client reads `enabled` and `minWpm` from the configuration it already fetches, and checks them with the shared `qualifiesForSavedEventLog`.
+14. The client reads `enabled`, `minWpm` and `keys` from the configuration it already fetches, and checks them with the shared `qualifiesForSavedEventLog`.
 15. Body size: keep express's default 100 KB `json()` limit (`backend/src/app.ts`). Measured worst case: ~47 KB at 250 wpm, ~54 KB at 300; the limit is reached at ~580 wpm on synthetic logs (~480–530 for real, messier logs), far above the human time 60 record.
 
 ### Server: add result

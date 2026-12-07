@@ -50,6 +50,8 @@ export const ConfigurationSchema = z.object({
       enabled: z.boolean(),
       required: z.boolean(),
       minWpm: z.number().nonnegative(),
+      /** results qualify by `${mode}${mode2}` (eg. `time60`) or `${language}${mode}${mode2}` (eg. `englishtime60`) */
+      keys: z.array(z.string().min(1).max(100)),
     }),
   }),
   users: z.object({

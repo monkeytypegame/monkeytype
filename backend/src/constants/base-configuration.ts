@@ -26,6 +26,7 @@ export const BASE_CONFIGURATION: Configuration = {
       enabled: false,
       required: false,
       minWpm: 130,
+      keys: ["time60"],
     },
   },
   quotes: {
@@ -237,6 +238,15 @@ export const CONFIGURATION_FORM_SCHEMA: ObjectSchema<Configuration> = {
               type: "number",
               label: "Minimum wpm",
               min: 0,
+            },
+            keys: {
+              type: "array",
+              label:
+                "Qualifying keys: time60 for any language, englishtime60 for one",
+              items: {
+                type: "string",
+                label: "Key",
+              },
             },
           },
         },

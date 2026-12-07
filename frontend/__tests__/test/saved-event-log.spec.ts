@@ -4,10 +4,11 @@ import { decompressEventLog } from "@monkeytype/event-log/compress";
 import { CompletedEvent } from "@monkeytype/schemas/results";
 import { getEventLogUpload } from "../../src/ts/test/saved-event-log";
 
-const config = { enabled: true, minWpm: 130 };
+const config = { enabled: true, minWpm: 130, keys: ["time60"] };
 const result = {
   mode: "time",
   mode2: "60",
+  language: "english",
   wpm: 140,
   acc: 97,
   funbox: [],

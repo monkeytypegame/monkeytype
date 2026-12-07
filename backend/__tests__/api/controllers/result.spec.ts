@@ -905,6 +905,22 @@ describe("result controller test", () => {
         });
       });
 
+      it("ignores a result matching no key", async () => {
+        //GIVEN
+        await enableSavedEventLog(true, true, ["germantime60"]);
+
+        //WHEN
+        await mockApp
+          .post("/results")
+          .set("Authorization", `Bearer ${uid}`)
+          .send({ result: qualifying(), eventLog })
+          .expect(200);
+
+        //THEN
+        expect(validateEventLogMock).not.toHaveBeenCalled();
+        expect(saveIfFasterMock).not.toHaveBeenCalled();
+      });
+
       it("rejects an event log that isn't compressed", async () => {
         //WHEN
         const { body } = await mockApp
@@ -1218,11 +1234,12 @@ async function enableUsersXpGain(enabled: boolean): Promise<void> {
 async function enableSavedEventLog(
   enabled: boolean,
   required = true,
+  keys = ["time60"],
 ): Promise<void> {
   const mockConfig = await configuration;
   mockConfig.results = {
     ...mockConfig.results,
-    savedEventLog: { enabled, required, minWpm: 130 },
+    savedEventLog: { enabled, required, minWpm: 130, keys },
   };
 
   vi.spyOn(Configuration, "getCachedConfiguration").mockResolvedValue(
