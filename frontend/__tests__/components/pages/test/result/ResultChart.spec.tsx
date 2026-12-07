@@ -331,6 +331,27 @@ describe("__testing.buildResultChartDefinition", () => {
     expect(style?.fillOpacity).toBe(1);
   });
 
+  it("fills the burst area down to the scale floor, never below the plot", () => {
+    // a scale that doesn't start at zero: the fill baseline is the scale's
+    // min (the plot's bottom edge), not the value 0 sitting under the plot
+    const built = createChartScene(
+      __testing.buildResultChartDefinition(chartData(), {
+        ...options,
+        min: 40,
+      }),
+      { width: 800, height: 200 },
+    );
+
+    const areas = findNodes(built.nodes, "area");
+    expect(areas).toHaveLength(1);
+    const ys = (
+      areas[0] as { points: readonly (readonly [number, number])[] }
+    ).points.map(([, y]) => y);
+    const bottom = built.chart.y + built.chart.height;
+    expect(Math.max(...ys)).toBeCloseTo(bottom, 5);
+    expect(Math.min(...ys)).toBeGreaterThanOrEqual(built.chart.y);
+  });
+
   it("badges the PB labels like the Chart.js annotation label", () => {
     const built = scene({
       pbLines: [
@@ -372,6 +393,36 @@ describe("__testing.buildResultChartDefinition", () => {
     expect(rect.x).toBeLessThan(label.x);
     expect(rect.y).toBeLessThan(label.y);
     expect(rect.style?.fill).toBe(getTheme().sub);
+  });
+
+  it("drops PB lines outside the scale, like the Chart.js clip", () => {
+    // a local PB far above the data max: the scene's margin solver would
+    // reserve space for its badge and collapse the plot, so the row is
+    // dropped instead (the Chart.js half clips the annotation away)
+    const built = createChartScene(
+      __testing.buildResultChartDefinition(chartData(), {
+        ...options,
+        pbLines: [
+          {
+            id: "lpb",
+            value: 500,
+            content: " PB: 500.00 ",
+            position: "center" as const,
+            xAdjust: 0,
+            visible: true,
+          },
+        ],
+      }),
+      { width: 800, height: 200 },
+    );
+
+    expect(
+      findNodes(built.nodes, "label").filter((it) =>
+        String((it as { text?: string }).text).includes("PB:"),
+      ),
+    ).toHaveLength(0);
+    // the plot keeps its height instead of collapsing to a sliver
+    expect(built.chart.height).toBeGreaterThan(100);
   });
 
   it("keeps the funbox label plain, like the Chart.js annotation", () => {

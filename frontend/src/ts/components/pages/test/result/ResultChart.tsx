@@ -644,7 +644,18 @@ function buildResultChartDefinition(
   const labels = data.labels;
   const burstFill = blendTwoHexColors(theme.subAlt, `${theme.subAlt}00`, 0.5);
   const maxErr = Math.max(0, ...rows.map((it) => it.err));
-  const visiblePbLines = pbLines.filter((it) => it.visible);
+  // the Chart.js half clips annotation lines outside the scale to the chart
+  // area; the scene's margin solver instead reserves space for every
+  // layoutLabel it is given, so an out-of-domain PB badge (a local PB far
+  // above the test's max) would collapse the plot. Drop those rows to match
+  // the clipping
+  const visiblePbLines = pbLines.filter(
+    (it) =>
+      it.visible &&
+      (!Number.isFinite(min) ||
+        !Number.isFinite(max) ||
+        (it.value >= min && it.value <= max)),
+  );
 
   // the annotation labels sit on the line's edge: start/end at the first/last
   // label (shifted by the Chart.js xAdjust), centered at the middle one
@@ -715,6 +726,11 @@ function buildResultChartDefinition(
               y: (it) => it.burst,
               yScale: "wpm",
               fill: burstFill,
+              // the Chart.js half clips this dataset's fill at the plot's
+              // bottom edge; the fill baseline pins to the scale floor so the
+              // area never paints below the x axis when the scale doesn't
+              // start at zero (the default baseline, 0, sits under the plot)
+              ...(Number.isFinite(min) ? { y1: min } : {}),
               // the Chart.js half fills this dataset to the origin through
               // `Chart.defaults.elements.line.fill`, painting burstFill's own
               // alpha: areaY's default fillOpacity of 0.2 would multiply it
