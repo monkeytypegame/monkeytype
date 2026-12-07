@@ -693,6 +693,10 @@ function buildResultChartDefinition(
   // getMinMax bounds
   const speedScale = scaleLinear().domain(speedDomain);
   const errScale = scaleLinear().domain([0, maxErr]);
+  // at most 5 error ticks: whole counts from 0 to the max error count,
+  // thinned by a whole step until the range fits (the step grows so
+  // maxErr/step <= 4, giving <= 5 ticks)
+  const errTickStep = Math.max(1, Math.ceil(maxErr / 4));
   // at most 5 wpm ticks: whole-20s candidates from the scale floor to its
   // ceiling, thinned by a multiple-of-20 step until the range fits (the
   // step grows so range/step <= 4, giving <= 5 ticks); skipped for the
@@ -899,9 +903,12 @@ function buildResultChartDefinition(
                 label: "Errors",
                 // no axis line: it would bisect the edge error crosses
                 line: false,
-                // whole counts only, the old precision: 0
+                // whole counts only, thinned to at most 5 ticks
                 ticks: {
-                  values: Array.from({ length: maxErr + 1 }, (_, i) => i),
+                  values: Array.from(
+                    { length: Math.floor(maxErr / errTickStep) + 1 },
+                    (_, i) => i * errTickStep,
+                  ),
                   format: (value) => String(value),
                 },
               }
