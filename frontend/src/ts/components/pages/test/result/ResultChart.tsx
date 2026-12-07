@@ -26,7 +26,7 @@ import {
   type ScriptableContext,
   type TooltipItem,
 } from "chart.js";
-import { curveCardinal } from "d3-shape";
+import { curveMonotoneX } from "d3-shape";
 import {
   createMemo,
   createSignal,
@@ -69,6 +69,10 @@ import {
   get as getTypingSpeedUnit,
   TypingSpeedUnitSettings,
 } from "../../../../utils/typing-speed-units";
+import {
+  AXIS_TICK_STUB_SIZE,
+  axisTickStubs,
+} from "../../../charts/axis-tick-stubs";
 import { errorCross } from "../../../charts/error-cross";
 import { Button } from "../../../common/Button";
 import { ChartJs } from "../../../common/ChartJs";
@@ -616,7 +620,10 @@ type ResultLabelRow = {
   dx: number;
 };
 
-const resultSpeedCurve = d3Curve(curveCardinal.tension(0.25));
+// monotone never overshoots the data, so nothing paints below the scale floor
+// and the speed marks need no clipping (the line at the floor keeps its full
+// stroke, like the Chart.js half's clip: false datasets)
+const resultSpeedCurve = d3Curve(curveMonotoneX);
 
 /**
  * The TanStack definition of the result chart: the wpm line with its dots,
@@ -702,6 +709,12 @@ function buildResultChartDefinition(
   // step grows so range/step <= 4, giving <= 5 ticks); skipped for the
   // empty-result bounds
   const wpmTickStep = 20 * Math.max(1, Math.ceil((max - min) / (20 * 4)));
+  // the axisTickStubs marks draw the stubs; the padding takes over the
+  // stub length so the labels keep their place
+  const libraryTickStubsOff = {
+    line: false,
+    padding: AXIS_TICK_STUB_SIZE + 4,
+  } as const;
   const wpmTicks =
     Number.isFinite(min) && Number.isFinite(max) && max >= min
       ? Array.from(
@@ -715,6 +728,12 @@ function buildResultChartDefinition(
       // the paint order matches the Chart.js dataset order values, back to
       // front: burst (4) under raw (3) under wpm (2) under the error
       // crosses (1); the annotation lines draw over the datasets
+      // the axes' tick stubs first, under every dataset like Chart.js
+      // ticks: the library paints its own above the marks, crossing a line
+      // along the plot edge (eg. wpm at 0)
+      axisTickStubs({ scale: "x", side: "bottom" }),
+      axisTickStubs({ scale: "wpm", side: "left" }),
+      maxErr > 0 ? axisTickStubs({ scale: "error", side: "right" }) : null,
       // no mark binds the reserved y scale: the named scales own every
       // vertical channel, so the spec's y entry is null
       vis.burst
@@ -725,10 +744,11 @@ function buildResultChartDefinition(
               y: (it) => it.burst,
               yScale: "wpm",
               fill: burstFill,
-              // the default baseline, 0, is the plot's floor: the wpm
-              // viewport pins it there (and clips the curve's overshoot),
-              // so the fill never paints below the x axis like the Chart.js
-              // half's clipped dataset
+              // the Chart.js half clips this dataset's fill at the plot's
+              // bottom edge; the fill baseline pins to the scale floor so the
+              // area never paints below the x axis when the scale doesn't
+              // start at zero (the default baseline, 0, sits under the plot)
+              ...(Number.isFinite(min) ? { y1: min } : {}),
               // the Chart.js half fills this dataset to the origin through
               // `Chart.defaults.elements.line.fill`, painting burstFill's own
               // alpha: areaY's default fillOpacity of 0.2 would multiply it
@@ -864,22 +884,13 @@ function buildResultChartDefinition(
         grid: true,
         // no axis line, like the y scales: the scene paints the axes above
         // the marks
-        axis: { line: false },
+        axis: { line: false, ticks: libraryTickStubsOff },
       },
       y: null,
       wpm: {
         channel: "y",
         side: "left",
         scale: speedScale,
-        // pinned to a 0 floor like the account daily activity chart's
-        // minutes scale: the cardinal curve overshoots below the data's
-        // floor (burst included), painting under the x axis when the scale
-        // doesn't start at zero; the viewport keeps the floor at 0 and
-        // clips there. Skipped for the empty-result bounds (the library
-        // rejects a [0, 0] viewport)
-        ...(Number.isFinite(max) && max > 0
-          ? { viewport: { domain: [0, max] } }
-          : {}),
         grid: true,
         axis: {
           label: unit.fullUnitString,
@@ -887,10 +898,12 @@ function buildResultChartDefinition(
           // bisect the edge error crosses (the 1s/last-second ones sit on
           // the plot bounds), so the y-axis lines stay hidden
           line: false,
+          ticks: libraryTickStubsOff,
           ...(wpmTicks === undefined
             ? {}
             : {
                 ticks: {
+                  ...libraryTickStubsOff,
                   values: wpmTicks,
                   format: (value) => String(value),
                 },
@@ -913,6 +926,7 @@ function buildResultChartDefinition(
                 line: false,
                 // whole counts only, thinned to at most 5 ticks
                 ticks: {
+                  ...libraryTickStubsOff,
                   values: Array.from(
                     { length: Math.floor(maxErr / errTickStep) + 1 },
                     (_, i) => i * errTickStep,
