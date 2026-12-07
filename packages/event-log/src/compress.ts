@@ -42,21 +42,21 @@ export async function compressEventLog(
   return `${COMPRESSED_EVENT_LOG_PREFIX}${bytesToBase64(bytes)}`;
 }
 
-export type DecompressEventLogOptions = {
-  /** cap on the gzip bytes (after the marker) */
-  maxCompressedBytes?: number;
-  /** cap on the gunzipped JSON: the zip-bomb guard */
-  maxDecompressedBytes?: number;
-};
+/** cap on the gzip bytes, after the marker (a 350 wpm time 60 log is ~17 KB) */
+export const MAX_COMPRESSED_EVENT_LOG_BYTES = 32 * 1024;
+/**
+ * cap on the gunzipped JSON: the zip-bomb guard (a 350 wpm time 60 log is
+ * ~120 KB). Honest logs compress ~7x, so the compressed cap is hit first.
+ */
+export const MAX_DECOMPRESSED_EVENT_LOG_BYTES = 512 * 1024;
 
 /**
  * Throws an `Error` naming the step that failed: marker, compressed size,
- * gunzip (including past `maxDecompressedBytes`), JSON, or decode (the column
- * schema, the column lengths, every rebuilt event).
+ * gunzip (including past `MAX_DECOMPRESSED_EVENT_LOG_BYTES`), JSON, or decode
+ * (the column schema, the column lengths, every rebuilt event).
  */
 export async function decompressEventLog(
   compressed: string,
-  options: DecompressEventLogOptions = {},
 ): Promise<EventLog> {
   if (!isCompressedEventLog(compressed)) {
     throw new Error(
@@ -72,16 +72,15 @@ export async function decompressEventLog(
   } catch (e) {
     throw new Error(`base64 decode failed: ${errorMessage(e)}`);
   }
-  const { maxCompressedBytes, maxDecompressedBytes } = options;
-  if (maxCompressedBytes !== undefined && gzipped.length > maxCompressedBytes) {
+  if (gzipped.length > MAX_COMPRESSED_EVENT_LOG_BYTES) {
     throw new Error(
-      `compressed size ${gzipped.length} > ${maxCompressedBytes} bytes`,
+      `compressed size ${gzipped.length} > ${MAX_COMPRESSED_EVENT_LOG_BYTES} bytes`,
     );
   }
 
   let json: string;
   try {
-    json = await gunzip(gzipped, maxDecompressedBytes);
+    json = await gunzip(gzipped, MAX_DECOMPRESSED_EVENT_LOG_BYTES);
   } catch (e) {
     throw new Error(`gunzip failed: ${errorMessage(e)}`);
   }
@@ -103,7 +102,7 @@ export async function decompressEventLog(
 /** Reads the stream itself so it can stop as soon as the output passes `maxBytes`. */
 async function gunzip(
   bytes: Uint8Array<ArrayBuffer>,
-  maxBytes: number | undefined,
+  maxBytes: number,
 ): Promise<string> {
   const reader = new Blob([bytes])
     .stream()
@@ -115,7 +114,7 @@ async function gunzip(
     const { done, value } = await reader.read();
     if (done) break;
     total += value.length;
-    if (maxBytes !== undefined && total > maxBytes) {
+    if (total > maxBytes) {
       await reader.cancel();
       throw new Error(`decompressed size > ${maxBytes} bytes`);
     }

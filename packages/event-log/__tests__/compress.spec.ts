@@ -1,8 +1,14 @@
+import { randomBytes } from "node:crypto";
 import { gunzipSync, gzipSync } from "node:zlib";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { EventLog } from "@monkeytype/schemas/event-log";
 import type { CompressedEventLog } from "@monkeytype/schemas/event-log";
-import { compressEventLog, decompressEventLog } from "../src/compress";
+import {
+  compressEventLog,
+  decompressEventLog,
+  MAX_COMPRESSED_EVENT_LOG_BYTES,
+  MAX_DECOMPRESSED_EVENT_LOG_BYTES,
+} from "../src/compress";
 import { log } from "./compress-fixture";
 
 type Columns = {
@@ -122,24 +128,57 @@ describe("compressed event log", () => {
     );
   });
 
-  it("rejects more gzip bytes than maxCompressedBytes", async () => {
-    const compressed = await compressEventLog(log);
-    const size = Buffer.from(
-      compressed.slice("MTEVENTLOG//".length),
-      "base64",
-    ).length;
-    await expect(
-      decompressEventLog(compressed, { maxCompressedBytes: size - 1 }),
-    ).rejects.toThrow(`compressed size ${size} > ${size - 1} bytes`);
-    await expect(
-      decompressEventLog(compressed, { maxCompressedBytes: size }),
-    ).resolves.toEqual(log);
+  it("rejects more gzip bytes than MAX_COMPRESSED_EVENT_LOG_BYTES", async () => {
+    // random bytes don't compress: the gzip is just over the cap
+    const bytes = randomBytes(MAX_COMPRESSED_EVENT_LOG_BYTES);
+    const tooBig = `MTEVENTLOG//${gzipSync(bytes).toString("base64")}`;
+    await expect(decompressEventLog(tooBig)).rejects.toThrow(
+      `> ${MAX_COMPRESSED_EVENT_LOG_BYTES} bytes`,
+    );
   });
 
-  it("stops gunzipping past maxDecompressedBytes (zip bomb)", async () => {
-    const bomb = `MTEVENTLOG//${gzipSync(Buffer.alloc(5 * 1024 * 1024)).toString("base64")}`;
-    await expect(
-      decompressEventLog(bomb, { maxDecompressedBytes: 4 * 1024 * 1024 }),
-    ).rejects.toThrow("decompressed size > 4194304 bytes");
+  it("stops gunzipping past MAX_DECOMPRESSED_EVENT_LOG_BYTES (zip bomb)", async () => {
+    const bomb = `MTEVENTLOG//${gzipSync(Buffer.alloc(MAX_DECOMPRESSED_EVENT_LOG_BYTES + 1)).toString("base64")}`;
+    await expect(decompressEventLog(bomb)).rejects.toThrow(
+      `decompressed size > ${MAX_DECOMPRESSED_EVENT_LOG_BYTES} bytes`,
+    );
+  });
+
+  it("stops a zip bomb that passes the compressed cap after about the decompressed cap", async () => {
+    // 16 MB of zeros gzips to ~16 KB: through the compressed cap, 32x the
+    // decompressed cap once unzipped
+    const gzipped = gzipSync(Buffer.alloc(16 * 1024 * 1024));
+    expect(gzipped.length).toBeLessThanOrEqual(MAX_COMPRESSED_EVENT_LOG_BYTES);
+
+    // count what the gunzip stream actually produces
+    let produced = 0;
+    class CountingDecompressionStream extends DecompressionStream {
+      #counted = super.readable.pipeThrough(
+        new TransformStream({
+          transform(chunk, controller) {
+            produced += chunk.length;
+            controller.enqueue(chunk);
+          },
+        }),
+      );
+      override get readable(): DecompressionStream["readable"] {
+        return this.#counted;
+      }
+    }
+    vi.stubGlobal("DecompressionStream", CountingDecompressionStream);
+    try {
+      await expect(
+        decompressEventLog(`MTEVENTLOG//${gzipped.toString("base64")}`),
+      ).rejects.toThrow(
+        `decompressed size > ${MAX_DECOMPRESSED_EVENT_LOG_BYTES} bytes`,
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    // streamed: stopped within a few chunks of the cap, not after 16 MB
+    expect(produced).toBeGreaterThan(MAX_DECOMPRESSED_EVENT_LOG_BYTES);
+    expect(produced).toBeLessThan(
+      MAX_DECOMPRESSED_EVENT_LOG_BYTES + 256 * 1024,
+    );
   });
 });
