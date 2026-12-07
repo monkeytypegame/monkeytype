@@ -678,6 +678,15 @@ function buildResultChartDefinition(
   // factory's domain from the channel values and would drop the pinned
   // getMinMax bounds
   const speedScale = scaleLinear().domain(speedDomain);
+  // same for the error scale: the viewport pin would clip the edge crosses'
+  // arms to the plot bounds, so the domain rides on the instance instead
+  // (the error axis starts at zero and ends at the most errors in one
+  // second, the old beginAtZero + max, with 10% headroom so the top
+  // crosses don't clip at the edge)
+  const errScale = scaleLinear().domain([
+    0,
+    maxErr > 0 ? Math.round(maxErr * 1.1 * 100) / 100 : 1,
+  ]);
 
   return defineChart({
     marks: [
@@ -827,6 +836,9 @@ function buildResultChartDefinition(
         // ticks thin collision-aware like the old autoSkip
         scale: () => scalePoint().domain(labels),
         grid: true,
+        // no axis line, like the y scales: the scene paints the axes above
+        // the marks
+        axis: { line: false },
       },
       y: null,
       wpm: {
@@ -837,19 +849,17 @@ function buildResultChartDefinition(
         nice: true,
         axis: {
           label: unit.fullUnitString,
+          // the scene paints the axes above the marks: the axis line would
+          // bisect the edge error crosses (the 1s/last-second ones sit on
+          // the plot bounds), so the y-axis lines stay hidden
+          line: false,
         },
       },
 
       error: {
         channel: "y",
         side: "right",
-        scale: () => scaleLinear(),
-        // the error axis always starts at zero and ends at the most errors
-        // in one second (the old beginAtZero + max), with 10% headroom like
-        // the mini result chart so the top crosses don't clip at the edge
-        ...(maxErr > 0
-          ? { viewport: { domain: [0, Math.round(maxErr * 1.1 * 100) / 100] } }
-          : {}),
+        scale: errScale,
         grid: false,
         // the error scale hides entirely when every error count is zero
         // (the crosses are invisible there anyway)
@@ -857,6 +867,8 @@ function buildResultChartDefinition(
           maxErr > 0
             ? {
                 label: "Errors",
+                // no axis line: it would bisect the edge error crosses
+                line: false,
                 // whole counts only, the old precision: 0
                 ticks: {
                   values: Array.from({ length: maxErr + 1 }, (_, i) => i),

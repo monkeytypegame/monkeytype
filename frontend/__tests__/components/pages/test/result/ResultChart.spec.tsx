@@ -245,6 +245,19 @@ describe("__testing.buildResultChartDefinition", () => {
     ]);
   });
 
+  it("does not clip the error crosses to the plot bounds", () => {
+    const built = scene();
+
+    // a viewport-pinned error scale would wrap the mark in a clip group;
+    // the configured scale instance must not, so the edge crosses' arms
+    // paint past the plot's left and right edges like the Chart.js half's
+    // clip: false datasets
+    const clipGroups = findNodes(built.nodes, "group").filter((group) =>
+      group.key.startsWith("viewport-clip"),
+    );
+    expect(clipGroups).toHaveLength(0);
+  });
+
   it("hides the error scale when there are no errors", () => {
     const axisText = (data: ChartData): string[] => {
       const built = createChartScene(
