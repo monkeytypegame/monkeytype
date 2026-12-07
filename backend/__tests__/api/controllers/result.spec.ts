@@ -695,6 +695,45 @@ describe("result controller test", () => {
         .send({ result: buildCompletedEvent({ testDuration: 9 * 60 }) })
         .expect(200);
     });
+    it("should validate a first result before its incomplete tests are dropped", async () => {
+      //GIVEN
+      resultGetLastTimestampMock.mockRejectedValue(
+        new Error("No results found"),
+      );
+      userGetMock.mockResolvedValue({
+        name: "bob",
+        addedAt: Date.now(),
+      } as any);
+      const implementedMock = vi
+        .spyOn(Anticheat, "implemented")
+        .mockReturnValue(true);
+      // a copy: the controller changes the result after validating it
+      let validated: CompletedEvent | undefined;
+      const validateResultMock = vi
+        .spyOn(Anticheat, "validateResult")
+        .mockImplementation((result) => {
+          validated = structuredClone(result);
+          return { pass: true, logs: [] };
+        });
+
+      //WHEN
+      await mockApp
+        .post("/results")
+        .set("Authorization", `Bearer ${uid}`)
+        .send({ result: buildCompletedEvent() })
+        .expect(200);
+
+      //THEN
+      // incompleteTests has to still match restartCount
+      expect(validated).toEqual(
+        expect.objectContaining({
+          restartCount: 4,
+          incompleteTests: [{ acc: 75, seconds: 10 }],
+        }),
+      );
+      implementedMock.mockReset();
+      validateResultMock.mockReset();
+    });
     it("should fail first result longer than account age plus grace", async () => {
       //GIVEN
       resultGetLastTimestampMock.mockRejectedValue(

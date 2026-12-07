@@ -213,18 +213,21 @@ export async function addResult(
 
   await logSuspiciousOrHighWpm(completedEvent, user);
 
+  const uploadedEventLog = await decompressEventLogIfUsed(
+    req,
+    completedEvent,
+    user,
+  );
+  // before checkResultSpacing: it zeroes incompleteTests (not restartCount)
+  // when there is no previous result
+  anticheatValidateResult(req, completedEvent, user, uploadedEventLog);
+
   // lastResultTimestamp is also used in calculateXp later on
   const { data: lastResultTimestamp } = await tryCatch(
     ResultDAL.getLastResultTimestamp(uid),
   );
   checkResultSpacing(completedEvent, user, lastResultTimestamp);
 
-  const uploadedEventLog = await decompressEventLogIfUsed(
-    req,
-    completedEvent,
-    user,
-  );
-  anticheatValidateResult(req, completedEvent, user, uploadedEventLog);
   await anticheatDetectBot(completedEvent, user, config, uploadedEventLog);
   await checkDuplicateResult(completedEvent, user, config);
 
