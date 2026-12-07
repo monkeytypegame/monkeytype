@@ -447,6 +447,8 @@ function buildChartConfig(
 ): ChartConfig {
   const rawColor = `${theme.main}99`;
   const burstFill = blendTwoHexColors(theme.subAlt, `${theme.subAlt}00`, 0.5);
+  // the error scale only shows once an error is actually plotted
+  const hasErrors = data.err.some((it) => it > 0);
 
   return {
     data: {
@@ -559,7 +561,7 @@ function buildChartConfig(
         },
         error: {
           axis: "y",
-          display: true,
+          display: hasErrors,
           position: "right",
           title: { display: true, text: "Errors" },
           beginAtZero: true,
@@ -847,14 +849,19 @@ function buildResultChartDefinition(
           ? { viewport: { domain: [0, Math.round(maxErr * 1.1 * 100) / 100] } }
           : {}),
         grid: false,
-        axis: {
-          label: "Errors",
-          // whole counts only, the old precision: 0
-          ticks: {
-            values: Array.from({ length: maxErr + 1 }, (_, i) => i),
-            format: (value) => String(value),
-          },
-        },
+        // the error scale hides entirely when every error count is zero
+        // (the crosses are invisible there anyway)
+        axis:
+          maxErr > 0
+            ? {
+                label: "Errors",
+                // whole counts only, the old precision: 0
+                ticks: {
+                  values: Array.from({ length: maxErr + 1 }, (_, i) => i),
+                  format: (value) => String(value),
+                },
+              }
+            : false,
       },
     },
     focus: "group-x",

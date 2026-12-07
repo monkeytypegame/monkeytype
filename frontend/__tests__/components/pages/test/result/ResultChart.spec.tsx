@@ -245,6 +245,32 @@ describe("__testing.buildResultChartDefinition", () => {
     ]);
   });
 
+  it("hides the error scale when there are no errors", () => {
+    const axisText = (data: ChartData): string[] => {
+      const built = createChartScene(
+        __testing.buildResultChartDefinition(data, options),
+        { width: 800, height: 200 },
+      );
+      const texts: string[] = [];
+      const walk = (nodes: readonly SceneNode[]): void => {
+        for (const node of nodes) {
+          if (node.kind === "label") {
+            texts.push(node.text);
+          }
+          if (node.kind === "group") walk(node.children);
+        }
+      };
+      walk(built.nodes);
+      return texts;
+    };
+
+    // the axis shows with errors...
+    expect(axisText(chartData())).toContain("Errors");
+    // ...and hides when every error count is zero (or the data is empty)
+    expect(axisText(chartData({ err: [0, 0, 0, 0] }))).not.toContain("Errors");
+    expect(axisText(chartData({ err: [] }))).not.toContain("Errors");
+  });
+
   it("paints the series back to front like the Chart.js order values", () => {
     const built = scene();
 
