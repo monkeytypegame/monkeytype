@@ -30,10 +30,10 @@ import { AnimatedModal } from "../../common/AnimatedModal";
 import AsyncContent from "../../common/AsyncContent";
 import { ChartJs } from "../../common/ChartJs";
 
-// chart.js curves every line with the global `tension: 0.5` default; the
-// spec settles the TanStack equivalent as cardinal at tension 0.5 (monotone
+// chart.js curves every line with the global `tension: 0` default; the
+// spec settles the TanStack equivalent as cardinal at tension 0 (monotone
 // is the fallback if the comparison looks off)
-const speedCurve = d3Curve(curveCardinal.tension(0.5));
+const speedCurve = d3Curve(curveCardinal.tension(0));
 
 /**
  * One second of the mini result chart: the per-second speeds, preconverted

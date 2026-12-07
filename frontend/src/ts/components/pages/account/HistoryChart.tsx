@@ -76,7 +76,7 @@ type HistoryChartSettings = {
 
 const WPM_MARK_ID = "wpm";
 const ACC_MARK_ID = "acc";
-const cardinalTensionHalfCurve = d3Curve(curveCardinal.tension(0.1));
+const cardinalTensionHalfCurve = d3Curve(curveCardinal.tension(0));
 
 /**
  * Chart.js's `stepped: true` (step-after): horizontal to the next x, then
