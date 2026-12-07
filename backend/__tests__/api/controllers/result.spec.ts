@@ -1231,14 +1231,17 @@ describe("result controller test", () => {
         implementedMock.mockReset();
       });
 
-      it.each(["15", "60"])(
+      it.each([15, 30, 60, 120])(
         "checks the key timings from the log of a fast time %s result",
-        async (mode2) => {
+        async (seconds) => {
           //WHEN
           await mockApp
             .post("/results")
             .set("Authorization", `Bearer ${uid}`)
-            .send({ result: fast({ mode2 }), eventLog })
+            .send({
+              result: fast({ mode2: `${seconds}`, testDuration: seconds }),
+              eventLog,
+            })
             .expect(200);
 
           //THEN
@@ -1305,7 +1308,7 @@ describe("result controller test", () => {
 
       it.each<[string, Partial<CompletedEvent>, object]>([
         ["at 130 wpm", { wpm: 130 }, {}],
-        ["time 30", { mode2: "30", testDuration: 30 }, {}],
+        ["of 121 seconds", { mode2: "121", testDuration: 121 }, {}],
         ["words 10", { mode: "words", mode2: "10" }, {}],
         ["from a verified user", {}, { verified: true }],
         ["from a user opted out of leaderboards", {}, { lbOptOut: true }],

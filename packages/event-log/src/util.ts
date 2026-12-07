@@ -34,21 +34,24 @@ export function getSavedEventLogSlot(
   return config.keys.find((k) => k === anyLanguage || k === oneLanguage);
 }
 
-/** wpm above which a time 15 / time 60 result gets the bot check */
+/** wpm above which a time result gets the bot check */
 export const BOT_CHECK_MIN_WPM = 130;
+/** a time result this long or shorter (seconds) gets the bot check */
+export const BOT_CHECK_MAX_DURATION = 120;
 
 /**
- * Whether a result needs its event log for the bot check: time 15 and time 60
+ * Whether a result needs its event log for the bot check: time tests up to
+ * `BOT_CHECK_MAX_DURATION` (time 15, 30, 60, 120, custom up to 2 min)
  * above `BOT_CHECK_MIN_WPM`. The client sends the log for exactly these
  * results; the server checks it unless the user is verified or opted out of
  * the leaderboards.
  */
 export function needsBotCheck(
-  result: Pick<CompletedEvent, "mode" | "mode2" | "wpm">,
+  result: Pick<CompletedEvent, "mode" | "testDuration" | "wpm">,
 ): boolean {
   return (
     result.mode === "time" &&
-    (result.mode2 === "15" || result.mode2 === "60") &&
+    result.testDuration <= BOT_CHECK_MAX_DURATION &&
     result.wpm > BOT_CHECK_MIN_WPM
   );
 }

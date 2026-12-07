@@ -545,8 +545,8 @@ function needsBotCheckForUser(
 
 /**
  * Bot detection: the data adds up, but did a human type it? Checks the key
- * timings from the event log of fast time 15 and 60 tests from unverified
- * users; a fail rejects (465) and autobans.
+ * timings from the event log of fast time tests up to 2 minutes from
+ * unverified users; a fail rejects (465) and autobans.
  */
 async function anticheatDetectBot(
   completedEvent: CompletedEvent,
