@@ -48,6 +48,7 @@ export const [getVideoUrl, setVideoUrlSignal] = createSignal<string | null>(
 
 export const [getDistributionOpen, setDistributionOpen] = createSignal(true);
 export const [getScatterOpen, setScatterOpen] = createSignal(true);
+export const [getNgramOpen, setNgramOpen] = createSignal(true);
 
 let markSerial = 0;
 export function nextMarkId(): string {

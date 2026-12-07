@@ -4,6 +4,10 @@ import {
 } from "@monkeytype/event-log/compress";
 import { getInputFromDom } from "@monkeytype/event-log/helpers";
 import {
+  getNgramTimings,
+  type NgramTiming,
+} from "@monkeytype/event-log/ngrams";
+import {
   getKeypressDurations,
   getKeypressSpacing,
   getResultStats,
@@ -62,6 +66,7 @@ import {
   getEventLog,
   getEventToMark,
   getMarks,
+  getNgramOpen,
   getRaw,
   getScatterOpen,
   getStage,
@@ -78,6 +83,7 @@ import {
   setEventLog,
   setEventToMark,
   setMarks,
+  setNgramOpen,
   setRaw,
   setScatterOpen,
   setStage,
@@ -1531,6 +1537,9 @@ function PreviewContent(props: {
 
       {/* KEY TIMING SCATTER PANEL */}
       <ScatterPanel ctx={statsLog()} fullCtx={props.ctx} />
+
+      {/* BIGRAM / TRIGRAM SPEED PANEL */}
+      <NgramPanel ctx={statsLog()} />
     </div>
   );
 }
@@ -2888,6 +2897,116 @@ function ScatterChart(props: {
             }}
           />
         </div>
+      </Show>
+    </div>
+  );
+}
+
+const NGRAM_SORTS = ["common", "slowest", "fastest"] as const;
+type NgramSort = (typeof NGRAM_SORTS)[number];
+const NGRAM_ROWS = 25;
+/** slowest / fastest only rank n-grams seen this often: one sample is noise */
+const NGRAM_MIN_COUNT = 3;
+
+function NgramPanel(props: { ctx: EventLog }): JSXElement {
+  const [sort, setSort] = createSignal<NgramSort>("common");
+  const bigrams = createMemo(() => getNgramTimings(props.ctx, 2));
+  const trigrams = createMemo(() => getNgramTimings(props.ctx, 3));
+
+  const rows = (timings: NgramTiming[]): NgramTiming[] => {
+    if (sort() === "common") return timings.slice(0, NGRAM_ROWS);
+    const sign = sort() === "slowest" ? -1 : 1;
+    return timings
+      .filter((t) => t.count >= NGRAM_MIN_COUNT)
+      .sort((a, b) => sign * (a.medianMs - b.medianMs))
+      .slice(0, NGRAM_ROWS);
+  };
+
+  return (
+    <div class="bg-bg-secondary flex shrink-0 flex-col gap-2 rounded-lg p-3">
+      <div class="flex items-center justify-between gap-2">
+        <Balloon
+          class="cursor-help text-xs tracking-wider text-sub uppercase"
+          text="How long each 2 and 3 character sequence took, from its first character to its last (median over repeats), and that as a typing speed. Only unbroken runs of correct typed characters count, so corrected typos don't show up as slow sequences. Spaces are shown as ␣. Follows the playhead."
+          position="up"
+          length="xlarge"
+          break
+        >
+          N-gram speed
+        </Balloon>
+        <div class="flex items-center gap-1">
+          <For each={NGRAM_SORTS}>
+            {(option) => (
+              <Button
+                variant="button"
+                text={option}
+                active={sort() === option}
+                balloon={{
+                  text:
+                    option === "common"
+                      ? "Most frequent first"
+                      : `${option === "slowest" ? "Slowest" : "Fastest"} median first, seen at least ${NGRAM_MIN_COUNT} times`,
+                }}
+                onClick={() => setSort(option)}
+              />
+            )}
+          </For>
+          <Button
+            variant="text"
+            fa={{ icon: getNgramOpen() ? "fa-chevron-up" : "fa-chevron-down" }}
+            balloon={{ text: getNgramOpen() ? "Collapse" : "Expand" }}
+            onClick={() => setNgramOpen(!getNgramOpen())}
+          />
+        </div>
+      </div>
+      <Show when={getNgramOpen()}>
+        <div class="grid max-h-[50vh] grid-cols-1 gap-3 overflow-auto md:grid-cols-2">
+          <NgramTable
+            title={`bigrams (${bigrams().length})`}
+            rows={rows(bigrams())}
+          />
+          <NgramTable
+            title={`trigrams (${trigrams().length})`}
+            rows={rows(trigrams())}
+          />
+        </div>
+      </Show>
+    </div>
+  );
+}
+
+function NgramTable(props: { title: string; rows: NgramTiming[] }): JSXElement {
+  return (
+    <div class="flex flex-col gap-1">
+      <div class="text-xs text-sub">{props.title}</div>
+      <Show
+        when={props.rows.length > 0}
+        fallback={<div class="text-sm text-sub">not enough data</div>}
+      >
+        <table class="w-full font-mono text-sm">
+          <thead class="text-sub">
+            <tr>
+              <th class="text-left font-normal">n-gram</th>
+              <th class="text-right font-normal">count</th>
+              <th class="text-right font-normal">median</th>
+              <th class="text-right font-normal">wpm</th>
+            </tr>
+          </thead>
+          <tbody>
+            <For each={props.rows}>
+              {(row) => (
+                <tr>
+                  <td class="whitespace-pre">
+                    {visualizeWhitespace(row.ngram)}
+                  </td>
+                  <td class="text-right">{row.count}</td>
+                  <td class="text-right">{row.medianMs.toFixed(0)}ms</td>
+                  <td class="text-right">{row.wpm.toFixed(0)}</td>
+                </tr>
+              )}
+            </For>
+          </tbody>
+        </table>
       </Show>
     </div>
   );
