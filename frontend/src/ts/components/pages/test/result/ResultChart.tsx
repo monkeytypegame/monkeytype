@@ -692,15 +692,7 @@ function buildResultChartDefinition(
   // factory's domain from the channel values and would drop the pinned
   // getMinMax bounds
   const speedScale = scaleLinear().domain(speedDomain);
-  // same for the error scale: the viewport pin would clip the edge crosses'
-  // arms to the plot bounds, so the domain rides on the instance instead
-  // (the error axis starts at zero and ends at the most errors in one
-  // second, the old beginAtZero + max, with 10% headroom so the top
-  // crosses don't clip at the edge)
-  const errScale = scaleLinear().domain([
-    0,
-    maxErr > 0 ? Math.round(maxErr * 1.1 * 100) / 100 : 1,
-  ]);
+  const errScale = scaleLinear().domain([0, maxErr]);
   // the wpm ticks: whole 20s from the scale floor to its ceiling (both are
   // multiples of 20); skipped for the empty-result bounds
   const wpmTicks =

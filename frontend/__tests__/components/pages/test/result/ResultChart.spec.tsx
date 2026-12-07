@@ -244,7 +244,7 @@ describe("__testing.buildResultChartDefinition", () => {
     expect(built.scales["burst"]).toBeUndefined();
     // the error scale starts at zero and ends at the most errors in a second
     expect(built.scales["error"]?.domain?.[0]).toBe(0);
-    expect(built.scales["error"]?.domain?.[1]).toBeCloseTo(3.3);
+    expect(built.scales["error"]?.domain?.[1]).toBe(3);
     expect(built.scales["error"]?.ticks.map((it) => it.value)).toEqual([
       0, 1, 2, 3,
     ]);
