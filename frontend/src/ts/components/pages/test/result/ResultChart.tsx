@@ -693,13 +693,16 @@ function buildResultChartDefinition(
   // getMinMax bounds
   const speedScale = scaleLinear().domain(speedDomain);
   const errScale = scaleLinear().domain([0, maxErr]);
-  // the wpm ticks: whole 20s from the scale floor to its ceiling (both are
-  // multiples of 20); skipped for the empty-result bounds
+  // at most 5 wpm ticks: whole-20s candidates from the scale floor to its
+  // ceiling, thinned by a multiple-of-20 step until the range fits (the
+  // step grows so range/step <= 4, giving <= 5 ticks); skipped for the
+  // empty-result bounds
+  const wpmTickStep = 20 * Math.max(1, Math.ceil((max - min) / (20 * 4)));
   const wpmTicks =
     Number.isFinite(min) && Number.isFinite(max) && max >= min
       ? Array.from(
-          { length: Math.round((max - min) / 20) + 1 },
-          (_, i) => min + i * 20,
+          { length: Math.floor((max - min) / wpmTickStep) + 1 },
+          (_, i) => min + i * wpmTickStep,
         )
       : undefined;
 

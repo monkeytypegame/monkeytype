@@ -215,7 +215,7 @@ describe("__testing.getMinMax", () => {
 });
 
 describe("__testing.buildResultChartDefinition", () => {
-  it("places one x slot per timer-boundary label and ticks the wpm scale in whole 20s", () => {
+  it("places one x slot per timer-boundary label and caps the wpm ticks at 5", () => {
     const built = scene();
 
     const x = built.scales["x"];
@@ -227,13 +227,14 @@ describe("__testing.buildResultChartDefinition", () => {
     ).toBe(true);
 
     // the raw and burst marks bind the wpm scale now: one left axis for all
-    // of them, pinned to the bounds with whole-20s ticks covering them
+    // of them, pinned to the bounds with at most 5 whole-20s ticks: the
+    // 0-120 range needs a 40 step to fit (0, 40, 80, 120)
     expect(built.scales["wpm"]?.domain).toEqual([0, 120]);
     expect(
       (
         built.scales["wpm"] as { ticks: { value: number }[] } | undefined
       )?.ticks.map((it) => it.value),
-    ).toEqual([0, 20, 40, 60, 80, 100, 120]);
+    ).toEqual([0, 40, 80, 120]);
   });
 
   it("keeps the error scale on the right", () => {
@@ -253,14 +254,22 @@ describe("__testing.buildResultChartDefinition", () => {
   it("does not clip the error crosses to the plot bounds", () => {
     const built = scene();
 
-    // a viewport-pinned error scale would wrap the mark in a clip group;
-    // the configured scale instance must not, so the edge crosses' arms
-    // paint past the plot's left and right edges like the Chart.js half's
-    // clip: false datasets
-    const clipGroups = findNodes(built.nodes, "group").filter((group) =>
-      group.key.startsWith("viewport-clip"),
-    );
-    expect(clipGroups).toHaveLength(0);
+    // the wpm viewport pins its scale, so the library wraps the wpm-bound
+    // marks in viewport-clip groups; the error scale must stay unpinned so
+    // the edge crosses' arms paint past the plot's left and right edges
+    // like the Chart.js half's clip: false datasets
+    const errorsInsideClip = findNodes(built.nodes, "group")
+      .filter((group) => group.key.startsWith("viewport-clip"))
+      .some((clip) =>
+        findNodes(
+          (clip as { children?: readonly SceneNode[] }).children ?? [],
+          "group",
+        ).some((group) => group.key === "errors"),
+      );
+    expect(errorsInsideClip).toBe(false);
+    expect(
+      findNodes(built.nodes, "group").some((g) => g.key === "errors"),
+    ).toBe(true);
   });
 
   it("hides the error scale when there are no errors", () => {
@@ -332,8 +341,9 @@ describe("__testing.buildResultChartDefinition", () => {
   });
 
   it("fills the burst area down to the scale floor, never below the plot", () => {
-    // a scale that doesn't start at zero: the fill baseline is the scale's
-    // min (the plot's bottom edge), not the value 0 sitting under the plot
+    // the wpm viewport pins the plot's floor to 0 even when the scale's own
+    // domain doesn't start there: the fill baseline is 0 (the plot's bottom
+    // edge), and the curve's overshoot below it is clipped
     const built = createChartScene(
       __testing.buildResultChartDefinition(chartData(), {
         ...options,
@@ -577,11 +587,13 @@ describe("__testing.buildResultChartDefinition", () => {
     const built = createChartScene(
       __testing.buildResultChartDefinition(
         { labels: [], wpm: [], raw: [], burst: [], err: [] },
-        options,
+        { ...options, min: NaN, max: NaN },
       ),
       { width: 800, height: 200 },
     );
 
+    // the non-finite bounds skip the viewport: the fallback [0, 1] domain
+    // keeps the library's linear scale valid
     expect(built.scales["wpm"]?.domain).toEqual([0, 1]);
     expect(built.points).toHaveLength(0);
   });
