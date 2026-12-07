@@ -725,11 +725,10 @@ function buildResultChartDefinition(
               y: (it) => it.burst,
               yScale: "wpm",
               fill: burstFill,
-              // the Chart.js half clips this dataset's fill at the plot's
-              // bottom edge; the fill baseline pins to the scale floor so the
-              // area never paints below the x axis when the scale doesn't
-              // start at zero (the default baseline, 0, sits under the plot)
-              ...(Number.isFinite(min) ? { y1: min } : {}),
+              // the default baseline, 0, is the plot's floor: the wpm
+              // viewport pins it there (and clips the curve's overshoot),
+              // so the fill never paints below the x axis like the Chart.js
+              // half's clipped dataset
               // the Chart.js half fills this dataset to the origin through
               // `Chart.defaults.elements.line.fill`, painting burstFill's own
               // alpha: areaY's default fillOpacity of 0.2 would multiply it
@@ -872,6 +871,15 @@ function buildResultChartDefinition(
         channel: "y",
         side: "left",
         scale: speedScale,
+        // pinned to a 0 floor like the account daily activity chart's
+        // minutes scale: the cardinal curve overshoots below the data's
+        // floor (burst included), painting under the x axis when the scale
+        // doesn't start at zero; the viewport keeps the floor at 0 and
+        // clips there. Skipped for the empty-result bounds (the library
+        // rejects a [0, 0] viewport)
+        ...(Number.isFinite(max) && max > 0
+          ? { viewport: { domain: [0, max] } }
+          : {}),
         grid: true,
         axis: {
           label: unit.fullUnitString,
