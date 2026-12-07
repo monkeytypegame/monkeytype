@@ -5,6 +5,10 @@ import {
   getPrefersArabicLazyMode,
 } from "../states/lazy-mode";
 import Ape from "../ape";
+import * as ServerConfiguration from "../ape/server-configuration";
+import { getSavedEventLogSlot } from "@monkeytype/event-log/util";
+import { compressEventLog } from "@monkeytype/event-log/compress";
+import { describeSaveFailure } from "./result-save-failure";
 import { createEffect, createMemo, createRoot, on, untrack } from "solid-js";
 import * as Strings from "../utils/strings";
 import * as Misc from "../utils/misc";
@@ -864,8 +868,34 @@ function onResult({
 
       completedEvent.uid = uid;
 
+      // sent only when it may become a saved event log (the server decides
+      // whether it does); encoded now: the log is the finished test's,
+      // retries resend it
+      const savedEventLogConfig =
+        ServerConfiguration.get()?.results.savedEventLog;
+      const funboxCanGetPb = getFunbox(completedEvent.funbox).every(
+        (f) => f.canGetPb,
+      );
+      const eventLogUpload =
+        savedEventLogConfig !== undefined &&
+        getSavedEventLogSlot(
+          completedEvent,
+          funboxCanGetPb,
+          savedEventLogConfig,
+        ) !== undefined
+          ? compressEventLog(eventLog).catch((e: unknown) => {
+              // the server rejects a qualifying result without it, with a message
+              console.error("Failed to encode the event log", e);
+              return undefined;
+            })
+          : Promise.resolve(undefined);
+
       Engine.save(async (isRetrying) => {
-        const outcome = await saveResult(completedEvent, isRetrying);
+        const outcome = await saveResult(
+          completedEvent,
+          eventLogUpload,
+          isRetrying,
+        );
         if (outcome.saved && !isRetrying) {
           void logAnalyticsEvent("testCompleted");
         }
@@ -955,6 +985,7 @@ createRoot(() => {
 
 async function saveResult(
   completedEvent: CompletedEvent,
+  eventLogUpload: Promise<string | undefined>,
   isRetrying: boolean,
 ): Promise<Engine.SaveOutcome> {
   if (!getConfig.resultSaving) {
@@ -980,26 +1011,19 @@ async function saveResult(
 
   setAccountButtonSpinner(true);
 
-  const response = await Ape.results.add({ body: { result } });
+  const eventLog = await eventLogUpload;
+  const response = await Ape.results.add({
+    body: eventLog === undefined ? { result } : { result, eventLog },
+  });
 
   setAccountButtonSpinner(false);
 
   if (response.status !== 200) {
-    //only allow retry if status is not in this list
-    const canRetry = ![460, 461, 463, 464, 465, 466].includes(response.status);
     console.log("Error saving result", result);
-    if (response.body.message === "Old key data format") {
-      response.body.message =
-        "Old key data format. Please refresh the page to download the new update. If the problem persists, please contact support.";
-    }
-    if (
-      /"result\..+" is (not allowed|required)/gi.test(response.body.message)
-    ) {
-      response.body.message =
-        "Looks like your result data is using an incorrect schema. Please refresh the page to download the new update. If the problem persists, please contact support.";
-    }
+    const failure = describeSaveFailure(response.status, response.body.message);
+    response.body.message = failure.message;
     showErrorNotification("Failed to save result", { response });
-    return { saved: false, canRetry };
+    return { saved: false, canRetry: failure.canRetry };
   }
 
   const data = response.body.data;

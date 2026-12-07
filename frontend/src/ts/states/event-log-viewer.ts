@@ -1,7 +1,7 @@
 import { createSignal } from "solid-js";
 
 import type { EventLog, TestEventType } from "@monkeytype/schemas/event-log";
-import { compressEventLog } from "../test/engine/events/compress";
+import { compressEventLog } from "@monkeytype/event-log/compress";
 
 /**
  * State for the dev event log viewer, deliberately kept outside the component.

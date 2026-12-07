@@ -86,6 +86,9 @@ importers:
       '@monkeytype/contracts':
         specifier: workspace:*
         version: link:../packages/contracts
+      '@monkeytype/event-log':
+        specifier: workspace:*
+        version: link:../packages/event-log
       '@monkeytype/funbox':
         specifier: workspace:*
         version: link:../packages/funbox

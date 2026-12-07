@@ -1,3 +1,7 @@
+import {
+  decompressEventLog,
+  isCompressedEventLog,
+} from "@monkeytype/event-log/compress";
 import { getInputFromDom } from "@monkeytype/event-log/helpers";
 import {
   getKeypressDurations,
@@ -80,10 +84,6 @@ import {
   showEventLogInViewer,
   type SyncKind,
 } from "../../../states/event-log-viewer";
-import {
-  decompressEventLog,
-  isCompressedEventLog,
-} from "../../../test/engine/events/compress";
 import { getResultData } from "../../../test/engine/state";
 import { getTheme } from "../../../theme/state";
 import { cn } from "../../../utils/cn";
