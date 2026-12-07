@@ -15,8 +15,7 @@ import { isTestTooShort } from "../../utils/validation";
 import {
   implemented as anticheatImplemented,
   validateResult,
-  validateKeyTimings,
-  validateEventLog,
+  detectBot,
 } from "../../anticheat/index";
 import type { AnticheatLog } from "@monkeytype/schemas/anticheat";
 import MonkeyStatusCodes from "../../constants/monkey-status-codes";
@@ -214,8 +213,6 @@ export async function addResult(
 
   await logSuspiciousOrHighWpm(completedEvent, user);
 
-  anticheatValidateResult(req, completedEvent, user);
-
   // lastResultTimestamp is also used in calculateXp later on
   const { data: lastResultTimestamp } = await tryCatch(
     ResultDAL.getLastResultTimestamp(uid),
@@ -227,13 +224,8 @@ export async function addResult(
     completedEvent,
     user,
   );
-  await anticheatValidateKeyTimings(
-    completedEvent,
-    user,
-    config,
-    uploadedEventLog,
-  );
-  anticheatValidateEventLog(req, completedEvent, user, uploadedEventLog);
+  anticheatValidateResult(req, completedEvent, user, uploadedEventLog);
+  await anticheatDetectBot(completedEvent, user, config, uploadedEventLog);
   await checkDuplicateResult(completedEvent, user, config);
 
   let isPb = false;
@@ -419,10 +411,15 @@ async function logSuspiciousOrHighWpm(
   }
 }
 
+/**
+ * Validation: does the data add up? Rejects (463) a result whose fields don't
+ * agree with each other, with human limits or with the event log. No autoban.
+ */
 function anticheatValidateResult(
   req: MonkeyRequest<undefined, AddResultRequest>,
   completedEvent: CompletedEvent,
   user: DBUser,
+  uploadedEventLog: UploadedEventLog | undefined,
 ): void {
   if (!anticheatImplemented()) {
     warnNoAnticheat();
@@ -438,7 +435,10 @@ function anticheatValidateResult(
   if (isDevEnvironment()) {
     console.log({ result: completedEvent, ...anticheatContext });
   }
-  const verdict = validateResult(completedEvent, anticheatContext);
+  const verdict = validateResult(completedEvent, {
+    ...anticheatContext,
+    eventLog: uploadedEventLog?.eventLog,
+  });
   writeAnticheatLogs(verdict.logs, user.uid);
   if (!verdict.pass) {
     const status = MonkeyStatusCodes.RESULT_DATA_INVALID;
@@ -540,8 +540,12 @@ function needsBotCheckForUser(
   );
 }
 
-/** Bot check on the key timings from the event log, for fast, unverified time 15 and 60 tests. */
-async function anticheatValidateKeyTimings(
+/**
+ * Bot detection: the data adds up, but did a human type it? Checks the key
+ * timings from the event log of fast time 15 and 60 tests from unverified
+ * users; a fail rejects (465) and autobans.
+ */
+async function anticheatDetectBot(
   completedEvent: CompletedEvent,
   user: DBUser,
   config: Configuration,
@@ -561,7 +565,7 @@ async function anticheatValidateKeyTimings(
     warnNoAnticheat();
     return;
   }
-  const verdict = validateKeyTimings(completedEvent, {
+  const verdict = detectBot(completedEvent, {
     keySpacing,
     keyDuration,
   });
@@ -650,7 +654,7 @@ async function decompressEventLogIfUsed(
     writeAnticheatLogs(
       [
         {
-          event: "event_log_validation_error",
+          event: "result_validation_error_event_log",
           // capped: a ZodError lists every issue, and the log is stored
           message: (getErrorMessage(error) ?? "unknown error").slice(0, 500),
         },
@@ -663,28 +667,6 @@ async function decompressEventLogIfUsed(
     );
   }
   return { compressed, eventLog, slot };
-}
-
-/** Event log checks; no autoban: they are new and will have false positives. */
-function anticheatValidateEventLog(
-  req: MonkeyRequest<undefined, AddResultRequest>,
-  completedEvent: CompletedEvent,
-  user: DBUser,
-  uploadedEventLog: UploadedEventLog | undefined,
-): void {
-  if (uploadedEventLog === undefined) return;
-  const verdict = validateEventLog(completedEvent, {
-    eventLog: uploadedEventLog.eventLog,
-    clientVersion: getClientVersion(req),
-    lbOptOut: user.lbOptOut === true,
-  });
-  writeAnticheatLogs(verdict.logs, completedEvent.uid);
-  if (!verdict.pass) {
-    throw new MonkeyError(
-      MonkeyStatusCodes.RESULT_DATA_INVALID.code,
-      "Event log invalid",
-    );
-  }
 }
 
 async function saveEventLog(

@@ -853,7 +853,8 @@ describe("result controller test", () => {
 
     describe("saved event log", () => {
       const saveIfFasterMock = vi.spyOn(EventLogsDal, "saveIfFaster");
-      const validateEventLogMock = vi.spyOn(Anticheat, "validateEventLog");
+      const implementedMock = vi.spyOn(Anticheat, "implemented");
+      const validateResultMock = vi.spyOn(Anticheat, "validateResult");
       const incrementBananasMock = vi.spyOn(UserDal, "incrementBananas");
       let eventLog: CompressedEventLog;
       let eventLogBytes: Buffer;
@@ -871,13 +872,21 @@ describe("result controller test", () => {
 
       beforeEach(async () => {
         saveIfFasterMock.mockClear().mockResolvedValue(true);
-        validateEventLogMock
+        implementedMock.mockClear().mockReturnValue(true);
+        validateResultMock
           .mockClear()
           .mockReturnValue({ pass: true, logs: [] });
         incrementBananasMock.mockClear().mockResolvedValue();
         await enableSavedEventLog(true);
         // verified: the bot check doesn't need the log
-        userGetMock.mockResolvedValue({ name: "bob", verified: true } as any);
+        userGetMock.mockResolvedValue({
+          uid,
+          name: "bob",
+          verified: true,
+        } as any);
+      });
+      afterEach(() => {
+        implementedMock.mockReset();
       });
 
       it("saves a qualifying result's log", async () => {
@@ -889,13 +898,12 @@ describe("result controller test", () => {
           .expect(200);
 
         //THEN
-        expect(validateEventLogMock).toHaveBeenCalledWith(
+        expect(validateResultMock).toHaveBeenCalledWith(
           expect.objectContaining({ wpm: 140 }),
-          {
+          expect.objectContaining({
             eventLog: givenEventLog(),
-            clientVersion: undefined,
             lbOptOut: false,
-          },
+          }),
         );
         expect(saveIfFasterMock).toHaveBeenCalledWith({
           uid,
@@ -940,7 +948,10 @@ describe("result controller test", () => {
           .expect(200);
 
         //THEN
-        expect(validateEventLogMock).not.toHaveBeenCalled();
+        expect(validateResultMock).not.toHaveBeenCalledWith(
+          expect.anything(),
+          expect.objectContaining({ eventLog: expect.anything() }),
+        );
         expect(saveIfFasterMock).not.toHaveBeenCalled();
       });
 
@@ -978,17 +989,17 @@ describe("result controller test", () => {
         //THEN
         expect(body.message).toEqual("Event log invalid");
         expect(addLogMock).toHaveBeenCalledWith(
-          "event_log_validation_error",
+          "result_validation_error_event_log",
           expect.any(String),
           uid,
         );
-        expect(validateEventLogMock).not.toHaveBeenCalled();
+        expect(validateResultMock).not.toHaveBeenCalled();
         expect(resultAddMock).not.toHaveBeenCalled();
       });
 
       it("writes the event log check's logs, also when it rejects", async () => {
         //GIVEN
-        validateEventLogMock.mockReturnValue({
+        validateResultMock.mockReturnValue({
           pass: false,
           logs: [
             { event: "event_log_check", message: "slow" },
@@ -1042,14 +1053,17 @@ describe("result controller test", () => {
 
         //THEN
         expect(resultAddMock).toHaveBeenCalled();
-        expect(validateEventLogMock).not.toHaveBeenCalled();
+        expect(validateResultMock).not.toHaveBeenCalledWith(
+          expect.anything(),
+          expect.objectContaining({ eventLog: expect.anything() }),
+        );
         expect(saveIfFasterMock).not.toHaveBeenCalled();
       });
 
       it("still validates and saves a sent log while logs aren't required", async () => {
         //GIVEN
         await enableSavedEventLog(true, false);
-        validateEventLogMock.mockReturnValue({ pass: false, logs: [] });
+        validateResultMock.mockReturnValue({ pass: false, logs: [] });
 
         //WHEN
         await mockApp
@@ -1057,7 +1071,7 @@ describe("result controller test", () => {
           .set("Authorization", `Bearer ${uid}`)
           .send({ result: qualifying(), eventLog })
           .expect(463);
-        validateEventLogMock.mockReturnValue({ pass: true, logs: [] });
+        validateResultMock.mockReturnValue({ pass: true, logs: [] });
         await mockApp
           .post("/results")
           .set("Authorization", `Bearer ${uid}`)
@@ -1070,7 +1084,7 @@ describe("result controller test", () => {
 
       it("rejects an invalid log before any write", async () => {
         //GIVEN
-        validateEventLogMock.mockReturnValue({ pass: false, logs: [] });
+        validateResultMock.mockReturnValue({ pass: false, logs: [] });
         const updateLastHashesMock = vi.spyOn(UserDal, "updateLastHashes");
         updateLastHashesMock.mockClear();
 
@@ -1082,7 +1096,7 @@ describe("result controller test", () => {
           .expect(463);
 
         //THEN
-        expect(body.message).toEqual("Event log invalid");
+        expect(body.message).toEqual("Result data doesn't make sense");
         expect(resultAddMock).not.toHaveBeenCalled();
         expect(updateLastHashesMock).not.toHaveBeenCalled();
         expect(saveIfFasterMock).not.toHaveBeenCalled();
@@ -1109,7 +1123,10 @@ describe("result controller test", () => {
             .expect(200);
 
           //THEN
-          expect(validateEventLogMock).not.toHaveBeenCalled();
+          expect(validateResultMock).not.toHaveBeenCalledWith(
+            expect.anything(),
+            expect.objectContaining({ eventLog: expect.anything() }),
+          );
           expect(saveIfFasterMock).not.toHaveBeenCalled();
         },
       );
@@ -1152,8 +1169,8 @@ describe("result controller test", () => {
 
     describe("bot check", () => {
       const implementedMock = vi.spyOn(Anticheat, "implemented");
-      const validateKeyTimingsMock = vi.spyOn(Anticheat, "validateKeyTimings");
-      const validateEventLogMock = vi.spyOn(Anticheat, "validateEventLog");
+      const detectBotMock = vi.spyOn(Anticheat, "detectBot");
+      const validateResultMock = vi.spyOn(Anticheat, "validateResult");
       const saveIfFasterMock = vi.spyOn(EventLogsDal, "saveIfFaster");
       let eventLog: CompressedEventLog;
       beforeAll(async () => {
@@ -1164,10 +1181,8 @@ describe("result controller test", () => {
 
       beforeEach(async () => {
         implementedMock.mockClear().mockReturnValue(true);
-        validateKeyTimingsMock
-          .mockClear()
-          .mockReturnValue({ pass: true, logs: [] });
-        validateEventLogMock
+        detectBotMock.mockClear().mockReturnValue({ pass: true, logs: [] });
+        validateResultMock
           .mockClear()
           .mockReturnValue({ pass: true, logs: [] });
         saveIfFasterMock.mockClear().mockResolvedValue(true);
@@ -1188,11 +1203,14 @@ describe("result controller test", () => {
             .expect(200);
 
           //THEN
-          expect(validateKeyTimingsMock).toHaveBeenCalledWith(
+          expect(detectBotMock).toHaveBeenCalledWith(
             expect.objectContaining({ wpm: 140 }),
             { keySpacing: [50], keyDuration: [30, 40] },
           );
-          expect(validateEventLogMock).toHaveBeenCalledOnce();
+          expect(validateResultMock).toHaveBeenCalledWith(
+            expect.anything(),
+            expect.objectContaining({ eventLog: givenEventLog() }),
+          );
           // the saved event log is disabled
           expect(saveIfFasterMock).not.toHaveBeenCalled();
         },
@@ -1227,12 +1245,12 @@ describe("result controller test", () => {
 
         //THEN
         expect(body.message).toEqual("Missing key data");
-        expect(validateKeyTimingsMock).not.toHaveBeenCalled();
+        expect(detectBotMock).not.toHaveBeenCalled();
       });
 
       it("rejects a botted result", async () => {
         //GIVEN
-        validateKeyTimingsMock.mockReturnValue({ pass: false, logs: [] });
+        detectBotMock.mockReturnValue({ pass: false, logs: [] });
 
         //WHEN
         const { body } = await mockApp
@@ -1271,8 +1289,11 @@ describe("result controller test", () => {
             .expect(200);
 
           //THEN
-          expect(validateKeyTimingsMock).not.toHaveBeenCalled();
-          expect(validateEventLogMock).not.toHaveBeenCalled();
+          expect(detectBotMock).not.toHaveBeenCalled();
+          expect(validateResultMock).not.toHaveBeenCalledWith(
+            expect.anything(),
+            expect.objectContaining({ eventLog: expect.anything() }),
+          );
         },
       );
     });
