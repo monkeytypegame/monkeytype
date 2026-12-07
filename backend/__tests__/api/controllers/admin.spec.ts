@@ -694,7 +694,7 @@ describe("AdminController", () => {
     const saved = {
       _id: new ObjectId(),
       uid: "someUid",
-      slot: "fastest60" as const,
+      slot: "time60",
       wpm: 150,
       acc: 98,
       timestamp: 1000,
@@ -721,7 +721,7 @@ describe("AdminController", () => {
         message: "Saved event log retrieved",
         data: {
           uid: "someUid",
-          slot: "fastest60",
+          slot: "time60",
           wpm: 150,
           acc: 98,
           timestamp: 1000,
@@ -732,7 +732,7 @@ describe("AdminController", () => {
           eventLog: `MTEVENTLOG//H4sBAgM=`,
         },
       });
-      expect(getMock).toHaveBeenCalledWith("someUid", "fastest60");
+      expect(getMock).toHaveBeenCalledWith("someUid", "time60");
     });
     it("should fail when the user has none", async () => {
       //GIVEN
@@ -763,9 +763,19 @@ describe("AdminController", () => {
       //THEN
       expect(body.message).toMatch(/^Saved event log has no marker/);
     });
-    it("should fail for an unknown slot", async () => {
+    it("should get the requested slot", async () => {
+      //WHEN
       await mockApp
-        .get("/admin/eventLogs/someUid?slot=english")
+        .get("/admin/eventLogs/someUid?slot=englishtime60")
+        .set("Authorization", `Bearer ${uid}`)
+        .expect(200);
+
+      //THEN
+      expect(getMock).toHaveBeenCalledWith("someUid", "englishtime60");
+    });
+    it("should fail for an empty slot", async () => {
+      await mockApp
+        .get("/admin/eventLogs/someUid?slot=")
         .set("Authorization", `Bearer ${uid}`)
         .expect(422);
     });

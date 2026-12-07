@@ -3,7 +3,7 @@ import {
   type CompressedEventLog,
   type EventLog,
 } from "@monkeytype/schemas/event-log";
-import { qualifiesForSavedEventLog } from "@monkeytype/event-log/saved-event-log";
+import { getSavedEventLogSlot } from "@monkeytype/event-log/saved-event-log";
 import { compressEventLog } from "@monkeytype/event-log/compress";
 import { Configuration } from "@monkeytype/schemas/configuration";
 import { CompletedEvent } from "@monkeytype/schemas/results";
@@ -26,7 +26,7 @@ export async function getEventLogUpload(
   const funboxCanGetPb = getFunbox(result.funbox).every((f) => f.canGetPb);
   if (
     config === undefined ||
-    !qualifiesForSavedEventLog(result, funboxCanGetPb, config)
+    getSavedEventLogSlot(result, funboxCanGetPb, config) === undefined
   ) {
     return undefined;
   }

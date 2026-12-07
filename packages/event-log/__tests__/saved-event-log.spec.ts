@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { qualifiesForSavedEventLog } from "../src/saved-event-log";
+import { getSavedEventLogSlot } from "../src/saved-event-log";
 
 const config = { enabled: true, minWpm: 130, keys: ["time60"] };
-const result: Parameters<typeof qualifiesForSavedEventLog>[0] = {
+const result: Parameters<typeof getSavedEventLogSlot>[0] = {
   mode: "time",
   mode2: "60",
   language: "english",
@@ -12,29 +12,36 @@ const result: Parameters<typeof qualifiesForSavedEventLog>[0] = {
   bailedOut: false,
 };
 
-describe("qualifiesForSavedEventLog", () => {
+describe("getSavedEventLogSlot", () => {
   it("accepts a time 60 result at the minimum speed", () => {
-    expect(qualifiesForSavedEventLog(result, true, config)).toBe(true);
+    expect(getSavedEventLogSlot(result, true, config)).toBe("time60");
   });
 
   it("rejects a funbox that can't get a pb", () => {
-    expect(qualifiesForSavedEventLog(result, false, config)).toBe(false);
+    expect(getSavedEventLogSlot(result, false, config)).toBeUndefined();
   });
 
-  type Case = [string, typeof result, typeof config];
+  type Case = [string, typeof result, string[], string];
   it.each<Case>([
-    ["a language key", result, { ...config, keys: ["englishtime60"] }],
-    ["any of several keys", result, { ...config, keys: ["words10", "time60"] }],
+    ["a language key", result, ["englishtime60"], "englishtime60"],
     [
-      "words 10",
-      { ...result, mode: "words", mode2: "10" },
-      { ...config, keys: ["words10"] },
+      "the first matching key",
+      result,
+      ["words10", "englishtime60", "time60"],
+      "englishtime60",
     ],
-  ])("accepts %s", (_name, r, c) => {
-    expect(qualifiesForSavedEventLog(r, true, c)).toBe(true);
+    [
+      "any mode",
+      { ...result, mode: "words", mode2: "10" },
+      ["time60", "words10"],
+      "words10",
+    ],
+  ])("returns %s", (_name, r, keys, slot) => {
+    expect(getSavedEventLogSlot(r, true, { ...config, keys })).toBe(slot);
   });
 
-  it.each<Case>([
+  type RejectCase = [string, typeof result, typeof config];
+  it.each<RejectCase>([
     ["disabled", result, { ...config, enabled: false }],
     ["no keys", result, { ...config, keys: [] }],
     ["another language's key", result, { ...config, keys: ["germantime60"] }],
@@ -44,6 +51,6 @@ describe("qualifiesForSavedEventLog", () => {
     ["bailed out", { ...result, bailedOut: true }, config],
     ["stop on letter below 100%", { ...result, stopOnLetter: true }, config],
   ])("rejects %s", (_name, r, c) => {
-    expect(qualifiesForSavedEventLog(r, true, c)).toBe(false);
+    expect(getSavedEventLogSlot(r, true, c)).toBeUndefined();
   });
 });

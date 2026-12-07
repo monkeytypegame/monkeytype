@@ -242,7 +242,7 @@ export const CONFIGURATION_FORM_SCHEMA: ObjectSchema<Configuration> = {
             keys: {
               type: "array",
               label:
-                "Qualifying keys: time60 for any language, englishtime60 for one",
+                "Keys (slots, first match wins): time60 for any language, englishtime60 for one",
               items: {
                 type: "string",
                 label: "Key",

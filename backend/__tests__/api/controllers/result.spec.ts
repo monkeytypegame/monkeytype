@@ -893,7 +893,7 @@ describe("result controller test", () => {
         );
         expect(saveIfFasterMock).toHaveBeenCalledWith({
           uid,
-          slot: "fastest60",
+          slot: "time60",
           wpm: 140,
           acc: 86,
           timestamp: expect.any(Number),
@@ -903,6 +903,28 @@ describe("result controller test", () => {
           numbers: false,
           eventLog: eventLogBytes,
         });
+      });
+
+      it("saves the log in the first matching key's slot", async () => {
+        //GIVEN
+        await enableSavedEventLog(true, true, [
+          "time15",
+          "englishtime60",
+          "time60",
+        ]);
+
+        //WHEN
+        await mockApp
+          .post("/results")
+          .set("Authorization", `Bearer ${uid}`)
+          .send({ result: qualifying(), eventLog })
+          .expect(200);
+
+        //THEN
+        expect(saveIfFasterMock).toHaveBeenCalledOnce();
+        expect(saveIfFasterMock).toHaveBeenCalledWith(
+          expect.objectContaining({ slot: "englishtime60" }),
+        );
       });
 
       it("ignores a result matching no key", async () => {

@@ -12,7 +12,7 @@ Storing every log is too expensive (~130 KB of BSON per 80 wpm log). Storing one
 
 ## Solution
 
-For each user, keep one event log: the one from their fastest time 60 result at or above a configurable speed (default 130 wpm). The client uploads it with the result, anticheat validates it, the server stores it gzipped in its own collection, and admins fetch it through an admin endpoint, compressed as uploaded.
+For each user and configured key (default `time60`), keep one event log: the one from their fastest result matching it at or above a configurable speed (default 130 wpm). The client uploads it with the result, anticheat validates it, the server stores it gzipped in its own collection, and admins fetch it through an admin endpoint, compressed as uploaded.
 
 ## Size (measured on synthetic logs, see "Measurements")
 
@@ -23,10 +23,10 @@ For each user, keep one event log: the one from their fastest time 60 result at 
 
 ### Eligibility
 
-1. Only PB-eligible results matching one of `configuration.results.savedEventLog.keys` count (the same funbox, stop on letter and bailed out exclusions as the personal best check), any punctuation, numbers or lazy mode. A key is `${mode}${mode2}` for any language (`time60`) or `${language}${mode}${mode2}` for one (`englishtime60`); any mode. Default `["time60"]`. Lazy mode results qualify: it only splits leaderboard PBs, not personal bests.
+1. Only PB-eligible results matching one of `configuration.results.savedEventLog.keys` count (the same funbox, stop on letter and bailed out exclusions as the personal best check), any punctuation, numbers or lazy mode. A key is `${mode}${mode2}` for any language (`time60`) or `${language}${mode}${mode2}` for one (`englishtime60`); any mode. Default `["time60"]`. The first key a result matches is its slot (rule 4). Lazy mode results qualify: it only splits leaderboard PBs, not personal bests.
 2. The result's wpm must be at or above `configuration.results.savedEventLog.minWpm`.
 3. New configuration: `results.savedEventLog: { enabled: boolean, required: boolean, minWpm: number, keys: string[] }`, default `{ enabled: false, required: false, minWpm: 130, keys: ["time60"] }`. `enabled: false` is a kill switch: logs are neither required, validated nor stored. `required` only controls rejecting a qualifying result that has no log (rule 16). Rollout: deploy, turn on `enabled` (logs from updated clients are validated and saved, older clients' results still save), wait for clients to update, then turn on `required`.
-4. One saved event log per user for now (`slot: "fastest60"`), whichever key its result matched: changing `keys` doesn't clear logs saved under the old ones. A strictly faster result replaces it; a tie keeps the older one. The `slot` field leaves room for more logs per user later (eg. one per language), without a migration.
+4. One saved event log per user per slot; a result goes to one slot, the first configured key it matches (`["englishtime60", "time60"]`: an english result fills `englishtime60` only). Removing a key keeps the logs already in its slot. A strictly faster result replaces the slot's log; a tie keeps the older one.
 
 ### Compressed format
 
@@ -41,7 +41,7 @@ For each user, keep one event log: the one from their fastest time 60 result at 
 
 ### Shared code
 
-9. Schemas, and types inferred from them, live in `@monkeytype/schemas/event-log`: the event and context schemas, `EventLogSchema`, `ColumnEventLogSchema`, the input type schemas, `CompressedEventLogSchema` (the marker then base64; the public backend never decompresses it), and the constants they're built from (`EVENT_LOG_VERSION`, `COMPRESSED_EVENT_LOG_PREFIX`, `SAVED_EVENT_LOG_SLOT`, which the admin contract uses). `Keycode` is in `@monkeytype/schemas/keys`. Functions live in the `@monkeytype/event-log` package: `compress` (`compressEventLog`, `decompressEventLog`, `isCompressedEventLog`: a marker check, a type guard) and `saved-event-log` (`qualifiesForSavedEventLog`, rules 1–3, shared by client and server so they can't disagree; it takes `funboxCanGetPb` from the caller). The codec uses Web APIs only (`CompressionStream`, `DecompressionStream`, `atob`/`btoa`), so the browser and the anticheat run the same code. The frontend keeps the live log's `ms` event types (`test/engine/events/types.ts`), the `Keycode` keymaps (`constants/keys.ts`) and `isSupportedInputType` (`test/engine/input-type.ts`).
+9. Schemas, and types inferred from them, live in `@monkeytype/schemas/event-log`: the event and context schemas, `EventLogSchema`, `ColumnEventLogSchema`, the input type schemas, `CompressedEventLogSchema` (the marker then base64; the public backend never decompresses it), and the constants they're built from (`EVENT_LOG_VERSION`, `COMPRESSED_EVENT_LOG_PREFIX`, `SavedEventLogSlotSchema`, which the configuration and the admin contract use). `Keycode` is in `@monkeytype/schemas/keys`. Functions live in the `@monkeytype/event-log` package: `compress` (`compressEventLog`, `decompressEventLog`, `isCompressedEventLog`: a marker check, a type guard) and `saved-event-log` (`getSavedEventLogSlot`, rules 1–4: the slot or undefined, shared by client and server so they can't disagree; it takes `funboxCanGetPb` from the caller). The codec uses Web APIs only (`CompressionStream`, `DecompressionStream`, `atob`/`btoa`), so the browser and the anticheat run the same code. The frontend keeps the live log's `ms` event types (`test/engine/events/types.ts`), the `Keycode` keymaps (`constants/keys.ts`) and `isSupportedInputType` (`test/engine/input-type.ts`).
    Used by the frontend (eligibility, the codec), the backend (eligibility, the marker, the request and admin response schemas) and the anticheat (the codec). The stats functions are in the same package (rule 11).
 10. Delete the leftover untracked `packages/test-events-codec/` (June build output only, no source in git). Done.
 11. The pure stats functions (`stats.ts`, `helpers.ts`, `timing-stats.ts`) moved to `@monkeytype/event-log` on master ahead of this work, for the anticheat follow-up to recompute results from a log.
@@ -50,7 +50,7 @@ For each user, keep one event log: the one from their fastest time 60 result at 
 
 12. `AddResultRequestSchema` (`packages/contracts/src/results.ts`) gains `eventLog?: CompressedEventLog` (`CompressedEventLogSchema`: the marker then base64, else a 422), **beside** `result`, so the result hash (`objectHash(result)`) is unaffected.
 13. The client attaches it to **every** qualifying result (rule 1–2 with `enabled`), not just ones that beat the user's snapshot PB. The client can't know the saved log's wpm (eg. a PB set before this feature has no saved log), so the server decides whether to keep it.
-14. The client reads `enabled`, `minWpm` and `keys` from the configuration it already fetches, and checks them with the shared `qualifiesForSavedEventLog`.
+14. The client reads `enabled`, `minWpm` and `keys` from the configuration it already fetches, and checks them with the shared `getSavedEventLogSlot`.
 15. Body size: keep express's default 100 KB `json()` limit (`backend/src/app.ts`). Measured worst case: ~47 KB at 250 wpm, ~54 KB at 300; the limit is reached at ~580 wpm on synthetic logs (~480–530 for real, messier logs), far above the human time 60 record.
 
 ### Server: add result
@@ -75,7 +75,7 @@ For each user, keep one event log: the one from their fastest time 60 result at 
 
 ### Admin read
 
-25. `GET /admin/eventLogs/:uid` (optional `slot`, default `fastest60`), behind the same protection as the other `backend/src/api/routes/admin.ts` routes. Returns the metadata and the `CompressedEventLog` (base64 of the stored bytes), ready to paste into the event log viewer, which decompresses it. 404 when there is none. The backend doesn't decompress, so it needs no zip-bomb guard here. A stored log without the marker (only one saved before it existed) returns a 500 "Saved event log has no marker".
+25. `GET /admin/eventLogs/:uid` (optional `slot`, default `time60`), behind the same protection as the other `backend/src/api/routes/admin.ts` routes. Returns the metadata and the `CompressedEventLog` (base64 of the stored bytes), ready to paste into the event log viewer, which decompresses it. 404 when there is none. The backend doesn't decompress, so it needs no zip-bomb guard here. A stored log without the marker (only one saved before it existed) returns a 500 "Saved event log has no marker".
 
 ### Frontend
 
@@ -88,7 +88,7 @@ For each user, keep one event log: the one from their fastest time 60 result at 
 ## Testing
 
 - `@monkeytype/event-log` `compress`: compress → decompress deep-equals the log (including a negative first `testMs`, composition and timer events, every optional flag) and starts with `MTEVENTLOG//`, decoding to the marker bytes then `1f 8b`; `deltaCentiMs` is always an integer; a char per event and a column per field with `null` where absent; rejects a string without the marker, the row format, mismatched column lengths and invalid rebuilt events; non-gzip bytes, non-JSON, gzip past `MAX_COMPRESSED_EVENT_LOG_BYTES` and output past `MAX_DECOMPRESSED_EVENT_LOG_BYTES` (a zip bomb, stopped while streaming: about the cap is produced, not the whole bomb) each throw naming the step.
-- `@monkeytype/event-log` `saved-event-log`: `qualifiesForSavedEventLog` accepts and rejects per rules 1–3.
+- `@monkeytype/event-log` `saved-event-log`: `getSavedEventLogSlot` accepts and rejects per rules 1–3, and picks the first matching key.
 - Backend add-result (existing controller tests): qualifying result without a log → 467 while `required`, saved without one while not; stub `validateEventLog` mocked to `pass: false` → 468 with its logs written and nothing written (also while not `required`); below threshold, non-time-60, not PB-eligible or `enabled: false` → no log required and none stored; log write failure still returns 200 with the result saved; a log without the `MTEVENTLOG//` marker → 422; the stored bytes are the whole upload, base64 decoded. Faster/slower/equal replacement is covered by the DAL tests.
 - DAL (integration, needs Docker): conditional upsert, tie keeps the older log, concurrent logs keep the fastest; `deleteAll` deletes only the user's. Lifecycle deletes (user deletion, reset, `clearPb`; nothing on `clearTagPb`) are covered by the user controller tests.
 - Admin endpoint: returns the stored bytes as a `CompressedEventLog`; 404 when none; 500 for stored bytes without the marker; rejects non-admins.
@@ -99,7 +99,6 @@ For each user, keep one event log: the one from their fastest time 60 result at 
 
 - The actual checks inside `validateEventLog` (private module, see `backend/src/anticheat/private/EVENT_LOG_PLAN.md`).
 - Any user-facing read of the saved event log, and the admin panel UI itself.
-- More than one slot per user.
 
 ## Measurements
 

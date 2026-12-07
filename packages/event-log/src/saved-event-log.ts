@@ -1,16 +1,18 @@
 import type { Configuration } from "@monkeytype/schemas/configuration";
+import type { SavedEventLogSlot } from "@monkeytype/schemas/event-log";
 import type { CompletedEvent } from "@monkeytype/schemas/results";
 
 /**
- * Whether a result's event log may become the user's saved event log: a
- * pb-eligible result at or above the configured speed, matching one of the
- * configured keys: `${mode}${mode2}` for any language (eg. `time60`) or
- * `${language}${mode}${mode2}` for one (eg. `englishtime60`). The client sends
- * the log for exactly these results and the server requires it.
+ * The slot a result's event log may be saved to, undefined when it doesn't
+ * qualify: the first configured key it matches, `${mode}${mode2}` for any
+ * language (eg. `time60`) or `${language}${mode}${mode2}` for one (eg.
+ * `englishtime60`), for a pb-eligible result at or above the configured
+ * speed. The client sends the log for exactly these results and the server
+ * requires it.
  * `funboxCanGetPb`: every active funbox can get a pb (callers check it with
  * `getFunbox`).
  */
-export function qualifiesForSavedEventLog(
+export function getSavedEventLogSlot(
   result: Pick<
     CompletedEvent,
     "mode" | "mode2" | "language" | "wpm" | "acc" | "stopOnLetter" | "bailedOut"
@@ -20,16 +22,14 @@ export function qualifiesForSavedEventLog(
     Configuration["results"]["savedEventLog"],
     "enabled" | "minWpm" | "keys"
   >,
-): boolean {
-  if (!config.enabled) return false;
+): SavedEventLogSlot | undefined {
+  if (!config.enabled) return undefined;
+  if (result.wpm < config.minWpm) return undefined;
+  // same exclusions as the personal best check
+  if (result.bailedOut) return undefined;
+  if (result.stopOnLetter && result.acc < 100) return undefined;
+  if (!funboxCanGetPb) return undefined;
   const anyLanguage = `${result.mode}${result.mode2}`;
   const oneLanguage = `${result.language}${anyLanguage}`;
-  if (!config.keys.some((k) => k === anyLanguage || k === oneLanguage)) {
-    return false;
-  }
-  if (result.wpm < config.minWpm) return false;
-  // same exclusions as the personal best check
-  if (result.bailedOut) return false;
-  if (result.stopOnLetter && result.acc < 100) return false;
-  return funboxCanGetPb;
+  return config.keys.find((k) => k === anyLanguage || k === oneLanguage);
 }

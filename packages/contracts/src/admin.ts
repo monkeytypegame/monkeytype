@@ -3,7 +3,7 @@ import { z } from "zod";
 import { IdSchema } from "@monkeytype/schemas/util";
 import { LanguageSchema } from "@monkeytype/schemas/languages";
 import {
-  SAVED_EVENT_LOG_SLOT,
+  SavedEventLogSlotSchema,
   CompressedEventLogSchema,
 } from "@monkeytype/schemas/event-log";
 import {
@@ -84,7 +84,7 @@ export type GetSavedEventLogPathParams = z.infer<
 
 export const GetSavedEventLogQuerySchema = z
   .object({
-    slot: z.literal(SAVED_EVENT_LOG_SLOT).default(SAVED_EVENT_LOG_SLOT),
+    slot: SavedEventLogSlotSchema.default("time60"),
   })
   .strict();
 export type GetSavedEventLogQuery = z.infer<typeof GetSavedEventLogQuerySchema>;
@@ -92,7 +92,7 @@ export type GetSavedEventLogQuery = z.infer<typeof GetSavedEventLogQuerySchema>;
 export const GetSavedEventLogResponseSchema = responseWithData(
   z.object({
     uid: IdSchema,
-    slot: z.literal(SAVED_EVENT_LOG_SLOT),
+    slot: SavedEventLogSlotSchema,
     wpm: z.number(),
     acc: z.number(),
     timestamp: z.number().int(),
@@ -184,7 +184,7 @@ export const adminContract = c.router(
     getSavedEventLog: {
       summary: "get saved event log",
       description:
-        "Get a user's saved event log (their fastest qualifying time 60 result's), compressed.",
+        "Get a user's saved event log in a slot (their fastest result's matching that configured key, eg. `time60`), compressed.",
       method: "GET",
       path: "/eventLogs/:uid",
       pathParams: GetSavedEventLogPathParamsSchema,

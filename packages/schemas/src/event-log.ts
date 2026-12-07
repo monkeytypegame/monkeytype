@@ -224,5 +224,10 @@ export const CompressedEventLogSchema = z
 export type CompressedEventLog =
   `${typeof COMPRESSED_EVENT_LOG_PREFIX}${string}`;
 
-export const SAVED_EVENT_LOG_SLOT = "fastest60";
-export type SavedEventLogSlot = typeof SAVED_EVENT_LOG_SLOT;
+/**
+ * A saved event log slot: the configured key the result matched,
+ * `${mode}${mode2}` (eg. `time60`) or `${language}${mode}${mode2}` (eg.
+ * `englishtime60`).
+ */
+export const SavedEventLogSlotSchema = z.string().min(1).max(100);
+export type SavedEventLogSlot = z.infer<typeof SavedEventLogSlotSchema>;

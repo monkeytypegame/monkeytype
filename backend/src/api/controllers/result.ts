@@ -71,8 +71,8 @@ import { getFunbox, checkCompatibility } from "@monkeytype/funbox";
 import { tryCatch } from "@monkeytype/util/trycatch";
 import { getCachedConfiguration } from "../../init/configuration";
 import { getChallenges } from "@monkeytype/challenges";
-import { SAVED_EVENT_LOG_SLOT } from "@monkeytype/schemas/event-log";
-import { qualifiesForSavedEventLog } from "@monkeytype/event-log/saved-event-log";
+import type { SavedEventLogSlot } from "@monkeytype/schemas/event-log";
+import { getSavedEventLogSlot } from "@monkeytype/event-log/saved-event-log";
 
 try {
   if (!anticheatImplemented()) throw new Error("undefined");
@@ -226,7 +226,7 @@ export async function addResult(
     keySpacingStats,
     keyDurationStats,
   );
-  const eventLog = await validateEventLogIfSaved(req, completedEvent);
+  const savedEventLog = await validateEventLogIfSaved(req, completedEvent);
   await checkDuplicateResult(completedEvent, user, config);
 
   let isPb = false;
@@ -302,8 +302,8 @@ export async function addResult(
   const addedResult = await ResultDAL.addResult(uid, dbresult);
   const resultId = addedResult.insertedId.toHexString();
 
-  if (eventLog !== undefined) {
-    await saveEventLog(completedEvent, eventLog, resultId);
+  if (savedEventLog !== undefined) {
+    await saveEventLog(completedEvent, savedEventLog, resultId);
   }
 
   await UserDAL.incrementXp(uid, xpGained.xp);
@@ -598,31 +598,37 @@ async function recordAutoBan(
   user.banned = true;
 }
 
+type SavedEventLog = { eventLog: string; slot: SavedEventLogSlot };
+
 /**
- * Validates the event log when it will be saved and returns it; returns
- * undefined when it won't be (feature disabled, result doesn't qualify, or no
- * log sent).
+ * Validates the event log when it will be saved and returns it with its slot;
+ * returns undefined when it won't be (feature disabled, result doesn't
+ * qualify, or no log sent).
  */
 async function validateEventLogIfSaved(
   req: MonkeyRequest<undefined, AddResultRequest>,
   completedEvent: CompletedEvent,
-): Promise<string | undefined> {
+): Promise<SavedEventLog | undefined> {
   // the log is only checked when it may be saved: with the feature disabled
   // or a non qualifying result it is ignored
   const { eventLog } = req.body;
   const savedEventLogConfig = req.ctx.configuration.results.savedEventLog;
-  const qualifies = qualifiesForSavedEventLog(
+  const slot = getSavedEventLogSlot(
     completedEvent,
     canFunboxGetPb(completedEvent),
     savedEventLogConfig,
   );
   // `required` off lets results from clients that don't send the log yet
   // through (rollout): they are saved without one
-  if (qualifies && eventLog === undefined && savedEventLogConfig.required) {
+  if (
+    slot !== undefined &&
+    eventLog === undefined &&
+    savedEventLogConfig.required
+  ) {
     const status = MonkeyStatusCodes.EVENT_LOG_MISSING;
     throw new MonkeyError(status.code, status.message);
   }
-  if (!qualifies || eventLog === undefined) return undefined;
+  if (slot === undefined || eventLog === undefined) return undefined;
 
   // no autoban: the checks are new and will have false positives
   const verdict = await validateEventLog(completedEvent, { eventLog });
@@ -631,12 +637,12 @@ async function validateEventLogIfSaved(
     const status = MonkeyStatusCodes.EVENT_LOG_INVALID;
     throw new MonkeyError(status.code, status.message);
   }
-  return eventLog;
+  return { eventLog, slot };
 }
 
 async function saveEventLog(
   completedEvent: CompletedEvent,
-  eventLog: string,
+  { eventLog, slot }: SavedEventLog,
   resultId: string,
 ): Promise<void> {
   // validation already ran: a db error is the only way a qualifying result
@@ -644,7 +650,7 @@ async function saveEventLog(
   const { error } = await tryCatch(
     EventLogsDal.saveIfFaster({
       uid: completedEvent.uid,
-      slot: SAVED_EVENT_LOG_SLOT,
+      slot,
       wpm: completedEvent.wpm,
       acc: completedEvent.acc,
       timestamp: completedEvent.timestamp,
