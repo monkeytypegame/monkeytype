@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getSavedEventLogSlot } from "../src/util";
+import { getSavedEventLogSlot, needsBotCheck } from "../src/util";
 
 const config = { enabled: true, minWpm: 130, keys: ["time60"] };
 const result: Parameters<typeof getSavedEventLogSlot>[0] = {
@@ -52,5 +52,20 @@ describe("getSavedEventLogSlot", () => {
     ["stop on letter below 100%", { ...result, stopOnLetter: true }, config],
   ])("rejects %s", (_name, r, c) => {
     expect(getSavedEventLogSlot(r, true, c)).toBeUndefined();
+  });
+});
+
+describe("needsBotCheck", () => {
+  it.each(["15", "60"])("needs it for time %s above 130 wpm", (mode2) => {
+    expect(needsBotCheck({ mode: "time", mode2, wpm: 130.01 })).toBe(true);
+  });
+
+  it.each([
+    ["at 130 wpm", { mode: "time", mode2: "60", wpm: 130 }],
+    ["time 30", { mode: "time", mode2: "30", wpm: 200 }],
+    ["time 120", { mode: "time", mode2: "120", wpm: 200 }],
+    ["words 15", { mode: "words", mode2: "15", wpm: 200 }],
+  ] as const)("doesn't need it %s", (_name, r) => {
+    expect(needsBotCheck(r)).toBe(false);
   });
 });

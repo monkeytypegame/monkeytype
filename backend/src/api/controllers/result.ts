@@ -15,7 +15,7 @@ import { isTestTooShort } from "../../utils/validation";
 import {
   implemented as anticheatImplemented,
   validateResult,
-  validateKeys,
+  validateKeyTimings,
   validateEventLog,
 } from "../../anticheat/index";
 import type { AnticheatLog } from "@monkeytype/schemas/anticheat";
@@ -52,16 +52,10 @@ import {
 } from "@monkeytype/contracts/results";
 import {
   CompletedEvent,
-  KeyStats,
   PostResultResponse,
   XpBreakdown,
 } from "@monkeytype/schemas/results";
-import {
-  isSafeNumber,
-  mapRange,
-  roundTo2,
-  stdDev,
-} from "@monkeytype/util/numbers";
+import { isSafeNumber, mapRange } from "@monkeytype/util/numbers";
 import {
   getCurrentDayTimestamp,
   getStartOfDayTimestamp,
@@ -71,8 +65,20 @@ import { getFunbox, checkCompatibility } from "@monkeytype/funbox";
 import { tryCatch } from "@monkeytype/util/trycatch";
 import { getCachedConfiguration } from "../../init/configuration";
 import { getChallenges } from "@monkeytype/challenges";
-import type { SavedEventLogSlot } from "@monkeytype/schemas/event-log";
-import { getSavedEventLogSlot } from "@monkeytype/event-log/util";
+import type {
+  CompressedEventLog,
+  EventLog,
+  SavedEventLogSlot,
+} from "@monkeytype/schemas/event-log";
+import {
+  getSavedEventLogSlot,
+  needsBotCheck,
+} from "@monkeytype/event-log/util";
+import { decompressEventLog } from "@monkeytype/event-log/compress";
+import {
+  getKeypressDurations,
+  getKeypressSpacing,
+} from "@monkeytype/event-log/stats";
 
 try {
   if (!anticheatImplemented()) throw new Error("undefined");
@@ -206,9 +212,6 @@ export async function addResult(
 
   validateCompletedEvent(completedEvent, user, config);
 
-  const keySpacingStats = getKeyStats(completedEvent.keySpacing);
-  const keyDurationStats = getKeyStats(completedEvent.keyDuration);
-
   await logSuspiciousOrHighWpm(completedEvent, user);
 
   anticheatValidateResult(req, completedEvent, user);
@@ -219,14 +222,18 @@ export async function addResult(
   );
   checkResultSpacing(completedEvent, user, lastResultTimestamp);
 
-  await anticheatValidateKeys(
+  const uploadedEventLog = await decompressEventLogIfUsed(
+    req,
+    completedEvent,
+    user,
+  );
+  await anticheatValidateKeyTimings(
     completedEvent,
     user,
     config,
-    keySpacingStats,
-    keyDurationStats,
+    uploadedEventLog,
   );
-  const savedEventLog = await validateEventLogIfSaved(req, completedEvent);
+  anticheatValidateEventLog(req, completedEvent, user, uploadedEventLog);
   await checkDuplicateResult(completedEvent, user, config);
 
   let isPb = false;
@@ -292,18 +299,17 @@ export async function addResult(
       : -1;
 
   const dbresult = buildDbResult(completedEvent, user.name, isPb);
-  if (keySpacingStats !== undefined) {
-    dbresult.keySpacingStats = roundKeyStats(keySpacingStats);
-  }
-  if (keyDurationStats !== undefined) {
-    dbresult.keyDurationStats = roundKeyStats(keyDurationStats);
-  }
 
   const addedResult = await ResultDAL.addResult(uid, dbresult);
   const resultId = addedResult.insertedId.toHexString();
 
-  if (savedEventLog !== undefined) {
-    await saveEventLog(completedEvent, savedEventLog, resultId);
+  if (uploadedEventLog?.slot !== undefined) {
+    await saveEventLog(
+      completedEvent,
+      uploadedEventLog.compressed,
+      uploadedEventLog.slot,
+      resultId,
+    );
   }
 
   await UserDAL.incrementXp(uid, xpGained.xp);
@@ -395,22 +401,6 @@ function validateCompletedEvent(
   }
 }
 
-function getKeyStats(
-  timings: CompletedEvent["keySpacing"],
-): KeyStats | undefined {
-  if (timings === "toolong" || timings.length === 0) return undefined;
-  return {
-    average:
-      timings.reduce((previous, current) => (current += previous)) /
-      timings.length,
-    sd: stdDev(timings),
-  };
-}
-
-function roundKeyStats(stats: KeyStats): KeyStats {
-  return { average: roundTo2(stats.average), sd: roundTo2(stats.sd) };
-}
-
 async function logSuspiciousOrHighWpm(
   completedEvent: CompletedEvent,
   user: DBUser,
@@ -439,8 +429,7 @@ function anticheatValidateResult(
     return;
   }
   const anticheatContext = {
-    clientVersion: ((req.raw.headers["x-client-version"] as string) ||
-      req.raw.headers["client-version"]) as string,
+    clientVersion: getClientVersion(req),
     uaStringifiedObject: JSON.stringify(
       new UAParser(req.raw.headers["user-agent"]).getResult(),
     ),
@@ -457,6 +446,13 @@ function anticheatValidateResult(
   } else if (isDevEnvironment()) {
     Logger.success("Result data validated");
   }
+}
+
+function getClientVersion(
+  req: MonkeyRequest<undefined, AddResultRequest>,
+): string {
+  return ((req.raw.headers["x-client-version"] as string) ||
+    req.raw.headers["client-version"]) as string;
 }
 
 /** Throws outside dev; in dev, warns that results go unvalidated. */
@@ -533,35 +529,41 @@ function checkResultSpacing(
   }
 }
 
-/** Bot check on key spacing/duration for fast, unverified time tests. */
-async function anticheatValidateKeys(
+function needsBotCheckForUser(
+  completedEvent: CompletedEvent,
+  user: DBUser,
+): boolean {
+  return (
+    needsBotCheck(completedEvent) &&
+    (user.verified === false || user.verified === undefined) &&
+    user.lbOptOut !== true
+  );
+}
+
+/** Bot check on the key timings from the event log, for fast, unverified time 15 and 60 tests. */
+async function anticheatValidateKeyTimings(
   completedEvent: CompletedEvent,
   user: DBUser,
   config: Configuration,
-  keySpacingStats: KeyStats | undefined,
-  keyDurationStats: KeyStats | undefined,
+  uploadedEventLog: UploadedEventLog | undefined,
 ): Promise<void> {
-  const needsKeyCheck =
-    completedEvent.mode === "time" &&
-    completedEvent.wpm > 130 &&
-    completedEvent.testDuration < 122 &&
-    (user.verified === false || user.verified === undefined) &&
-    user.lbOptOut !== true;
-  if (!needsKeyCheck) return;
-  if (!keySpacingStats || !keyDurationStats) {
+  if (!needsBotCheckForUser(completedEvent, user)) return;
+  // decompressEventLogIfUsed already rejected a missing log
+  if (uploadedEventLog === undefined) return;
+  const { eventLog } = uploadedEventLog;
+  const keySpacing = getKeypressSpacing(eventLog);
+  const keyDuration = getKeypressDurations(eventLog);
+  if (keySpacing.length === 0 || keyDuration.length === 0) {
     const status = MonkeyStatusCodes.MISSING_KEY_DATA;
     throw new MonkeyError(status.code, "Missing key data");
-  }
-  if (completedEvent.keyOverlap === undefined) {
-    throw new MonkeyError(400, "Old key data format");
   }
   if (!anticheatImplemented()) {
     warnNoAnticheat();
     return;
   }
-  const verdict = validateKeys(completedEvent, {
-    keySpacingStats,
-    keyDurationStats,
+  const verdict = validateKeyTimings(completedEvent, {
+    keySpacing,
+    keyDuration,
   });
   writeAnticheatLogs(verdict.logs, user.uid);
   if (!verdict.pass) {
@@ -598,42 +600,84 @@ async function recordAutoBan(
   user.banned = true;
 }
 
-type SavedEventLog = { eventLog: string; slot: SavedEventLogSlot };
+type UploadedEventLog = {
+  compressed: CompressedEventLog;
+  eventLog: EventLog;
+  /** set when the log may become the saved event log */
+  slot: SavedEventLogSlot | undefined;
+};
 
 /**
- * Validates the event log when it will be saved and returns it with its slot;
- * returns undefined when it won't be (feature disabled, result doesn't
- * qualify, or no log sent).
+ * Decompresses the uploaded event log when the backend uses it: for the bot
+ * check, or to be saved. Returns undefined when it doesn't (a log sent anyway
+ * is ignored). Rejects a missing log the bot check needs, or one a saved slot
+ * needs while `required` is on, and a log that can't be read.
  */
-async function validateEventLogIfSaved(
+async function decompressEventLogIfUsed(
   req: MonkeyRequest<undefined, AddResultRequest>,
   completedEvent: CompletedEvent,
-): Promise<SavedEventLog | undefined> {
-  // the log is only checked when it may be saved: with the feature disabled
-  // or a non qualifying result it is ignored
-  const { eventLog } = req.body;
+  user: DBUser,
+): Promise<UploadedEventLog | undefined> {
+  const { eventLog: compressed } = req.body;
   const savedEventLogConfig = req.ctx.configuration.results.savedEventLog;
   const slot = getSavedEventLogSlot(
     completedEvent,
     canFunboxGetPb(completedEvent),
     savedEventLogConfig,
   );
-  // `required` off lets results from clients that don't send the log yet
-  // through (rollout): they are saved without one
-  if (
-    slot !== undefined &&
-    eventLog === undefined &&
-    savedEventLogConfig.required
-  ) {
+  const botCheck = needsBotCheckForUser(completedEvent, user);
+  if (compressed === undefined) {
+    if (botCheck) {
+      const status = MonkeyStatusCodes.MISSING_KEY_DATA;
+      throw new MonkeyError(status.code, "Missing key data");
+    }
+    // `required` off lets results from clients that don't send the log yet
+    // through (rollout): they are saved without one
+    if (slot !== undefined && savedEventLogConfig.required) {
+      throw new MonkeyError(
+        MonkeyStatusCodes.MISSING_KEY_DATA.code,
+        "Event log required",
+      );
+    }
+    return undefined;
+  }
+  if (!botCheck && slot === undefined) return undefined;
+
+  const { data: eventLog, error } = await tryCatch(
+    decompressEventLog(compressed),
+  );
+  if (error) {
+    writeAnticheatLogs(
+      [
+        {
+          event: "event_log_validation_error",
+          // capped: a ZodError lists every issue, and the log is stored
+          message: (getErrorMessage(error) ?? "unknown error").slice(0, 500),
+        },
+      ],
+      completedEvent.uid,
+    );
     throw new MonkeyError(
-      MonkeyStatusCodes.MISSING_KEY_DATA.code,
-      "Event log required",
+      MonkeyStatusCodes.RESULT_DATA_INVALID.code,
+      "Event log invalid",
     );
   }
-  if (slot === undefined || eventLog === undefined) return undefined;
+  return { compressed, eventLog, slot };
+}
 
-  // no autoban: the checks are new and will have false positives
-  const verdict = await validateEventLog(completedEvent, { eventLog });
+/** Event log checks; no autoban: they are new and will have false positives. */
+function anticheatValidateEventLog(
+  req: MonkeyRequest<undefined, AddResultRequest>,
+  completedEvent: CompletedEvent,
+  user: DBUser,
+  uploadedEventLog: UploadedEventLog | undefined,
+): void {
+  if (uploadedEventLog === undefined) return;
+  const verdict = validateEventLog(completedEvent, {
+    eventLog: uploadedEventLog.eventLog,
+    clientVersion: getClientVersion(req),
+    lbOptOut: user.lbOptOut === true,
+  });
   writeAnticheatLogs(verdict.logs, completedEvent.uid);
   if (!verdict.pass) {
     throw new MonkeyError(
@@ -641,12 +685,12 @@ async function validateEventLogIfSaved(
       "Event log invalid",
     );
   }
-  return { eventLog, slot };
 }
 
 async function saveEventLog(
   completedEvent: CompletedEvent,
-  { eventLog, slot }: SavedEventLog,
+  eventLog: CompressedEventLog,
+  slot: SavedEventLogSlot,
   resultId: string,
 ): Promise<void> {
   // validation already ran: a db error is the only way a qualifying result

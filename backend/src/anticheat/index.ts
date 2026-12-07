@@ -4,8 +4,8 @@ import { CompletedEvent } from "@monkeytype/schemas/results";
 import Logger from "../utils/logger";
 import type {
   AnticheatVerdict,
-  EventLogUploadContext,
-  KeyContext,
+  EventLogContext,
+  KeyTimingsContext,
   ResultContext,
 } from "@monkeytype/schemas/anticheat";
 
@@ -24,22 +24,18 @@ export function validateResult(
   return { pass: true, logs: [] };
 }
 
-export function validateKeys(
+export function validateKeyTimings(
   _result: CompletedEvent,
-  _ctx: KeyContext,
+  _ctx: KeyTimingsContext,
 ): AnticheatVerdict {
   Logger.warning("No anticheat module found, key data will not be validated.");
   return { pass: true, logs: [] };
 }
 
-/**
- * `ctx.eventLog` is the compressed event log, as uploaded. Every check,
- * decompressing included, happens here.
- */
-export async function validateEventLog(
+export function validateEventLog(
   _result: CompletedEvent,
-  _ctx: EventLogUploadContext,
-): Promise<AnticheatVerdict> {
+  _ctx: EventLogContext,
+): AnticheatVerdict {
   Logger.warning("No anticheat module found, event log will not be validated.");
   return { pass: true, logs: [] };
 }

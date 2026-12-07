@@ -1,5 +1,5 @@
-import type { CompletedEvent, KeyStats } from "./results";
-import type { CompressedEventLog } from "./event-log";
+import type { CompletedEvent } from "./results";
+import type { EventLog } from "./event-log";
 
 // Contract between the backend and the private anticheat module, which
 // imports these types from here so it resolves the same way in dev and at
@@ -28,14 +28,19 @@ export type ResultContext = {
   lbOptOut: boolean;
 };
 
-export type KeyContext = {
-  keySpacingStats: KeyStats;
-  keyDurationStats: KeyStats;
+/** key timings in ms, from the uploaded event log */
+export type KeyTimingsContext = {
+  /** time between consecutive keydowns (`getKeypressSpacing`) */
+  keySpacing: number[];
+  /** how long each key was held (`getKeypressDurations`) */
+  keyDuration: number[];
 };
 
-export type EventLogUploadContext = {
-  /** the compressed event log (base64 of the `MTEVENTLOG//` marker bytes + gzip), as uploaded */
-  eventLog: CompressedEventLog;
+export type EventLogContext = {
+  /** the uploaded event log, decompressed by the backend */
+  eventLog: EventLog;
+  clientVersion: string;
+  lbOptOut: boolean;
 };
 
 /**
@@ -48,10 +53,21 @@ export type AnticheatModule = {
     result: CompletedEvent,
     ctx: ResultContext,
   ) => AnticheatVerdict;
-  validateKeys: (result: CompletedEvent, ctx: KeyContext) => AnticheatVerdict;
-  /** only called for a result that qualifies for the saved event log */
+  /**
+   * The bot check: only called for a result that `needsBotCheck`
+   * (`@monkeytype/event-log/util`) from an unverified user on the
+   * leaderboards. A failing verdict autobans.
+   */
+  validateKeyTimings: (
+    result: CompletedEvent,
+    ctx: KeyTimingsContext,
+  ) => AnticheatVerdict;
+  /**
+   * Called for every result whose event log the backend uses (bot check or
+   * saved event log). A failing verdict rejects the result, no autoban.
+   */
   validateEventLog: (
     result: CompletedEvent,
-    ctx: EventLogUploadContext,
-  ) => Promise<AnticheatVerdict>;
+    ctx: EventLogContext,
+  ) => AnticheatVerdict;
 };

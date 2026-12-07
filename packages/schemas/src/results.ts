@@ -14,7 +14,7 @@ import { ChallengeNameSchema } from "./challenges";
 
 // 7 days, enough for multi-day challenge runs
 export const MAX_TEST_DURATION_SECONDS = 7 * 24 * 60 * 60;
-// tests longer than this send "toolong" instead of chart and key data
+// tests longer than this send "toolong" instead of chart data
 export const TOOLONG_MIN_TEST_DURATION_SECONDS = 122;
 
 export const IncompleteTestSchema = z.object({
@@ -104,6 +104,7 @@ const ResultBaseSchema = z.object({
 
 export const ResultSchema = ResultBaseSchema.extend({
   _id: IdSchema,
+  // no longer written: only on results saved before the bot check moved to the event log
   keySpacingStats: KeyStatsSchema.optional(),
   keyDurationStats: KeyStatsSchema.optional(),
   name: z.string(),
@@ -145,8 +146,6 @@ export const CompletedEventSchema = ResultBaseSchema.required({
     challenge: ChallengeNameSchema.optional(),
     customText: CompletedEventCustomTextSchema.optional(),
     hash: token().max(100),
-    keyDuration: z.array(z.number().nonnegative()).or(z.literal("toolong")),
-    keySpacing: z.array(z.number().nonnegative()).or(z.literal("toolong")),
     keyOverlap: z.number().nonnegative(),
     lastKeyToEnd: z.number().nonnegative(),
     startToFirstKey: z.number().nonnegative(),
@@ -173,17 +172,16 @@ export const CompletedEventSchema = ResultBaseSchema.required({
         message: `Time mode can't exceed ${MAX_TEST_DURATION_SECONDS} seconds`,
       });
     }
-    // the client only drops key and chart data on long tests
-    if (result.testDuration <= TOOLONG_MIN_TEST_DURATION_SECONDS) {
-      for (const key of ["chartData", "keySpacing", "keyDuration"] as const) {
-        if (result[key] === "toolong") {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            path: [key],
-            message: `Only allowed for tests longer than ${TOOLONG_MIN_TEST_DURATION_SECONDS} seconds`,
-          });
-        }
-      }
+    // the client only drops chart data on long tests
+    if (
+      result.testDuration <= TOOLONG_MIN_TEST_DURATION_SECONDS &&
+      result.chartData === "toolong"
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["chartData"],
+        message: `Only allowed for tests longer than ${TOOLONG_MIN_TEST_DURATION_SECONDS} seconds`,
+      });
     }
   });
 

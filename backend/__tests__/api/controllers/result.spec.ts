@@ -1,4 +1,12 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import {
+  describe,
+  it,
+  expect,
+  beforeAll,
+  beforeEach,
+  afterEach,
+  vi,
+} from "vitest";
 import { setup } from "../../__testData__/controller-test";
 import * as Configuration from "../../../src/init/configuration";
 import * as ResultDal from "../../../src/dal/result";
@@ -13,6 +21,11 @@ import { enableRateLimitExpects } from "../../__testData__/rate-limit";
 import { DBResult } from "../../../src/utils/result";
 import { omit } from "../../../src/utils/misc";
 import { CompletedEvent } from "@monkeytype/schemas/results";
+import type {
+  CompressedEventLog,
+  EventLog,
+} from "@monkeytype/schemas/event-log";
+import { compressEventLog } from "@monkeytype/event-log/compress";
 
 const { mockApp, uid } = setup();
 const configuration = Configuration.getCachedConfiguration();
@@ -635,14 +648,6 @@ describe("result controller test", () => {
           incompleteTestSeconds: 2,
           isPb: true,
           keyConsistency: 12,
-          keyDurationStats: {
-            average: 2.67,
-            sd: 2.05,
-          },
-          keySpacingStats: {
-            average: 2,
-            sd: 1.63,
-          },
           mode: "time",
           mode2: "15",
           name: "bob",
@@ -653,6 +658,13 @@ describe("result controller test", () => {
           uid: uid,
           wpm: 80,
         }),
+      );
+
+      expect(resultAddMock.mock.calls[0]?.[1]).not.toHaveProperty(
+        "keySpacingStats",
+      );
+      expect(resultAddMock.mock.calls[0]?.[1]).not.toHaveProperty(
+        "keyDurationStats",
       );
 
       expect(publicUpdateStatsMock).toHaveBeenCalledWith(
@@ -770,8 +782,6 @@ describe("result controller test", () => {
             testDuration: 604801,
             charStats: [527272232241202700, 0, 0, 0],
             chartData: "toolong",
-            keySpacing: "toolong",
-            keyDuration: "toolong",
           }),
         })
         .expect(422);
@@ -794,8 +804,6 @@ describe("result controller test", () => {
             mode2: "23434321432942344",
             testDuration: 600,
             chartData: "toolong",
-            keySpacing: "toolong",
-            keyDuration: "toolong",
           }),
         })
         .expect(422);
@@ -815,8 +823,6 @@ describe("result controller test", () => {
           result: buildCompletedEvent({
             testDuration: 122,
             chartData: "toolong",
-            keySpacing: "toolong",
-            keyDuration: "toolong",
           }),
         })
         .expect(422);
@@ -824,8 +830,6 @@ describe("result controller test", () => {
       //THEN
       expect(body.validationErrors).toEqual([
         `"result.chartData" Only allowed for tests longer than 122 seconds`,
-        `"result.keySpacing" Only allowed for tests longer than 122 seconds`,
-        `"result.keyDuration" Only allowed for tests longer than 122 seconds`,
       ]);
     });
 
@@ -851,16 +855,12 @@ describe("result controller test", () => {
       const saveIfFasterMock = vi.spyOn(EventLogsDal, "saveIfFaster");
       const validateEventLogMock = vi.spyOn(Anticheat, "validateEventLog");
       const incrementBananasMock = vi.spyOn(UserDal, "incrementBananas");
-      // the MTEVENTLOG// marker bytes, then gzip bytes
-      const eventLogBytes = Buffer.from([
-        ...[0x31, 0x31, 0x15, 0x10, 0xd4, 0xcb, 0x38, 0x6f, 0xff],
-        0x1f,
-        0x8b,
-        1,
-        2,
-        3,
-      ]);
-      const eventLog = eventLogBytes.toString("base64");
+      let eventLog: CompressedEventLog;
+      let eventLogBytes: Buffer;
+      beforeAll(async () => {
+        eventLog = await compressEventLog(givenEventLog());
+        eventLogBytes = Buffer.from(eventLog, "base64");
+      });
       const qualifying = (result?: Partial<CompletedEvent>): CompletedEvent =>
         buildCompletedEvent({
           mode2: "60",
@@ -873,9 +873,11 @@ describe("result controller test", () => {
         saveIfFasterMock.mockClear().mockResolvedValue(true);
         validateEventLogMock
           .mockClear()
-          .mockResolvedValue({ pass: true, logs: [] });
+          .mockReturnValue({ pass: true, logs: [] });
         incrementBananasMock.mockClear().mockResolvedValue();
         await enableSavedEventLog(true);
+        // verified: the bot check doesn't need the log
+        userGetMock.mockResolvedValue({ name: "bob", verified: true } as any);
       });
 
       it("saves a qualifying result's log", async () => {
@@ -889,7 +891,11 @@ describe("result controller test", () => {
         //THEN
         expect(validateEventLogMock).toHaveBeenCalledWith(
           expect.objectContaining({ wpm: 140 }),
-          { eventLog },
+          {
+            eventLog: givenEventLog(),
+            clientVersion: undefined,
+            lbOptOut: false,
+          },
         );
         expect(saveIfFasterMock).toHaveBeenCalledWith({
           uid,
@@ -954,9 +960,35 @@ describe("result controller test", () => {
         expect(saveIfFasterMock).not.toHaveBeenCalled();
       });
 
+      it("rejects an event log that can't be read", async () => {
+        //GIVEN
+        // the MTEVENTLOG// marker bytes, then broken gzip bytes
+        const broken = Buffer.from([
+          ...[0x31, 0x31, 0x15, 0x10, 0xd4, 0xcb, 0x38, 0x6f, 0xff],
+          ...[0x1f, 0x8b, 1, 2, 3],
+        ]).toString("base64");
+
+        //WHEN
+        const { body } = await mockApp
+          .post("/results")
+          .set("Authorization", `Bearer ${uid}`)
+          .send({ result: qualifying(), eventLog: broken })
+          .expect(463);
+
+        //THEN
+        expect(body.message).toEqual("Event log invalid");
+        expect(addLogMock).toHaveBeenCalledWith(
+          "event_log_validation_error",
+          expect.any(String),
+          uid,
+        );
+        expect(validateEventLogMock).not.toHaveBeenCalled();
+        expect(resultAddMock).not.toHaveBeenCalled();
+      });
+
       it("writes the event log check's logs, also when it rejects", async () => {
         //GIVEN
-        validateEventLogMock.mockResolvedValue({
+        validateEventLogMock.mockReturnValue({
           pass: false,
           logs: [
             { event: "event_log_check", message: "slow" },
@@ -1017,7 +1049,7 @@ describe("result controller test", () => {
       it("still validates and saves a sent log while logs aren't required", async () => {
         //GIVEN
         await enableSavedEventLog(true, false);
-        validateEventLogMock.mockResolvedValue({ pass: false, logs: [] });
+        validateEventLogMock.mockReturnValue({ pass: false, logs: [] });
 
         //WHEN
         await mockApp
@@ -1025,7 +1057,7 @@ describe("result controller test", () => {
           .set("Authorization", `Bearer ${uid}`)
           .send({ result: qualifying(), eventLog })
           .expect(463);
-        validateEventLogMock.mockResolvedValue({ pass: true, logs: [] });
+        validateEventLogMock.mockReturnValue({ pass: true, logs: [] });
         await mockApp
           .post("/results")
           .set("Authorization", `Bearer ${uid}`)
@@ -1038,7 +1070,7 @@ describe("result controller test", () => {
 
       it("rejects an invalid log before any write", async () => {
         //GIVEN
-        validateEventLogMock.mockResolvedValue({ pass: false, logs: [] });
+        validateEventLogMock.mockReturnValue({ pass: false, logs: [] });
         const updateLastHashesMock = vi.spyOn(UserDal, "updateLastHashes");
         updateLastHashesMock.mockClear();
 
@@ -1118,6 +1150,133 @@ describe("result controller test", () => {
       });
     });
 
+    describe("bot check", () => {
+      const implementedMock = vi.spyOn(Anticheat, "implemented");
+      const validateKeyTimingsMock = vi.spyOn(Anticheat, "validateKeyTimings");
+      const validateEventLogMock = vi.spyOn(Anticheat, "validateEventLog");
+      const saveIfFasterMock = vi.spyOn(EventLogsDal, "saveIfFaster");
+      let eventLog: CompressedEventLog;
+      beforeAll(async () => {
+        eventLog = await compressEventLog(givenEventLog());
+      });
+      const fast = (result?: Partial<CompletedEvent>): CompletedEvent =>
+        buildCompletedEvent({ wpm: 140, ...result });
+
+      beforeEach(async () => {
+        implementedMock.mockClear().mockReturnValue(true);
+        validateKeyTimingsMock
+          .mockClear()
+          .mockReturnValue({ pass: true, logs: [] });
+        validateEventLogMock
+          .mockClear()
+          .mockReturnValue({ pass: true, logs: [] });
+        saveIfFasterMock.mockClear().mockResolvedValue(true);
+        await enableSavedEventLog(false);
+      });
+      afterEach(() => {
+        implementedMock.mockReset();
+      });
+
+      it.each(["15", "60"])(
+        "checks the key timings from the log of a fast time %s result",
+        async (mode2) => {
+          //WHEN
+          await mockApp
+            .post("/results")
+            .set("Authorization", `Bearer ${uid}`)
+            .send({ result: fast({ mode2 }), eventLog })
+            .expect(200);
+
+          //THEN
+          expect(validateKeyTimingsMock).toHaveBeenCalledWith(
+            expect.objectContaining({ wpm: 140 }),
+            { keySpacing: [50], keyDuration: [30, 40] },
+          );
+          expect(validateEventLogMock).toHaveBeenCalledOnce();
+          // the saved event log is disabled
+          expect(saveIfFasterMock).not.toHaveBeenCalled();
+        },
+      );
+
+      it("rejects a fast result without a log", async () => {
+        //WHEN
+        const { body } = await mockApp
+          .post("/results")
+          .set("Authorization", `Bearer ${uid}`)
+          .send({ result: fast() })
+          .expect(464);
+
+        //THEN
+        expect(body.message).toEqual("Missing key data");
+        expect(resultAddMock).not.toHaveBeenCalled();
+      });
+
+      it("rejects a log without keypresses", async () => {
+        //GIVEN
+        const empty = await compressEventLog({
+          ...givenEventLog(),
+          events: [],
+        });
+
+        //WHEN
+        const { body } = await mockApp
+          .post("/results")
+          .set("Authorization", `Bearer ${uid}`)
+          .send({ result: fast(), eventLog: empty })
+          .expect(464);
+
+        //THEN
+        expect(body.message).toEqual("Missing key data");
+        expect(validateKeyTimingsMock).not.toHaveBeenCalled();
+      });
+
+      it("rejects a botted result", async () => {
+        //GIVEN
+        validateKeyTimingsMock.mockReturnValue({ pass: false, logs: [] });
+
+        //WHEN
+        const { body } = await mockApp
+          .post("/results")
+          .set("Authorization", `Bearer ${uid}`)
+          .send({ result: fast(), eventLog })
+          .expect(465);
+
+        //THEN
+        expect(body.message).toEqual("Possible bot detected");
+        expect(resultAddMock).not.toHaveBeenCalled();
+      });
+
+      it.each<[string, Partial<CompletedEvent>, object]>([
+        ["at 130 wpm", { wpm: 130 }, {}],
+        ["time 30", { mode2: "30", testDuration: 30 }, {}],
+        ["words 10", { mode: "words", mode2: "10" }, {}],
+        ["from a verified user", {}, { verified: true }],
+        ["from a user opted out of leaderboards", {}, { lbOptOut: true }],
+      ])(
+        "neither requires nor checks the log of a result %s",
+        async (_name, result, user) => {
+          //GIVEN
+          userGetMock.mockResolvedValue({ name: "bob", ...user } as any);
+
+          //WHEN
+          await mockApp
+            .post("/results")
+            .set("Authorization", `Bearer ${uid}`)
+            .send({ result: fast(result) })
+            .expect(200);
+          await mockApp
+            .post("/results")
+            .set("Authorization", `Bearer ${uid}`)
+            .send({ result: fast(result), eventLog })
+            .expect(200);
+
+          //THEN
+          expect(validateKeyTimingsMock).not.toHaveBeenCalled();
+          expect(validateEventLogMock).not.toHaveBeenCalled();
+        },
+      );
+    });
+
     // it("should fail invalid properties ", async () => {
     //GIVEN
     //WHEN
@@ -1139,6 +1298,30 @@ describe("result controller test", () => {
   });
 });
 
+/** two keydowns 50ms apart, held 30ms and 40ms */
+function givenEventLog(): EventLog {
+  return {
+    version: 1,
+    context: {
+      targetWords: ["ab"],
+      mode: "time",
+      mode2: "60",
+      customTextLimitMode: "word",
+      customTextLimitValue: 0,
+      isFunboxWithNospacePropertyActive: false,
+      bailedOut: false,
+      hasKorean: false,
+    },
+    events: [
+      { type: "timer", testMs: 0, data: { event: "start", timer: 0, date: 1 } },
+      { type: "keydown", testMs: 100, data: { code: "KeyA" } },
+      { type: "keyup", testMs: 130, data: { code: "KeyA" } },
+      { type: "keydown", testMs: 150, data: { code: "KeyB" } },
+      { type: "keyup", testMs: 190, data: { code: "KeyB" } },
+    ],
+  };
+}
+
 function buildCompletedEvent(result?: Partial<CompletedEvent>): CompletedEvent {
   return {
     acc: 86,
@@ -1154,8 +1337,6 @@ function buildCompletedEvent(result?: Partial<CompletedEvent>): CompletedEvent {
     incompleteTestSeconds: 2,
     incompleteTests: [{ acc: 75, seconds: 10 }],
     keyConsistency: 12,
-    keyDuration: [0, 3, 5],
-    keySpacing: [0, 2, 4],
     language: "english",
     lazyMode: false,
     mode: "time",
