@@ -215,7 +215,7 @@ describe("__testing.getMinMax", () => {
 });
 
 describe("__testing.buildResultChartDefinition", () => {
-  it("places one x slot per timer-boundary label and the wpm scale on [min, max]", () => {
+  it("places one x slot per timer-boundary label and nices the wpm scale", () => {
     const built = scene();
 
     const x = built.scales["x"];
@@ -226,15 +226,17 @@ describe("__testing.buildResultChartDefinition", () => {
       positions.every((p, i) => i === 0 || p > (positions[i - 1] ?? 0)),
     ).toBe(true);
 
-    expect(built.scales["wpm"]?.domain).toEqual([0, 120]);
+    // the raw and burst marks bind the wpm scale now: one left axis for all
+    // of them, niced to round tick values
+    expect(built.scales["wpm"]?.domain).toEqual([0, 200]);
   });
 
-  it("hides the raw and burst scales and keeps the error scale on the right", () => {
+  it("keeps the error scale on the right", () => {
     const built = scene();
 
-    // the hidden scales still resolve (the marks bind them) but paint no axis
-    expect(built.scales["raw"]?.domain).toEqual([0, 120]);
-    expect(built.scales["burst"]?.domain).toEqual([0, 120]);
+    // raw and burst share the wpm scale: no separate (hidden) scales remain
+    expect(built.scales["raw"]).toBeUndefined();
+    expect(built.scales["burst"]).toBeUndefined();
     // the error scale starts at zero and ends at the most errors in a second
     expect(built.scales["error"]?.domain?.[0]).toBe(0);
     expect(built.scales["error"]?.domain?.[1]).toBeCloseTo(3.3);

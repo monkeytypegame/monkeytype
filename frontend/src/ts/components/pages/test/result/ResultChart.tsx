@@ -477,7 +477,7 @@ function buildChartConfig(
           pointBackgroundColor: rawColor,
           pointBorderColor: rawColor,
           borderWidth: 2,
-          yAxisID: "raw",
+          yAxisID: "wpm",
           borderDash: [8, 8],
           order: 3,
           pointRadius: 0,
@@ -511,7 +511,7 @@ function buildChartConfig(
           pointBackgroundColor: theme.sub,
           pointBorderColor: theme.sub,
           borderWidth: 3,
-          yAxisID: "burst",
+          yAxisID: "wpm",
           order: 4,
           pointRadius: 1,
         },
@@ -690,7 +690,7 @@ function buildResultChartDefinition(
               id: "burst",
               x: "label",
               y: (it) => it.burst,
-              yScale: "burst",
+              yScale: "wpm",
               fill: burstFill,
               // the Chart.js half fills this dataset to the origin through
               // `Chart.defaults.elements.line.fill`, painting burstFill's own
@@ -706,7 +706,7 @@ function buildResultChartDefinition(
             id: "burst-points",
             x: "label",
             y: (it) => it.burst,
-            yScale: "burst",
+            yScale: "wpm",
             fill: theme.sub,
             r: 3,
           })
@@ -717,7 +717,7 @@ function buildResultChartDefinition(
               id: "burst-line",
               x: "label",
               y: (it) => it.burst,
-              yScale: "burst",
+              yScale: "wpm",
               strokeWidth: 3,
               stroke: theme.sub,
               curve: resultSpeedCurve,
@@ -730,7 +730,7 @@ function buildResultChartDefinition(
               id: "raw",
               x: "label",
               y: (it) => it.raw,
-              yScale: "raw",
+              yScale: "wpm",
               stroke: `${theme.main}99`,
               strokeWidth: 2,
               strokeDasharray: "8 8",
@@ -830,26 +830,12 @@ function buildResultChartDefinition(
         side: "left",
         scale: speedScale,
         grid: true,
+        nice: true,
         axis: {
           label: unit.fullUnitString,
         },
       },
-      // the raw and burst scales carry the same bounds as wpm (the Chart.js
-      // half stacks three identical left scales); hidden like their axes
-      raw: {
-        channel: "y",
-        side: "left",
-        scale: speedScale,
-        grid: false,
-        axis: false,
-      },
-      burst: {
-        channel: "y",
-        side: "left",
-        scale: speedScale,
-        grid: false,
-        axis: false,
-      },
+
       error: {
         channel: "y",
         side: "right",
@@ -1034,14 +1020,14 @@ export function ResultChart(props: {
   return (
     // the bottom padding is the band the legend overlay hangs into: without
     // it the buttons sit on the x-axis line and its tick labels
-    <div class={cn("group/chart relative h-56 w-full pb-6")}>
+    <div class={cn("group/chart relative h-54 w-full pb-6")}>
       <div
         class={cn(
           // z-1 lifts the overlay over the chart: the TanStack host is
           // position: relative, so as a later positioned sibling it would
           // otherwise paint over the axis labels beneath it (the Chart.js
           // canvas is static, so the overlay wins there on its own)
-          "pointer-events-none absolute right-0 bottom-[-0.75em] z-1 flex rounded bg-bg p-[0.25em] text-em-xs transition-opacity",
+          "pointer-events-none absolute right-0 bottom-0 z-1 flex rounded bg-bg p-[0.25em] text-em-xs transition-opacity",
           "opacity-0 group-hover/chart:pointer-events-auto group-hover/chart:opacity-100",
         )}
       >
