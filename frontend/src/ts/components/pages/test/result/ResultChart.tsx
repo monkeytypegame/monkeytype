@@ -266,10 +266,12 @@ function getMinMax(
       max = Math.round(maxLine + range);
     }
   }
-  max = Math.ceil(max / 10) * 10;
+  // the wpm ticks are whole 20s: the max rounds up to the next one above
+  // the data, the min down (so both scale bounds are tick values)
+  max = Math.ceil(max / 20) * 20;
 
-  // round down to nearest multiple of 10
-  const min = startAtZero ? 0 : Math.floor(Math.min(...values) / 10) * 10;
+  // round down to nearest multiple of 20
+  const min = startAtZero ? 0 : Math.floor(Math.min(...values) / 20) * 20;
   return { min, max };
 }
 
@@ -536,7 +538,8 @@ function buildChartConfig(
           beginAtZero: true,
           min,
           max,
-          ticks: { autoSkip: true, autoSkipPadding: 20 },
+          // whole 20s, like the TanStack half's explicit tick values
+          ticks: { autoSkip: true, autoSkipPadding: 20, stepSize: 20 },
           grid: { display: true },
         },
         raw: {
@@ -687,6 +690,15 @@ function buildResultChartDefinition(
     0,
     maxErr > 0 ? Math.round(maxErr * 1.1 * 100) / 100 : 1,
   ]);
+  // the wpm ticks: whole 20s from the scale floor to its ceiling (both are
+  // multiples of 20); skipped for the empty-result bounds
+  const wpmTicks =
+    Number.isFinite(min) && Number.isFinite(max) && max >= min
+      ? Array.from(
+          { length: Math.round((max - min) / 20) + 1 },
+          (_, i) => min + i * 20,
+        )
+      : undefined;
 
   return defineChart({
     marks: [
@@ -846,13 +858,20 @@ function buildResultChartDefinition(
         side: "left",
         scale: speedScale,
         grid: true,
-        nice: true,
         axis: {
           label: unit.fullUnitString,
           // the scene paints the axes above the marks: the axis line would
           // bisect the edge error crosses (the 1s/last-second ones sit on
           // the plot bounds), so the y-axis lines stay hidden
           line: false,
+          ...(wpmTicks === undefined
+            ? {}
+            : {
+                ticks: {
+                  values: wpmTicks,
+                  format: (value) => String(value),
+                },
+              }),
         },
       },
 

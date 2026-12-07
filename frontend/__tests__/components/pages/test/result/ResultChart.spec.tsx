@@ -144,19 +144,19 @@ function findNodes(nodes: readonly SceneNode[], kind: string): SceneNode[] {
 }
 
 describe("__testing.getMinMax", () => {
-  it("rounds the max up to the next ten and floors the min at zero with startGraphsAtZero", () => {
+  it("rounds the max up to the next twenty and floors the min at zero with startGraphsAtZero", () => {
     const data = chartData({ wpm: [100, 80], raw: [105], burst: [90] });
     const { min, max } = __testing.getMinMax(data, vis, [], unit, true);
-    expect(max).toBe(110);
+    expect(max).toBe(120);
     expect(min).toBe(0);
   });
 
   it("zooms to the data without startGraphsAtZero", () => {
     const data = chartData({ wpm: [100, 80], raw: [105], burst: [90] });
     const { min, max } = __testing.getMinMax(data, vis, [], unit, false);
-    // the min floors to the lowest value's ten
+    // the min floors to the lowest value's twenty
     expect(min).toBe(80);
-    expect(max).toBe(110);
+    expect(max).toBe(120);
   });
 
   it("leaves the hidden series out of the bounds", () => {
@@ -186,8 +186,8 @@ describe("__testing.getMinMax", () => {
     ];
     const { max } = __testing.getMinMax(data, vis, pbLines, unit, false);
     // the PB line sits within unit.fromWpm(20) of the data max: the scale
-    // lifts to maxLine + 20 wpm, rounded up to the next ten
-    expect(max).toBe(130);
+    // lifts to maxLine + 20 wpm, rounded up to the next twenty
+    expect(max).toBe(140);
   });
 
   it("ignores hidden PB lines", () => {
@@ -215,7 +215,7 @@ describe("__testing.getMinMax", () => {
 });
 
 describe("__testing.buildResultChartDefinition", () => {
-  it("places one x slot per timer-boundary label and nices the wpm scale", () => {
+  it("places one x slot per timer-boundary label and ticks the wpm scale in whole 20s", () => {
     const built = scene();
 
     const x = built.scales["x"];
@@ -227,8 +227,13 @@ describe("__testing.buildResultChartDefinition", () => {
     ).toBe(true);
 
     // the raw and burst marks bind the wpm scale now: one left axis for all
-    // of them, niced to round tick values
-    expect(built.scales["wpm"]?.domain).toEqual([0, 200]);
+    // of them, pinned to the bounds with whole-20s ticks covering them
+    expect(built.scales["wpm"]?.domain).toEqual([0, 120]);
+    expect(
+      (
+        built.scales["wpm"] as { ticks: { value: number }[] } | undefined
+      )?.ticks.map((it) => it.value),
+    ).toEqual([0, 20, 40, 60, 80, 100, 120]);
   });
 
   it("keeps the error scale on the right", () => {
