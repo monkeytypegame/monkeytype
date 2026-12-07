@@ -1,20 +1,23 @@
-import { Config } from "../../config/store";
-import * as TestUI from "../../test/test-ui";
-import * as TestWords from "../../test/test-words";
+import { getConfig } from "../../config/store";
+// the spec's one documented exception: a synchronous measurement exported by
+// Words
+// oxlint-disable-next-line no-restricted-imports
+import { wouldActiveWordOverflow } from "../../components/pages/test/words-layout";
+import * as TestWords from "../../test/engine/test-words";
 import { isFunboxActiveWithProperty } from "../../test/funbox/list";
 import { getInputElementValue } from "../input-element";
 import { isAwaitingNextWord } from "../state";
-import * as SlowTimer from "../../legacy-states/slow-timer";
+import { isRestartAnimating } from "../../states/test";
 import {
   isTestRestarting,
-  getActiveWordIndex,
-  isResultCalculating,
+  isTestFinished,
   wordsHaveNewline,
-} from "../../states/test";
+} from "../../test/engine/state";
+import { isSlowTimer } from "../../test/engine/test-timer";
 import { shouldGoToNextWord } from "../helpers/validation";
 import { getCommitCharacterType, normalizeData } from "../helpers/util";
-import { getCurrentInput } from "../../test/events/data";
-import { isSpace } from "../../utils/strings";
+import { getCurrentInput } from "../../test/engine/events/data";
+import { isSpace } from "@monkeytype/util/strings";
 
 /**
  * Handles logic before inserting text into the input element.
@@ -22,7 +25,7 @@ import { isSpace } from "../../utils/strings";
  * @returns Whether to prevent the default insertion behavior.
  */
 export function onBeforeInsertText(data: string): boolean {
-  if (isTestRestarting()) {
+  if (isTestRestarting() || isRestartAnimating()) {
     return true;
   }
 
@@ -30,12 +33,12 @@ export function onBeforeInsertText(data: string): boolean {
     return true;
   }
 
-  if (isResultCalculating()) {
+  if (isTestFinished()) {
     return true;
   }
 
   //only allow newlines if the test has newlines or in zen mode
-  if (data === "\n" && !wordsHaveNewline() && Config.mode !== "zen") {
+  if (data === "\n" && !wordsHaveNewline() && getConfig.mode !== "zen") {
     return true;
   }
 
@@ -60,19 +63,25 @@ export function onBeforeInsertText(data: string): boolean {
   });
 
   //prevent separator from being inserted if input is empty
-  //allow if strict space is enabled
-  if (
-    isSpace(data) &&
-    inputValue === "" &&
-    Config.difficulty === "normal" &&
-    !Config.strictSpace
-  ) {
+  //some conditions may override this
+  //the hard delete on error variants need the separator to reach onInsertText
+  //so it can be counted as a mistake and send the user back a word - it can
+  //never be a mistake in zen, so dont let it through there
+  const deleteOnErrorIsHard =
+    getConfig.mode !== "zen" &&
+    (getConfig.deleteOnError === "letter_hard" ||
+      getConfig.deleteOnError === "word_hard");
+  const allowFirstSeparator =
+    getConfig.strictSpace ||
+    getConfig.difficulty !== "normal" ||
+    deleteOnErrorIsHard;
+  if (isSpace(data) && inputValue === "" && !allowFirstSeparator) {
     return true;
   }
 
   // block input if the word is too long
   const inputLimit =
-    Config.mode === "zen" ? 30 : currentWordTextWithCommit.length + 20;
+    getConfig.mode === "zen" ? 30 : currentWordTextWithCommit.length + 20;
   const overLimit = inputValue.length >= inputLimit;
   const goingToNextWord = shouldGoToNextWord({
     data,
@@ -93,29 +102,19 @@ export function onBeforeInsertText(data: string): boolean {
     getCurrentInput().length >= currentWordTextDisplay.length;
 
   if (
-    !SlowTimer.get() && // don't do this check if slow timer is active
+    !isSlowTimer() && // don't do this check if slow timer is active
     dataIsNotFalsy &&
-    !Config.blindMode &&
-    !Config.hideExtraLetters &&
+    !getConfig.blindMode &&
+    !getConfig.hideExtraLetters &&
+    !getConfig.deleteOnError.includes("hard") &&
     inputIsLongerThanOrEqualToWord &&
     !goingToNextWord &&
-    Config.mode !== "zen"
+    getConfig.mode !== "zen"
   ) {
     // make sure to only check this when really necessary
     // because this check is expensive (causes layout reflows)
 
-    // if there is pending word data, we need to account for that
-    const pendingWordData = TestUI.pendingWordData.get(getActiveWordIndex());
-    const { top: topAfterAppend, height: heightAfterAppend } =
-      TestUI.getActiveWordTopAndHeightWithDifferentData(
-        (pendingWordData ?? inputValue) + data,
-      );
-    if (topAfterAppend > TestUI.activeWordTop) {
-      //word jumped to next line
-      return true;
-    }
-    if (heightAfterAppend > TestUI.activeWordHeight) {
-      // letters wrapped to next line
+    if (wouldActiveWordOverflow(inputValue, data)) {
       return true;
     }
   }
