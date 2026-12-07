@@ -19,6 +19,7 @@ import { getGlarsesMode } from "../../../states/glarses-mode";
 import { skipBreakdownEvent } from "../../../states/header";
 import { listenForModifierKeys } from "../../../states/modifiers";
 import { listenForMonkeyKeys } from "../../../states/monkey";
+import { listenForPressedKeys } from "../../../states/pressed-keys";
 import { setHighlightedWordRange } from "../../../states/result";
 import {
   isFocusMode,
@@ -114,6 +115,7 @@ export function TestPage(): JSXElement {
     markTestPageMounted(signal);
     listenForModifierKeys(signal);
     listenForMonkeyKeys(signal);
+    listenForPressedKeys(signal);
     // any previously rendered words are gone, start a fresh test
     void restartTest({ noAnim: true });
 
