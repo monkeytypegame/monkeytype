@@ -31,9 +31,7 @@ let disposableEmailModule: typeof import("disposable-email-domains-js") | null =
 let moduleLoadAttempted = false;
 
 export function Register(): JSXElement {
-  const emailIsValid = async (
-    email: string,
-  ): Promise<undefined | ValidationResult[]> => {
+  const emailIsValid = (email: string): undefined | ValidationResult[] => {
     const messages: ValidationResult[] = [];
 
     const educationRegex =
@@ -159,10 +157,14 @@ export function Register(): JSXElement {
         <form.Field
           name="email"
           validators={{
-            onChange: fromSchema(UserEmailSchema),
-            onChangeAsyncDebounceMs: 0,
-            onChangeAsync: async (field) =>
-              handleResult(field.fieldApi, await emailIsValid(field.value)),
+            onChange: (field) => {
+              // run the local warning checks in the sync pass, so they still
+              // apply when the linked verify-email mismatch would abort the
+              // field's async validation; run them even when the format is
+              // invalid, so a warning from an earlier pass gets cleared
+              handleResult(field.fieldApi, emailIsValid(field.value));
+              return fromSchema(UserEmailSchema)(field);
+            },
           }}
           children={(field) => (
             <InputField
