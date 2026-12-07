@@ -6,7 +6,8 @@ import {
 } from "../states/lazy-mode";
 import Ape from "../ape";
 import * as ServerConfiguration from "../ape/server-configuration";
-import { getEventLogUpload } from "./saved-event-log";
+import { getSavedEventLogSlot } from "@monkeytype/event-log/util";
+import { compressEventLog } from "@monkeytype/event-log/compress";
 import { describeSaveFailure } from "./result-save-failure";
 import { createEffect, createMemo, createRoot, on, untrack } from "solid-js";
 import * as Strings from "../utils/strings";
@@ -867,16 +868,27 @@ function onResult({
 
       completedEvent.uid = uid;
 
-      // encoded now: the log is the finished test's, retries resend it
-      const eventLogUpload = getEventLogUpload(
-        completedEvent,
-        eventLog,
-        ServerConfiguration.get()?.results.savedEventLog,
-      ).catch((e: unknown) => {
-        // the server rejects a qualifying result without it, with a message
-        console.error("Failed to encode the event log", e);
-        return undefined;
-      });
+      // sent only when it may become a saved event log (the server decides
+      // whether it does); encoded now: the log is the finished test's,
+      // retries resend it
+      const savedEventLogConfig =
+        ServerConfiguration.get()?.results.savedEventLog;
+      const funboxCanGetPb = getFunbox(completedEvent.funbox).every(
+        (f) => f.canGetPb,
+      );
+      const eventLogUpload =
+        savedEventLogConfig !== undefined &&
+        getSavedEventLogSlot(
+          completedEvent,
+          funboxCanGetPb,
+          savedEventLogConfig,
+        ) !== undefined
+          ? compressEventLog(eventLog).catch((e: unknown) => {
+              // the server rejects a qualifying result without it, with a message
+              console.error("Failed to encode the event log", e);
+              return undefined;
+            })
+          : Promise.resolve(undefined);
 
       Engine.save(async (isRetrying) => {
         const outcome = await saveResult(
