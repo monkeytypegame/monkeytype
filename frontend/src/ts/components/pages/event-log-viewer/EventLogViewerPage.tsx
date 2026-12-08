@@ -1,7 +1,3 @@
-import {
-  decompressEventLog,
-  isCompressedEventLog,
-} from "@monkeytype/event-log/compress";
 import { getInputFromDom } from "@monkeytype/event-log/helpers";
 import {
   getNgramTimings,
@@ -28,7 +24,6 @@ import {
 } from "@monkeytype/event-log/timing-stats";
 import {
   type EventLog,
-  EventLogSchema,
   type InputEventNoMs,
   type TestEventNoMs,
   type TestEventType,
@@ -97,6 +92,7 @@ import {
   setTimelineZoom,
   setVideoFile,
   setVisibleTypes,
+  parseEventLogInput,
   showEventLogInViewer,
   type SyncKind,
 } from "../../../states/event-log-viewer";
@@ -272,15 +268,6 @@ function buildLanes(
   }
 
   return { segments, totalHeight: Math.max(y, TIMELINE_TRACK_HEIGHT) };
-}
-
-/** A compressed event log, or a plain `EventLog` as JSON. */
-async function parseEventLogInput(raw: string): Promise<EventLog> {
-  const trimmed = raw.trim();
-  if (isCompressedEventLog(trimmed)) {
-    return decompressEventLog(trimmed);
-  }
-  return EventLogSchema.parse(JSON.parse(trimmed));
 }
 
 const LETTER_CLASS: Record<LetterStatus, string> = {

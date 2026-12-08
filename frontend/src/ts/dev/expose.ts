@@ -7,6 +7,11 @@ import { getInputElement } from "../input/input-element";
 import { setPreloading } from "../router/create-router";
 import { getRouter } from "../router/instance";
 import { navigate } from "../router/navigate";
+import type { EventLog } from "@monkeytype/schemas/event-log";
+import {
+  parseEventLogInput,
+  showEventLogInViewer,
+} from "../states/event-log-viewer";
 import { getRoutePage } from "../states/router";
 import { hideModal, showModal } from "../states/modals";
 import * as CustomText from "../test/custom-text";
@@ -290,6 +295,17 @@ const mt = {
   runCommand,
   /** Starts a custom test with `text` (newlines become line breaks), as the custom text modal's simple mode. */
   setCustomText,
+  /**
+   * Opens a log in the event log viewer's preview: a compressed log
+   * (`MTEVENTLOG//...`), an `EventLog` as JSON, or the object itself. The
+   * viewer keeps it across hot reloads but not a full page reload, and shows
+   * it once on its page: `navigate("/event-log-viewer")`.
+   */
+  showEventLog: async (input: string | EventLog): Promise<void> => {
+    showEventLogInViewer(
+      typeof input === "string" ? await parseEventLogInput(input) : input,
+    );
+  },
   /**
    * Signs in with the QUICK_LOGIN_* account from the frontend .env (same as
    * the DevOptions modal button); resolves once the account data is loaded,

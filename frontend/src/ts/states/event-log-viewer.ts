@@ -1,7 +1,15 @@
 import { createSignal } from "solid-js";
 
-import type { EventLog, TestEventType } from "@monkeytype/schemas/event-log";
-import { compressEventLog } from "@monkeytype/event-log/compress";
+import {
+  type EventLog,
+  EventLogSchema,
+  type TestEventType,
+} from "@monkeytype/schemas/event-log";
+import {
+  compressEventLog,
+  decompressEventLog,
+  isCompressedEventLog,
+} from "@monkeytype/event-log/compress";
 
 /**
  * State for the dev event log viewer, deliberately kept outside the component.
@@ -67,6 +75,15 @@ export function getEventLogMaxMs(log: EventLog): number {
 export function setEventLog(log: EventLog): void {
   setEventLogSignal(log);
   setCurrentMs(getEventLogMaxMs(log));
+}
+
+/** A compressed event log, or a plain `EventLog` as JSON. */
+export async function parseEventLogInput(raw: string): Promise<EventLog> {
+  const trimmed = raw.trim();
+  if (isCompressedEventLog(trimmed)) {
+    return decompressEventLog(trimmed);
+  }
+  return EventLogSchema.parse(JSON.parse(trimmed));
 }
 
 /** Opens `log` in the viewer's preview, as its "Load latest data" does. */
