@@ -56,14 +56,14 @@ export function TribeResultTop(): JSXElement {
           <thead class="text-xs text-sub">
             <tr class="[&_span]:opacity-50 [&>td]:px-2 [&>td]:text-right [&>td:first-child]:pl-0 [&>td:first-child]:text-left">
               <td></td>
+              <Show when={getWinsDotsCount() !== undefined}>
+                <td>wins</td>
+              </Show>
               <td>
                 position
                 <br />
                 <span>points</span>
               </td>
-              <Show when={getWinsDotsCount() !== undefined}>
-                <td>wins</td>
-              </Show>
               <td></td>
               <td>
                 wpm
@@ -199,18 +199,6 @@ function ResultRow(props: { participant: RaceParticipant }): JSXElement {
           }}
         />
       </td>
-      <td class="w-16">
-        <div class="mt-[0.4rem] block text-[1.4rem] leading-[1.4rem]">
-          {position() !== undefined
-            ? getOrdinalNumberString(position()?.position ?? 0)
-            : "-"}
-        </div>
-        <div class="align-super text-[0.6rem] opacity-50">
-          {position() !== undefined
-            ? `+${position()?.newPoints}${position()?.newPoints === 1 ? "pt" : "pts"}`
-            : "-"}
-        </div>
-      </td>
       <Show when={getWinsDotsCount()}>
         {(count) => (
           <td>
@@ -225,6 +213,18 @@ function ResultRow(props: { participant: RaceParticipant }): JSXElement {
           </td>
         )}
       </Show>
+      <td class="w-16">
+        <div class="mt-[0.4rem] block text-[1.4rem] leading-[1.4rem]">
+          {position() !== undefined
+            ? getOrdinalNumberString(position()?.position ?? 0)
+            : "-"}
+        </div>
+        <div class="align-super text-[0.6rem] opacity-50">
+          {position() !== undefined
+            ? `+${position()?.newPoints}${position()?.newPoints === 1 ? "pt" : "pts"}`
+            : "-"}
+        </div>
+      </td>
       <td>
         <div
           class={cn("relative w-5", !isWinner() && "invisible")}
