@@ -1,5 +1,5 @@
-import type { CompletedEvent, KeyStats } from "./results";
-import type { CompressedEventLog } from "./event-log";
+import type { CompletedEvent } from "./results";
+import type { EventLog } from "./event-log";
 
 // Contract between the backend and the private anticheat module, which
 // imports these types from here so it resolves the same way in dev and at
@@ -22,20 +22,30 @@ export type AnticheatVerdict = {
   logs: AnticheatLog[];
 };
 
-export type ResultContext = {
+// Two kinds of check, kept apart in name and outcome:
+// - validation (`validateResult`): does the data add up? The result's fields
+//   agree with each other, with human limits and with the event log. A fail
+//   rejects the result (463), no autoban. Logs `result_validation_error*`.
+// - bot detection (`detectBot`): the data adds up, but did a human type it?
+//   A fail rejects the result (465) and autobans. Logs `anticheat_*`.
+
+export type ValidationContext = {
   clientVersion: string;
   uaStringifiedObject: string;
   lbOptOut: boolean;
+  /**
+   * the uploaded event log, decompressed by the backend; only when the
+   * backend uses it (bot detection or saved event log)
+   */
+  eventLog?: EventLog;
 };
 
-export type KeyContext = {
-  keySpacingStats: KeyStats;
-  keyDurationStats: KeyStats;
-};
-
-export type EventLogUploadContext = {
-  /** the compressed event log (base64 of the `MTEVENTLOG//` marker bytes + gzip), as uploaded */
-  eventLog: CompressedEventLog;
+/** key timings in ms, from the uploaded event log */
+export type BotContext = {
+  /** time between consecutive keydowns (`getKeypressSpacing`) */
+  keySpacing: number[];
+  /** how long each key was held (`getKeypressDurations`) */
+  keyDuration: number[];
 };
 
 /**
@@ -44,14 +54,15 @@ export type EventLogUploadContext = {
  */
 export type AnticheatModule = {
   implemented: () => boolean;
+  /** validation: called for every result */
   validateResult: (
     result: CompletedEvent,
-    ctx: ResultContext,
+    ctx: ValidationContext,
   ) => AnticheatVerdict;
-  validateKeys: (result: CompletedEvent, ctx: KeyContext) => AnticheatVerdict;
-  /** only called for a result that qualifies for the saved event log */
-  validateEventLog: (
-    result: CompletedEvent,
-    ctx: EventLogUploadContext,
-  ) => Promise<AnticheatVerdict>;
+  /**
+   * bot detection: only called for a result that `needsBotCheck`
+   * (`@monkeytype/event-log/util`) from an unverified user on the
+   * leaderboards, after `validateResult` passed
+   */
+  detectBot: (result: CompletedEvent, ctx: BotContext) => AnticheatVerdict;
 };

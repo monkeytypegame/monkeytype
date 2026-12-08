@@ -33,3 +33,27 @@ export function getSavedEventLogSlot(
   const oneLanguage = `${result.language}${anyLanguage}`;
   return config.keys.find((k) => k === anyLanguage || k === oneLanguage);
 }
+
+/** wpm above which a time result gets the bot check */
+export const BOT_CHECK_MIN_WPM = 130;
+/**
+ * a time result shorter than this (seconds) gets the bot check: 120 plus
+ * slack, as a time 120 test's measured duration runs slightly over
+ */
+export const BOT_CHECK_DURATION_LIMIT = 121;
+
+/**
+ * Whether a result's time and speed call for the bot check: time tests
+ * shorter than `BOT_CHECK_DURATION_LIMIT` (time 15, 30, 60, 120, custom up
+ * to 2 min) above `BOT_CHECK_MIN_WPM`. The client sends the event log for
+ * exactly these results.
+ */
+export function needsBotCheck(
+  result: Pick<CompletedEvent, "mode" | "testDuration" | "wpm">,
+): boolean {
+  return (
+    result.mode === "time" &&
+    result.testDuration < BOT_CHECK_DURATION_LIMIT &&
+    result.wpm > BOT_CHECK_MIN_WPM
+  );
+}

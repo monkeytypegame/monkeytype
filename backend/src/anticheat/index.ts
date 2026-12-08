@@ -4,9 +4,8 @@ import { CompletedEvent } from "@monkeytype/schemas/results";
 import Logger from "../utils/logger";
 import type {
   AnticheatVerdict,
-  EventLogUploadContext,
-  KeyContext,
-  ResultContext,
+  BotContext,
+  ValidationContext,
 } from "@monkeytype/schemas/anticheat";
 
 export function implemented(): boolean {
@@ -18,28 +17,16 @@ export function implemented(): boolean {
 
 export function validateResult(
   _result: CompletedEvent,
-  _ctx: ResultContext,
+  _ctx: ValidationContext,
 ): AnticheatVerdict {
   Logger.warning("No anticheat module found, result will not be validated.");
   return { pass: true, logs: [] };
 }
 
-export function validateKeys(
+export function detectBot(
   _result: CompletedEvent,
-  _ctx: KeyContext,
+  _ctx: BotContext,
 ): AnticheatVerdict {
-  Logger.warning("No anticheat module found, key data will not be validated.");
-  return { pass: true, logs: [] };
-}
-
-/**
- * `ctx.eventLog` is the compressed event log, as uploaded. Every check,
- * decompressing included, happens here.
- */
-export async function validateEventLog(
-  _result: CompletedEvent,
-  _ctx: EventLogUploadContext,
-): Promise<AnticheatVerdict> {
-  Logger.warning("No anticheat module found, event log will not be validated.");
+  Logger.warning("No anticheat module found, bot detection will not run.");
   return { pass: true, logs: [] };
 }

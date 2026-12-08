@@ -6,7 +6,10 @@ import {
 } from "../states/lazy-mode";
 import Ape from "../ape";
 import * as ServerConfiguration from "../ape/server-configuration";
-import { getSavedEventLogSlot } from "@monkeytype/event-log/util";
+import {
+  getSavedEventLogSlot,
+  needsBotCheck,
+} from "@monkeytype/event-log/util";
 import { compressEventLog } from "@monkeytype/event-log/compress";
 import { describeSaveFailure } from "./result-save-failure";
 import { createEffect, createMemo, createRoot, on, untrack } from "solid-js";
@@ -868,21 +871,23 @@ function onResult({
 
       completedEvent.uid = uid;
 
-      // sent only when it may become a saved event log (the server decides
-      // whether it does); encoded now: the log is the finished test's,
-      // retries resend it
+      // sent only when the bot check needs it or it may become a saved event
+      // log (the server decides whether it does); encoded now: the log is
+      // the finished test's, retries resend it
       const savedEventLogConfig =
         ServerConfiguration.get()?.results.savedEventLog;
       const funboxCanGetPb = getFunbox(completedEvent.funbox).every(
         (f) => f.canGetPb,
       );
-      const eventLogUpload =
+      const mayBeSaved =
         savedEventLogConfig !== undefined &&
         getSavedEventLogSlot(
           completedEvent,
           funboxCanGetPb,
           savedEventLogConfig,
-        ) !== undefined
+        ) !== undefined;
+      const eventLogUpload =
+        needsBotCheck(completedEvent) || mayBeSaved
           ? compressEventLog(eventLog).catch((e: unknown) => {
               // the server rejects a qualifying result without it, with a message
               console.error("Failed to encode the event log", e);
@@ -1002,8 +1007,6 @@ async function saveResult(
 
   if (result.testDuration > 122) {
     result.chartData = "toolong";
-    result.keySpacing = "toolong";
-    result.keyDuration = "toolong";
   }
   //@ts-expect-error just in case this is repeated and already has a hash
   delete result.hash;
