@@ -36,6 +36,7 @@ import {
   setTestFadedOut,
 } from "../../../states/test";
 import { replaceWords, resetWordsRender } from "../../../states/words-render";
+import * as Funbox from "../../../test/engine/funbox/funbox";
 import {
   getActiveWordIndex,
   getRestartOptions,
@@ -50,7 +51,6 @@ import {
   isLongTest,
 } from "../../../test/engine/test-settings";
 import * as TestWords from "../../../test/engine/test-words";
-import * as Funbox from "../../../test/funbox/funbox";
 import {
   leaveTestPage,
   onRestartButtonClick,

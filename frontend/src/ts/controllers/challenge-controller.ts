@@ -4,8 +4,8 @@ import {
   showNoticeNotification,
   showSuccessNotification,
 } from "../states/notifications";
-import * as CustomText from "../test/custom-text";
-import * as Funbox from "../test/funbox/funbox";
+import * as CustomText from "../test/engine/custom-text";
+import * as Funbox from "../test/engine/funbox/funbox";
 
 import { setConfig } from "../config/setters";
 import { getConfig } from "../config/store";

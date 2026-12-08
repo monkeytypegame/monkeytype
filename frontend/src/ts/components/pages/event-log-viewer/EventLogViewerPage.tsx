@@ -1,8 +1,14 @@
-import {
-  decompressEventLog,
-  isCompressedEventLog,
-} from "@monkeytype/event-log/compress";
 import { getInputFromDom } from "@monkeytype/event-log/helpers";
+import {
+  getNgramTimings,
+  type NgramTiming,
+} from "@monkeytype/event-log/ngrams";
+import {
+  binValues,
+  getKeyEventIntervals,
+  getReleaseBalance,
+  getReleaseOffsets,
+} from "@monkeytype/event-log/release-timing";
 import {
   getKeypressDurations,
   getKeypressSpacing,
@@ -18,7 +24,6 @@ import {
 } from "@monkeytype/event-log/timing-stats";
 import {
   type EventLog,
-  EventLogSchema,
   type InputEventNoMs,
   type TestEventNoMs,
   type TestEventType,
@@ -62,6 +67,7 @@ import {
   getEventLog,
   getEventToMark,
   getMarks,
+  getNgramOpen,
   getRaw,
   getScatterOpen,
   getStage,
@@ -78,6 +84,7 @@ import {
   setEventLog,
   setEventToMark,
   setMarks,
+  setNgramOpen,
   setRaw,
   setScatterOpen,
   setStage,
@@ -85,6 +92,7 @@ import {
   setTimelineZoom,
   setVideoFile,
   setVisibleTypes,
+  parseEventLogInput,
   showEventLogInViewer,
   type SyncKind,
 } from "../../../states/event-log-viewer";
@@ -260,15 +268,6 @@ function buildLanes(
   }
 
   return { segments, totalHeight: Math.max(y, TIMELINE_TRACK_HEIGHT) };
-}
-
-/** A compressed event log, or a plain `EventLog` as JSON. */
-async function parseEventLogInput(raw: string): Promise<EventLog> {
-  const trimmed = raw.trim();
-  if (isCompressedEventLog(trimmed)) {
-    return decompressEventLog(trimmed);
-  }
-  return EventLogSchema.parse(JSON.parse(trimmed));
 }
 
 const LETTER_CLASS: Record<LetterStatus, string> = {
@@ -1531,6 +1530,9 @@ function PreviewContent(props: {
 
       {/* KEY TIMING SCATTER PANEL */}
       <ScatterPanel ctx={statsLog()} fullCtx={props.ctx} />
+
+      {/* BIGRAM / TRIGRAM SPEED PANEL */}
+      <NgramPanel ctx={statsLog()} />
     </div>
   );
 }
@@ -1882,10 +1884,9 @@ type BucketSpec = {
  */
 const BUCKETS: Record<MetricKind, BucketSpec> = {
   spacing: {
-    edges: [
-      0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4,
-      1.5, 1.6, 1.7, 1.8, 1.9, 2, 3,
-    ],
+    // 0 to 3 in 0.1 steps, then 3+. every closed bucket the same width, so a
+    // tall bar is a real pile up rather than a wider bucket
+    edges: Array.from({ length: 31 }, (_, i) => i / 10),
     axisTitle: "× median",
     relativeToMedian: true,
   },
@@ -2674,6 +2675,36 @@ function ScatterPanel(props: {
   const holdPerKey = createMemo(() => perKey(durations()));
   const spacingPerKey = createMemo(() => perKey(spacing()));
 
+  const releaseOffsets = createMemo(() =>
+    getReleaseOffsets(spacing(), durations()),
+  );
+  const releaseOffsetBins = createMemo(() =>
+    binValues(
+      releaseOffsets(),
+      -RELEASE_OFFSET_RANGE_MS,
+      RELEASE_OFFSET_RANGE_MS,
+      NEAR_ZERO_STEP_MS,
+    ),
+  );
+  const releaseBalance = createMemo(() =>
+    getReleaseBalance(releaseOffsets(), RELEASE_WINDOW_MS),
+  );
+
+  const keyEventIntervals = createMemo(() => getKeyEventIntervals(props.ctx));
+  const intervalBins = createMemo(() => {
+    const { pressToRelease, releaseToPress } = keyEventIntervals();
+    const bin = (values: number[]): { starts: number[]; counts: number[] } =>
+      binValues(values, 0, KEY_EVENT_INTERVAL_RANGE_MS, NEAR_ZERO_STEP_MS);
+    return {
+      pressToRelease: bin(pressToRelease),
+      releaseToPress: bin(releaseToPress),
+    };
+  });
+  const countBelow = (values: number[], ms: number): number =>
+    values.filter((value) => value < ms).length;
+
+  const percent = (share: number): string => `${(share * 100).toFixed(1)}%`;
+
   const spacingUpper = (): number => percentileOf(allSpacing(), 0.95);
   const durationUpper = (): number =>
     percentileOf(
@@ -2764,6 +2795,44 @@ function ScatterPanel(props: {
             yTitle="spacing to next key (ms)"
             yMax={spacingUpper()}
             xTickLabels={spacingPerKey().labels}
+          />
+          <NearZeroHistogram
+            title="8. release vs next press"
+            balloon={`When each key came up relative to the next keypress: gap to the next key minus hold, in ${NEAR_ZERO_STEP_MS}ms bins. Right of 0 the key was released before the next press, left of 0 it was still held (rollover). A human's releases land anywhere, so the bars run smoothly across 0 with both sides filled. A bot that times releases against presses piles up on one side and leaves the other empty - a spike just right of 0 is the release on next press tool, a band right of 0 with nothing left of it is the same trick with a random lead. A coarse clock (frame batching, firefox's whole ms) gives regular spikes on both sides, which is the clock, not the typist.`}
+            stats={
+              releaseBalance() === null
+                ? undefined
+                : `${RELEASE_WINDOW_MS}ms before ${percent((releaseBalance() as { before: number }).before)}, ${RELEASE_WINDOW_MS}ms after ${percent((releaseBalance() as { after: number }).after)}`
+            }
+            starts={releaseOffsetBins().starts}
+            series={[
+              {
+                label: "keys",
+                counts: releaseOffsetBins().counts,
+                color: getTheme().main,
+              },
+            ]}
+            xTitle="released before next press (ms)"
+            zeroLine
+          />
+          <NearZeroHistogram
+            title="9. press / release intervals"
+            balloon={`Time between neighbouring key events of different types, whatever the keys, below ${KEY_EVENT_INTERVAL_RANGE_MS}ms in ${NEAR_ZERO_STEP_MS}ms bins. press → release is a key coming up right after some key went down, release → press the other way round. At speed a human has plenty of both near 0. A tool that keeps releases away from presses leaves press → release empty for the first few ms while release → press piles up there.`}
+            stats={`under ${RELEASE_WINDOW_MS}ms: press → release ${countBelow(keyEventIntervals().pressToRelease, RELEASE_WINDOW_MS)} of ${keyEventIntervals().pressToRelease.length}, release → press ${countBelow(keyEventIntervals().releaseToPress, RELEASE_WINDOW_MS)} of ${keyEventIntervals().releaseToPress.length}`}
+            starts={intervalBins().pressToRelease.starts}
+            series={[
+              {
+                label: "press → release",
+                counts: intervalBins().pressToRelease.counts,
+                color: getTheme().main,
+              },
+              {
+                label: "release → press",
+                counts: intervalBins().releaseToPress.counts,
+                color: getTheme().sub,
+              },
+            ]}
+            xTitle="interval (ms)"
           />
         </div>
       </Show>
@@ -2888,6 +2957,267 @@ function ScatterChart(props: {
             }}
           />
         </div>
+      </Show>
+    </div>
+  );
+}
+
+/** range of chart 8, either side of the next press */
+const RELEASE_OFFSET_RANGE_MS = 20;
+/** range of chart 9, from 0 */
+const KEY_EVENT_INTERVAL_RANGE_MS = 20;
+const NEAR_ZERO_STEP_MS = 0.5;
+/** "right around the next press" in the stat lines of charts 8 and 9 */
+const RELEASE_WINDOW_MS = 4;
+
+/**
+ * A fine histogram near 0 ms, one or more series side by side. Bars rather
+ * than a curve: an empty bin is the finding these charts exist for.
+ */
+function NearZeroHistogram(props: {
+  title: string;
+  balloon: string;
+  /** one line of numbers under the title */
+  stats?: string;
+  /** bin start values, in ms */
+  starts: number[];
+  series: { label: string; counts: number[]; color: string }[];
+  xTitle: string;
+  /** mark 0 with a line */
+  zeroLine?: boolean;
+}): JSXElement {
+  const total = (): number =>
+    props.series.reduce(
+      (sum, series) => sum + series.counts.reduce((a, b) => a + b, 0),
+      0,
+    );
+
+  const annotations = createMemo(() => {
+    if (props.zeroLine !== true) return {};
+    const index = props.starts.indexOf(0);
+    if (index === -1) return {};
+    const zero: AnnotationOptions = {
+      type: "line",
+      // category scale: bin i is centred on i, so its left edge is i - 0.5
+      xMin: index - 0.5,
+      xMax: index - 0.5,
+      borderColor: getTheme().sub,
+      borderWidth: 1,
+      borderDash: [4, 4],
+    };
+    return { zero };
+  });
+
+  return (
+    <div class="flex flex-col gap-1">
+      <Balloon
+        class="cursor-help font-mono text-xs text-text underline decoration-sub decoration-dotted underline-offset-2"
+        text={props.balloon}
+        position="up"
+        length="xlarge"
+        break
+      >
+        {props.title}
+      </Balloon>
+      <Show when={props.stats}>
+        <div class="font-mono text-xs text-sub">{props.stats}</div>
+      </Show>
+      <Show when={props.series.length > 1}>
+        <div class="flex gap-3 font-mono text-xs text-sub">
+          <For each={props.series}>
+            {(series) => (
+              <div class="flex items-center gap-1">
+                <div
+                  class="h-2 w-2 rounded-sm"
+                  style={{ "background-color": series.color }}
+                ></div>
+                {series.label}
+              </div>
+            )}
+          </For>
+        </div>
+      </Show>
+      <Show
+        when={total() > 0}
+        fallback={
+          <div
+            class="flex items-center justify-center rounded bg-bg text-xs text-sub"
+            style={{ height: `${SCATTER_HEIGHT}px` }}
+          >
+            No data
+          </div>
+        }
+      >
+        <div style={{ height: `${SCATTER_HEIGHT}px` }}>
+          <ChartJs
+            name={props.title}
+            type="bar"
+            data={{
+              labels: props.starts.map(String),
+              datasets: props.series.map((series) => ({
+                label: series.label,
+                data: series.counts,
+                backgroundColor: series.color,
+                borderColor: series.color,
+                barPercentage: 1,
+                categoryPercentage: props.series.length > 1 ? 0.9 : 1,
+              })),
+            }}
+            options={{
+              responsive: true,
+              maintainAspectRatio: false,
+              scales: {
+                x: {
+                  type: "category",
+                  title: { display: true, text: props.xTitle },
+                  ticks: {
+                    autoSkip: false,
+                    maxRotation: 0,
+                    minRotation: 0,
+                    // a label every 5 ms
+                    callback: (_value, index) => {
+                      const start = props.starts[index];
+                      return start !== undefined && start % 5 === 0
+                        ? String(start)
+                        : "";
+                    },
+                  },
+                },
+                y: {
+                  beginAtZero: true,
+                  title: { display: true, text: "count" },
+                  ticks: { precision: 0, maxTicksLimit: 5 },
+                },
+              },
+              plugins: {
+                // drawn above the chart instead: the viewer's chart setup
+                // does not show chart.js legends
+                legend: { display: false },
+                annotation: { annotations: annotations() },
+                tooltip: {
+                  callbacks: {
+                    title: (items) => {
+                      const start = props.starts[items[0]?.dataIndex ?? -1];
+                      if (start === undefined) return "";
+                      return `${start} to ${start + NEAR_ZERO_STEP_MS}ms`;
+                    },
+                    label: (item) => `${item.dataset.label}: ${item.raw}`,
+                  },
+                },
+              },
+            }}
+          />
+        </div>
+      </Show>
+    </div>
+  );
+}
+
+const NGRAM_SORTS = ["common", "slowest", "fastest"] as const;
+type NgramSort = (typeof NGRAM_SORTS)[number];
+const NGRAM_ROWS = 25;
+/** slowest / fastest only rank n-grams seen this often: one sample is noise */
+const NGRAM_MIN_COUNT = 3;
+
+function NgramPanel(props: { ctx: EventLog }): JSXElement {
+  const [sort, setSort] = createSignal<NgramSort>("common");
+  const bigrams = createMemo(() => getNgramTimings(props.ctx, 2));
+  const trigrams = createMemo(() => getNgramTimings(props.ctx, 3));
+
+  const rows = (timings: NgramTiming[]): NgramTiming[] => {
+    if (sort() === "common") return timings.slice(0, NGRAM_ROWS);
+    const sign = sort() === "slowest" ? -1 : 1;
+    return timings
+      .filter((t) => t.count >= NGRAM_MIN_COUNT)
+      .sort((a, b) => sign * (a.medianMs - b.medianMs))
+      .slice(0, NGRAM_ROWS);
+  };
+
+  return (
+    <div class="bg-bg-secondary flex shrink-0 flex-col gap-2 rounded-lg p-3">
+      <div class="flex items-center justify-between gap-2">
+        <Balloon
+          class="cursor-help text-xs tracking-wider text-sub uppercase"
+          text="How long each 2 and 3 character sequence took, from its first character to its last (median over repeats), and that as a typing speed. Only unbroken runs of correct typed characters count, so corrected typos don't show up as slow sequences. Spaces are shown as ␣. Follows the playhead."
+          position="up"
+          length="xlarge"
+          break
+        >
+          N-gram speed
+        </Balloon>
+        <div class="flex items-center gap-1">
+          <For each={NGRAM_SORTS}>
+            {(option) => (
+              <Button
+                variant="button"
+                text={option}
+                active={sort() === option}
+                balloon={{
+                  text:
+                    option === "common"
+                      ? "Most frequent first"
+                      : `${option === "slowest" ? "Slowest" : "Fastest"} median first, seen at least ${NGRAM_MIN_COUNT} times`,
+                }}
+                onClick={() => setSort(option)}
+              />
+            )}
+          </For>
+          <Button
+            variant="text"
+            fa={{ icon: getNgramOpen() ? "fa-chevron-up" : "fa-chevron-down" }}
+            balloon={{ text: getNgramOpen() ? "Collapse" : "Expand" }}
+            onClick={() => setNgramOpen(!getNgramOpen())}
+          />
+        </div>
+      </div>
+      <Show when={getNgramOpen()}>
+        <div class="grid max-h-[50vh] grid-cols-1 gap-3 overflow-auto md:grid-cols-2">
+          <NgramTable
+            title={`bigrams (${bigrams().length})`}
+            rows={rows(bigrams())}
+          />
+          <NgramTable
+            title={`trigrams (${trigrams().length})`}
+            rows={rows(trigrams())}
+          />
+        </div>
+      </Show>
+    </div>
+  );
+}
+
+function NgramTable(props: { title: string; rows: NgramTiming[] }): JSXElement {
+  return (
+    <div class="flex flex-col gap-1">
+      <div class="text-xs text-sub">{props.title}</div>
+      <Show
+        when={props.rows.length > 0}
+        fallback={<div class="text-sm text-sub">not enough data</div>}
+      >
+        <table class="w-full font-mono text-sm">
+          <thead class="text-sub">
+            <tr>
+              <th class="text-left font-normal">n-gram</th>
+              <th class="text-right font-normal">count</th>
+              <th class="text-right font-normal">median</th>
+              <th class="text-right font-normal">wpm</th>
+            </tr>
+          </thead>
+          <tbody>
+            <For each={props.rows}>
+              {(row) => (
+                <tr>
+                  <td class="whitespace-pre">
+                    {visualizeWhitespace(row.ngram)}
+                  </td>
+                  <td class="text-right">{row.count}</td>
+                  <td class="text-right">{row.medianMs.toFixed(0)}ms</td>
+                  <td class="text-right">{row.wpm.toFixed(0)}</td>
+                </tr>
+              )}
+            </For>
+          </tbody>
+        </table>
       </Show>
     </div>
   );

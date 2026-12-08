@@ -20,10 +20,10 @@ import {
   showSuccessNotification,
   removeNotification,
 } from "../states/notifications";
-import * as CustomText from "./custom-text";
-import * as PractiseWords from "./practise-words";
-import * as Funbox from "./funbox/funbox";
-import * as PaceCaret from "./pace-caret";
+import * as CustomText from "./engine/custom-text";
+import * as PractiseWords from "./engine/practise-words";
+import * as Funbox from "./engine/funbox/funbox";
+import * as PaceCaret from "./engine/pace-caret";
 import * as TestTimer from "./engine/test-timer";
 import { saveLocalResult, SaveLocalResultData } from "../collections/results";
 import * as Replay from "../components/pages/test/result/replay";
@@ -86,7 +86,7 @@ import {
 import { changeRequiresRestart } from "../config/metadata";
 import "./timer-effects";
 import * as TestWords from "./engine/test-words";
-import * as WordsGenerator from "./words-generator";
+import * as WordsGenerator from "./engine/words-generator";
 import { isTestPageMounted } from "./test-page-bridge";
 import { canStartTest } from "../states/router";
 import objectHash from "object-hash";
@@ -100,7 +100,7 @@ import {
   getActiveFunboxNames,
   isFunboxActive,
   isFunboxActiveWithProperty,
-} from "./funbox/list";
+} from "./engine/funbox/list";
 import { getFunbox } from "@monkeytype/funbox";
 import type { NormalizedLocalResult } from "../collections/results";
 import {

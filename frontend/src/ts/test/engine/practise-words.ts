@@ -1,10 +1,10 @@
-import * as TestWords from "./engine/test-words";
-import { showNoticeNotification } from "../states/notifications";
+import * as TestWords from "./test-words";
+import { showNoticeNotification } from "../../states/notifications";
 
-import { getConfig } from "../config/store";
-import { setConfig } from "../config/setters";
+import { getConfig } from "../../config/store";
+import { setConfig } from "../../config/setters";
 import * as CustomText from "./custom-text";
-import { createEffectOn } from "../hooks/effects";
+import { createEffectOn } from "../../hooks/effects";
 import { createRoot } from "solid-js";
 import { Mode } from "@monkeytype/schemas/shared";
 import { CustomTextSettings } from "@monkeytype/schemas/results";
@@ -13,8 +13,8 @@ import {
   getMissedWords,
   getWordBurstHistory,
 } from "@monkeytype/event-log/stats";
-import { setCustomTextIndicator } from "../states/core";
-import { getResultData } from "./engine/state";
+import { setCustomTextIndicator } from "../../states/core";
+import { getResultData } from "./state";
 
 type Before = {
   mode: Mode | null;

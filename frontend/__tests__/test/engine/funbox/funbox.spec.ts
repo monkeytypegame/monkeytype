@@ -1,13 +1,13 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 // test state fetches keyboard layouts on load
-vi.mock("../../../src/ts/utils/json-data", async (importOriginal) => ({
+vi.mock("../../../../src/ts/utils/json-data", async (importOriginal) => ({
   ...(await importOriginal()),
   getLayout: vi.fn(async () => new Promise(() => undefined)),
 }));
 
-import "../../../src/ts/test/funbox/funbox";
-import { setVisiblePage } from "../../../src/ts/states/router";
+import "../../../../src/ts/test/engine/funbox/funbox";
+import { setVisiblePage } from "../../../../src/ts/states/router";
 import {
   getAppliedFunboxes,
   getMemoryTimerDuration,
@@ -15,7 +15,7 @@ import {
   setAppliedFunboxes,
   setMemoryTimerDuration,
   setWordsWrapperHidden,
-} from "../../../src/ts/states/test";
+} from "../../../../src/ts/states/test";
 
 describe("funbox", () => {
   beforeEach(() => {

@@ -113,7 +113,7 @@ import type {
 import { getConfig } from "../../../../src/ts/config/store";
 import type { Keycode } from "@monkeytype/schemas/keys";
 import * as TestWords from "../../../../src/ts/test/engine/test-words";
-import { isFunboxActiveWithProperty } from "../../../../src/ts/test/funbox/list";
+import { isFunboxActiveWithProperty } from "../../../../src/ts/test/engine/funbox/list";
 
 // mirror the generator: each word carries a trailing space separator unless it
 // already ends with a newline, the nospace funbox is active, or it's the last

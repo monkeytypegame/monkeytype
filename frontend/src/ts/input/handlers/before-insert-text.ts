@@ -4,7 +4,7 @@ import { getConfig } from "../../config/store";
 // oxlint-disable-next-line no-restricted-imports
 import { wouldActiveWordOverflow } from "../../components/pages/test/words-layout";
 import * as TestWords from "../../test/engine/test-words";
-import { isFunboxActiveWithProperty } from "../../test/funbox/list";
+import { isFunboxActiveWithProperty } from "../../test/engine/funbox/list";
 import { getInputElementValue } from "../input-element";
 import { isAwaitingNextWord } from "../state";
 import { isRestartAnimating } from "../../states/test";
