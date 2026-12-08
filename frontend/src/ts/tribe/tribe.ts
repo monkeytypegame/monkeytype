@@ -12,11 +12,7 @@ import {
   showSuccessNotification,
 } from "../states/notifications";
 import { showSimpleModal } from "../states/simple-modal";
-import {
-  getActiveWordIndex,
-  isTestActive,
-  isTestFinished,
-} from "../test/engine/state";
+import { getActiveWordIndex, isTestActive } from "../test/engine/state";
 import {
   addUser,
   clearChatMessages,
@@ -629,7 +625,8 @@ TribeSocket.in.room.userResult((data) => {
       removeTribeCaret(data.userId);
     }
   }
-  if (isTestFinished()) clearTribeCarets();
+  // no clear when the test is done: the carets fade out with the test, then
+  // the result hides them; the next race replaces them (initTribeCarets)
 });
 
 TribeSocket.in.room.finishTimerCountdown((data) => {
