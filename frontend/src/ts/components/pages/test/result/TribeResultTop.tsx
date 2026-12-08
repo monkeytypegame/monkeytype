@@ -9,6 +9,7 @@ import {
   getResultsTimer,
   getRoom,
   getSocketId,
+  getWinsDotsCount,
   isInARoom,
   RaceParticipant,
 } from "../../../../states/tribe";
@@ -25,6 +26,7 @@ import { cn } from "../../../../utils/cn";
 import { Anime } from "../../../common/anime";
 import { Fa } from "../../../common/Fa";
 import { User } from "../../../common/User";
+import { TribeWinsDots } from "../../tribe/TribeWinsDots";
 import { TribeMiniChart } from "../tribe/TribeMiniChart";
 
 /** Tribe's part of the result screen above the result: the race's standings. */
@@ -59,6 +61,9 @@ export function TribeResultTop(): JSXElement {
                 <br />
                 <span>points</span>
               </td>
+              <Show when={getWinsDotsCount() !== undefined}>
+                <td>wins</td>
+              </Show>
               <td></td>
               <td>
                 wpm
@@ -205,6 +210,20 @@ function ResultRow(props: { participant: RaceParticipant }): JSXElement {
             : "-"}
         </div>
       </td>
+      <Show when={getWinsDotsCount()}>
+        {(count) => (
+          <td>
+            {/* members who left lost their wins */}
+            <Show when={user()?.wins !== undefined}>
+              <TribeWinsDots
+                class="justify-end"
+                wins={user()?.wins ?? 0}
+                count={count()}
+              />
+            </Show>
+          </td>
+        )}
+      </Show>
       <td>
         <div
           class={cn("relative w-5", !isWinner() && "invisible")}

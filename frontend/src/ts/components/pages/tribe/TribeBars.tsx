@@ -1,9 +1,10 @@
-import { createMemo, For, JSXElement } from "solid-js";
+import { createMemo, For, JSXElement, Show } from "solid-js";
 
 import {
   getRaceParticipants,
   getRoom,
   getSocketId,
+  getWinsDotsCount,
   RaceParticipant,
 } from "../../../states/tribe";
 import { isSlowTimer } from "../../../test/engine/test-timer";
@@ -15,6 +16,7 @@ import {
 import { cn } from "../../../utils/cn";
 import { Anime } from "../../common/anime";
 import { DiscordAvatar } from "../../common/DiscordAvatar";
+import { TribeWinsDots } from "./TribeWinsDots";
 
 /**
  * Live progress of every race participant - on the test page and for lobby spectators.
@@ -83,6 +85,16 @@ function BarRow(props: { participant: RaceParticipant }): JSXElement {
           </div>
         </div>
       </td>
+      <Show when={getWinsDotsCount()}>
+        {(count) => (
+          <td class="px-2">
+            {/* members who left lost their wins */}
+            <Show when={user()?.wins !== undefined}>
+              <TribeWinsDots wins={user()?.wins ?? 0} count={count()} />
+            </Show>
+          </td>
+        )}
+      </Show>
       <td class="w-full px-2 align-middle">
         <div class="h-1 w-full rounded bg-sub-alt">
           <Anime
