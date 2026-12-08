@@ -25,7 +25,7 @@ import {
   isWordRendered,
   wordsRenderState,
 } from "../../../states/words-render";
-import { paceCaretTarget } from "../../../test/pace-caret";
+import { paceCaretTarget } from "../../../test/engine/pace-caret";
 import { cn } from "../../../utils/cn";
 import { isCaretDebug } from "./caret";
 import { Word } from "./Word";

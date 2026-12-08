@@ -5,6 +5,10 @@ import {
   getPrefersArabicLazyMode,
 } from "../states/lazy-mode";
 import Ape from "../ape";
+import * as ServerConfiguration from "../ape/server-configuration";
+import { getSavedEventLogSlot } from "@monkeytype/event-log/util";
+import { compressEventLog } from "@monkeytype/event-log/compress";
+import { describeSaveFailure } from "./result-save-failure";
 import { createEffect, createMemo, createRoot, on, untrack } from "solid-js";
 import * as Strings from "../utils/strings";
 import * as Misc from "../utils/misc";
@@ -16,10 +20,10 @@ import {
   showSuccessNotification,
   removeNotification,
 } from "../states/notifications";
-import * as CustomText from "./custom-text";
-import * as PractiseWords from "./practise-words";
-import * as Funbox from "./funbox/funbox";
-import * as PaceCaret from "./pace-caret";
+import * as CustomText from "./engine/custom-text";
+import * as PractiseWords from "./engine/practise-words";
+import * as Funbox from "./engine/funbox/funbox";
+import * as PaceCaret from "./engine/pace-caret";
 import * as TestTimer from "./engine/test-timer";
 import { saveLocalResult, SaveLocalResultData } from "../collections/results";
 import * as Replay from "../components/pages/test/result/replay";
@@ -82,7 +86,7 @@ import {
 import { changeRequiresRestart } from "../config/metadata";
 import "./timer-effects";
 import * as TestWords from "./engine/test-words";
-import * as WordsGenerator from "./words-generator";
+import * as WordsGenerator from "./engine/words-generator";
 import { isTestPageMounted } from "./test-page-bridge";
 import { canStartTest } from "../states/router";
 import objectHash from "object-hash";
@@ -96,10 +100,13 @@ import {
   getActiveFunboxNames,
   isFunboxActive,
   isFunboxActiveWithProperty,
-} from "./funbox/list";
+} from "./engine/funbox/list";
 import { getFunbox } from "@monkeytype/funbox";
 import type { NormalizedLocalResult } from "../collections/results";
-import { WordGenError } from "../utils/word-gen-error";
+import {
+  GenerationSupersededError,
+  WordGenError,
+} from "../utils/word-gen-error";
 import { tryCatch } from "@monkeytype/util/trycatch";
 import { captureSentryException } from "../integrations/sentry";
 import { showLoaderBar, hideLoaderBar } from "../states/loader-bar";
@@ -114,7 +121,7 @@ import { buildEventLog } from "./engine/events/data";
 import {
   getIncompleteTestSeconds,
   getInputHistory,
-} from "./engine/events/stats";
+} from "@monkeytype/event-log/stats";
 import { getLiveCachedAccuracy } from "./engine/events/live-cache";
 import { resetModifierState } from "../states/modifiers";
 import { nthElementFromArray } from "../utils/arrays";
@@ -530,6 +537,10 @@ async function init(token: number): Promise<"ok" | "failed" | "superseded"> {
   setIsLanguageRightToLeft(language.rightToLeft ?? false);
   setIsDirectionReversed(isFunboxActiveWithProperty("reverseDirection"));
 
+  // the lazy mode fixes above are settings changes: they supersede this
+  // generation, and the restart they requested generates instead
+  if (!Engine.isCurrentRestart(token)) return "superseded";
+
   // the words are generated from the settings as they are now: a settings
   // change from here on supersedes this generation
   takeTestSettings(CustomText.getData());
@@ -545,7 +556,9 @@ async function init(token: number): Promise<"ok" | "failed" | "superseded"> {
   let generatedWords: string[] = [];
   let generatedSectionIndexes: number[] = [];
   try {
-    const gen = await WordsGenerator.generateWords(language);
+    const gen = await WordsGenerator.generateWords(language, () =>
+      Engine.isCurrentRestart(token),
+    );
     if (!Engine.isCurrentRestart(token)) return "superseded";
     generatedWords = gen.words;
     generatedSectionIndexes = gen.sectionIndexes;
@@ -556,6 +569,7 @@ async function init(token: number): Promise<"ok" | "failed" | "superseded"> {
     ({ allJoiningScript } = gen);
   } catch (e) {
     hideLoaderBar();
+    if (e instanceof GenerationSupersededError) return "superseded";
     if (e instanceof WordGenError || e instanceof Error) {
       lastInitError = e;
     }
@@ -854,8 +868,34 @@ function onResult({
 
       completedEvent.uid = uid;
 
+      // sent only when it may become a saved event log (the server decides
+      // whether it does); encoded now: the log is the finished test's,
+      // retries resend it
+      const savedEventLogConfig =
+        ServerConfiguration.get()?.results.savedEventLog;
+      const funboxCanGetPb = getFunbox(completedEvent.funbox).every(
+        (f) => f.canGetPb,
+      );
+      const eventLogUpload =
+        savedEventLogConfig !== undefined &&
+        getSavedEventLogSlot(
+          completedEvent,
+          funboxCanGetPb,
+          savedEventLogConfig,
+        ) !== undefined
+          ? compressEventLog(eventLog).catch((e: unknown) => {
+              // the server rejects a qualifying result without it, with a message
+              console.error("Failed to encode the event log", e);
+              return undefined;
+            })
+          : Promise.resolve(undefined);
+
       Engine.save(async (isRetrying) => {
-        const outcome = await saveResult(completedEvent, isRetrying);
+        const outcome = await saveResult(
+          completedEvent,
+          eventLogUpload,
+          isRetrying,
+        );
         if (outcome.saved && !isRetrying) {
           void logAnalyticsEvent("testCompleted");
         }
@@ -945,6 +985,7 @@ createRoot(() => {
 
 async function saveResult(
   completedEvent: CompletedEvent,
+  eventLogUpload: Promise<string | undefined>,
   isRetrying: boolean,
 ): Promise<Engine.SaveOutcome> {
   if (!getConfig.resultSaving) {
@@ -970,26 +1011,19 @@ async function saveResult(
 
   setAccountButtonSpinner(true);
 
-  const response = await Ape.results.add({ body: { result } });
+  const eventLog = await eventLogUpload;
+  const response = await Ape.results.add({
+    body: eventLog === undefined ? { result } : { result, eventLog },
+  });
 
   setAccountButtonSpinner(false);
 
   if (response.status !== 200) {
-    //only allow retry if status is not in this list
-    const canRetry = ![460, 461, 463, 464, 465, 466].includes(response.status);
     console.log("Error saving result", result);
-    if (response.body.message === "Old key data format") {
-      response.body.message =
-        "Old key data format. Please refresh the page to download the new update. If the problem persists, please contact support.";
-    }
-    if (
-      /"result\..+" is (not allowed|required)/gi.test(response.body.message)
-    ) {
-      response.body.message =
-        "Looks like your result data is using an incorrect schema. Please refresh the page to download the new update. If the problem persists, please contact support.";
-    }
+    const failure = describeSaveFailure(response.status, response.body.message);
+    response.body.message = failure.message;
     showErrorNotification("Failed to save result", { response });
-    return { saved: false, canRetry };
+    return { saved: false, canRetry: failure.canRetry };
   }
 
   const data = response.body.data;

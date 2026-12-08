@@ -51,7 +51,7 @@ import {
   setWordInput,
   wordsRenderState,
 } from "../../src/ts/states/words-render";
-import * as CustomText from "../../src/ts/test/custom-text";
+import * as CustomText from "../../src/ts/test/engine/custom-text";
 import {
   incrementActiveWordIndex,
   resetActiveWordIndex,
