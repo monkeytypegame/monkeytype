@@ -1,6 +1,7 @@
 import { getOrdinalNumberString } from "@monkeytype/util/numbers";
-import { createMemo, For, JSXElement, Show } from "solid-js";
+import { createEffect, createMemo, For, JSXElement, on, Show } from "solid-js";
 
+import { getConfig } from "../../../../config/store";
 import {
   getMiniCrowns,
   getRaceParticipants,
@@ -17,6 +18,7 @@ import {
   getResultOtherText,
   hasGoodResult,
 } from "../../../../tribe/race-status";
+import { updateChartMaxValues } from "../../../../tribe/tribe-chart-controller";
 import { isConfigInfinite } from "../../../../tribe/tribe-config";
 import { MiniCrowns, User } from "../../../../tribe/types";
 import { cn } from "../../../../utils/cn";
@@ -32,6 +34,15 @@ export function TribeResultTop(): JSXElement {
       (a, b) =>
         (getRacePosition(a.id)?.position ?? Infinity) -
         (getRacePosition(b.id)?.position ?? Infinity),
+    ),
+  );
+
+  // mini charts follow the result chart's scale toggle
+  createEffect(
+    on(
+      () => getConfig.startGraphsAtZero,
+      () => void updateChartMaxValues(),
+      { defer: true },
     ),
   );
 

@@ -403,6 +403,7 @@ export async function updateChartMaxValues(): Promise<void> {
 
   let maxWpm = 0;
   let maxBurst = 0;
+  let minValue = Infinity;
   for (const userId of Object.keys(room.users)) {
     const wpmData = charts[userId]?.data.datasets[0]?.data as
       | number[]
@@ -412,6 +413,7 @@ export async function updateChartMaxValues(): Promise<void> {
     if (maxWpmUser > maxWpm) {
       maxWpm = maxWpmUser;
     }
+    minValue = Math.min(minValue, ...wpmData);
     const burstData = charts[userId]?.data.datasets[1]?.data as
       | number[]
       | undefined;
@@ -420,9 +422,15 @@ export async function updateChartMaxValues(): Promise<void> {
     if (maxBurstUser > maxBurst) {
       maxBurst = maxBurstUser;
     }
+    minValue = Math.min(minValue, ...burstData);
   }
 
   const chartmaxval = Math.max(maxWpm, maxBurst);
+  // the result chart's scale toggle: zero, or rounded down to a multiple of 10
+  const chartminval =
+    getConfig.startGraphsAtZero || minValue === Infinity
+      ? 0
+      : Math.floor(minValue / 10) * 10;
 
   console.log("Updating tribe mini chart max values to ", chartmaxval);
 
@@ -432,11 +440,11 @@ export async function updateChartMaxValues(): Promise<void> {
       const scales = charts[userId].options.scales;
       if (scales?.["wpm"]) {
         scales["wpm"].max = Math.round(chartmaxval);
-        scales["wpm"].min = 0;
+        scales["wpm"].min = chartminval;
       }
       if (scales?.["burst"]) {
         scales["burst"].max = Math.round(chartmaxval);
-        scales["burst"].min = 0;
+        scales["burst"].min = chartminval;
       }
 
       const result = room.users[userId]?.result;
