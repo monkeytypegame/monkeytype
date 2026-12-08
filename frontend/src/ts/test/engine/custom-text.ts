@@ -5,6 +5,7 @@ import { z } from "zod";
 import { batch } from "solid-js";
 import { createStore, reconcile, unwrap } from "solid-js/store";
 import { createTrigger } from "../../hooks/createTrigger";
+import { createLocalStorageSignal } from "../../hooks/createLocalStorageSignal";
 import {
   CustomTextSettings,
   CustomTextSettingsSchema,
@@ -44,18 +45,31 @@ function migrateCustomText(
   return migrated;
 }
 
-const customTextLS = new LocalStorageWithSchema({
+// the saved texts; not synced across tabs (a text saved in another tab shows
+// after a reload)
+const [getShortTexts, setShortTexts] = createLocalStorageSignal({
   key: "customText",
   schema: CustomTextObjectSchema,
   fallback: {},
   migrate: migrateCustomText,
+  syncAcrossTabs: false,
 });
-const customTextLongLS = new LocalStorageWithSchema({
+const [getLongTexts, setLongTexts] = createLocalStorageSignal({
   key: "customTextLong",
   schema: CustomTextObjectSchema,
   fallback: {},
   migrate: migrateCustomText,
+  syncAcrossTabs: false,
 });
+
+/** The saved texts. Reactive. */
+function savedTexts(long: boolean): CustomTextObject {
+  return long ? getLongTexts() : getShortTexts();
+}
+
+function setSavedTexts(long: boolean, data: CustomTextObject): boolean {
+  return long ? setLongTexts(data) : setShortTexts(data);
+}
 
 export type CustomTextLimit = z.infer<typeof CustomTextSettingsSchema>["limit"];
 
@@ -170,7 +184,7 @@ export function setCustomTextSettings(
 }
 
 export function getCustomText(name: string, long = false): string[] {
-  const customText = (long ? getLocalStorageLong() : getLocalStorage())[name];
+  const customText = savedTexts(long)[name];
   if (customText === undefined) {
     throw new Error(`Custom text ${name} not found`);
   }
@@ -181,7 +195,7 @@ export function getCustomTextIsPipeDelimiter(
   name: string,
   long = false,
 ): boolean {
-  const customText = (long ? getLocalStorageLong() : getLocalStorage())[name];
+  const customText = savedTexts(long)[name];
   if (customText === undefined) {
     throw new Error(`Custom text ${name} not found`);
   }
@@ -194,23 +208,19 @@ export function setCustomText(
   long = false,
   isPipeDelimiter = false,
 ): boolean {
-  const customText = copyOf(long);
-
   const textString =
     typeof text === "string" ? text : text.join(isPipeDelimiter ? "|" : " ");
 
-  customText[name] = long
-    ? { text: textString, progress: 0, isPipeDelimiter }
-    : { text: textString, isPipeDelimiter };
-
-  return long ? setLocalStorageLong(customText) : setLocalStorage(customText);
+  return setSavedTexts(long, {
+    ...savedTexts(long),
+    [name]: long
+      ? { text: textString, progress: 0, isPipeDelimiter }
+      : { text: textString, isPipeDelimiter },
+  });
 }
 
 export function deleteCustomText(name: string, long: boolean): void {
-  const customText = copyOf(long);
-
-  // oxlint-disable-next-line no-dynamic-delete
-  delete customText[name];
+  const { [name]: _deleted, ...rest } = savedTexts(long);
   // the custom text is no longer that saved text
   if (
     current.savedCustomText?.name === name &&
@@ -219,15 +229,11 @@ export function deleteCustomText(name: string, long: boolean): void {
     setCurrent("savedCustomText", undefined);
   }
 
-  if (long) {
-    setLocalStorageLong(customText);
-  } else {
-    setLocalStorage(customText);
-  }
+  setSavedTexts(long, rest);
 }
 
 export function getCustomTextLongProgress(name: string): number {
-  const customText = getLocalStorageLong()[name];
+  const customText = getLongTexts()[name];
   if (customText === undefined) throw new Error("Custom text not found");
 
   return customText.progress ?? 0;
@@ -237,47 +243,12 @@ export function setCustomTextLongProgress(
   name: string,
   progress: number,
 ): void {
-  const customTexts = copyOf(true);
-  const customText = customTexts[name];
+  const customText = getLongTexts()[name];
   if (customText === undefined) throw new Error("Custom text not found");
 
-  customText.progress = progress;
-  setLocalStorageLong(customTexts);
-}
-
-// reactive copies of the saved texts, written through to local storage
-const [saved, setSaved] = createStore({
-  short: customTextLS.get(),
-  long: customTextLongLS.get(),
-});
-
-function getLocalStorage(): CustomTextObject {
-  return saved.short;
-}
-
-function getLocalStorageLong(): CustomTextObject {
-  return saved.long;
-}
-
-// a plain copy to change: the store's is read-only
-function copyOf(long: boolean): CustomTextObject {
-  return structuredClone(unwrap(long ? saved.long : saved.short));
-}
-
-function setLocalStorage(data: CustomTextObject): boolean {
-  setSaved("short", reconcile(structuredClone(data)));
-  return customTextLS.set(data);
-}
-
-function setLocalStorageLong(data: CustomTextObject): boolean {
-  setSaved("long", reconcile(structuredClone(data)));
-  return customTextLongLS.set(data);
+  setLongTexts({ ...getLongTexts(), [name]: { ...customText, progress } });
 }
 
 export function getCustomTextNames(long = false): string[] {
-  if (long) {
-    return Object.keys(getLocalStorageLong());
-  } else {
-    return Object.keys(getLocalStorage());
-  }
+  return Object.keys(savedTexts(long));
 }
