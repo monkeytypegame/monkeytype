@@ -69,6 +69,7 @@ function buildWordLetters(
   const historyWord: string = !getKoreanStatus()
     ? (corrected ?? "")
     : Hangul.assemble((corrected ?? "").split(""));
+  const isZen = getTestSettings().mode === "zen";
 
   for (let c = 0; c < Math.max(targetChars.length, inputChars.length); c++) {
     const inputChar = inputChars[c];
@@ -85,8 +86,8 @@ function buildWordLetters(
       displayLetter = "_";
     }
 
-    if (getTestSettings().mode === "zen" || targetChar !== undefined) {
-      if (getTestSettings().mode === "zen" || inputChar === targetChar) {
+    if (isZen || targetChar !== undefined) {
+      if (isZen || inputChar === targetChar) {
         if (correctedChar === inputChar || correctedChar === undefined) {
           out.push({ char: displayLetter, state: "correct", extraCorrected });
         } else {
@@ -113,12 +114,12 @@ export function buildWordsHistory(eventLog: EventLog): HistoryWord[] {
   const burstHistory = getWordBurstHistory(eventLog);
   const correctedHistory = getCorrectedWordsHistory(eventLog);
 
+  const settings = getTestSettings();
   const isTimedTest =
-    getTestSettings().mode === "time" ||
-    (getTestSettings().mode === "custom" &&
-      getTestSettings().customText.limit.mode === "time") ||
-    (getTestSettings().mode === "custom" &&
-      getTestSettings().customText.limit.value === 0);
+    settings.mode === "time" ||
+    (settings.mode === "custom" &&
+      (settings.customText.limit.mode === "time" ||
+        settings.customText.limit.value === 0));
 
   const words: HistoryWord[] = [];
   const inputHistoryLength = inputHistory.length;
@@ -132,7 +133,7 @@ export function buildWordsHistory(eventLog: EventLog): HistoryWord[] {
     const isLastWord = i === inputHistoryLength - 1;
     const isPartiallyCorrect = target.startsWith(input ?? "");
     const shouldShowError =
-      getTestSettings().mode !== "zen" &&
+      settings.mode !== "zen" &&
       !(isLastWord && isTimedTest && isPartiallyCorrect) &&
       input !== undefined &&
       input !== "";

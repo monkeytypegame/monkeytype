@@ -30,6 +30,11 @@ export function ShareTestSettings(): JSXElement {
 
   const formValues = form.useSelector((s) => s.values);
 
+  const customTextSummary = (): string => {
+    const { text, pipeDelimiter, mode, limit } = getCustomTextSettings();
+    return `${text.length} ${pipeDelimiter ? "sections" : "words"}, ${mode} mode, ${limit.value} ${limit.mode} limit`;
+  };
+
   const url = () => {
     const values = formValues();
     return buildTestSettingsLink({
@@ -104,15 +109,7 @@ export function ShareTestSettings(): JSXElement {
               label={
                 <div>
                   <div>Custom text</div>
-                  <div class="text-em-xs text-sub">
-                    {getCustomTextSettings().text.length}{" "}
-                    {getCustomTextSettings().pipeDelimiter
-                      ? "sections"
-                      : "words"}
-                    , {getCustomTextSettings().mode} mode,{" "}
-                    {getCustomTextSettings().limit.value}{" "}
-                    {getCustomTextSettings().limit.mode} limit
-                  </div>
+                  <div class="text-em-xs text-sub">{customTextSummary()}</div>
                 </div>
               }
             />

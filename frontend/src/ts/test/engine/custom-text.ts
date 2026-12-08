@@ -119,7 +119,12 @@ const [savedCustomText, setSavedCustomText] = createSignal<
   Readonly<SavedCustomText> | undefined
 >();
 
-const [trackChange, triggerChange] = createTrigger();
+/**
+ * Tracks every settings write that should restart the test (the restart
+ * effect watches it), changed or not.
+ */
+const [trackCustomTextChange, triggerChange] = createTrigger();
+export { trackCustomTextChange };
 
 /** The custom text the next test is generated with. Reactive. */
 export function getCustomTextSettings(): Readonly<CustomTextSettings> {
@@ -130,12 +135,6 @@ export function getCustomTextSettings(): Readonly<CustomTextSettings> {
 export function getSavedCustomText(): Readonly<SavedCustomText> | undefined {
   return savedCustomText();
 }
-
-/**
- * Tracks every settings write that should restart the test (the restart
- * effect watches it), changed or not.
- */
-export const trackCustomTextChange = trackChange;
 
 /**
  * Writes the custom text in one go. The limit takes the fields given; a text
