@@ -18,5 +18,10 @@ vi.mock("../../src/ts/utils/json-data", async (importOriginal) => {
   return {
     ...original,
     getLayout: async (name: string) => readJson(`/layouts/${name}.json`),
+    getLanguage: async (name: string) => readJson(`/languages/${name}.json`),
+    getCurrentLanguage: async (name: string) =>
+      readJson(`/languages/${name}.json`),
+    // the test page mounts tribe's chat, which loads it
+    getEmojiList: async () => readJson("/emoji/_list.json"),
   };
 });

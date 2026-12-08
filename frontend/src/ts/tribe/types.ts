@@ -1,6 +1,6 @@
 import { ChartData, CustomTextSettings } from "@monkeytype/schemas/results";
 import { Config } from "@monkeytype/schemas/configs";
-import { configMetadata } from "../config/metadata";
+import type { ConfigMetadataEntries } from "../config/metadata";
 
 export type SystemStats = {
   pingStart: number;
@@ -126,12 +126,14 @@ export type Room = {
 };
 
 type TribeBlockedKeys = {
-  [K in keyof typeof configMetadata]: "tribeBlocked" extends keyof (typeof configMetadata)[K]
-    ? (typeof configMetadata)[K]["tribeBlocked"] extends true
+  [
+    K in keyof ConfigMetadataEntries
+  ]: "tribeBlocked" extends keyof ConfigMetadataEntries[K]
+    ? ConfigMetadataEntries[K]["tribeBlocked"] extends true
       ? K
       : never
     : never;
-}[keyof typeof configMetadata];
+}[keyof ConfigMetadataEntries];
 
 export type RoomConfig = Pick<Config, TribeBlockedKeys> & {
   customText: CustomTextSettings;

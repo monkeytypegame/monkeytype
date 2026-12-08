@@ -1,12 +1,11 @@
 import { z } from "zod";
 
+import { batch } from "solid-js";
+
 import { setConfig } from "../config/setters";
-import { Config } from "../config/store";
-import * as DB from "../db";
-import { navigationEvent } from "../events/navigation";
-import { timerEvent } from "../events/timer";
-import { authPromise } from "../firebase";
-import { getActivePage } from "../states/core";
+import { getTestSettings } from "../test/engine/test-settings";
+import { getUserData } from "../queries/user";
+import { getRoutePage } from "../states/router";
 import {
   showErrorNotification,
   showNoticeNotification,
@@ -15,20 +14,23 @@ import {
 import { showSimpleModal } from "../states/simple-modal";
 import {
   getActiveWordIndex,
-  getResultVisible,
   isTestActive,
-} from "../states/test";
+  isTestFinished,
+} from "../test/engine/state";
 import {
   addUser,
   clearChatMessages,
   clearReadyFlags,
+  clearTribeCarets,
   getAutoReady,
   getClientState,
   getResultsTimer,
   getRoom,
   getSelf,
+  initTribeCarets,
   isInARoom,
   isRaceActive,
+  removeTribeCaret,
   removeUser,
   resetUsersForRace,
   setAutoReady,
@@ -50,27 +52,28 @@ import {
   setRoomState,
   setSocketId,
   setTestCountdown,
+  setTribeCaretError,
   setUserProgress,
   setUserResult,
   updateUser,
 } from "../states/tribe";
-import { buildEventLog, getCurrentInput } from "../test/events/data";
+import { buildEventLog, getCurrentInput } from "../test/engine/events/data";
 import {
   getLiveCachedAccuracy,
   getLiveCachedTestDurationMs,
   getLiveCachedTestSeconds,
-} from "../test/events/live-cache";
-import { getChars, getKeypressesPerSecond } from "../test/events/stats";
-import * as TestWords from "../test/test-words";
-import { qs } from "../utils/dom";
+} from "../test/engine/events/live-cache";
+import { getChars, getKeypressesPerSecond } from "@monkeytype/event-log/stats";
+import * as TestWords from "../test/engine/test-words";
+import { fail, startTest } from "../test/test-logic";
 import { isDevEnvironment } from "../utils/env";
 import { escapeHTML, escapeRegExp } from "../utils/misc";
-import { calculateWpm } from "../utils/numbers";
+import { calculateWpm } from "@monkeytype/util/numbers";
 import * as Random from "../utils/random";
 import { getTribeMode } from "../utils/tribe";
 import { hasGoodResult } from "./race-status";
+import { navigateTribe, openRaceTest } from "./navigate";
 import * as TribeAutoJoin from "./tribe-auto-join";
-import * as TribeCarets from "./tribe-carets";
 import { receiveMessage } from "./tribe-chat";
 import { apply as applyTribeConfig, isConfigInfinite } from "./tribe-config";
 import TribeSocket from "./tribe-socket";
@@ -86,25 +89,16 @@ const roomCodeRegex = /^[0-9a-fA-F]{6}$/;
 const roomCodeMessage =
   "Room code must be 6 characters long and contain only hexadecimal characters (0-9, a-f)";
 
-// dev only debug display
-function updateStateDisplay(): void {
-  qs("#tribeStateDisplay")?.setText(
-    `${getClientState()} - ${getRoom()?.state}`,
-  );
-}
-
 function updateClientState(state: TribeTypes.ClientState): void {
   setClientState(state);
-  updateStateDisplay();
 }
 
 function updateRoomState(state: TribeTypes.RoomState): void {
   if (!isInARoom()) return;
   setRoomState(state);
-  updateStateDisplay();
 
   if (state === TribeTypes.ROOM_STATE.LOBBY) {
-    navigationEvent.dispatch({ url: "/tribe", options: {} });
+    void navigateTribe("/tribe");
   } else if (state === TribeTypes.ROOM_STATE.RACE_INIT) {
     const self = getSelf();
     if (self && (self.isReady || self.isLeader)) {
@@ -139,17 +133,16 @@ function updateRoomState(state: TribeTypes.RoomState): void {
 export async function init(): Promise<void> {
   if (getTribeMode() === "disabled") return;
 
+  // the tribe page opens once the user data is in (the userData route)
   setPreloader({
     icon: "fa-circle-notch",
     spin: true,
-    text: "Awaiting authentication",
-    subtext: "",
+    text: "Connecting to Tribe",
+    subtext: "Please wait...",
     showReconnectButton: false,
   });
-  await authPromise;
-  setPreloader({ text: "Connecting to Tribe", subtext: "Please wait..." });
 
-  const snapName = DB.getSnapshot()?.name;
+  const snapName = getUserData()?.name;
   if (snapName !== undefined) {
     name = snapName;
     TribeSocket.updateName(name);
@@ -200,7 +193,10 @@ async function onRoomJoined(room: TribeTypes.Room): Promise<void> {
   await applyTribeConfig(room.config);
   TribeSound.play("join");
   setAutoReady(false);
-  history.replaceState(null, "", `/tribe/${room.id}`);
+  // the url links to the room
+  if (getRoutePage() === "tribe") {
+    void navigateTribe("/tribe", { replace: true });
+  }
 }
 
 export function joinRoom(roomId: string, fromBrowser = false): void {
@@ -214,7 +210,9 @@ export function joinRoom(roomId: string, fromBrowser = false): void {
       void onRoomJoined(response.room);
     } else {
       setIsJoiningRoom(false);
-      history.replaceState("/tribe", "", "/tribe");
+      if (getRoutePage() === "tribe") {
+        void navigateTribe("/tribe", { replace: true });
+      }
     }
   });
 }
@@ -285,11 +283,6 @@ export function readyUp(): void {
   TribeSocket.out.room.readyUpdate();
 }
 
-export function sendResult(result: TribeTypes.Result): void {
-  if (!isInARoom()) return;
-  TribeSocket.out.room.result(result);
-}
-
 async function connect(): Promise<void> {
   setSocketId(TribeSocket.getId());
   const versionCheck =
@@ -344,8 +337,10 @@ function buildProgress(
   let progress = 0;
   if (isConfigInfinite(room.config)) {
     progress = 0;
-  } else if (Config.mode === "time") {
-    progress = 100 - ((getLiveCachedTestSeconds(now) + 1) / Config.time) * 100;
+  } else if (getTestSettings().mode === "time") {
+    progress =
+      100 -
+      ((getLiveCachedTestSeconds(now) + 1) / getTestSettings().time) * 100;
   } else {
     const currentWordLen =
       TestWords.words.getCurrent()?.textWithCommit.length ?? 0;
@@ -354,7 +349,9 @@ function buildProgress(
       localWordProgress * (1 / TestWords.words.length),
     );
     const outof =
-      Config.mode === "words" ? Config.words : TestWords.words.length;
+      getTestSettings().mode === "words"
+        ? getTestSettings().words
+        : TestWords.words.length;
     const wordsProgress = Math.floor((getActiveWordIndex() / outof) * 100);
     progress = wordsProgress + globalWordProgress;
   }
@@ -366,7 +363,7 @@ function buildProgress(
     raw: Math.round(
       calculateWpm(chars.allCorrect + chars.extra + chars.incorrect, seconds),
     ),
-    acc: getLiveCachedAccuracy(),
+    acc: getLiveCachedAccuracy() ?? 100,
     progress,
     wordIndex: getActiveWordIndex(),
     letterIndex: inputLen,
@@ -391,7 +388,7 @@ TribeSocket.in.system.disconnect((reason, details) => {
   }
   //@ts-expect-error tribe
   const description = details?.["description"] as string | undefined;
-  if (getActivePage() !== "tribe") {
+  if (getRoutePage() !== "tribe") {
     showErrorNotification(`Disconnected: ${description} (${reason})`, {
       customTitle: "Tribe",
     });
@@ -406,7 +403,7 @@ TribeSocket.in.system.disconnect((reason, details) => {
 
 TribeSocket.in.system.connectFailed((err) => {
   console.error(err);
-  if (getActivePage() !== "tribe") {
+  if (getRoutePage() !== "tribe") {
     showErrorNotification("Connection failed", { customTitle: "Tribe" });
   }
   onDisconnected("Connection failed", err.message);
@@ -414,7 +411,7 @@ TribeSocket.in.system.connectFailed((err) => {
 
 TribeSocket.in.system.connectError((err) => {
   console.error(err);
-  if (getActivePage() !== "tribe") {
+  if (getRoutePage() !== "tribe") {
     showErrorNotification("Connection error", { customTitle: "Tribe" });
   }
   onDisconnected("Connection error", err.message);
@@ -462,19 +459,17 @@ TribeSocket.in.room.playerLeft((data) => {
   if (!isInARoom()) return;
   removeUser(data.userId);
   TribeSound.play("leave");
-  TribeCarets.destroy(data.userId);
+  removeTribeCaret(data.userId);
 });
 
 TribeSocket.in.room.left(() => {
   setRoom(undefined);
   updateClientState(TribeTypes.CLIENT_STATE.CONNECTED);
-  if (getActivePage() !== "tribe") {
-    navigationEvent.dispatch({ url: "/tribe", options: {} });
-  }
-  TribeCarets.destroyAll();
+  // the url no longer links to the room
+  void navigateTribe("/tribe", { replace: getRoutePage() === "tribe" });
+  clearTribeCarets();
   TribeSound.play("leave");
   reset();
-  history.replaceState(null, "", `/tribe`);
   name = defaultName;
 });
 
@@ -513,7 +508,7 @@ TribeSocket.in.room.chatMessage((data) => {
   );
   if (!data.isSystem && data.from?.id !== TribeSocket.getId()) {
     if (mentionRegex.test(message)) {
-      if (getActivePage() !== "tribe" && getActivePage() !== "test") {
+      if (getRoutePage() !== "tribe" && getRoutePage() !== "test") {
         showNoticeNotification(message, {
           durationMs: 3000,
           customTitle: "Mention",
@@ -563,23 +558,17 @@ TribeSocket.in.room.initRace((data) => {
   updateRoomState(TribeTypes.ROOM_STATE.RACE_INIT);
   if (!getSelf()?.isTyping) {
     // spectating from the lobby
-    if (getActivePage() !== "tribe") {
-      navigationEvent.dispatch({
-        url: "/tribe",
-        options: { tribeOverride: true },
-      });
+    if (getRoutePage() !== "tribe") {
+      void navigateTribe("/tribe");
     }
     return;
   }
   setRoomSeed(data.seed);
   Random.setSeed(getRoom()?.seed.toString() ?? "");
-  navigationEvent.dispatch({
-    url: "/",
-    options: { tribeOverride: true, force: true },
-  });
+  void openRaceTest();
   setRaceCountdown("");
   TribeSound.play("start");
-  TribeCarets.init();
+  initTribeCarets();
 });
 
 TribeSocket.in.room.countdown((data) => {
@@ -594,7 +583,7 @@ TribeSocket.in.room.raceStarted(() => {
   setRaceCountdown(undefined);
   setTimeout(() => {
     if (!isTestActive()) {
-      timerEvent.dispatch({ key: "start" });
+      startTest(performance.now());
     }
   }, 500);
 });
@@ -614,12 +603,13 @@ TribeSocket.in.room.progressUpdate((data) => {
     TribeSocket.out.room.progressUpdate(buildProgress(room, performance.now()));
   }
 
-  TribeCarets.updateAndAnimate(data.users);
-
-  for (const [userId, userProgress] of Object.entries(data.users)) {
-    if (room.users[userId]?.isFinished !== false) continue;
-    setUserProgress(userId, userProgress);
-  }
+  // the carets follow the progress (Words)
+  batch(() => {
+    for (const [userId, userProgress] of Object.entries(data.users)) {
+      if (room.users[userId]?.isFinished !== false) continue;
+      setUserProgress(userId, userProgress);
+    }
+  });
 });
 
 TribeSocket.in.room.userResult((data) => {
@@ -629,17 +619,17 @@ TribeSocket.in.room.userResult((data) => {
 
   const user = getRoom()?.users[data.userId];
   if (user !== undefined && hasGoodResult(user)) {
-    TribeCarets.destroy(data.userId);
+    removeTribeCaret(data.userId);
   } else {
     const resolve = data.result?.resolve;
     if (resolve === undefined || ("failed" in resolve && resolve.failed)) {
-      TribeCarets.setError(data.userId, true);
+      setTribeCaretError(data.userId, true);
     }
     if (resolve === undefined || ("valid" in resolve && !resolve.valid)) {
-      TribeCarets.destroy(data.userId);
+      removeTribeCaret(data.userId);
     }
   }
-  if (!isTestActive() && getResultVisible()) TribeCarets.destroyAll();
+  if (isTestFinished()) clearTribeCarets();
 });
 
 TribeSocket.in.room.finishTimerCountdown((data) => {
@@ -662,7 +652,7 @@ function updateTimer(value: string): void {
 
 TribeSocket.in.room.raceForceFinish((data) => {
   if (isTestActive()) {
-    timerEvent.dispatch({ key: "fail", value: data.reason });
+    fail(data.reason);
   }
 });
 

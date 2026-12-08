@@ -23,13 +23,19 @@ import {
 import "chartjs-adapter-date-fns";
 import chartAnnotation from "chartjs-plugin-annotation";
 import chartTrendline from "chartjs-plugin-trendline";
-import { createDeferred, JSXElement, onCleanup, onMount } from "solid-js";
+import {
+  createDeferred,
+  JSXElement,
+  onCleanup,
+  onMount,
+  createRoot,
+} from "solid-js";
 
 import { getConfig } from "../../config/store";
 import { Theme } from "../../constants/themes";
 import { createEffectOn } from "../../hooks/effects";
 import { useRefWithUtils } from "../../hooks/useRefWithUtils";
-import { getTheme } from "../../states/theme";
+import { getTheme } from "../../theme/state";
 import { cn } from "../../utils/cn";
 
 Chart.register(
@@ -55,11 +61,13 @@ Chart.register(
 Chart.defaults.elements.line.tension = 0.5;
 Chart.defaults.elements.line.fill = "origin";
 
-createEffectOn(
-  () => getConfig.fontFamily,
-  (font) => {
-    Chart.defaults.font.family = font.replace(/_/g, " ");
-  },
+createRoot(() =>
+  createEffectOn(
+    () => getConfig.fontFamily,
+    (font) => {
+      Chart.defaults.font.family = font.replace(/_/g, " ");
+    },
+  ),
 );
 
 type ChartJSProps<
@@ -89,11 +97,16 @@ export function ChartJs<T extends ChartType, TData = DefaultDataPoint<T>>(
     if (canvas === undefined) return;
     if (chart !== undefined) return;
 
+    // created empty, then filled without animations: the constructor's first
+    // update sets up animations for every data point even at duration 0
+    // (~60ms for the account history chart's 7k points, ~4ms this way)
     chart = new Chart(canvas.native, {
       type: props.type,
-      data: props.data,
+      data: { datasets: [] },
       options: addColorsToOptions(props.options as ChartOptions<T>, getTheme),
     });
+    chart.data = props.data;
+    chart.update("none");
     props.onChartInit?.(chart);
   });
 

@@ -1,12 +1,12 @@
 import { createMemo, For, JSXElement } from "solid-js";
 
-import * as SlowTimer from "../../../legacy-states/slow-timer";
 import {
   getRaceParticipants,
   getRoom,
   getSocketId,
   RaceParticipant,
 } from "../../../states/tribe";
+import { isSlowTimer } from "../../../test/engine/test-timer";
 import {
   getProgressPercent,
   hasFailedResult,
@@ -60,7 +60,7 @@ function BarRow(props: { participant: RaceParticipant }): JSXElement {
     return u !== undefined && hasFailedResult(u);
   };
   const duration = (): number =>
-    SlowTimer.get() ? 0 : (getRoom()?.updateRate ?? 500);
+    isSlowTimer() ? 0 : (getRoom()?.updateRate ?? 500);
 
   return (
     <tr

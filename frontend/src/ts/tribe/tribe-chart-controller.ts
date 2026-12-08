@@ -4,8 +4,8 @@ import { createErrorMessage } from "../utils/error";
 import tribeSocket from "./tribe-socket";
 import { blendTwoHexColors } from "../utils/colors";
 import { smoothWithValueWindow } from "../utils/arrays";
-import { Config } from "../config/store";
-import { getTheme } from "../states/theme";
+import { getConfig } from "../config/store";
+import { getTheme } from "../theme/state";
 import { showErrorNotification } from "../states/notifications";
 
 const charts: Record<string, Chart> = {};
@@ -310,7 +310,7 @@ async function fillData(chart: Chart, userId: string): Promise<void> {
   const smoothedBurst = smoothWithValueWindow(burstToShow, 1, valueWindow);
 
   //todo this might not be needed
-  if (Config.mode !== "time" && result.testDuration % 1 < 0.5) {
+  if (getConfig.mode !== "time" && result.testDuration % 1 < 0.5) {
     labels.pop();
     wpmToShow.pop();
     errToShow.pop();

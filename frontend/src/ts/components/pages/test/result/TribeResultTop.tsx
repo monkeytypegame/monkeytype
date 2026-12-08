@@ -1,8 +1,6 @@
 import { getOrdinalNumberString } from "@monkeytype/util/numbers";
 import { createMemo, For, JSXElement, Show } from "solid-js";
 
-import * as SlowTimer from "../../../../legacy-states/slow-timer";
-import { getShowResult } from "../../../../states/result";
 import {
   getMiniCrowns,
   getRaceParticipants,
@@ -13,6 +11,7 @@ import {
   isInARoom,
   RaceParticipant,
 } from "../../../../states/tribe";
+import { isSlowTimer } from "../../../../test/engine/test-timer";
 import {
   getProgressPercent,
   getResultOtherText,
@@ -29,7 +28,7 @@ import { TribeMiniChart } from "../tribe/TribeMiniChart";
  * Tribe parts of the result screen (this and TribeResultBottom) are rendered
  * outside of `TestResult`, which is remounted for every result.
  */
-export function TribeResultTop(): JSXElement {
+export function TribeResultTop(props: { visible: boolean }): JSXElement {
   // finished users first, by position
   const participants = createMemo((): RaceParticipant[] =>
     [...getRaceParticipants()].sort(
@@ -43,7 +42,7 @@ export function TribeResultTop(): JSXElement {
     <div
       class={cn(
         "content-grid full-width",
-        !(getShowResult() && isInARoom()) && "hidden",
+        !(props.visible && isInARoom()) && "hidden",
       )}
     >
       <Show when={participants().length > 0}>
@@ -78,7 +77,12 @@ export function TribeResultTop(): JSXElement {
             </thead>
             <tbody>
               <For each={participants()}>
-                {(participant) => <ResultRow participant={participant} />}
+                {(participant) => (
+                  <ResultRow
+                    participant={participant}
+                    visible={props.visible}
+                  />
+                )}
               </For>
             </tbody>
           </table>
@@ -115,7 +119,10 @@ function MiniCrown(props: {
   );
 }
 
-function ResultRow(props: { participant: RaceParticipant }): JSXElement {
+function ResultRow(props: {
+  participant: RaceParticipant;
+  visible: boolean;
+}): JSXElement {
   const id = (): string => props.participant.id;
   const user = (): User | undefined => getRoom()?.users[id()];
   const isMe = (): boolean => id() === getSocketId();
@@ -237,7 +244,7 @@ function ResultRow(props: { participant: RaceParticipant }): JSXElement {
       </td>
       <td class="w-1/3">
         <Show
-          when={hasResult() && getShowResult()}
+          when={hasResult() && props.visible}
           fallback={
             <div class="grid h-[75px] w-full items-center">
               <div class="h-1 w-full rounded bg-sub-alt">
@@ -245,7 +252,7 @@ function ResultRow(props: { participant: RaceParticipant }): JSXElement {
                   class={cn("h-1 rounded bg-sub", isMe() && "bg-main")}
                   animation={{
                     width: `${percent()}%`,
-                    duration: SlowTimer.get() ? 0 : 1000,
+                    duration: isSlowTimer() ? 0 : 1000,
                     ease: "linear",
                   }}
                 />

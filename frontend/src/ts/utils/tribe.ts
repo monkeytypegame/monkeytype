@@ -1,14 +1,20 @@
+import { Configuration } from "@monkeytype/schemas/configuration";
 import { envConfig } from "virtual:env-config";
 import { configurationPromise, get } from "../ape/server-configuration";
 
-export function getTribeMode(): "disabled" | "enabled" | "enabled_stealth" {
+export type TribeMode = "disabled" | "enabled" | "enabled_stealth";
+
+/** The tribe mode `config` sets (forced on by the env config). */
+export function getTribeModeFrom(config: Configuration | undefined): TribeMode {
   if (envConfig.forceTribe) return "enabled";
-  return get()?.tribe?.mode ?? "disabled";
+  return config?.tribe?.mode ?? "disabled";
 }
 
-export async function getAwaitedTribeMode(): Promise<
-  "disabled" | "enabled" | "enabled_stealth"
-> {
+export function getTribeMode(): TribeMode {
+  return getTribeModeFrom(get());
+}
+
+export async function getAwaitedTribeMode(): Promise<TribeMode> {
   if (envConfig.forceTribe) return "enabled";
   try {
     await configurationPromise;

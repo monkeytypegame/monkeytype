@@ -1,7 +1,7 @@
 import { createSignal, JSXElement, onCleanup, onMount, Show } from "solid-js";
 
-import { getActivePage } from "../../../states/core";
 import { showModal } from "../../../states/modals";
+import { getRoutePage } from "../../../states/router";
 import { promptChangeName, showEnterRoomCodeModal } from "../../../tribe/tribe";
 import { getTribeConfig } from "../../../tribe/tribe-config";
 import tribeSocket from "../../../tribe/tribe-socket";
@@ -41,7 +41,7 @@ export function TribeMenu(): JSXElement {
   onMount(() => {
     void refreshStats();
     const interval = setInterval(() => {
-      if (getActivePage() === "tribe") void refreshStats();
+      if (getRoutePage() === "tribe") void refreshStats();
     }, statsRefreshMs);
     onCleanup(() => clearInterval(interval));
   });

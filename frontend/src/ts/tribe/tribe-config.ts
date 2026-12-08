@@ -3,8 +3,10 @@ import { getSelf, isInARoom, setIsConfigSyncing } from "../states/tribe";
 import tribeSocket from "./tribe-socket";
 import * as TribeTypes from "./types";
 import { debounce } from "throttle-debounce";
-import * as CustomText from "../test/custom-text";
-import { Config } from "../config/store";
+import * as CustomText from "../test/engine/custom-text";
+import { getConfig } from "../config/store";
+import { Config } from "@monkeytype/schemas/configs";
+import { unwrap } from "solid-js/store";
 import { applyConfig } from "../config/lifecycle";
 import { configMetadata } from "../config/metadata";
 import { typedKeys } from "@monkeytype/util/objects";
@@ -84,17 +86,13 @@ export function isConfigInfinite(config: TribeTypes.RoomConfig): boolean {
 export async function apply(config: TribeTypes.RoomConfig): Promise<void> {
   CustomText.setText(config.customText.text, true);
 
-  const configToApply: Partial<typeof Config> = {};
-  for (const key of typedKeys(Config)) {
-    // @ts-expect-error this is ok
-    if (config[key] !== undefined) {
-      // @ts-expect-error this is ok
-      // oxlint-disable-next-line no-unsafe-assignment
-      configToApply[key] = config[key];
-    } else {
-      // @ts-expect-error this is ok
-      // oxlint-disable-next-line no-unsafe-assignment
-      configToApply[key] = Config[key];
+  // the room's settings over the current config
+  const configToApply = structuredClone(unwrap(getConfig)) as Partial<Config>;
+  const { customText: _customText, ...roomConfig } = config;
+  for (const key of typedKeys(roomConfig)) {
+    if (roomConfig[key] !== undefined) {
+      // @ts-expect-error the value is of the key's type
+      configToApply[key] = roomConfig[key];
     }
   }
 
@@ -121,7 +119,7 @@ export function getTribeConfig(): TribeTypes.RoomConfig {
     if ("tribeBlocked" in meta && meta.tribeBlocked) {
       // @ts-expect-error customText skipped above
       // oxlint-disable-next-line typescript/no-unsafe-assignment
-      test[typedKey] = Config[typedKey];
+      test[typedKey] = structuredClone(unwrap(getConfig)[typedKey]);
     }
   });
 

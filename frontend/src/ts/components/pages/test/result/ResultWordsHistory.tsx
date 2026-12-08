@@ -1,10 +1,10 @@
+import { getWordBurstHistory } from "@monkeytype/event-log/stats";
+import { EventLog } from "@monkeytype/schemas/event-log";
 import {
-  createEffect,
   createMemo,
   createSignal,
   For,
   JSXElement,
-  on,
   Show,
   untrack,
 } from "solid-js";
@@ -12,14 +12,9 @@ import { Dynamic } from "solid-js/web";
 
 import { setConfig } from "../../../../config/setters";
 import { getConfig } from "../../../../config/store";
-import { getFormatting, getIsScreenshotting } from "../../../../states/core";
-import {
-  getResultVisible,
-  isErrorBorderDisabled,
-} from "../../../../states/test";
-import { getTheme } from "../../../../states/theme";
-import { getWordBurstHistory } from "../../../../test/events/stats";
-import { EventLog } from "../../../../test/events/types";
+import { getIsScreenshotting } from "../../../../states/core";
+import { isErrorBorderDisabled } from "../../../../states/test";
+import { isTestFinished } from "../../../../test/engine/state";
 import {
   buildWordsHistory,
   copyMissedWordsList,
@@ -29,14 +24,22 @@ import {
   isWordsHistoryAnimated,
   isWordsHistoryOpen,
 } from "../../../../test/words-history";
+import { getTheme } from "../../../../theme/state";
 import { cn } from "../../../../utils/cn";
 import { blendTwoHexColors } from "../../../../utils/colors";
+import { formatTypingSpeed } from "../../../../utils/format";
 import { get as getTypingSpeedUnit } from "../../../../utils/typing-speed-units";
 import { AnimeShow } from "../../../common/anime";
 import { buildBalloonHtmlProperties } from "../../../common/Balloon";
 import { Fa } from "../../../common/Fa";
-import * as ResultWordHighlight from "./result-word-highlight";
-import { letterClass, wordClass, wordsClass } from "./result-words";
+import {
+  letterAttributes,
+  letterClass,
+  wordAttributes,
+  wordClass,
+  wordsClass,
+} from "./result-words";
+import { ResultWordHighlight } from "./ResultWordHighlight";
 
 type Heatmap = {
   steps: { val: number; colorId: number }[];
@@ -112,15 +115,10 @@ export function ResultWordsHistory(props: { eventLog: EventLog }): JSXElement {
 
   const toggleHeatmap = (): void => {
     setConfig("burstHeatmap", !getConfig.burstHeatmap);
-    ResultWordHighlight.destroy();
   };
 
-  // element is remounted on every open, so drop highlights tied to the old one
-  createEffect(
-    on(isWordsHistoryOpen, () => ResultWordHighlight.destroy(), {
-      defer: true,
-    }),
-  );
+  // by word index, for the highlight to measure
+  const wordEls: HTMLElement[] = [];
 
   return (
     <AnimeShow
@@ -177,11 +175,18 @@ export function ResultWordsHistory(props: { eventLog: EventLog }): JSXElement {
             )}
           </Show>
         </div>
-        <div class={wordsClass()}>
+        <div class={wordsClass()} data-ui-element="wordsHistory">
           <For each={words()}>
-            {(word) => <Word word={word} heatmap={heatmap()} />}
+            {(word, i) => (
+              <Word
+                word={word}
+                heatmap={heatmap()}
+                ref={(el) => (wordEls[i()] = el)}
+              />
+            )}
           </For>
         </div>
+        <ResultWordHighlight words={words()} getWordEls={() => wordEls} />
       </div>
     </AnimeShow>
   );
@@ -228,6 +233,7 @@ function getWordColor(
 function Word(props: {
   word: HistoryWord;
   heatmap: Heatmap | null;
+  ref: (el: HTMLElement) => void;
 }): JSXElement {
   const [isHovered, setHovered] = createSignal(false);
 
@@ -244,20 +250,20 @@ function Word(props: {
     if (burst === undefined || isNaN(burst) || burst >= 1000) {
       return "Infinite";
     }
-    return getFormatting().typingSpeed(Math.trunc(burst), {
+    return formatTypingSpeed(Math.trunc(burst), {
       showDecimalPlaces: false,
     });
   };
 
   return (
     <div
+      ref={(el) => props.ref(el)}
       class={cn(wordClass, {
         nocursor: props.word.input !== "",
         error: props.word.error,
       })}
       style={{ color: color() }}
-      // read by result-word-highlight
-      data-input={props.word.input}
+      {...wordAttributes(props.word)}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
     >
@@ -265,6 +271,7 @@ function Word(props: {
         {(letter) => (
           <Dynamic
             component="letter"
+            {...letterAttributes(letter)}
             class={cn(letterClass(letter), {
               "text-inherit": heatmapInherit(),
             })}
@@ -276,7 +283,7 @@ function Word(props: {
       <Show
         when={
           isHovered() &&
-          getResultVisible() &&
+          isTestFinished() &&
           props.word.input !== "" &&
           !getIsScreenshotting()
         }

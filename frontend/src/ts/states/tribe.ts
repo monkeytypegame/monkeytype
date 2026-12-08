@@ -326,6 +326,51 @@ export function isRaceParticipant(userId: string | undefined): boolean {
   return store.race.participants.some((p) => p.id === userId);
 }
 
+// carets of the other players racing, on the local words (Words renders them)
+
+export type TribeCaret = { id: string; name: string; error: boolean };
+
+const [getTribeCarets, setTribeCarets] = createSignal<TribeCaret[]>([]);
+
+export { getTribeCarets };
+
+/** A caret for every other player typing in the race. */
+export function initTribeCarets(): void {
+  const socketId = getSocketId();
+  setTribeCarets(
+    Object.values(store.room?.users ?? {})
+      .filter((user) => user.id !== socketId && user.isTyping === true)
+      .map((user) => ({ id: user.id, name: user.name, error: false })),
+  );
+}
+
+export function removeTribeCaret(userId: string): void {
+  setTribeCarets((carets) => carets.filter((caret) => caret.id !== userId));
+}
+
+export function setTribeCaretError(userId: string, error: boolean): void {
+  setTribeCarets((carets) =>
+    carets.map((caret) =>
+      caret.id === userId && caret.error !== error
+        ? { ...caret, error }
+        : caret,
+    ),
+  );
+}
+
+export function clearTribeCarets(): void {
+  setTribeCarets([]);
+}
+
+/** Where a player's caret goes: their typed position. */
+export function getTribeCaretTarget(
+  userId: string,
+): { wordIndex: number; letterIndex: number } | undefined {
+  const progress = store.room?.users[userId]?.progress;
+  if (progress === undefined) return undefined;
+  return { wordIndex: progress.wordIndex, letterIndex: progress.letterIndex };
+}
+
 // room is idle - name, visibility and config can be changed
 export function canEditRoom(): boolean {
   const state = store.room?.state;

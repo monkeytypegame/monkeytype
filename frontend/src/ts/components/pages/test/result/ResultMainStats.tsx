@@ -1,12 +1,16 @@
+import { getAccuracy } from "@monkeytype/event-log/stats";
+import { EventLog } from "@monkeytype/schemas/event-log";
 import { createMemo, JSXElement } from "solid-js";
 
 import { getConfig } from "../../../../config/store";
-import { getFormatting } from "../../../../states/core";
 import { CrownType, resultState } from "../../../../states/result";
 import { CompletedResult } from "../../../../states/test";
-import { getAccuracy } from "../../../../test/events/stats";
-import { EventLog } from "../../../../test/events/types";
 import { cn } from "../../../../utils/cn";
+import {
+  formatAccuracy,
+  formatPercentage,
+  formatTypingSpeed,
+} from "../../../../utils/format";
 import { AnimeShow } from "../../../common/anime";
 import { Balloon } from "../../../common/Balloon";
 import { Fa } from "../../../common/Fa";
@@ -18,12 +22,11 @@ type Props = {
 };
 
 export function ResultMainStats(props: Props): JSXElement {
-  const format = () => getFormatting();
   const decimals = () => getConfig.alwaysShowDecimalPlaces;
   const unit = () => getConfig.typingSpeedUnit;
 
   const speedText = (wpm: number): string =>
-    wpm >= 1000 ? "Infinite" : format().typingSpeed(wpm);
+    wpm >= 1000 ? "Infinite" : formatTypingSpeed(wpm);
 
   const accCounts = createMemo(() => getAccuracy(props.eventLog));
 
@@ -34,7 +37,7 @@ export function ResultMainStats(props: Props): JSXElement {
     const acc =
       props.result.acc === 100
         ? "100%"
-        : format().percentage(props.result.acc, { showDecimalPlaces: true });
+        : formatPercentage(props.result.acc, { showDecimalPlaces: true });
     return `${acc}\n${countsText}`;
   };
 
@@ -46,24 +49,28 @@ export function ResultMainStats(props: Props): JSXElement {
         "md:grid-cols-1 md:justify-items-start",
       )}
     >
-      <div class="text-[2rem]">
+      <div class="text-[2rem]" data-ui-element="resultStat">
         <div class="flex items-center leading-[0.5em] text-sub">
           <div>{unit()}</div>
           <Crown />
         </div>
         <Balloon
+          data-ui-element="resultStatValue"
           class="text-[2em] text-main"
           text={speedBalloon(props.result.wpm)}
         >
           {speedText(props.result.wpm)}
         </Balloon>
       </div>
-      <div class="text-[2rem]">
+      <div class="text-[2rem]" data-ui-element="resultStat">
         <div class="leading-[0.5em] text-sub">acc</div>
-        <Balloon class="text-[2em] text-main" text={accBalloon()} break>
-          {props.result.acc === 100
-            ? "100%"
-            : format().accuracy(props.result.acc)}
+        <Balloon
+          data-ui-element="resultStatValue"
+          class="text-[2em] text-main"
+          text={accBalloon()}
+          break
+        >
+          {props.result.acc === 100 ? "100%" : formatAccuracy(props.result.acc)}
         </Balloon>
       </div>
     </div>

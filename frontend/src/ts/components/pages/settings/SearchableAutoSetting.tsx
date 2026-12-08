@@ -5,7 +5,6 @@ import { z } from "zod";
 
 import {
   configMetadata,
-  ConfigMetadataObject,
   getOptionLabel,
   getOptionSearchKeywords,
   getVisibleOptions,
@@ -15,8 +14,8 @@ import { getConfig } from "../../../config/store";
 import { useSavedIndicator } from "../../../hooks/useSavedIndicator";
 import { cn } from "../../../utils/cn";
 import { Button } from "../../common/Button";
-import { InputField } from "../../ui/form/InputField";
-import { fromSchema } from "../../ui/form/utils";
+import { InputField } from "../../common/form/InputField";
+import { fromSchema } from "../../common/form/utils";
 import { SearchableSetting } from "./SearchableSetting";
 
 export function SearchableAutoSetting<T extends ConfigKey>(props: {
@@ -60,18 +59,15 @@ export function SearchableAutoSetting<T extends ConfigKey>(props: {
                 onChange: fromSchema(
                   ConfigSchema.shape[props.key] as z.ZodNumber,
                 ),
-                onBlur: () => {
-                  void form.handleSubmit();
-                },
               }}
               children={(field) => (
                 <div class="relative">
                   <InputField
                     field={field}
+                    submitOnBlur
                     schema={ConfigSchema.shape[props.key]}
                     placeholder={
-                      (configMetadata as ConfigMetadataObject)[props.key]
-                        .displayString ?? props.key
+                      configMetadata[props.key].displayString ?? props.key
                     }
                     type="number"
                     resetToDefaultIfEmptyOnBlur
@@ -100,9 +96,12 @@ export function SearchableAutoSetting<T extends ConfigKey>(props: {
               <Button
                 active={getConfig[props.key] === option}
                 onClick={() => {
-                  if (getConfig[props.key] === option) return;
+                  const selected = getConfig[props.key] === option;
+                  // always preview, even for the selected option, so sounds can be re-triggered
                   props.onOptionClick?.(option);
-                  setConfig(props.key, option);
+                  if (!selected) {
+                    setConfig(props.key, option);
+                  }
                 }}
               >
                 {getOptionLabel(props.key, option)}
@@ -118,14 +117,9 @@ export function SearchableAutoSetting<T extends ConfigKey>(props: {
   return (
     <SearchableSetting
       key={props.key}
-      title={
-        (configMetadata as ConfigMetadataObject)[props.key].displayString ??
-        props.key
-      }
-      fa={(configMetadata as ConfigMetadataObject)[props.key].fa}
-      description={
-        (configMetadata as ConfigMetadataObject)[props.key].description
-      }
+      title={configMetadata[props.key].displayString ?? props.key}
+      fa={configMetadata[props.key].fa}
+      description={configMetadata[props.key].description}
       extraSearchKeywords={getOptionSearchKeywords(props.key)}
       inputs={!props.wide ? autoInputs() : props.inputs}
       fullWidthInputs={

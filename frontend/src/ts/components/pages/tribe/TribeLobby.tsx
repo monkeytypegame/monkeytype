@@ -1,7 +1,7 @@
 import { JSXElement, Show } from "solid-js";
 import { z } from "zod";
 
-import { getActivePage } from "../../../states/core";
+import { getRoutePage } from "../../../states/router";
 import { showSimpleModal } from "../../../states/simple-modal";
 import {
   canEditRoom,
@@ -58,7 +58,7 @@ export function TribeLobby(): JSXElement {
       </Show>
       <TribeRoomConfig />
       <TribeRoomButtons location="lobby" />
-      <TribeChat isActive={getActivePage() === "tribe"} />
+      <TribeChat isActive={getRoutePage() === "tribe"} />
       <div class="grid content-start gap-4">
         <div class="grid gap-4">
           <RoomProperty

@@ -17,22 +17,29 @@ let lastMessageTimestamp = 0;
 
 // suggestion data
 
-const [emojiSuggestionData, setEmojiSuggestionData] = createSignal<
+const [emojiSuggestionData_, setEmojiSuggestionData] = createSignal<
   Record<string, InputSuggestionEntry>
 >({});
 
-void getEmojiList().then((emojis) => {
-  const data: Record<string, InputSuggestionEntry> = {};
-  for (const emoji of emojis) {
-    data[emoji.from] =
-      emoji.type === "emoji"
-        ? { display: emoji.from, textIcon: emoji.to }
-        : { display: emoji.from, imageIcon: emoji.to };
-  }
-  setEmojiSuggestionData(data);
-});
+let isEmojiListRequested = false;
 
-export { emojiSuggestionData };
+/** The emoji suggestions; the first call fetches the emoji list. */
+export function emojiSuggestionData(): Record<string, InputSuggestionEntry> {
+  if (!isEmojiListRequested) {
+    isEmojiListRequested = true;
+    void getEmojiList().then((emojis) => {
+      const data: Record<string, InputSuggestionEntry> = {};
+      for (const emoji of emojis) {
+        data[emoji.from] =
+          emoji.type === "emoji"
+            ? { display: emoji.from, textIcon: emoji.to }
+            : { display: emoji.from, imageIcon: emoji.to };
+      }
+      setEmojiSuggestionData(data);
+    });
+  }
+  return emojiSuggestionData_();
+}
 
 export const userSuggestionData = createMemo(
   (): Record<string, InputSuggestionEntry> => {

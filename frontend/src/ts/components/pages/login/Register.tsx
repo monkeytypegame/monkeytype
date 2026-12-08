@@ -3,7 +3,7 @@ import { createForm } from "@tanstack/solid-form";
 import { JSXElement } from "solid-js";
 
 import Ape from "../../../ape";
-import { getPasswordSchema, signUp } from "../../../auth";
+import { signUp } from "../../../auth/actions";
 import TypoList from "../../../constants/typo-list";
 import {
   disableLoginPageInputs,
@@ -15,24 +15,23 @@ import {
   showNoticeNotification,
 } from "../../../states/notifications";
 import { remoteValidationForm } from "../../../utils/remote-validation";
-import { H3 } from "../../common/Headers";
-import { showRegisterCaptchaModal } from "../../modals/RegisterCaptchaModal";
-import { InputField } from "../../ui/form/InputField";
-import { SubmitButton } from "../../ui/form/SubmitButton";
+import { InputField } from "../../common/form/InputField";
+import { SubmitButton } from "../../common/form/SubmitButton";
 import {
+  ValidationResult,
   allFieldsMandatory,
   fromSchema,
+  getPasswordSchema,
   handleResult,
-  ValidationResult,
-} from "../../ui/form/utils";
+} from "../../common/form/utils";
+import { H3 } from "../../common/Headers";
+import { showRegisterCaptchaModal } from "../../modals/RegisterCaptchaModal";
 let disposableEmailModule: typeof import("disposable-email-domains-js") | null =
   null;
 let moduleLoadAttempted = false;
 
 export function Register(): JSXElement {
-  const emailIsValid = async (
-    email: string,
-  ): Promise<undefined | ValidationResult[]> => {
+  const emailIsValid = (email: string): undefined | ValidationResult[] => {
     const messages: ValidationResult[] = [];
 
     const educationRegex =
@@ -87,15 +86,8 @@ export function Register(): JSXElement {
         return;
       }
       try {
-        const data = await signUp(
-          value.username,
-          value.email,
-          value.password,
-          captchaToken,
-        );
-        if (!data.success) {
-          showErrorNotification(data.message);
-        }
+        // shows its own errors
+        await signUp(value.username, value.email, value.password, captchaToken);
       } finally {
         enableLoginPageInputs();
       }
@@ -165,10 +157,14 @@ export function Register(): JSXElement {
         <form.Field
           name="email"
           validators={{
-            onChange: fromSchema(UserEmailSchema),
-            onChangeAsyncDebounceMs: 0,
-            onChangeAsync: async (field) =>
-              handleResult(field.fieldApi, await emailIsValid(field.value)),
+            onChange: (field) => {
+              // run the local warning checks in the sync pass, so they still
+              // apply when the linked verify-email mismatch would abort the
+              // field's async validation; run them even when the format is
+              // invalid, so a warning from an earlier pass gets cleared
+              handleResult(field.fieldApi, emailIsValid(field.value));
+              return fromSchema(UserEmailSchema)(field);
+            },
           }}
           children={(field) => (
             <InputField

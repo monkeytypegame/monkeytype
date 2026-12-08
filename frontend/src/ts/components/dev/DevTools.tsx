@@ -1,5 +1,7 @@
 import { JSXElement, lazy, onMount, Suspense } from "solid-js";
 
+import { getClientState, getRoomState } from "../../states/tribe";
+
 let DevComponents: (() => JSXElement) | undefined;
 
 if (import.meta.env.DEV) {
@@ -11,11 +13,6 @@ if (import.meta.env.DEV) {
   const LazyDevOptionsModal = lazy(async () =>
     import("../modals/DevOptionsModal").then((m) => ({
       default: m.DevOptionsModal,
-    })),
-  );
-  const LazyEventLogViewerModal = lazy(async () =>
-    import("../modals/EventLogViewerModal").then((m) => ({
-      default: m.EventLogViewerModal,
     })),
   );
 
@@ -35,12 +32,23 @@ if (import.meta.env.DEV) {
   );
 
   DevComponents = () => (
-    <Suspense>
-      <LazyTanstackDevtools />
-      <LazyDevOptionsModal />
-      <LazyEventLogViewerModal />
-      <LazySolidDevtoolsOverlay />
-    </Suspense>
+    <>
+      <div class="fixed top-8 left-8 -z-1 text-[3rem] text-sub opacity-25">
+        local
+      </div>
+      <div class="fixed right-8 bottom-8 -z-1 text-[3rem] text-sub opacity-25">
+        local
+      </div>
+      {/* tribe client and room state */}
+      <div class="fixed z-1000">
+        {getClientState()} - {getRoomState()}
+      </div>
+      <Suspense>
+        <LazyTanstackDevtools />
+        <LazyDevOptionsModal />
+        <LazySolidDevtoolsOverlay />
+      </Suspense>
+    </>
   );
 }
 

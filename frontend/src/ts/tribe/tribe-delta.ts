@@ -2,7 +2,7 @@ import { mapRange } from "@monkeytype/util/numbers";
 import { createMemo } from "solid-js";
 
 import { getConfig } from "../config/store";
-import { getResultVisible, isTestActive } from "../states/test";
+import { isTestActive, isTestFinished } from "../test/engine/state";
 import {
   getRoom,
   getRoomState,
@@ -65,7 +65,7 @@ export function isTribeDeltaBarVisible(): boolean {
     isInARoom() &&
     getConfig.tribeDelta === "bar" &&
     isRaceParticipant(getSelf()?.id) &&
-    !getResultVisible() &&
+    !isTestFinished() &&
     (state === ROOM_STATE.RACE_COUNTDOWN ||
       state === ROOM_STATE.RACE_ONGOING ||
       state === ROOM_STATE.RACE_ONE_FINISHED)
