@@ -75,6 +75,7 @@ function BarRow(props: { participant: RaceParticipant }): JSXElement {
           <DiscordAvatar
             discordId={undefined}
             discordAvatar={undefined}
+            fallbackIcon="user-circle"
             class="h-[0.91em] w-[0.91em]"
           />
           <div class="max-w-[125px] overflow-hidden text-ellipsis whitespace-nowrap">
