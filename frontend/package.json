@@ -17,7 +17,7 @@
     "madge": " madge --circular --extensions ts,tsx ./src",
     "start": "vite preview --port 3000",
     "dev": "vite dev",
-    "deploy-tribedev": "npm run check-assets && npm run build-tribedev && firebase deploy --only hosting",
+    "deploy-tribedev": "npm run check-assets && npm run build-tribedev && firebase deploy --only hosting -P default",
     "test": "vitest run",
     "test-coverage": "vitest run --coverage",
     "dev-test": "concurrently --kill-others \"vite dev\" \"vitest\"",
