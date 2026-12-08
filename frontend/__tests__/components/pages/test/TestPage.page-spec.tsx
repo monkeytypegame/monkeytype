@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
+  deleteCustomText,
+  getCustomTextSettings,
   setCustomText,
   setCustomTextSettings,
 } from "../../../../src/ts/test/engine/custom-text";
@@ -484,6 +486,24 @@ describe("TestPage", () => {
 
       expect(page.getRestartCount()).toBe(1);
       expect(page.resultScreen().result).toBe(true);
+    });
+
+    it("skips the long custom text progress when its saved text was deleted mid-test", async () => {
+      const page = await renderTestPage({ words: ["the", "fox"] });
+      setCustomText("book", "the fox", true);
+      setCustomTextSettings({
+        text: ["the", "fox"],
+        savedCustomText: { name: "book", isLong: true },
+      });
+      await page.advance(1000);
+
+      await page.type("the");
+      deleteCustomText("book", true);
+      await page.type(" fox");
+      await page.advance(1000);
+
+      expect(page.resultScreen().result).toBe(true);
+      expect(getCustomTextSettings().text).toEqual(["the", "fox"]);
     });
 
     it("restarts once to start practise words, and once to revert", async () => {

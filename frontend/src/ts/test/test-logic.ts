@@ -23,6 +23,7 @@ import {
 import {
   getCustomText,
   getCustomTextLongProgress,
+  getCustomTextNames,
   getCustomTextSettings,
   setCustomTextLongProgress,
   setCustomTextSettings,
@@ -810,7 +811,13 @@ function onResult({
   const savedCustomText = getTestSettings().savedCustomText;
   const customTextName = savedCustomText?.name ?? "";
   const isLong = savedCustomText?.isLong === true;
-  if (getTestSettings().mode === "custom" && customTextName !== "" && isLong) {
+  if (
+    getTestSettings().mode === "custom" &&
+    customTextName !== "" &&
+    isLong &&
+    // deleted mid-test: nothing to save the progress to
+    getCustomTextNames(true).includes(customTextName)
+  ) {
     // Let's update the custom text progress
     if (
       bailedOut ||
