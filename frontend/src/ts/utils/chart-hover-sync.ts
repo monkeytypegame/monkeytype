@@ -1,6 +1,7 @@
 import { ActiveElement, Chart, Plugin } from "chart.js";
 
 const groups = new Map<Chart, string>();
+const hoveredIndexes = new Map<Chart, number | undefined>();
 
 function setHoveredIndex(chart: Chart, index: number | undefined): void {
   const elements: ActiveElement[] = [];
@@ -31,9 +32,18 @@ Chart.register({
     if (group === undefined) return;
     const type = args.event.type;
     if (type !== "mousemove" && type !== "mouseout") return;
-    if (type === "mousemove" && !args.changed) return;
+    // index mode here, whatever the chart's own hover mode is
     const index =
-      type === "mouseout" ? undefined : chart.getActiveElements()[0]?.index;
+      type === "mouseout"
+        ? undefined
+        : chart.getElementsAtEventForMode(
+            args.event as unknown as Event,
+            "index",
+            { intersect: false },
+            false,
+          )[0]?.index;
+    if (hoveredIndexes.get(chart) === index) return;
+    hoveredIndexes.set(chart, index);
     for (const [other, otherGroup] of groups) {
       if (other !== chart && otherGroup === group) {
         setHoveredIndex(other, index);
@@ -50,5 +60,6 @@ export function addToHoverSync(group: string, chart: Chart): () => void {
   groups.set(chart, group);
   return () => {
     groups.delete(chart);
+    hoveredIndexes.delete(chart);
   };
 }
