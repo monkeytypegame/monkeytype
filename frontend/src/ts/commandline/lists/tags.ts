@@ -1,11 +1,12 @@
 import {
-  clearActiveTags,
+  getTags,
+  isTagActive,
+  setActiveTags,
   toggleTagActive,
-  __nonReactive,
-} from "../../collections/tags";
-import { Config } from "../../config/store";
-import * as PaceCaret from "../../test/pace-caret";
-import { isAuthenticated } from "../../states/core";
+} from "../../queries/tags";
+import { getConfig } from "../../config/store";
+import * as PaceCaret from "../../test/engine/pace-caret";
+import { isAuthenticated } from "../../auth/state";
 import { Command, CommandsSubgroup } from "../types";
 import { showAddTagModal } from "../../components/modals/AddTagModal";
 
@@ -30,7 +31,7 @@ const commands: Command[] = [
 ];
 
 function update(): void {
-  const tags = __nonReactive.getTags();
+  const tags = getTags();
   subgroup.list = [];
 
   if (tags.length > 0) {
@@ -40,11 +41,11 @@ function update(): void {
       fa: { icon: "fa-times" },
       sticky: true,
       exec: async (): Promise<void> => {
-        await clearActiveTags();
+        setActiveTags([]);
         if (
-          Config.paceCaret === "average" ||
-          Config.paceCaret === "tagPb" ||
-          Config.paceCaret === "daily"
+          getConfig.paceCaret === "average" ||
+          getConfig.paceCaret === "tagPb" ||
+          getConfig.paceCaret === "daily"
         ) {
           await PaceCaret.init();
         }
@@ -57,15 +58,15 @@ function update(): void {
         display: tag.name,
         sticky: true,
         active: () => {
-          return __nonReactive.getTag(tag._id)?.active ?? false;
+          return isTagActive(tag._id);
         },
         exec: async (): Promise<void> => {
-          await toggleTagActive({ tagId: tag._id });
+          toggleTagActive(tag._id);
 
           if (
-            Config.paceCaret === "average" ||
-            Config.paceCaret === "tagPb" ||
-            Config.paceCaret === "daily"
+            getConfig.paceCaret === "average" ||
+            getConfig.paceCaret === "tagPb" ||
+            getConfig.paceCaret === "daily"
           ) {
             await PaceCaret.init();
           }

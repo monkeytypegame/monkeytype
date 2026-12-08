@@ -5,7 +5,7 @@ import { For, JSXElement, type JSX } from "solid-js";
 import { configMetadata } from "../../../../config/metadata";
 import { toggleFunbox } from "../../../../config/setters";
 import { getConfig } from "../../../../config/store";
-import { getActiveFunboxNames } from "../../../../test/funbox/list";
+import { getActiveFunboxNames } from "../../../../test/engine/funbox/list";
 import { Button } from "../../../common/Button";
 import { SearchableSetting } from "../SearchableSetting";
 

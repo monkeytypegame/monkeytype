@@ -187,7 +187,7 @@ export async function swapElements(
 }
 
 export function getMode2<M extends keyof PersonalBests>(
-  config: Config,
+  config: Pick<Config, "mode" | "time" | "words">,
   randomQuote: { id: number } | null,
 ): Mode2<M> {
   const mode = config.mode;
@@ -671,13 +671,6 @@ export function formatTypingStatsRatio(stats: {
       stats.completedTests
     ).toFixed(1),
   };
-}
-
-export function addToGlobal(items: Record<string, unknown>): void {
-  for (const [name, item] of Object.entries(items)) {
-    //@ts-expect-error dev
-    window[name] = item;
-  }
 }
 
 export function getTotalInlineMargin(element: HTMLElement): number {

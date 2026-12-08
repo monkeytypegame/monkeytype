@@ -34,6 +34,7 @@ import { MonkeyMail, UserStreak } from "@monkeytype/schemas/users";
 import MonkeyError, { isFirebaseError } from "../../../src/utils/error";
 import * as WeeklyXpLeaderboard from "../../../src/services/weekly-xp-leaderboard";
 import * as ConnectionsDal from "../../../src/dal/connections";
+import * as EventLogsDal from "../../../src/dal/event-logs";
 import { pb } from "../../__testData__/users";
 import Test from "supertest/lib/test";
 
@@ -41,6 +42,11 @@ const { mockApp, uid, mockAuth } = setup();
 const configuration = Configuration.getCachedConfiguration();
 
 describe("user controller test", () => {
+  const deleteEventLogsMock = vi.spyOn(EventLogsDal, "deleteAll");
+  beforeEach(() => {
+    deleteEventLogsMock.mockClear().mockResolvedValue();
+  });
+
   describe("user signup", () => {
     const blocklistContainsMock = vi.spyOn(BlocklistDal, "contains");
     const firebaseDeleteUserMock = vi.spyOn(AuthUtils, "deleteUser");
@@ -709,6 +715,7 @@ describe("user controller test", () => {
       );
       expect(logsDeleteUserMock).toHaveBeenCalledWith(uid);
       expect(georgeUnlinkDiscordMock).toHaveBeenCalledWith(user.discordId, uid);
+      expect(deleteEventLogsMock).toHaveBeenCalledWith(uid);
     });
 
     it("should delete user without adding to blocklist if not banned", async () => {
@@ -950,6 +957,7 @@ describe("user controller test", () => {
         deleteAllPresetsMock,
         deleteAllResultsMock,
         deleteConfigMock,
+        deleteEventLogsMock,
       ]) {
         expect(it).toHaveBeenCalledWith(uid);
       }
@@ -1192,6 +1200,7 @@ describe("user controller test", () => {
         data: null,
       });
       expect(clearPbMock).toHaveBeenCalledWith(uid);
+      expect(deleteEventLogsMock).toHaveBeenCalledWith(uid);
       expect(purgeUserFromDailyLeaderboardsMock).toHaveBeenCalledWith(
         uid,
         (await Configuration.getLiveConfiguration()).dailyLeaderboards,
@@ -2215,6 +2224,7 @@ describe("user controller test", () => {
         data: null,
       });
       expect(removeTagPbMock).toHaveBeenLastCalledWith(uid, tagId);
+      expect(deleteEventLogsMock).not.toHaveBeenCalled();
     });
   });
 

@@ -1,20 +1,29 @@
 // Dev-only `window.__mt` handle for poking app internals from the browser console
 // or browser automation. Loaded via dynamic import behind `import.meta.env.DEV`.
 import type { Command } from "../commandline/types";
-import { Config, getConfig } from "../config/store";
+import { getConfig } from "../config/store";
 import { setConfig } from "../config/setters";
 import { getInputElement } from "../input/input-element";
 import { setPreloading } from "../router/create-router";
 import { getRouter } from "../router/instance";
 import { navigate } from "../router/navigate";
+import type { EventLog } from "@monkeytype/schemas/event-log";
+import {
+  parseEventLogInput,
+  showEventLogInViewer,
+} from "../states/event-log-viewer";
 import { getRoutePage } from "../states/router";
 import { hideModal, showModal } from "../states/modals";
-import * as CustomText from "../test/custom-text";
-import { getCurrentInput } from "../test/events/data";
+import * as CustomText from "../test/engine/custom-text";
+import { getCurrentInput } from "../test/engine/events/data";
 import { restartTest } from "../test/test-logic";
-import { quickLogin } from "./quick-login";
+import { quickLogin, signOut, whenUserDataLoaded } from "./auth";
 import { trackedSignals } from "./signal-tracker";
 import { compose, typeText } from "./typing-driver";
+
+// app code reads letters through the Words instance's registry, which dev
+// tools can't reach: query the DOM instead (spec Q33 exempts dev/)
+const LETTER_SELECTOR = '[data-ui-element="letter"]';
 
 // Modules hot-updated since the page loaded. Kept on window: it survives this
 // module's own hot update, and the listener registers once per page.
@@ -42,11 +51,13 @@ function wordsSnapshot(): ChildSnapshot[] {
     return {
       index: Number((child as HTMLElement).dataset["wordindex"]),
       classes: child.className,
-      letters: [...child.querySelectorAll(":scope > letter")].map((letter) => ({
-        text: letter.textContent ?? "",
-        icon: letter.querySelector("i")?.className,
-        classes: letter.className,
-      })),
+      letters: [...child.querySelectorAll(`:scope > ${LETTER_SELECTOR}`)].map(
+        (letter) => ({
+          text: letter.textContent ?? "",
+          icon: letter.querySelector("i")?.className,
+          classes: letter.className,
+        }),
+      ),
     };
   });
 }
@@ -57,8 +68,10 @@ function wordsSnapshot(): ChildSnapshot[] {
  * right to left words). Within a few px is on.
  */
 function caretOffset(): { dx: number; dy: number } | undefined {
-  const caret = document.querySelector("#caret");
-  const letters = document.querySelectorAll("#words .word.active letter");
+  const caret = document.querySelector('[data-ui-element="caret"]');
+  const letters = document.querySelectorAll(
+    `#words .word.active ${LETTER_SELECTOR}`,
+  );
   if (caret === null || letters.length === 0) return undefined;
   const index = getCurrentInput().length;
   const target = (letters[index] ?? letters[letters.length - 1]) as Element;
@@ -128,19 +141,19 @@ function checkLayout(): string[] {
     issues.push(`words input off the active word by ${px(input.top - ar.top)}`);
   }
 
-  if (Config.tapeMode !== "off") {
-    const margin = wr.left + (wr.width * Config.tapeMargin) / 100;
-    const letters = active.querySelectorAll("letter");
+  if (getConfig.tapeMode !== "off") {
+    const margin = wr.left + (wr.width * getConfig.tapeMargin) / 100;
+    const letters = active.querySelectorAll(LETTER_SELECTOR);
     const anchor =
-      Config.tapeMode === "letter"
+      getConfig.tapeMode === "letter"
         ? letters[getCurrentInput().length]?.getBoundingClientRect().left
         : ar.left;
     if (anchor !== undefined && Math.abs(anchor - margin) > 3) {
       issues.push(`tape anchor ${px(anchor - margin)} from the tape margin`);
     }
   } else if (
-    Config.mode !== "zen" &&
-    (!Config.showAllLines || Config.mode === "time")
+    getConfig.mode !== "zen" &&
+    (!getConfig.showAllLines || getConfig.mode === "time")
   ) {
     const wordEls = [...words.querySelectorAll<HTMLElement>(".word")];
     const tops = [
@@ -222,38 +235,112 @@ function findSignal(name: string): (typeof trackedSignals)[number] {
   return matches[0] as (typeof trackedSignals)[number];
 }
 
+/**
+ * Dev-only browser handle, read by agents before scripting (docs/AGENT_BROWSER.md).
+ * Read app state through these members or the DOM: importing app modules from
+ * an injected script loads a separate module instance with its own state.
+ */
 const mt = {
-  navigate,
+  /**
+   * Client-side route change: `navigate("/settings?x=1")` for a raw path, or
+   * `navigate({ to, params, search })`.
+   */
+  navigate: async (
+    options: string | Parameters<typeof navigate>[0],
+  ): Promise<void> =>
+    navigate(typeof options === "string" ? { href: options } : options),
+  /** Page name of the last resolved route ("loading" before the first or after a failed load). */
   getRoutePage,
   /** Whether a navigation is in progress (the loading page may cover the page). */
   isNavigating: (): boolean => getRouter()?.state.status === "pending",
-  /** Turns intent preloading (hovered links) off or back on. */
+  /**
+   * Turns intent preloading (hovered/focused links run the next page's guards
+   * and loaders) off or back on, no rebuild; resets on reload. Permanent
+   * switch: `INTENT_PRELOADING` in `router/create-router.ts`.
+   */
   setPreloading,
+  /** The config store object, not a function: `getConfig.fontSize`. */
   getConfig,
+  /**
+   * Writes a config key. A test setting (flagged `changeRequiresRestart`)
+   * restarts the test on the test page.
+   */
   setConfig,
+  /** Opens a modal by `ModalId`. */
   showModal,
+  /** Hides a modal by `ModalId`. */
   hideModal,
+  /** Restarts the typing test. */
   restartTest,
+  /**
+   * Types through the real input handlers; `"\n"` is a line break, `"\b"` a
+   * backspace. Second arg `msPerChar` (a number, eg. `typeText(text, 40)`)
+   * paces it; else all in one task.
+   */
   typeText,
+  /**
+   * IME composition through the real input handlers: each update is the
+   * composition so far (eg. `["k", "か"]`), the last one commits.
+   */
   compose,
   wordsSnapshot,
   caretOffset,
+  /** Run it after any change to the test UI. */
   checkLayout,
+  /**
+   * `setConfig` skips the commandline's out of focus blur, so reproduce
+   * commandline bugs with this. Also `applyPreset<presetId>`, and booleans as
+   * `True`/`False` (`setPunctuationFalse`).
+   */
   runCommand,
+  /** Starts a custom test with `text` (newlines become line breaks), as the custom text modal's simple mode. */
   setCustomText,
-  /** Signs in with the QUICK_LOGIN_* account from the frontend .env. */
+  /**
+   * Opens a log in the event log viewer's preview: a compressed log
+   * (`MTEVENTLOG//...`), an `EventLog` as JSON, or the object itself. The
+   * viewer keeps it across hot reloads but not a full page reload, and shows
+   * it once on its page: `navigate("/event-log-viewer")`.
+   */
+  showEventLog: async (input: string | EventLog): Promise<void> => {
+    showEventLogInViewer(
+      typeof input === "string" ? await parseEventLogInput(input) : input,
+    );
+  },
+  /**
+   * Signs in with the QUICK_LOGIN_* account from the frontend .env (same as
+   * the DevOptions modal button); resolves once the account data is loaded,
+   * rejects after 10s. Use it whenever a check needs an account: presets,
+   * tags, results, sync.
+   */
   quickLogin,
+  /**
+   * Resolves once the signed in user's account data has loaded and its config
+   * is applied (at once when signed out). On a signed in page load, await it
+   * before `setConfig`: the account's config replaces earlier changes.
+   */
+  whenUserDataLoaded,
+  /**
+   * Signs out the current session; resolves once the app clears it, rejects
+   * after 10s. No-op without a session.
+   */
+  signOut,
   /**
    * Modules hot-updated since the page loaded. Not empty: the page may hold
    * stale module state, reload before measuring.
    */
   hotUpdates: (): string[] => [...(window.__mtHotUpdates ?? [])],
-  /** List tracked signals, optionally filtered by substring of name or source. */
+  /**
+   * Tracked Solid signals `{ name, source, value }`, optionally filtered by
+   * substring of name or source. Not every signal is tracked: list before
+   * `getSignal`.
+   */
   signals: (filter = "") =>
     trackedSignals
       .filter((s) => s.name.includes(filter) || s.source.includes(filter))
       .map((s) => ({ name: s.name, source: s.source, value: s.peek() })),
+  /** Reads a tracked signal by exact name. */
   getSignal: (name: string) => findSignal(name).peek(),
+  /** Writes a tracked signal by exact name. */
   setSignal: (name: string, value: unknown) => findSignal(name).set(value),
 };
 
