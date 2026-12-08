@@ -8,6 +8,12 @@ import {
   type NgramTiming,
 } from "@monkeytype/event-log/ngrams";
 import {
+  binValues,
+  getKeyEventIntervals,
+  getReleaseBalance,
+  getReleaseOffsets,
+} from "@monkeytype/event-log/release-timing";
+import {
   getKeypressDurations,
   getKeypressSpacing,
   getResultStats,
@@ -2683,6 +2689,36 @@ function ScatterPanel(props: {
   const holdPerKey = createMemo(() => perKey(durations()));
   const spacingPerKey = createMemo(() => perKey(spacing()));
 
+  const releaseOffsets = createMemo(() =>
+    getReleaseOffsets(spacing(), durations()),
+  );
+  const releaseOffsetBins = createMemo(() =>
+    binValues(
+      releaseOffsets(),
+      -RELEASE_OFFSET_RANGE_MS,
+      RELEASE_OFFSET_RANGE_MS,
+      NEAR_ZERO_STEP_MS,
+    ),
+  );
+  const releaseBalance = createMemo(() =>
+    getReleaseBalance(releaseOffsets(), RELEASE_WINDOW_MS),
+  );
+
+  const keyEventIntervals = createMemo(() => getKeyEventIntervals(props.ctx));
+  const intervalBins = createMemo(() => {
+    const { pressToRelease, releaseToPress } = keyEventIntervals();
+    const bin = (values: number[]): { starts: number[]; counts: number[] } =>
+      binValues(values, 0, KEY_EVENT_INTERVAL_RANGE_MS, NEAR_ZERO_STEP_MS);
+    return {
+      pressToRelease: bin(pressToRelease),
+      releaseToPress: bin(releaseToPress),
+    };
+  });
+  const countBelow = (values: number[], ms: number): number =>
+    values.filter((value) => value < ms).length;
+
+  const percent = (share: number): string => `${(share * 100).toFixed(1)}%`;
+
   const spacingUpper = (): number => percentileOf(allSpacing(), 0.95);
   const durationUpper = (): number =>
     percentileOf(
@@ -2773,6 +2809,44 @@ function ScatterPanel(props: {
             yTitle="spacing to next key (ms)"
             yMax={spacingUpper()}
             xTickLabels={spacingPerKey().labels}
+          />
+          <NearZeroHistogram
+            title="8. release vs next press"
+            balloon={`When each key came up relative to the next keypress: gap to the next key minus hold, in ${NEAR_ZERO_STEP_MS}ms bins. Right of 0 the key was released before the next press, left of 0 it was still held (rollover). A human's releases land anywhere, so the bars run smoothly across 0 with both sides filled. A bot that times releases against presses piles up on one side and leaves the other empty - a spike just right of 0 is the release on next press tool, a band right of 0 with nothing left of it is the same trick with a random lead. A coarse clock (frame batching, firefox's whole ms) gives regular spikes on both sides, which is the clock, not the typist.`}
+            stats={
+              releaseBalance() === null
+                ? undefined
+                : `${RELEASE_WINDOW_MS}ms before ${percent((releaseBalance() as { before: number }).before)}, ${RELEASE_WINDOW_MS}ms after ${percent((releaseBalance() as { after: number }).after)}`
+            }
+            starts={releaseOffsetBins().starts}
+            series={[
+              {
+                label: "keys",
+                counts: releaseOffsetBins().counts,
+                color: getTheme().main,
+              },
+            ]}
+            xTitle="released before next press (ms)"
+            zeroLine
+          />
+          <NearZeroHistogram
+            title="9. press / release intervals"
+            balloon={`Time between neighbouring key events of different types, whatever the keys, below ${KEY_EVENT_INTERVAL_RANGE_MS}ms in ${NEAR_ZERO_STEP_MS}ms bins. press → release is a key coming up right after some key went down, release → press the other way round. At speed a human has plenty of both near 0. A tool that keeps releases away from presses leaves press → release empty for the first few ms while release → press piles up there.`}
+            stats={`under ${RELEASE_WINDOW_MS}ms: press → release ${countBelow(keyEventIntervals().pressToRelease, RELEASE_WINDOW_MS)} of ${keyEventIntervals().pressToRelease.length}, release → press ${countBelow(keyEventIntervals().releaseToPress, RELEASE_WINDOW_MS)} of ${keyEventIntervals().releaseToPress.length}`}
+            starts={intervalBins().pressToRelease.starts}
+            series={[
+              {
+                label: "press → release",
+                counts: intervalBins().pressToRelease.counts,
+                color: getTheme().main,
+              },
+              {
+                label: "release → press",
+                counts: intervalBins().releaseToPress.counts,
+                color: getTheme().sub,
+              },
+            ]}
+            xTitle="interval (ms)"
           />
         </div>
       </Show>
@@ -2891,6 +2965,157 @@ function ScatterChart(props: {
                           : point.x.toFixed(1);
                       return `${props.xTitle}: ${x}, ${props.yTitle}: ${point.y.toFixed(1)}`;
                     },
+                  },
+                },
+              },
+            }}
+          />
+        </div>
+      </Show>
+    </div>
+  );
+}
+
+/** range of chart 8, either side of the next press */
+const RELEASE_OFFSET_RANGE_MS = 20;
+/** range of chart 9, from 0 */
+const KEY_EVENT_INTERVAL_RANGE_MS = 20;
+const NEAR_ZERO_STEP_MS = 0.5;
+/** "right around the next press" in the stat lines of charts 8 and 9 */
+const RELEASE_WINDOW_MS = 4;
+
+/**
+ * A fine histogram near 0 ms, one or more series side by side. Bars rather
+ * than a curve: an empty bin is the finding these charts exist for.
+ */
+function NearZeroHistogram(props: {
+  title: string;
+  balloon: string;
+  /** one line of numbers under the title */
+  stats?: string;
+  /** bin start values, in ms */
+  starts: number[];
+  series: { label: string; counts: number[]; color: string }[];
+  xTitle: string;
+  /** mark 0 with a line */
+  zeroLine?: boolean;
+}): JSXElement {
+  const total = (): number =>
+    props.series.reduce(
+      (sum, series) => sum + series.counts.reduce((a, b) => a + b, 0),
+      0,
+    );
+
+  const annotations = createMemo(() => {
+    if (props.zeroLine !== true) return {};
+    const index = props.starts.indexOf(0);
+    if (index === -1) return {};
+    const zero: AnnotationOptions = {
+      type: "line",
+      // category scale: bin i is centred on i, so its left edge is i - 0.5
+      xMin: index - 0.5,
+      xMax: index - 0.5,
+      borderColor: getTheme().sub,
+      borderWidth: 1,
+      borderDash: [4, 4],
+    };
+    return { zero };
+  });
+
+  return (
+    <div class="flex flex-col gap-1">
+      <Balloon
+        class="cursor-help font-mono text-xs text-text underline decoration-sub decoration-dotted underline-offset-2"
+        text={props.balloon}
+        position="up"
+        length="xlarge"
+        break
+      >
+        {props.title}
+      </Balloon>
+      <Show when={props.stats}>
+        <div class="font-mono text-xs text-sub">{props.stats}</div>
+      </Show>
+      <Show when={props.series.length > 1}>
+        <div class="flex gap-3 font-mono text-xs text-sub">
+          <For each={props.series}>
+            {(series) => (
+              <div class="flex items-center gap-1">
+                <div
+                  class="h-2 w-2 rounded-sm"
+                  style={{ "background-color": series.color }}
+                ></div>
+                {series.label}
+              </div>
+            )}
+          </For>
+        </div>
+      </Show>
+      <Show
+        when={total() > 0}
+        fallback={
+          <div
+            class="flex items-center justify-center rounded bg-bg text-xs text-sub"
+            style={{ height: `${SCATTER_HEIGHT}px` }}
+          >
+            No data
+          </div>
+        }
+      >
+        <div style={{ height: `${SCATTER_HEIGHT}px` }}>
+          <ChartJs
+            name={props.title}
+            type="bar"
+            data={{
+              labels: props.starts.map(String),
+              datasets: props.series.map((series) => ({
+                label: series.label,
+                data: series.counts,
+                backgroundColor: series.color,
+                borderColor: series.color,
+                barPercentage: 1,
+                categoryPercentage: props.series.length > 1 ? 0.9 : 1,
+              })),
+            }}
+            options={{
+              responsive: true,
+              maintainAspectRatio: false,
+              scales: {
+                x: {
+                  type: "category",
+                  title: { display: true, text: props.xTitle },
+                  ticks: {
+                    autoSkip: false,
+                    maxRotation: 0,
+                    minRotation: 0,
+                    // a label every 5 ms
+                    callback: (_value, index) => {
+                      const start = props.starts[index];
+                      return start !== undefined && start % 5 === 0
+                        ? String(start)
+                        : "";
+                    },
+                  },
+                },
+                y: {
+                  beginAtZero: true,
+                  title: { display: true, text: "count" },
+                  ticks: { precision: 0, maxTicksLimit: 5 },
+                },
+              },
+              plugins: {
+                // drawn above the chart instead: the viewer's chart setup
+                // does not show chart.js legends
+                legend: { display: false },
+                annotation: { annotations: annotations() },
+                tooltip: {
+                  callbacks: {
+                    title: (items) => {
+                      const start = props.starts[items[0]?.dataIndex ?? -1];
+                      if (start === undefined) return "";
+                      return `${start} to ${start + NEAR_ZERO_STEP_MS}ms`;
+                    },
+                    label: (item) => `${item.dataset.label}: ${item.raw}`,
                   },
                 },
               },
