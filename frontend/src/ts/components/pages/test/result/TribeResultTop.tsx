@@ -20,10 +20,11 @@ import {
 } from "../../../../tribe/race-status";
 import { updateChartMaxValues } from "../../../../tribe/tribe-chart-controller";
 import { isConfigInfinite } from "../../../../tribe/tribe-config";
-import { MiniCrowns, User } from "../../../../tribe/types";
+import { MiniCrowns, User as TribeUser } from "../../../../tribe/types";
 import { cn } from "../../../../utils/cn";
 import { Anime } from "../../../common/anime";
 import { Fa } from "../../../common/Fa";
+import { User } from "../../../common/User";
 import { TribeMiniChart } from "../tribe/TribeMiniChart";
 
 /** Tribe's part of the result screen above the result: the race's standings. */
@@ -117,7 +118,7 @@ function MiniCrown(props: {
 
 function ResultRow(props: { participant: RaceParticipant }): JSXElement {
   const id = (): string => props.participant.id;
-  const user = (): User | undefined => getRoom()?.users[id()];
+  const user = (): TribeUser | undefined => getRoom()?.users[id()];
   const isMe = (): boolean => id() === getSocketId();
   const position = () => getRacePosition(id());
   const result = () => user()?.result;
@@ -178,7 +179,19 @@ function ResultRow(props: { participant: RaceParticipant }): JSXElement {
         isFaded() && "opacity-25",
       )}
     >
-      <td>{props.participant.name}</td>
+      <td>
+        {/* tribe sends no discord avatar or xp: the avatar is the fallback icon */}
+        <User
+          class="justify-start"
+          user={{
+            uid: id(),
+            name: props.participant.name,
+            discordId: undefined,
+            discordAvatar: undefined,
+            xp: 0,
+          }}
+        />
+      </td>
       <td class="w-16">
         <div class="mt-[0.4rem] block text-[1.4rem] leading-[1.4rem]">
           {position() !== undefined
