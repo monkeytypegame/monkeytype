@@ -23,6 +23,7 @@ import {
   createSignal,
   For,
   JSXElement,
+  onCleanup,
   Show,
   untrack,
 } from "solid-js";
@@ -50,6 +51,7 @@ import {
   lastElementFromArray,
   smoothWithValueWindow,
 } from "../../../../utils/arrays";
+import { addToHoverSync } from "../../../../utils/chart-hover-sync";
 import { cn } from "../../../../utils/cn";
 import { blendTwoHexColors } from "../../../../utils/colors";
 import {
@@ -684,6 +686,10 @@ export function ResultChart(props: {
           type="line"
           data={chartConfig().data}
           options={chartConfig().options}
+          onChartInit={(chart) =>
+            // tooltips in step with the tribe mini charts
+            onCleanup(addToHoverSync("result", chart as unknown as Chart))
+          }
         />
       </div>
     </div>

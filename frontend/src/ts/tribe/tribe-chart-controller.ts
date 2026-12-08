@@ -1,10 +1,4 @@
-import {
-  ActiveElement,
-  Chart,
-  ChartConfiguration,
-  ChartDataset,
-  Plugin,
-} from "chart.js";
+import { Chart, ChartConfiguration, ChartDataset } from "chart.js";
 import { getRoom } from "../states/tribe";
 import { createErrorMessage } from "../utils/error";
 import tribeSocket from "./tribe-socket";
@@ -13,42 +7,10 @@ import { smoothWithValueWindow } from "../utils/arrays";
 import { getConfig } from "../config/store";
 import { getTheme } from "../theme/state";
 import { showErrorNotification } from "../states/notifications";
+import { addToHoverSync } from "../utils/chart-hover-sync";
 
 const charts: Record<string, Chart> = {};
-
-function setHoveredIndex(chart: Chart, index: number | undefined): void {
-  const elements: ActiveElement[] = [];
-  if (index !== undefined) {
-    chart.data.datasets.forEach((_, datasetIndex) => {
-      const element = chart.getDatasetMeta(datasetIndex).data[index];
-      if (element !== undefined) {
-        elements.push({ datasetIndex, index, element });
-      }
-    });
-  }
-  const first = elements[0]?.element;
-  chart.setActiveElements(elements);
-  chart.tooltip?.setActiveElements(elements, {
-    x: first?.x ?? 0,
-    y: first?.y ?? 0,
-  });
-  chart.update();
-}
-
-// hovering one mini chart shows the same second on all of them
-const syncHoverPlugin: Plugin = {
-  id: "tribeMiniChartSyncHover",
-  afterEvent(chart, args) {
-    const type = args.event.type;
-    if (type !== "mousemove" && type !== "mouseout") return;
-    if (type === "mousemove" && !args.changed) return;
-    const index =
-      type === "mouseout" ? undefined : chart.getActiveElements()[0]?.index;
-    for (const other of Object.values(charts)) {
-      if (other !== chart) setHoveredIndex(other, index);
-    }
-  },
-};
+const leaveHoverSync: Record<string, () => void> = {};
 
 // fresh object per chart - contains functions, so it cannot be structuredClone-d
 function getSettings(): ChartConfiguration {
@@ -306,7 +268,6 @@ function getSettings(): ChartConfiguration {
         },
       },
     },
-    plugins: [syncHoverPlugin],
   };
 }
 
@@ -420,6 +381,7 @@ export async function createMiniChart(
     destroyMiniChart(userId);
     const chart = new Chart(canvas, getSettings());
     charts[userId] = chart;
+    leaveHoverSync[userId] = addToHoverSync("result", chart);
     await fillData(chart, userId);
   } catch (e) {
     showErrorNotification(createErrorMessage(e, "Error drawing mini chart"));
@@ -427,6 +389,9 @@ export async function createMiniChart(
 }
 
 export function destroyMiniChart(userId: string): void {
+  leaveHoverSync[userId]?.();
+  // oxlint-disable-next-line no-dynamic-delete
+  delete leaveHoverSync[userId];
   charts[userId]?.destroy();
   // oxlint-disable-next-line no-dynamic-delete
   delete charts[userId];
