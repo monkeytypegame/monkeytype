@@ -3,7 +3,6 @@ import { createMemo } from "solid-js";
 import { getConfig } from "../../../../config/store";
 import { getActiveTags } from "../../../../queries/tags";
 import { showCommandline } from "../../../../states/commandline";
-import { getCustomTextIndicator } from "../../../../states/core";
 import { hotkeys } from "../../../../states/hotkeys";
 import {
   isFocusMode,
@@ -14,6 +13,7 @@ import {
 } from "../../../../states/test";
 import { getActiveFunboxNames } from "../../../../test/engine/funbox/list";
 import { wordsHaveNewline, wordsHaveTab } from "../../../../test/engine/state";
+import { getTestSettings } from "../../../../test/engine/test-settings";
 import { cn } from "../../../../utils/cn";
 import { formatAccuracy, formatTypingSpeed } from "../../../../utils/format";
 import {
@@ -115,10 +115,13 @@ function QuickRestart() {
 function LongText() {
   return (
     <Notice
-      when={getConfig.mode === "custom" && getCustomTextIndicator()?.isLong}
+      when={
+        getConfig.mode === "custom" &&
+        getTestSettings().customTextIndicator?.isLong
+      }
       icon="fa-book"
     >
-      {getCustomTextIndicator()?.name} (
+      {getTestSettings().customTextIndicator?.name} (
       <Kbd hotkey="Shift+Enter" /> to save progress)
     </Notice>
   );

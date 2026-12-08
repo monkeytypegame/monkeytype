@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
+import { createEffect, createMemo, createRoot, on } from "solid-js";
 import type * as CustomTextModule from "../../../src/ts/test/engine/custom-text";
 
 describe("test/engine/custom-text.ts", () => {
@@ -10,6 +11,138 @@ describe("test/engine/custom-text.ts", () => {
     localStorage.clear();
     vi.resetModules();
     CustomText = await import("../../../src/ts/test/engine/custom-text");
+  });
+
+  // the saved texts load from local storage on import
+  async function reload(): Promise<void> {
+    vi.resetModules();
+    CustomText = await import("../../../src/ts/test/engine/custom-text");
+  }
+
+  describe("setSettings", () => {
+    it("sets the limit to a new text's length, keeping the limit mode", () => {
+      CustomText.setCustomTextSettings({
+        limit: { mode: "section", value: 3 },
+      });
+      CustomText.setCustomTextSettings({ text: ["a", "b"], mode: "shuffle" });
+
+      expect(CustomText.getCustomTextSettings().limit).toStrictEqual({
+        mode: "section",
+        value: 2,
+      });
+    });
+
+    it("takes the limit it's given, whatever else it sets", () => {
+      CustomText.setCustomTextSettings({
+        limit: { mode: "time", value: 30 },
+        text: ["a", "b"],
+        mode: "random",
+      });
+
+      expect(CustomText.getCustomTextSettings()).toMatchObject({
+        text: ["a", "b"],
+        mode: "random",
+        limit: { mode: "time", value: 30 },
+      });
+    });
+
+    it("persists the settings", async () => {
+      CustomText.setCustomTextSettings({
+        text: ["a", "b"],
+        pipeDelimiter: true,
+      });
+      vi.resetModules();
+      CustomText = await import("../../../src/ts/test/engine/custom-text");
+
+      expect(CustomText.getCustomTextSettings()).toMatchObject({
+        text: ["a", "b"],
+        pipeDelimiter: true,
+      });
+    });
+
+    it("clears the indicator on a text written without one", () => {
+      CustomText.setCustomTextSettings({
+        text: ["a"],
+        indicator: { name: "foo", isLong: true },
+      });
+      expect(CustomText.getCustomTextIndicator()).toStrictEqual({
+        name: "foo",
+        isLong: true,
+      });
+
+      CustomText.setCustomTextSettings({ text: ["b"] });
+      expect(CustomText.getCustomTextIndicator()).toBeUndefined();
+    });
+
+    it("keeps the indicator on a write without a text", () => {
+      CustomText.setCustomTextSettings({
+        text: ["a"],
+        indicator: { name: "foo", isLong: true },
+      });
+      CustomText.setCustomTextSettings({ limit: { value: 5 } });
+
+      expect(CustomText.getCustomTextIndicator()?.name).toBe("foo");
+    });
+
+    it("signals every settings write, unless told not to restart", () => {
+      let writes = 0;
+      const dispose = createRoot((dispose) => {
+        createEffect(
+          on(CustomText.trackCustomTextChange, () => writes++, { defer: true }),
+        );
+        return dispose;
+      });
+      CustomText.setCustomTextSettings({ text: ["a"] });
+      CustomText.setCustomTextSettings({ text: ["a"] });
+      expect(writes).toBe(2);
+
+      CustomText.setCustomTextSettings({ text: ["b"] }, { restart: false });
+      CustomText.setCustomTextSettings({ indicator: undefined });
+      expect(writes).toBe(2);
+      expect(CustomText.getCustomTextSettings().text).toStrictEqual(["b"]);
+      dispose();
+    });
+
+    it("doesn't overwrite a field passed as undefined", () => {
+      CustomText.setCustomTextSettings({ pipeDelimiter: true });
+      CustomText.setCustomTextSettings({
+        pipeDelimiter: undefined,
+        text: ["a"],
+      });
+
+      expect(CustomText.getCustomTextSettings().pipeDelimiter).toBe(true);
+    });
+
+    it("clears the indicator when its saved text is deleted", () => {
+      CustomText.setCustomText("foo", "a", true);
+      CustomText.setCustomTextSettings({
+        text: ["a"],
+        indicator: { name: "foo", isLong: true },
+      });
+      CustomText.deleteCustomText("foo", false);
+      expect(CustomText.getCustomTextIndicator()?.name).toBe("foo");
+
+      CustomText.deleteCustomText("foo", true);
+      expect(CustomText.getCustomTextIndicator()).toBeUndefined();
+    });
+  });
+
+  describe("saved texts", () => {
+    it("are reactive", () => {
+      createRoot((dispose) => {
+        const names = createMemo(() => CustomText.getCustomTextNames(true));
+        const progress = createMemo(() =>
+          names().map((name) => CustomText.getCustomTextLongProgress(name)),
+        );
+        CustomText.setCustomText("bar", "a b c", true);
+        expect(names()).toStrictEqual(["bar"]);
+        CustomText.setCustomTextLongProgress("bar", 2);
+        expect(progress()).toStrictEqual([2]);
+        CustomText.deleteCustomText("bar", true);
+        expect(names()).toStrictEqual([]);
+        dispose();
+      });
+    });
   });
 
   describe("setCustomText / getCustomText", () => {
@@ -210,11 +343,12 @@ describe("test/engine/custom-text.ts", () => {
   });
 
   describe("migration to the unified schema", () => {
-    it("should migrate old short custom text (string values) to objects", () => {
+    it("should migrate old short custom text (string values) to objects", async () => {
       localStorage.setItem(
         "customText",
         JSON.stringify({ old: "old text", other: "x y z" }),
       );
+      await reload();
 
       expect(CustomText.getCustomText("old")).toStrictEqual(["old", "text"]);
       expect(CustomText.getCustomText("other")).toStrictEqual(["x", "y", "z"]);
@@ -232,11 +366,12 @@ describe("test/engine/custom-text.ts", () => {
       });
     });
 
-    it("should keep progress when migrating old long custom text", () => {
+    it("should keep progress when migrating old long custom text", async () => {
       localStorage.setItem(
         "customTextLong",
         JSON.stringify({ old: { text: "a b c", progress: 2 } }),
       );
+      await reload();
 
       expect(CustomText.getCustomText("old", true)).toStrictEqual([
         "a",
@@ -246,7 +381,7 @@ describe("test/engine/custom-text.ts", () => {
       expect(CustomText.getCustomTextLongProgress("old")).toBe(2);
     });
 
-    it("should ignore invalid entries during migration", () => {
+    it("should ignore invalid entries during migration", async () => {
       localStorage.setItem(
         "customText",
         JSON.stringify({
@@ -255,21 +390,24 @@ describe("test/engine/custom-text.ts", () => {
           badObject: { unrelated: true },
         }),
       );
+      await reload();
 
       expect(CustomText.getCustomTextNames(false)).toStrictEqual(["good"]);
       expect(CustomText.getCustomText("good")).toStrictEqual(["hello"]);
     });
 
-    it("should fall back to empty for non-object old data", () => {
+    it("should fall back to empty for non-object old data", async () => {
       localStorage.setItem(
         "customText",
         JSON.stringify(["not", "an", "object"]),
       );
+      await reload();
       expect(CustomText.getCustomTextNames(false)).toStrictEqual([]);
     });
 
-    it("should round-trip migrated entries through setCustomText", () => {
+    it("should round-trip migrated entries through setCustomText", async () => {
       localStorage.setItem("customText", JSON.stringify({ old: "old text" }));
+      await reload();
 
       // trigger migration
       expect(CustomText.getCustomText("old")).toStrictEqual(["old", "text"]);

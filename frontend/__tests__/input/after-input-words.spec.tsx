@@ -51,7 +51,6 @@ import {
   setWordInput,
   wordsRenderState,
 } from "../../src/ts/states/words-render";
-import * as CustomText from "../../src/ts/test/engine/custom-text";
 import {
   incrementActiveWordIndex,
   resetActiveWordIndex,
@@ -168,7 +167,7 @@ describe("after-input words rendering", () => {
       fontSize: 1,
     });
     // as a restart takes them before generating the words
-    takeTestSettings(CustomText.getData());
+    takeTestSettings();
     resetActiveWordIndex();
     currentInput = "";
     caretGoTo = vi.spyOn(Caret.prototype, "goTo").mockImplementation(() => {

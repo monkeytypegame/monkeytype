@@ -3,9 +3,13 @@ import { createStore, reconcile, unwrap } from "solid-js/store";
 import { Config as ConfigType } from "@monkeytype/schemas/configs";
 import { CustomTextSettings } from "@monkeytype/schemas/results";
 import { getConfig } from "../../config/store";
-import { getCustomTextIndicator } from "../../states/core";
 import { getSelectedQuoteId } from "../../states/test";
 import { canQuickRestart } from "../../utils/quick-restart";
+import {
+  type CustomTextIndicator,
+  getCustomTextIndicator,
+  getCustomTextSettings,
+} from "./custom-text";
 
 /**
  * The config keys a test is generated with: the ones flagged
@@ -47,6 +51,8 @@ export type TestSettingsKey = (typeof TEST_SETTINGS_KEYS)[number];
  */
 export type TestSettings = Pick<ConfigType, TestSettingsKey> & {
   customText: CustomTextSettings;
+  /** The saved text the custom text is, if any. */
+  customTextIndicator: CustomTextIndicator | undefined;
   selectedQuoteId: number;
 };
 
@@ -56,13 +62,14 @@ function copy<T>(value: T): T {
   return structuredClone(unwrap(value));
 }
 
-function snapshot(customText: CustomTextSettings): TestSettings {
+function snapshot(): TestSettings {
   const config = Object.fromEntries(
     TEST_SETTINGS_KEYS.map((key) => [key, copy(getConfig[key])]),
   ) as Pick<ConfigType, TestSettingsKey>;
   return {
     ...config,
-    customText: copy(customText),
+    customText: copy(getCustomTextSettings()),
+    customTextIndicator: copy(getCustomTextIndicator()),
     selectedQuoteId: getSelectedQuoteId(),
   };
 }
@@ -78,6 +85,7 @@ const [testSettings, setTestSettings] = createStore<TestSettings>({
     limit: { mode: "word", value: 0 },
     pipeDelimiter: false,
   },
+  customTextIndicator: undefined,
   selectedQuoteId: 1,
 });
 
@@ -105,8 +113,8 @@ export function getTestTimeLimit(): number | undefined {
  * The restart's generation only (test-logic init): retakes the test settings
  * from config and the custom text, right before the words are generated.
  */
-export function takeTestSettings(customText: CustomTextSettings): void {
-  setTestSettings(reconcile(snapshot(customText)));
+export function takeTestSettings(): void {
+  setTestSettings(reconcile(snapshot()));
 }
 
 /**
@@ -121,7 +129,7 @@ export const isLongTest = createRoot(() =>
         testSettings.words,
         testSettings.time,
         testSettings.customText,
-        getCustomTextIndicator()?.isLong ?? false,
+        testSettings.customTextIndicator?.isLong ?? false,
       ),
   ),
 );

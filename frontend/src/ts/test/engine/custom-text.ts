@@ -1,7 +1,10 @@
-import { CustomTextLimitMode, CustomTextMode } from "@monkeytype/schemas/util";
+import { CustomTextMode } from "@monkeytype/schemas/util";
 import { LocalStorageWithSchema } from "../../utils/local-storage-with-schema";
 import { isObject } from "../../utils/misc";
 import { z } from "zod";
+import { batch } from "solid-js";
+import { createStore, reconcile, unwrap } from "solid-js/store";
+import { createTrigger } from "../../hooks/createTrigger";
 import {
   CustomTextSettings,
   CustomTextSettingsSchema,
@@ -54,7 +57,7 @@ const customTextLongLS = new LocalStorageWithSchema({
   migrate: migrateCustomText,
 });
 
-type CustomTextLimit = z.infer<typeof CustomTextSettingsSchema>["limit"];
+export type CustomTextLimit = z.infer<typeof CustomTextSettingsSchema>["limit"];
 
 const defaultCustomTextSettings: CustomTextSettings = {
   text: ["The", "quick", "brown", "fox", "jumps", "over", "the", "lazy", "dog"],
@@ -84,78 +87,85 @@ const customTextSettings = new LocalStorageWithSchema({
   },
 });
 
-export function getText(): string[] {
-  return customTextSettings.get().text;
+export type CustomTextIndicator = { name: string; isLong: boolean };
+
+export type CustomTextUpdate = {
+  text?: string[];
+  mode?: CustomTextMode;
+  limit?: Partial<CustomTextLimit>;
+  pipeDelimiter?: boolean;
+  /** The saved text this is. A write with a text and no indicator clears it. */
+  indicator?: CustomTextIndicator;
+};
+
+const [current, setCurrent] = createStore<{
+  settings: CustomTextSettings;
+  indicator: CustomTextIndicator | undefined;
+}>({
+  settings: customTextSettings.get(),
+  indicator: undefined,
+});
+
+const [trackChange, triggerChange] = createTrigger();
+
+/** The custom text the next test is generated with. Reactive. */
+export function getCustomTextSettings(): Readonly<CustomTextSettings> {
+  return current.settings;
 }
 
-export function setText(txt: string[]): void {
-  const currentSettings = customTextSettings.get();
-  customTextSettings.set({
-    ...currentSettings,
-    text: txt,
-    limit: { value: txt.length, mode: currentSettings.limit.mode },
+/** The saved text the custom text is, if any. Reactive. */
+export function getCustomTextIndicator():
+  | Readonly<CustomTextIndicator>
+  | undefined {
+  return current.indicator;
+}
+
+/**
+ * Tracks every settings write that should restart the test (the restart
+ * effect watches it), changed or not.
+ */
+export const trackCustomTextChange = trackChange;
+
+/**
+ * Writes the custom text in one go. The limit takes the fields given; a text
+ * or mode without a limit value sets it to the text's length, and the limit
+ * mode stays unless given. `restart: false`: a write that mustn't restart the
+ * test (long text progress, on the result screen).
+ */
+export function setCustomTextSettings(
+  update: CustomTextUpdate,
+  options: { restart?: boolean } = {},
+): void {
+  const { text: newText, mode, pipeDelimiter, limit, indicator } = update;
+  const writesSettings =
+    newText !== undefined ||
+    mode !== undefined ||
+    pipeDelimiter !== undefined ||
+    limit !== undefined;
+  const writesIndicator = newText !== undefined || "indicator" in update;
+
+  batch(() => {
+    if (writesSettings) {
+      const before = unwrap(current.settings);
+      const text = newText ?? before.text;
+      const resetsValue = newText !== undefined || mode !== undefined;
+      const settings: CustomTextSettings = {
+        text,
+        mode: mode ?? before.mode,
+        pipeDelimiter: pipeDelimiter ?? before.pipeDelimiter,
+        limit: {
+          mode: limit?.mode ?? before.limit.mode,
+          value:
+            limit?.value ?? (resetsValue ? text.length : before.limit.value),
+        },
+      };
+      customTextSettings.set(settings);
+      setCurrent("settings", reconcile(structuredClone(settings)));
+      if (options.restart ?? true) triggerChange();
+    }
+    // a copy: it may be another store's
+    if (writesIndicator) setCurrent("indicator", indicator && { ...indicator });
   });
-}
-
-export function getMode(): CustomTextMode {
-  const currentSettings = customTextSettings.get();
-  return currentSettings.mode;
-}
-
-export function setMode(val: CustomTextMode): void {
-  const currentSettings = customTextSettings.get();
-  customTextSettings.set({
-    ...currentSettings,
-    mode: val,
-    limit: {
-      value: currentSettings.text.length,
-      mode: currentSettings.limit.mode,
-    },
-  });
-}
-
-export function getLimit(): CustomTextLimit {
-  return customTextSettings.get().limit;
-}
-
-export function getLimitValue(): number {
-  return customTextSettings.get().limit.value;
-}
-
-export function getLimitMode(): CustomTextLimitMode {
-  return customTextSettings.get().limit.mode;
-}
-
-export function setLimitValue(val: number): void {
-  const currentSettings = customTextSettings.get();
-  customTextSettings.set({
-    ...currentSettings,
-    limit: { value: val, mode: currentSettings.limit.mode },
-  });
-}
-
-export function setLimitMode(val: CustomTextLimitMode): void {
-  const currentSettings = customTextSettings.get();
-  customTextSettings.set({
-    ...currentSettings,
-    limit: { value: currentSettings.limit.value, mode: val },
-  });
-}
-
-export function getPipeDelimiter(): boolean {
-  return customTextSettings.get().pipeDelimiter;
-}
-
-export function setPipeDelimiter(val: boolean): void {
-  const currentSettings = customTextSettings.get();
-  customTextSettings.set({
-    ...currentSettings,
-    pipeDelimiter: val,
-  });
-}
-
-export function getData(): CustomTextSettings {
-  return customTextSettings.get();
 }
 
 export function getCustomText(name: string, long = false): string[] {
@@ -183,7 +193,7 @@ export function setCustomText(
   long = false,
   isPipeDelimiter = false,
 ): boolean {
-  const customText = long ? getLocalStorageLong() : getLocalStorage();
+  const customText = copyOf(long);
 
   const textString =
     typeof text === "string" ? text : text.join(isPipeDelimiter ? "|" : " ");
@@ -196,10 +206,14 @@ export function setCustomText(
 }
 
 export function deleteCustomText(name: string, long: boolean): void {
-  const customText = long ? getLocalStorageLong() : getLocalStorage();
+  const customText = copyOf(long);
 
   // oxlint-disable-next-line no-dynamic-delete
   delete customText[name];
+  // the custom text is no longer that saved text
+  if (current.indicator?.name === name && current.indicator.isLong === long) {
+    setCurrent("indicator", undefined);
+  }
 
   if (long) {
     setLocalStorageLong(customText);
@@ -219,7 +233,7 @@ export function setCustomTextLongProgress(
   name: string,
   progress: number,
 ): void {
-  const customTexts = getLocalStorageLong();
+  const customTexts = copyOf(true);
   const customText = customTexts[name];
   if (customText === undefined) throw new Error("Custom text not found");
 
@@ -227,19 +241,32 @@ export function setCustomTextLongProgress(
   setLocalStorageLong(customTexts);
 }
 
+// reactive copies of the saved texts, written through to local storage
+const [saved, setSaved] = createStore({
+  short: customTextLS.get(),
+  long: customTextLongLS.get(),
+});
+
 function getLocalStorage(): CustomTextObject {
-  return customTextLS.get();
+  return saved.short;
 }
 
 function getLocalStorageLong(): CustomTextObject {
-  return customTextLongLS.get();
+  return saved.long;
+}
+
+// a plain copy to change: the store's is read-only
+function copyOf(long: boolean): CustomTextObject {
+  return structuredClone(unwrap(long ? saved.long : saved.short));
 }
 
 function setLocalStorage(data: CustomTextObject): boolean {
+  setSaved("short", reconcile(structuredClone(data)));
   return customTextLS.set(data);
 }
 
 function setLocalStorageLong(data: CustomTextObject): boolean {
+  setSaved("long", reconcile(structuredClone(data)));
   return customTextLongLS.set(data);
 }
 

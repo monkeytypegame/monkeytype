@@ -1,63 +1,48 @@
-import { createSignal, For, Index, JSXElement, Setter, Show } from "solid-js";
+import { For, Index, JSXElement, Setter, Show } from "solid-js";
 
-import { createTrigger } from "../../hooks/createTrigger";
-import { setCustomTextIndicator } from "../../states/core";
+import type { CustomTextIncomingData } from "./CustomTextModal";
+
 import { hideModal } from "../../states/modals";
 import {
   showErrorNotification,
   showSuccessNotification,
 } from "../../states/notifications";
 import { showSimpleModal } from "../../states/simple-modal";
-import * as CustomText from "../../test/engine/custom-text";
+import {
+  deleteCustomText,
+  getCustomText,
+  getCustomTextIsPipeDelimiter,
+  getCustomTextLongProgress,
+  getCustomTextNames,
+  setCustomTextLongProgress,
+  setCustomTextSettings,
+} from "../../test/engine/custom-text";
 import { download } from "../../utils/misc";
 import { AnimatedModal } from "../common/AnimatedModal";
 import { Button } from "../common/Button";
 import { Separator } from "../common/Separator";
 
-type CustomTextIncomingData =
-  | ({
-      set?: boolean;
-      long?: boolean;
-      pipeDelimiter?: boolean;
-    } & (
-      | { text: string; splitText?: never }
-      | { text?: never; splitText: string[] }
-    ))
-  | null;
-
 function getSavedText(name: string, long: boolean): string {
-  let text = CustomText.getCustomText(name, long);
+  let text = getCustomText(name, long);
   if (long) {
-    text = text.slice(CustomText.getCustomTextLongProgress(name));
+    text = text.slice(getCustomTextLongProgress(name));
   }
-  return text.join(
-    CustomText.getCustomTextIsPipeDelimiter(name, long) ? "|" : " ",
-  );
+  return text.join(getCustomTextIsPipeDelimiter(name, long) ? "|" : " ");
 }
 
 export function SavedTextsModal(props: {
   setChainedData: Setter<CustomTextIncomingData>;
 }): JSXElement {
-  const [names, setNames] = createSignal<string[]>([]);
-  const [longNames, setLongNames] = createSignal<string[]>([]);
-
-  // because the progress is stored in local storage,
-  // we need to trigger a refresh when it changes to update the reset button state
-  const [trackProgress, refreshProgress] = createTrigger();
-
-  const refresh = () => {
-    setNames(CustomText.getCustomTextNames(false));
-    setLongNames(CustomText.getCustomTextNames(true));
-    refreshProgress();
-  };
+  const names = () => getCustomTextNames(false);
+  const longNames = () => getCustomTextNames(true);
 
   const handleNameClick = (name: string, long: boolean) => {
-    setCustomTextIndicator({ name, isLong: long });
     const text = getSavedText(name, long);
     props.setChainedData({
       text,
+      name,
       long,
-      pipeDelimiter: CustomText.getCustomTextIsPipeDelimiter(name, long),
+      pipeDelimiter: getCustomTextIsPipeDelimiter(name, long),
     });
     hideModal("SavedTexts");
   };
@@ -68,9 +53,7 @@ export function SavedTextsModal(props: {
       text: `Are you sure you want to delete custom text ${name}?`,
       buttonText: "delete",
       execFn: async () => {
-        CustomText.deleteCustomText(name, long);
-        setCustomTextIndicator(undefined);
-        refresh();
+        deleteCustomText(name, long);
         return {
           status: "success",
           message: "Custom text deleted",
@@ -85,13 +68,12 @@ export function SavedTextsModal(props: {
       text: `Are you sure you want to reset your progress for custom text ${name}?`,
       buttonText: "reset",
       execFn: async () => {
-        CustomText.setCustomTextLongProgress(name, 0);
-        const text = CustomText.getCustomText(name, true);
-        CustomText.setPipeDelimiter(
-          CustomText.getCustomTextIsPipeDelimiter(name, true),
-        );
-        CustomText.setText(text);
-        refresh();
+        setCustomTextLongProgress(name, 0);
+        setCustomTextSettings({
+          text: getCustomText(name, true),
+          pipeDelimiter: getCustomTextIsPipeDelimiter(name, true),
+          indicator: { name, isLong: true },
+        });
         return {
           status: "success",
           message: "Custom text progress reset",
@@ -101,15 +83,11 @@ export function SavedTextsModal(props: {
   };
 
   const handleDownload = (name: string, long: boolean) => {
-    const text = CustomText.getCustomText(name, long);
+    const text = getCustomText(name, long);
 
     try {
       const data = new Blob(
-        [
-          text.join(
-            CustomText.getCustomTextIsPipeDelimiter(name, long) ? "|" : " ",
-          ),
-        ],
+        [text.join(getCustomTextIsPipeDelimiter(name, long) ? "|" : " ")],
         { type: "text/plain" },
       );
       download({ filename: `${name}.txt`, data });
@@ -124,7 +102,6 @@ export function SavedTextsModal(props: {
       id="SavedTexts"
       title="Saved texts"
       modalClass="max-w-[500px]"
-      beforeShow={refresh}
     >
       <div class="grid gap-2">
         <Show
@@ -169,10 +146,7 @@ export function SavedTextsModal(props: {
         >
           <Index each={longNames()}>
             {(name) => {
-              const hasProgress = () => {
-                trackProgress();
-                return CustomText.getCustomTextLongProgress(name()) > 0;
-              };
+              const hasProgress = () => getCustomTextLongProgress(name()) > 0;
               return (
                 <div class="flex items-center gap-2">
                   <Button

@@ -2,14 +2,17 @@ import { createForm } from "@tanstack/solid-form";
 import { Accessor, JSXElement } from "solid-js";
 import { z } from "zod";
 
-import { setCustomTextIndicator } from "../../states/core";
 import { hideModal } from "../../states/modals";
 import {
   showNoticeNotification,
   showErrorNotification,
   showSuccessNotification,
 } from "../../states/notifications";
-import * as CustomText from "../../test/engine/custom-text";
+import {
+  type CustomTextIndicator,
+  getCustomTextNames,
+  setCustomText,
+} from "../../test/engine/custom-text";
 import { AnimatedModal } from "../common/AnimatedModal";
 import { Checkbox } from "../common/form/Checkbox";
 import { InputField } from "../common/form/InputField";
@@ -30,6 +33,8 @@ export function SaveCustomTextModal(props: {
     words: string[];
     isPipeDelimiter: boolean;
   }>;
+  /** The text is saved: the custom text, once applied, is this saved text. */
+  onSaved: (indicator: CustomTextIndicator) => void;
 }): JSXElement {
   const form = createForm(() => ({
     defaultValues: {
@@ -43,14 +48,14 @@ export function SaveCustomTextModal(props: {
         return;
       }
 
-      const saved = CustomText.setCustomText(
+      const saved = setCustomText(
         value.name,
         words,
         value.isLong,
         isPipeDelimiter,
       );
       if (saved) {
-        setCustomTextIndicator(value);
+        props.onSaved({ name: value.name, isLong: value.isLong });
         showSuccessNotification("Custom text saved");
         hideModal("SaveCustomText");
       } else {
@@ -87,7 +92,7 @@ export function SaveCustomTextModal(props: {
               }
 
               const isLong = form.getFieldValue("isLong");
-              if (CustomText.getCustomTextNames(isLong).includes(value)) {
+              if (getCustomTextNames(isLong).includes(value)) {
                 return "Duplicate name";
               }
 

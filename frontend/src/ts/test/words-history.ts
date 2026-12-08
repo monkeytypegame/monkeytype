@@ -10,7 +10,7 @@ import {
 } from "../states/notifications";
 import { showSimpleModal } from "../states/simple-modal";
 import * as Strings from "../utils/strings";
-import * as CustomText from "./engine/custom-text";
+import { getCustomTextSettings } from "./engine/custom-text";
 import {
   getCorrectedWordsHistory,
   getInputHistory,
@@ -116,8 +116,9 @@ export function buildWordsHistory(eventLog: EventLog): HistoryWord[] {
 
   const isTimedTest =
     getConfig.mode === "time" ||
-    (getConfig.mode === "custom" && CustomText.getLimitMode() === "time") ||
-    (getConfig.mode === "custom" && CustomText.getLimitValue() === 0);
+    (getConfig.mode === "custom" &&
+      getCustomTextSettings().limit.mode === "time") ||
+    (getConfig.mode === "custom" && getCustomTextSettings().limit.value === 0);
 
   const words: HistoryWord[] = [];
   const inputHistoryLength = inputHistory.length;

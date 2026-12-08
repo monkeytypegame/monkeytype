@@ -7,19 +7,20 @@ import type { FaSolidIcon } from "../../types/font-awesome";
 
 import { setConfig } from "../../config/setters";
 import { getConfig } from "../../config/store";
-import {
-  getCustomTextIndicator,
-  setCustomTextIndicator,
-} from "../../states/core";
 import { hideModalAndClearChain, showModal } from "../../states/modals";
 import {
   showNoticeNotification,
   showErrorNotification,
 } from "../../states/notifications";
 import { getLoadedChallenge, setLoadedChallenge } from "../../states/test";
-import * as CustomText from "../../test/engine/custom-text";
+import {
+  type CustomTextIndicator,
+  type CustomTextLimit,
+  getCustomTextIndicator,
+  getCustomTextSettings,
+  setCustomTextSettings,
+} from "../../test/engine/custom-text";
 import * as PractiseWords from "../../test/engine/practise-words";
-import { restartTest } from "../../test/test-logic";
 import { cn } from "../../utils/cn";
 import * as Strings from "../../utils/strings";
 import { AnimatedModal } from "../common/AnimatedModal";
@@ -36,6 +37,8 @@ import { WordFilterModal } from "./WordFilterModal";
 export type CustomTextIncomingData =
   | ({
       set?: boolean;
+      /** The saved text this is. */
+      name?: string;
       long?: boolean;
       pipeDelimiter?: boolean;
     } & (
@@ -61,6 +64,10 @@ const delimiterOptions = [
 export function CustomTextModal(): JSXElement {
   const [longTextWarning, setLongTextWarning] = createSignal(false);
   const [challengeWarning, setChallengeWarning] = createSignal(false);
+  // the saved text the text in the modal is, applied with it
+  const [indicator, setIndicator] = createSignal<
+    CustomTextIndicator | undefined
+  >();
 
   const [incomingChainedData, setIncomingChainedData] =
     createSignal<CustomTextIncomingData>(null);
@@ -134,41 +141,37 @@ export function CustomTextModal(): JSXElement {
         return;
       }
 
+      let limit: CustomTextLimit | undefined;
       if (value.mode === "simple") {
-        CustomText.setMode("repeat");
-      } else {
-        CustomText.setMode(value.mode);
-      }
-
-      CustomText.setPipeDelimiter(value.pipeDelimiter);
-      CustomText.setText(text);
-
-      if (value.mode === "simple" && value.pipeDelimiter) {
-        CustomText.setLimitMode("section");
-        CustomText.setLimitValue(text.length);
-      } else if (value.mode === "simple") {
-        CustomText.setLimitMode("word");
-        CustomText.setLimitValue(text.length);
+        limit = {
+          mode: value.pipeDelimiter ? "section" : "word",
+          value: text.length,
+        };
       } else if (value.limitWord !== "") {
-        CustomText.setLimitMode("word");
-        CustomText.setLimitValue(parseInt(value.limitWord));
+        limit = { mode: "word", value: parseInt(value.limitWord) };
       } else if (value.limitTime !== "") {
-        CustomText.setLimitMode("time");
-        CustomText.setLimitValue(parseInt(value.limitTime));
+        limit = { mode: "time", value: parseInt(value.limitTime) };
       } else if (value.limitSection !== "") {
-        CustomText.setLimitMode("section");
-        CustomText.setLimitValue(parseInt(value.limitSection));
+        limit = { mode: "section", value: parseInt(value.limitSection) };
       }
 
       if (getLoadedChallenge() !== null) {
         showNoticeNotification("Challenge cleared");
         setLoadedChallenge(null);
       }
+      // before the write: the restart it requests would revert practise
+      PractiseWords.resetBefore();
+      // the write restarts the test (or the mode change, from another mode)
+      setCustomTextSettings({
+        text,
+        mode: value.mode === "simple" ? "repeat" : value.mode,
+        pipeDelimiter: value.pipeDelimiter,
+        limit,
+        indicator: indicator(),
+      });
       if (getConfig.mode !== "custom") {
         setConfig("mode", "custom");
       }
-      PractiseWords.resetBefore();
-      void restartTest();
       hideModalAndClearChain("CustomText");
     },
   }));
@@ -261,31 +264,32 @@ export function CustomTextModal(): JSXElement {
   };
 
   const initState = () => {
-    let mode: Mode = CustomText.getMode();
+    const settings = getCustomTextSettings();
+    let mode: Mode = settings.mode;
     if (
       mode === "repeat" &&
-      CustomText.getLimitMode() !== "time" &&
-      CustomText.getLimitValue() === CustomText.getText().length
+      settings.limit.mode !== "time" &&
+      settings.limit.value === settings.text.length
     ) {
       mode = "simple";
     }
 
-    const pipeDelimiter = CustomText.getPipeDelimiter();
+    const pipeDelimiter = settings.pipeDelimiter;
     let limitWord = "";
     let limitTime = "";
     let limitSection = "";
 
     if (mode !== "simple") {
-      if (CustomText.getLimitMode() === "word") {
-        limitWord = `${CustomText.getLimitValue()}`;
-      } else if (CustomText.getLimitMode() === "time") {
-        limitTime = `${CustomText.getLimitValue()}`;
-      } else if (CustomText.getLimitMode() === "section") {
-        limitSection = `${CustomText.getLimitValue()}`;
+      if (settings.limit.mode === "word") {
+        limitWord = `${settings.limit.value}`;
+      } else if (settings.limit.mode === "time") {
+        limitTime = `${settings.limit.value}`;
+      } else if (settings.limit.mode === "section") {
+        limitSection = `${settings.limit.value}`;
       }
     }
 
-    const text = CustomText.getText()
+    const text = settings.text
       .join(pipeDelimiter ? "|" : " ")
       .replace(/^ +/gm, "");
 
@@ -300,7 +304,8 @@ export function CustomTextModal(): JSXElement {
       });
     });
 
-    setLongTextWarning(getCustomTextIndicator()?.isLong ?? false);
+    setIndicator(getCustomTextIndicator());
+    setLongTextWarning(indicator()?.isLong ?? false);
     setChallengeWarning(getLoadedChallenge() !== null);
   };
 
@@ -309,8 +314,7 @@ export function CustomTextModal(): JSXElement {
     if (data === null) return;
     setIncomingChainedData(null);
 
-    if (data.long !== true && getCustomTextIndicator()?.isLong) {
-      setCustomTextIndicator(undefined);
+    if (data.long !== true && indicator()?.isLong) {
       showNoticeNotification("Disabled long custom text progress tracking", {
         durationMs: 5000,
       });
@@ -320,6 +324,11 @@ export function CustomTextModal(): JSXElement {
     if (data.long) {
       setLongTextWarning(true);
     }
+    setIndicator(
+      data.name !== undefined
+        ? { name: data.name, isLong: data.long ?? false }
+        : undefined,
+    );
 
     const incomingDelimiter =
       data.pipeDelimiter ?? form.getFieldValue("pipeDelimiter");
@@ -388,8 +397,8 @@ export function CustomTextModal(): JSXElement {
     if (e.code === "Enter" && e.ctrlKey) {
       void form.handleSubmit();
     }
-    if (getCustomTextIndicator()?.isLong) {
-      setCustomTextIndicator(undefined);
+    if (indicator()?.isLong) {
+      setIndicator(undefined);
       setLongTextWarning(false);
       showNoticeNotification("Disabled long custom text progress tracking", {
         durationMs: 5000,
@@ -737,7 +746,7 @@ export function CustomTextModal(): JSXElement {
           </div>
         </form>
       </AnimatedModal>
-      <SaveCustomTextModal textToSave={textToSave} />
+      <SaveCustomTextModal textToSave={textToSave} onSaved={setIndicator} />
       <SavedTextsModal setChainedData={setIncomingChainedData} />
       <WordFilterModal setChainedData={setIncomingChainedData} />
       <CustomGeneratorModal setChainedData={setIncomingChainedData} />

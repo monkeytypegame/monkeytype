@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import * as CustomText from "../../../../src/ts/test/engine/custom-text";
+import {
+  setCustomText,
+  setCustomTextSettings,
+} from "../../../../src/ts/test/engine/custom-text";
+import * as PractiseWords from "../../../../src/ts/test/engine/practise-words";
 import {
   cleanupTestPage,
   renderTestPage,
@@ -425,10 +429,11 @@ describe("TestPage", () => {
       const words = ["a", "b", "c", "d", "e", "f"];
 
       // as the custom text modal from another mode
-      CustomText.setMode("repeat");
-      CustomText.setText(words);
-      CustomText.setLimitMode("word");
-      CustomText.setLimitValue(words.length);
+      setCustomTextSettings({
+        text: words,
+        mode: "repeat",
+        limit: { mode: "word", value: words.length },
+      });
       page.setConfig("mode", "custom");
       page.restart();
       await page.advance(1000);
@@ -443,6 +448,73 @@ describe("TestPage", () => {
             .join(""),
         ),
       ).toEqual(words);
+    });
+
+    it("restarts once for a custom text change in custom mode", async () => {
+      const page = await renderTestPage({ words: ["the", "fox"] });
+
+      setCustomTextSettings({ text: ["a", "b"] });
+      await page.advance(1000);
+
+      expect(page.getRestartCount()).toBe(1);
+      expect(page.testSettings().customText.text).toEqual(["a", "b"]);
+    });
+
+    it("doesn't restart for a custom text change in another mode", async () => {
+      const page = await renderTestPage({ config: { mode: "time" } });
+
+      setCustomTextSettings({ text: ["a", "b"] });
+      await page.advance(1000);
+
+      expect(page.getRestartCount()).toBe(0);
+    });
+
+    it("keeps the result when finishing a long custom text writes its progress", async () => {
+      const page = await renderTestPage({ words: ["the", "fox"] });
+      setCustomText("book", "the fox", true);
+      setCustomTextSettings({
+        text: ["the", "fox"],
+        indicator: { name: "book", isLong: true },
+      });
+      await page.advance(1000);
+      expect(page.testSettings().customTextIndicator?.name).toBe("book");
+
+      await page.type("the fox");
+      await page.advance(1000);
+
+      expect(page.getRestartCount()).toBe(1);
+      expect(page.resultScreen().result).toBe(true);
+    });
+
+    it("restarts once to start practise words, and once to revert", async () => {
+      const page = await renderTestPage({ words: ["the", "fox"] });
+      await page.type("tha fox");
+      await page.advance(500);
+
+      expect(PractiseWords.init("words", false)).toBe(true);
+      await page.advance(1000);
+      expect(page.getRestartCount()).toBe(1);
+      expect(page.testSettings().customText).toMatchObject({
+        text: ["the"],
+        mode: "shuffle",
+      });
+      expect(page.testSettings().customTextIndicator?.name).toBe("practice");
+
+      // practise again from practise: still reverts to the first settings
+      await page.type("thx");
+      PractiseWords.init("words", false);
+      await page.advance(1000);
+      expect(page.getRestartCount()).toBe(2);
+      expect(page.testSettings().customText.text).toEqual(["the"]);
+
+      page.restart();
+      await page.advance(1000);
+      expect(page.getRestartCount()).toBe(3);
+      expect(page.testSettings().customText).toMatchObject({
+        text: ["the", "fox"],
+        mode: "repeat",
+      });
+      expect(page.testSettings().customTextIndicator).toBeUndefined();
     });
 
     it("keeps the result on screen until it has faded out", async () => {

@@ -24,7 +24,7 @@ import { setConfig } from "../../config/setters";
 import { getConfig } from "../../config/store";
 import { showSuccessNotification } from "../../states/notifications";
 import { setSelectedQuoteId } from "../../states/test";
-import * as CustomText from "../../test/engine/custom-text";
+import { setCustomTextSettings } from "../../test/engine/custom-text";
 import { restartTest } from "../../test/test-logic";
 import * as Misc from "../../utils/misc";
 import { buildUrlActionLink, defineSearchAction } from "../action";
@@ -181,18 +181,13 @@ async function applyTestSettings(settings: SharedTestSettings): Promise<void> {
   }
 
   if (settings.customText !== undefined) {
-    const { text, limit, pipeDelimiter } = settings.customText;
-    CustomText.setText(text);
-
-    //make sure to set mode before the limit as mode also sets the limit
-    CustomText.setMode(settings.customText.mode);
-
-    if (limit.mode !== undefined) CustomText.setLimitMode(limit.mode);
-    if (limit.value !== undefined) CustomText.setLimitValue(limit.value);
-
-    if (pipeDelimiter !== undefined) {
-      CustomText.setPipeDelimiter(pipeDelimiter);
-    }
+    const { text, mode, limit, pipeDelimiter } = settings.customText;
+    setCustomTextSettings({
+      text,
+      mode,
+      limit,
+      ...(pipeDelimiter !== undefined && { pipeDelimiter }),
+    });
 
     applied["custom text settings"] = "";
   }
