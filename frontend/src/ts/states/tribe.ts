@@ -1,5 +1,6 @@
 import { createMemo, createSignal } from "solid-js";
 import { createStore, produce } from "solid-js/store";
+import { createTrigger } from "../hooks/createTrigger";
 import * as TribeTypes from "../tribe/types";
 import type { FaSolidIcon } from "../types/font-awesome";
 
@@ -123,7 +124,20 @@ export function isDisconnected(): boolean {
 
 // room mutations
 
+// The room moves on from the race whose result is shown (a race starts, back
+// to the lobby, the room is left): the result is about to fade out. Fires
+// before the room changes, so the result's tribe parts freeze as they were
+const [trackResultFreeze, freezeResult] = createTrigger();
+export { trackResultFreeze };
+
+const RESULT_LEAVING_STATES = new Set<TribeTypes.RoomState>([
+  TribeTypes.ROOM_STATE.LOBBY,
+  TribeTypes.ROOM_STATE.RACE_INIT,
+  TribeTypes.ROOM_STATE.RACE_COUNTDOWN,
+]);
+
 export function setRoom(room: TribeTypes.Room | undefined): void {
+  if (room === undefined && store.room !== undefined) freezeResult();
   // root-level set replaces the room instead of merging into the previous one
   setStore({ room, race: emptyRace() });
 }
@@ -137,6 +151,9 @@ function updateRoom(fn: (room: TribeTypes.Room) => void): void {
 }
 
 export function setRoomState(state: TribeTypes.RoomState): void {
+  if (store.room?.state !== state && RESULT_LEAVING_STATES.has(state)) {
+    freezeResult();
+  }
   updateRoom((room) => {
     room.state = state;
   });

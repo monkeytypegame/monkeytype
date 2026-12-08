@@ -9,6 +9,7 @@ import { getUserData } from "../../../../queries/user";
 import { getAdBlock, getCookieBlocker } from "../../../../states/ads";
 import { getIsScreenshotting } from "../../../../states/core";
 import { getGlarsesMode } from "../../../../states/glarses-mode";
+import { trackResultFreeze } from "../../../../states/tribe";
 import * as Engine from "../../../../test/engine/commands";
 import { getResultData, getSaveStatus } from "../../../../test/engine/state";
 import { registerScreenshotTarget } from "../../../../test/screenshot";
@@ -19,6 +20,7 @@ import { AdIcon } from "../../../common/AdIcon";
 import { adSlotClass, adSlotRef } from "../../../common/Advertisement";
 import { Button } from "../../../common/Button";
 import { Fa } from "../../../common/Fa";
+import { Freezable } from "../../../common/Freezable";
 import { UserFlags } from "../../../common/UserFlags";
 import { ResultButtons } from "./ResultButtons";
 import { ResultChart } from "./ResultChart";
@@ -64,7 +66,9 @@ export function TestResult(props: {
         prefocusRef?.focus({ preventScroll: true });
       }}
     >
-      <TribeResultTop />
+      <Freezable freeze={trackResultFreeze}>
+        <TribeResultTop />
+      </Freezable>
       <Show when={getGlarsesMode()}>
         <div class="col-span-full pb-8 text-center text-[2rem]">
           <Fa icon="fa-check" />
@@ -114,7 +118,9 @@ export function TestResult(props: {
           </div>
         )}
       </Show>
-      <TribeResultBottom />
+      <Freezable freeze={trackResultFreeze}>
+        <TribeResultBottom />
+      </Freezable>
       <ResultAds />
     </div>
   );
