@@ -18,6 +18,7 @@ import {
   clearChatMessages,
   clearReadyFlags,
   clearTribeCarets,
+  endMatch,
   getAutoReady,
   getClientState,
   getResultsTimer,
@@ -25,6 +26,7 @@ import {
   getSelf,
   initTribeCarets,
   isInARoom,
+  isMatchInProgress,
   isRaceActive,
   removeTribeCaret,
   removeUser,
@@ -36,6 +38,7 @@ import {
   setIsConfigSyncing,
   setIsJoiningRoom,
   setLeader,
+  setNextRaceCountdown,
   setPreloader,
   setRaceCountdown,
   setResultsTimer,
@@ -46,11 +49,13 @@ import {
   setRoomName,
   setRoomSeed,
   setRoomState,
+  setRoomTribeMode,
   setSocketId,
   setTestCountdown,
   setTribeCaretError,
   setUserProgress,
   setUserResult,
+  startMatch,
   updateUser,
 } from "../states/tribe";
 import { buildEventLog, getCurrentInput } from "../test/engine/events/data";
@@ -163,6 +168,7 @@ function reset(): void {
   setTestCountdown(undefined);
   setRaceCountdown(undefined);
   setResultsTimer({ ...getResultsTimer(), value: undefined });
+  setNextRaceCountdown(undefined);
   setIsConfigSyncing(false);
 }
 
@@ -533,6 +539,18 @@ TribeSocket.in.room.configChanged(async (data, callback) => {
   callback(true);
 });
 
+TribeSocket.in.room.tribeModeChanged((data) => {
+  setRoomTribeMode(data.tribeMode);
+});
+
+TribeSocket.in.room.matchStarted((data) => {
+  startMatch(data.members);
+});
+
+TribeSocket.in.room.matchEnded(() => {
+  endMatch();
+});
+
 TribeSocket.in.room.usersUpdate((data) => {
   for (const [userId, user] of Object.entries(data)) {
     updateUser(userId, {
@@ -634,6 +652,11 @@ TribeSocket.in.room.finishTimerCountdown((data) => {
 });
 
 TribeSocket.in.room.readyTimerCountdown((data) => {
+  // during a match the ready timer counts down to the next race
+  if (isMatchInProgress()) {
+    setNextRaceCountdown(data.time.toString());
+    return;
+  }
   updateTimer(data.time.toString());
 });
 
@@ -656,11 +679,12 @@ TribeSocket.in.room.raceForceFinish((data) => {
 TribeSocket.in.room.readyTimerOver(() => {
   setTestCountdown(undefined);
   setResultsTimer({ ...getResultsTimer(), value: undefined });
+  setNextRaceCountdown(undefined);
 });
 
 TribeSocket.in.room.finalPositions((data) => {
   if (!isInARoom()) return;
-  setFinalPositions(data.positions, data.miniCrowns);
+  setFinalPositions(data.positions, data.miniCrowns, data.wins, data.matchOver);
 
   const winners = data.positions["1"];
   if (!winners) return;

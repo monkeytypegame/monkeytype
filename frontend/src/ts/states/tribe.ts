@@ -30,10 +30,17 @@ type Race = {
   participants: RaceParticipant[];
   positions: Record<string, RacePosition>;
   miniCrowns: TribeTypes.MiniCrowns | undefined;
+  // the race's final positions ended the match
+  matchOver: boolean;
 };
 
 function emptyRace(): Race {
-  return { participants: [], positions: {}, miniCrowns: undefined };
+  return {
+    participants: [],
+    positions: {},
+    miniCrowns: undefined,
+    matchOver: false,
+  };
 }
 
 const [store, setStore] = createStore<{
@@ -177,6 +184,36 @@ export function setRoomConfig(config: TribeTypes.RoomConfig): void {
   });
 }
 
+export function setRoomTribeMode(tribeMode: TribeTypes.TribeMode): void {
+  updateRoom((room) => {
+    room.tribeMode = tribeMode;
+  });
+}
+
+/** A match starts: everyone's wins reset, members start at 0. */
+export function startMatch(members: string[]): void {
+  updateRoom((room) => {
+    room.match = {
+      members,
+      wins: Object.fromEntries(members.map((id) => [id, 0])),
+    };
+    for (const user of Object.values(room.users)) {
+      if (members.includes(user.id)) {
+        user.wins = 0;
+      } else {
+        delete user.wins;
+      }
+    }
+  });
+}
+
+/** The match ended. The users keep their final wins until the next match starts. */
+export function endMatch(): void {
+  updateRoom((room) => {
+    delete room.match;
+  });
+}
+
 export function setRoomSeed(seed: number): void {
   updateRoom((room) => {
     room.seed = seed;
@@ -209,6 +246,12 @@ export function removeUser(userId: string): void {
     // oxlint-disable-next-line no-dynamic-delete
     delete room.users[userId];
     room.size = Object.keys(room.users).length;
+    // a member who leaves stops being a member and loses their wins
+    if (room.match !== undefined) {
+      room.match.members = room.match.members.filter((id) => id !== userId);
+      // oxlint-disable-next-line no-dynamic-delete
+      delete room.match.wins[userId];
+    }
   });
 }
 
@@ -244,16 +287,22 @@ export function setLeader(userId: string): void {
 }
 
 /**
- * Clears per-race data and marks ready (or leading), non-afk users as typing.
+ * Clears per-race data and marks the racing users as typing: during a match
+ * the non-afk members, otherwise ready (or leading), non-afk users.
  */
 export function resetUsersForRace(): void {
   updateRoom((room) => {
+    const members = room.match?.members;
     for (const user of Object.values(room.users)) {
       delete user.result;
       delete user.progress;
       delete user.isFinished;
       delete user.isTyping;
-      if ((user.isReady || user.isLeader) && !user.isAfk) {
+      const racing =
+        members !== undefined
+          ? members.includes(user.id)
+          : user.isReady === true || user.isLeader === true;
+      if (racing && !user.isAfk) {
         user.isTyping = true;
         user.isFinished = false;
       }
@@ -262,7 +311,12 @@ export function resetUsersForRace(): void {
   const participants = Object.values(store.room?.users ?? {})
     .filter((user) => user.isTyping)
     .map((user) => ({ id: user.id, name: user.name }));
-  setStore("race", { participants, positions: {}, miniCrowns: undefined });
+  setStore("race", {
+    participants,
+    positions: {},
+    miniCrowns: undefined,
+    matchOver: false,
+  });
 }
 
 export function clearReadyFlags(): void {
@@ -303,6 +357,8 @@ export function setFinalPositions(
     { id: string; newPoints: number; newPointsTotal: number }[]
   >,
   miniCrowns: TribeTypes.MiniCrowns,
+  wins: Record<string, number>,
+  matchOver: boolean,
 ): void {
   const racePositions: Record<string, RacePosition> = {};
   for (const [position, users] of Object.entries(positions)) {
@@ -320,8 +376,35 @@ export function setFinalPositions(
         if (user !== undefined) user.points = newPointsTotal;
       }
     }
+    for (const [id, userWins] of Object.entries(wins)) {
+      const user = room.users[id];
+      if (user !== undefined) user.wins = userWins;
+      if (room.match !== undefined) room.match.wins[id] = userWins;
+    }
   });
-  setStore("race", { positions: racePositions, miniCrowns });
+  setStore("race", { positions: racePositions, miniCrowns, matchOver });
+}
+
+// match
+
+/** A match is in progress and the last race didn't end it. */
+export function isMatchInProgress(): boolean {
+  return store.room?.match !== undefined && !store.race.matchOver;
+}
+
+/**
+ * The number of wins dots: the room's first to, while a match is in progress
+ * or its final wins are still shown. Undefined when there are no wins to show.
+ */
+export function getWinsDotsCount(): number | undefined {
+  const tribeMode = store.room?.tribeMode;
+  if (tribeMode?.mode !== "firstTo") return undefined;
+  const hasWins =
+    store.room?.match !== undefined ||
+    Object.values(store.room?.users ?? {}).some(
+      (user) => user.wins !== undefined,
+    );
+  return hasWins ? tribeMode.config.firstTo : undefined;
 }
 
 // race getters
@@ -468,3 +551,9 @@ export const [getResultsTimer, setResultsTimer] = createSignal<ResultsTimer>({
   label: "Time left for everyone to finish",
   value: undefined,
 });
+
+// countdown to the next race of a match, in place of the result screen's
+// bottom part, value is undefined while hidden
+export const [getNextRaceCountdown, setNextRaceCountdown] = createSignal<
+  string | undefined
+>(undefined);

@@ -91,6 +91,10 @@ function updateConfig(config: TribeTypes.RoomConfig): void {
   Socket.emit("room_update_config", { config });
 }
 
+function updateTribeMode(tribeMode: TribeTypes.TribeMode): void {
+  Socket.emit("room_update_tribe_mode", { tribeMode });
+}
+
 function result(result: TribeTypes.Result): void {
   Socket.emit("room_result", { result });
 }
@@ -186,6 +190,20 @@ function configChanged(
   Socket.on("room_config_changed", callback);
 }
 
+function tribeModeChanged(
+  callback: (data: { tribeMode: TribeTypes.TribeMode }) => void,
+): void {
+  Socket.on("room_tribe_mode_changed", callback);
+}
+
+function matchStarted(callback: (data: { members: string[] }) => void): void {
+  Socket.on("room_match_started", callback);
+}
+
+function matchEnded(callback: (data: { winners: string[] }) => void): void {
+  Socket.on("room_match_ended", callback);
+}
+
 function initRace(callback: (data: { seed: number }) => void): void {
   Socket.on("room_init_race", callback);
 }
@@ -262,6 +280,8 @@ function finalPositions(
   callback: (data: {
     positions: FinalPositions;
     miniCrowns: TribeTypes.MiniCrowns;
+    wins: Record<string, number>;
+    matchOver: boolean;
   }) => void,
 ): void {
   Socket.on("room_final_positions", callback);
@@ -281,6 +301,9 @@ export default {
     chattingChanged,
     chatMessage,
     configChanged,
+    tribeModeChanged,
+    matchStarted,
+    matchEnded,
     initRace,
     stateChanged,
     countdown,
@@ -310,6 +333,7 @@ export default {
     chattingUpdate,
     chatMessage: chatMessageOut,
     updateConfig,
+    updateTribeMode,
     result,
     create,
     toggleVisibility,

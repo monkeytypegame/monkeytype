@@ -16,6 +16,7 @@ function makeRoom(users: User[]): Room {
     isPrivate: false,
     name: "room",
     config: {} as Room["config"],
+    tribeMode: { mode: "single" },
     maxRaw: 0,
     maxWpm: 0,
     minRaw: 0,
@@ -142,6 +143,8 @@ describe("tribe store", () => {
         2: [{ id: "a", newPoints: 1, newPointsTotal: 4 }],
       },
       { wpm: ["b"], acc: [], raw: [], consistency: [] },
+      {},
+      false,
     );
     expect(TribeState.getRacePosition("b")).toEqual({
       position: 1,
@@ -150,6 +153,94 @@ describe("tribe store", () => {
     expect(TribeState.getRoom()?.users["a"]?.points).toBe(4);
     expect(TribeState.getSortedUsers().map((u) => u.id)).toEqual(["b", "a"]);
     expect(TribeState.getMiniCrowns()?.wpm).toEqual(["b"]);
+  });
+
+  describe("match", () => {
+    const firstTo3: Room["tribeMode"] = {
+      mode: "firstTo",
+      config: { firstTo: 3, secondsBetweenRace: 10 },
+    };
+
+    function makeFirstToRoom(users: User[]): Room {
+      return { ...makeRoom(users), tribeMode: firstTo3 };
+    }
+
+    it("startMatch resets wins: members to 0, others none", () => {
+      TribeState.setRoom(
+        makeFirstToRoom([
+          makeUser("a", { wins: 2 }),
+          makeUser("b", { wins: 3 }),
+          makeUser("c", { wins: 1 }),
+        ]),
+      );
+      TribeState.startMatch(["a", "b"]);
+      const users = TribeState.getRoom()?.users;
+      expect(users?.["a"]?.wins).toBe(0);
+      expect(users?.["b"]?.wins).toBe(0);
+      expect(users?.["c"]?.wins).toBeUndefined();
+      expect(TribeState.getRoom()?.match).toEqual({
+        members: ["a", "b"],
+        wins: { a: 0, b: 0 },
+      });
+      expect(TribeState.isMatchInProgress()).toBe(true);
+    });
+
+    it("members race without readying up, unless afk", () => {
+      TribeState.setRoom(
+        makeFirstToRoom([
+          makeUser("a", { isLeader: true }),
+          makeUser("b"),
+          makeUser("c", { isAfk: true }),
+          makeUser("d", { isReady: true }),
+        ]),
+      );
+      TribeState.startMatch(["a", "b", "c"]);
+      TribeState.resetUsersForRace();
+      expect(TribeState.getRaceParticipants().map((p) => p.id)).toEqual([
+        "a",
+        "b",
+      ]);
+    });
+
+    it("final positions set wins and end the match on matchOver", () => {
+      TribeState.setRoom(makeFirstToRoom([makeUser("a"), makeUser("b")]));
+      TribeState.startMatch(["a", "b"]);
+      const crowns = { wpm: [], acc: [], raw: [], consistency: [] };
+      TribeState.setFinalPositions({}, crowns, { a: 1, b: 0 }, false);
+      expect(TribeState.getRoom()?.users["a"]?.wins).toBe(1);
+      expect(TribeState.getRoom()?.match?.wins).toEqual({ a: 1, b: 0 });
+      expect(TribeState.isMatchInProgress()).toBe(true);
+
+      TribeState.setFinalPositions({}, crowns, { a: 3, b: 0 }, true);
+      expect(TribeState.isMatchInProgress()).toBe(false);
+
+      TribeState.endMatch();
+      expect(TribeState.getRoom()?.match).toBeUndefined();
+      // the final wins stay until the next match starts
+      expect(TribeState.getRoom()?.users["a"]?.wins).toBe(3);
+      expect(TribeState.getWinsDotsCount()).toBe(3);
+    });
+
+    it("a member who leaves loses their wins", () => {
+      TribeState.setRoom(makeFirstToRoom([makeUser("a"), makeUser("b")]));
+      TribeState.startMatch(["a", "b"]);
+      TribeState.removeUser("b");
+      expect(TribeState.getRoom()?.match).toEqual({
+        members: ["a"],
+        wins: { a: 0 },
+      });
+    });
+
+    it("getWinsDotsCount only in first to with wins to show", () => {
+      TribeState.setRoom(makeRoom([makeUser("a", { wins: 1 })]));
+      expect(TribeState.getWinsDotsCount()).toBeUndefined();
+      TribeState.setRoomTribeMode(firstTo3);
+      expect(TribeState.getWinsDotsCount()).toBe(3);
+      TribeState.setRoom(makeFirstToRoom([makeUser("a")]));
+      expect(TribeState.getWinsDotsCount()).toBeUndefined();
+      TribeState.startMatch(["a"]);
+      expect(TribeState.getWinsDotsCount()).toBe(3);
+    });
   });
 
   it("setRoom clears race data", () => {

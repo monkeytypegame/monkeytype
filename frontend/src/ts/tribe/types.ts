@@ -105,6 +105,20 @@ export type PublicRoomData = {
   name: string;
   state: RoomState;
   config: RoomConfig;
+  tribeMode: TribeMode;
+};
+
+export type TribeModeConfig = { firstTo: number; secondsBetweenRace: number };
+
+/** How a room strings races together. A room setting, not part of `RoomConfig`. */
+export type TribeMode =
+  | { mode: "single" }
+  | { mode: "firstTo"; config: TribeModeConfig };
+
+/** The match in progress: its members and their wins. */
+export type RoomMatch = {
+  members: string[];
+  wins: Record<string, number>;
 };
 
 export type Room = {
@@ -118,6 +132,8 @@ export type Room = {
   isPrivate: boolean;
   name: string;
   config: RoomConfig;
+  tribeMode: TribeMode;
+  match?: RoomMatch;
   maxRaw: number;
   maxWpm: number;
   minRaw: number;
@@ -172,6 +188,8 @@ export type User = {
   isAfk?: boolean;
   isChatting?: boolean;
   points?: number;
+  // set for match members while a match is in progress or just ended
+  wins?: number;
 };
 
 export type MiniCrowns = {

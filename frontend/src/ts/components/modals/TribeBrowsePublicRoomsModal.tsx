@@ -62,6 +62,9 @@ export function TribeBrowsePublicRoomsModal(): JSXElement {
                 </Field>
                 <Field class="[grid-area:config]" title="config">
                   {getConfigString(room.config)}
+                  {room.tribeMode.mode === "firstTo"
+                    ? ` first to ${room.tribeMode.config.firstTo}`
+                    : ""}
                 </Field>
                 <div class="flex items-center text-3xl [grid-area:chevron]">
                   <Fa icon="fa-chevron-right" />
