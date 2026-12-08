@@ -1,4 +1,10 @@
-import { Chart, ChartConfiguration, ChartDataset } from "chart.js";
+import {
+  ActiveElement,
+  Chart,
+  ChartConfiguration,
+  ChartDataset,
+  Plugin,
+} from "chart.js";
 import { getRoom } from "../states/tribe";
 import { createErrorMessage } from "../utils/error";
 import tribeSocket from "./tribe-socket";
@@ -9,6 +15,40 @@ import { getTheme } from "../theme/state";
 import { showErrorNotification } from "../states/notifications";
 
 const charts: Record<string, Chart> = {};
+
+function setHoveredIndex(chart: Chart, index: number | undefined): void {
+  const elements: ActiveElement[] = [];
+  if (index !== undefined) {
+    chart.data.datasets.forEach((_, datasetIndex) => {
+      const element = chart.getDatasetMeta(datasetIndex).data[index];
+      if (element !== undefined) {
+        elements.push({ datasetIndex, index, element });
+      }
+    });
+  }
+  const first = elements[0]?.element;
+  chart.setActiveElements(elements);
+  chart.tooltip?.setActiveElements(elements, {
+    x: first?.x ?? 0,
+    y: first?.y ?? 0,
+  });
+  chart.update();
+}
+
+// hovering one mini chart shows the same second on all of them
+const syncHoverPlugin: Plugin = {
+  id: "tribeMiniChartSyncHover",
+  afterEvent(chart, args) {
+    const type = args.event.type;
+    if (type !== "mousemove" && type !== "mouseout") return;
+    if (type === "mousemove" && !args.changed) return;
+    const index =
+      type === "mouseout" ? undefined : chart.getActiveElements()[0]?.index;
+    for (const other of Object.values(charts)) {
+      if (other !== chart) setHoveredIndex(other, index);
+    }
+  },
+};
 
 // fresh object per chart - contains functions, so it cannot be structuredClone-d
 function getSettings(): ChartConfiguration {
@@ -266,6 +306,7 @@ function getSettings(): ChartConfiguration {
         },
       },
     },
+    plugins: [syncHoverPlugin],
   };
 }
 
