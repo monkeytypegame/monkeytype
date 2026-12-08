@@ -53,6 +53,7 @@ function UserRow(props: { user: User }): JSXElement {
         <DiscordAvatar
           discordId={undefined}
           discordAvatar={undefined}
+          fallbackIcon="user-circle"
           class="h-[0.91em] w-[0.91em]"
         />
         <div>{props.user.name}</div>

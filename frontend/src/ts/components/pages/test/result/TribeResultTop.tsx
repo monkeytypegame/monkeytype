@@ -183,6 +183,7 @@ function ResultRow(props: { participant: RaceParticipant }): JSXElement {
         {/* tribe sends no discord avatar or xp: the avatar is the fallback icon */}
         <User
           class="justify-start"
+          avatarFallback="user-circle"
           user={{
             uid: id(),
             name: props.participant.name,
