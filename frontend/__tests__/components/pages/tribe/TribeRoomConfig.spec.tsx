@@ -109,7 +109,7 @@ describe("tribe mode commands", () => {
     command(tribeModeSubgroup, "first to").exec?.({});
     expect(updateTribeModeMock).toHaveBeenCalledWith({
       mode: "firstTo",
-      config: { firstTo: 3, secondsBetweenRace: 10 },
+      config: { firstTo: 3, secondsBetweenRace: 3 },
     });
   });
 

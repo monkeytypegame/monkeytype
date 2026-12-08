@@ -10,7 +10,7 @@ import { Command, CommandsSubgroup, withValidation } from "../types";
 
 const defaultFirstToConfig: TribeModeConfig = {
   firstTo: 3,
-  secondsBetweenRace: 10,
+  secondsBetweenRace: 3,
 };
 
 const secondsBetweenRacePresets = [3, 5, 10, 15, 30, 60];
