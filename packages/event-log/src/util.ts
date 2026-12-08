@@ -36,22 +36,24 @@ export function getSavedEventLogSlot(
 
 /** wpm above which a time result gets the bot check */
 export const BOT_CHECK_MIN_WPM = 130;
-/** a time result this long or shorter (seconds) gets the bot check */
-export const BOT_CHECK_MAX_DURATION = 120;
+/**
+ * a time result shorter than this (seconds) gets the bot check: 120 plus
+ * slack, as a time 120 test's measured duration runs slightly over
+ */
+export const BOT_CHECK_DURATION_LIMIT = 121;
 
 /**
- * Whether a result needs its event log for the bot check: time tests up to
- * `BOT_CHECK_MAX_DURATION` (time 15, 30, 60, 120, custom up to 2 min)
- * above `BOT_CHECK_MIN_WPM`. The client sends the log for exactly these
- * results; the server checks it unless the user is verified or opted out of
- * the leaderboards.
+ * Whether a result's time and speed call for the bot check: time tests
+ * shorter than `BOT_CHECK_DURATION_LIMIT` (time 15, 30, 60, 120, custom up
+ * to 2 min) above `BOT_CHECK_MIN_WPM`. The client sends the event log for
+ * exactly these results.
  */
 export function needsBotCheck(
   result: Pick<CompletedEvent, "mode" | "testDuration" | "wpm">,
 ): boolean {
   return (
     result.mode === "time" &&
-    result.testDuration <= BOT_CHECK_MAX_DURATION &&
+    result.testDuration < BOT_CHECK_DURATION_LIMIT &&
     result.wpm > BOT_CHECK_MIN_WPM
   );
 }

@@ -56,7 +56,7 @@ describe("getSavedEventLogSlot", () => {
 });
 
 describe("needsBotCheck", () => {
-  it.each([15, 30, 60, 120])(
+  it.each([15, 30, 60, 120, 120.5])(
     "needs it for a %ss time test above 130 wpm",
     (testDuration) => {
       expect(needsBotCheck({ mode: "time", testDuration, wpm: 130.01 })).toBe(
@@ -67,7 +67,7 @@ describe("needsBotCheck", () => {
 
   it.each([
     ["at 130 wpm", { mode: "time", testDuration: 60, wpm: 130 }],
-    ["over 120s", { mode: "time", testDuration: 120.01, wpm: 200 }],
+    ["at 121s", { mode: "time", testDuration: 121, wpm: 200 }],
     ["words", { mode: "words", testDuration: 15, wpm: 200 }],
   ] as const)("doesn't need it %s", (_name, r) => {
     expect(needsBotCheck(r)).toBe(false);
