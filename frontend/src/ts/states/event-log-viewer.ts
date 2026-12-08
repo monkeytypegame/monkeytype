@@ -77,11 +77,18 @@ export function setEventLog(log: EventLog): void {
   setCurrentMs(getEventLogMaxMs(log));
 }
 
-/** A compressed event log, or a plain `EventLog` as JSON. */
+/**
+ * A compressed event log, a plain `EventLog` as JSON, or a compressed log as
+ * a mongo shell prints it: `BinData(0, 'MTEVENTLOG//…')` or
+ * `Binary.createFromBase64('MTEVENTLOG//…', 0)`. The backend stores the
+ * compressed string base64-decoded, so the shell's base64 is the string itself.
+ */
 export async function parseEventLogInput(raw: string): Promise<EventLog> {
   const trimmed = raw.trim();
-  if (isCompressedEventLog(trimmed)) {
-    return decompressEventLog(trimmed);
+  const quoted = /^[\w.]+\([^'"]*['"]([^'"]+)['"][^)]*\)$/.exec(trimmed)?.[1];
+  const unwrapped = quoted?.replace(/\s/g, "") ?? trimmed;
+  if (isCompressedEventLog(unwrapped)) {
+    return decompressEventLog(unwrapped);
   }
   return EventLogSchema.parse(JSON.parse(trimmed));
 }
