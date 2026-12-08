@@ -14,7 +14,7 @@ import {
 } from "../states/event-log-viewer";
 import { getRoutePage } from "../states/router";
 import { hideModal, showModal } from "../states/modals";
-import * as CustomText from "../test/custom-text";
+import * as CustomText from "../test/engine/custom-text";
 import { getCurrentInput } from "../test/engine/events/data";
 import { restartTest } from "../test/test-logic";
 import { quickLogin, signOut, whenUserDataLoaded } from "./auth";

@@ -96,7 +96,7 @@ vi.mock("../../../src/ts/input/state", () => ({
   isAwaitingNextWord: () => false,
 }));
 
-vi.mock("../../../src/ts/test/custom-text", () => ({
+vi.mock("../../../src/ts/test/engine/custom-text", () => ({
   getLimit: () => ({ mode: "words", value: 0 }),
 }));
 
@@ -120,7 +120,7 @@ vi.mock("../../../src/ts/test/weak-spot", () => ({ updateScore: vi.fn() }));
 vi.mock("../../../src/ts/states/notifications", () => ({
   showNoticeNotification: vi.fn(),
 }));
-vi.mock("../../../src/ts/test/words-generator", () => ({
+vi.mock("../../../src/ts/test/engine/words-generator", () => ({
   areAllWordsGenerated: () => true,
 }));
 vi.mock("../../../src/ts/input/handlers/before-insert-text", () => ({

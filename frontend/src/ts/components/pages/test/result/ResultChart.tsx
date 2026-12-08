@@ -42,8 +42,8 @@ import {
   setHighlightedWordRange,
 } from "../../../../states/result";
 import { CompletedResult } from "../../../../states/test";
+import { get as getFunboxes } from "../../../../test/engine/funbox/list";
 import { getResultData } from "../../../../test/engine/state";
-import { get as getFunboxes } from "../../../../test/funbox/list";
 import { getTheme } from "../../../../theme/state";
 import { FaSolidIcon } from "../../../../types/font-awesome";
 import {

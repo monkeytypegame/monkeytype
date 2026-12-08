@@ -10,7 +10,7 @@ import {
 } from "../states/notifications";
 import { showSimpleModal } from "../states/simple-modal";
 import * as Strings from "../utils/strings";
-import * as CustomText from "./custom-text";
+import * as CustomText from "./engine/custom-text";
 import {
   getCorrectedWordsHistory,
   getInputHistory,

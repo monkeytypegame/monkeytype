@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { getAllFunboxes } from "../../src/ts/test/funbox/list";
+import { getAllFunboxes } from "../../../src/ts/test/engine/funbox/list";
 
 describe("funbox", () => {
   describe("list", () => {

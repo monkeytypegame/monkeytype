@@ -1,6 +1,6 @@
 import { getConfig } from "../../config/store";
 import { afterTestWordChange, beforeTestWordChange } from "./after-input";
-import * as PaceCaret from "../../test/pace-caret";
+import * as PaceCaret from "../../test/engine/pace-caret";
 import {
   getActiveWordIndex,
   incrementActiveWordIndex,
@@ -11,8 +11,8 @@ import * as TestWords from "../../test/engine/test-words";
 import {
   getActiveFunboxesWithFunction,
   isFunboxActiveWithProperty,
-} from "../../test/funbox/list";
-import * as Funbox from "../../test/funbox/funbox";
+} from "../../test/engine/funbox/list";
+import * as Funbox from "../../test/engine/funbox/funbox";
 import { showLoaderBar, hideLoaderBar } from "../../states/loader-bar";
 import { setInputElementValue } from "../input-element";
 import { setAwaitingNextWord } from "../state";
