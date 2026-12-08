@@ -29,10 +29,13 @@ export async function navigateTribe(
   });
 }
 
-/** Opens the test page for the race, or restarts the test if it's open. */
+/**
+ * Opens the test page for the race, or restarts the test if it's open: the
+ * result (or test) fades out and the race's test fades in.
+ */
 export async function openRaceTest(): Promise<void> {
   if (getRoutePage() === "test") {
-    await restartTest({ noAnim: true, tribeOverride: true });
+    await restartTest({ tribeOverride: true });
     return;
   }
   await navigateTribe("/");
