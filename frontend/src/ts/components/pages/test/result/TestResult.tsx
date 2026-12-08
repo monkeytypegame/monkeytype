@@ -26,6 +26,8 @@ import { ResultMainStats } from "./ResultMainStats";
 import { ResultReplay } from "./ResultReplay";
 import { ResultSecondaryStats } from "./ResultSecondaryStats";
 import { ResultWordsHistory } from "./ResultWordsHistory";
+import { TribeResultBottom } from "./TribeResultBottom";
+import { TribeResultTop } from "./TribeResultTop";
 
 // clicks on these keep their own focus
 const INTERACTIVE_SELECTOR =
@@ -62,6 +64,7 @@ export function TestResult(props: {
         prefocusRef?.focus({ preventScroll: true });
       }}
     >
+      <TribeResultTop />
       <Show when={getGlarsesMode()}>
         <div class="col-span-full pb-8 text-center text-[2rem]">
           <Fa icon="fa-check" />
@@ -111,6 +114,7 @@ export function TestResult(props: {
           </div>
         )}
       </Show>
+      <TribeResultBottom />
       <ResultAds />
     </div>
   );

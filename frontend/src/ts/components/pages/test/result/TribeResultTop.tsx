@@ -24,11 +24,8 @@ import { Anime } from "../../../common/anime";
 import { Fa } from "../../../common/Fa";
 import { TribeMiniChart } from "../tribe/TribeMiniChart";
 
-/**
- * Tribe parts of the result screen (this and TribeResultBottom) are rendered
- * outside of `TestResult`, which is remounted for every result.
- */
-export function TribeResultTop(props: { visible: boolean }): JSXElement {
+/** Tribe's part of the result screen above the result: the race's standings. */
+export function TribeResultTop(): JSXElement {
   // finished users first, by position
   const participants = createMemo((): RaceParticipant[] =>
     [...getRaceParticipants()].sort(
@@ -39,57 +36,45 @@ export function TribeResultTop(props: { visible: boolean }): JSXElement {
   );
 
   return (
-    <div
-      class={cn(
-        "content-grid full-width",
-        !(props.visible && isInARoom()) && "hidden",
-      )}
-    >
-      <Show when={participants().length > 0}>
-        <div class="grid">
-          <table class="w-full border-collapse">
-            <thead class="text-xs text-sub">
-              <tr class="[&_span]:opacity-50 [&>td]:px-2 [&>td]:text-right [&>td:first-child]:pl-0 [&>td:first-child]:text-left">
-                <td></td>
-                <td>
-                  position
-                  <br />
-                  <span>points</span>
-                </td>
-                <td></td>
-                <td>
-                  wpm
-                  <br />
-                  <span>accuracy</span>
-                </td>
-                <td>
-                  raw
-                  <br />
-                  <span>consistency</span>
-                </td>
-                <td>
-                  characters
-                  <br />
-                  <span>other</span>
-                </td>
-                <td></td>
-              </tr>
-            </thead>
-            <tbody>
-              <For each={participants()}>
-                {(participant) => (
-                  <ResultRow
-                    participant={participant}
-                    visible={props.visible}
-                  />
-                )}
-              </For>
-            </tbody>
-          </table>
-          <ResultsTimer />
-        </div>
-      </Show>
-    </div>
+    <Show when={isInARoom() && participants().length > 0}>
+      <div class="grid">
+        <table class="w-full border-collapse">
+          <thead class="text-xs text-sub">
+            <tr class="[&_span]:opacity-50 [&>td]:px-2 [&>td]:text-right [&>td:first-child]:pl-0 [&>td:first-child]:text-left">
+              <td></td>
+              <td>
+                position
+                <br />
+                <span>points</span>
+              </td>
+              <td></td>
+              <td>
+                wpm
+                <br />
+                <span>accuracy</span>
+              </td>
+              <td>
+                raw
+                <br />
+                <span>consistency</span>
+              </td>
+              <td>
+                characters
+                <br />
+                <span>other</span>
+              </td>
+              <td></td>
+            </tr>
+          </thead>
+          <tbody>
+            <For each={participants()}>
+              {(participant) => <ResultRow participant={participant} />}
+            </For>
+          </tbody>
+        </table>
+        <ResultsTimer />
+      </div>
+    </Show>
   );
 }
 
@@ -119,10 +104,7 @@ function MiniCrown(props: {
   );
 }
 
-function ResultRow(props: {
-  participant: RaceParticipant;
-  visible: boolean;
-}): JSXElement {
+function ResultRow(props: { participant: RaceParticipant }): JSXElement {
   const id = (): string => props.participant.id;
   const user = (): User | undefined => getRoom()?.users[id()];
   const isMe = (): boolean => id() === getSocketId();
@@ -244,7 +226,7 @@ function ResultRow(props: {
       </td>
       <td class="w-1/3">
         <Show
-          when={hasResult() && props.visible}
+          when={hasResult()}
           fallback={
             <div class="grid h-[75px] w-full items-center">
               <div class="h-1 w-full rounded bg-sub-alt">

@@ -87,8 +87,6 @@ import { OutOfFocusWarning } from "./OutOfFocusWarning";
 import { Premid } from "./Premid";
 import * as Replay from "./result/replay";
 import { TestResult } from "./result/TestResult";
-import { TribeResultBottom } from "./result/TribeResultBottom";
-import { TribeResultTop } from "./result/TribeResultTop";
 import { TestConfig } from "./TestConfig";
 import { TestInitFailed } from "./TestInitFailed";
 import { TestKeymap } from "./TestKeymap";
@@ -514,11 +512,9 @@ export function TestPage(): JSXElement {
           <LoadingCircle />
         </div>
       </Show>
-      <TribeResultTop visible={isResultShown()} />
       <Show when={isResultShown()}>
         <TestResult ref={(el) => (resultRef = el)} />
       </Show>
-      <TribeResultBottom visible={isResultShown()} />
     </>
   );
 }
