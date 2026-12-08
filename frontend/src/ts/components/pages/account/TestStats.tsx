@@ -36,20 +36,21 @@ export function TestStats(props: {
           }
         >
           {(data) => {
-            const [stats, last10] = data();
+            const currentStats = (): ResultStats => data()[0];
+            const currentLast10 = (): ResultStats => data()[1];
 
             return (
               <>
                 <div class="flex items-center justify-center text-sub">
                   estimated words typed{" "}
                   <span class="p-5 text-5xl text-text lg:text-5xl">
-                    {stats.words}
+                    {currentStats().words}
                   </span>
                 </div>
                 <div class="grid grid-cols-3 gap-4">
                   <Stat
                     header="tests started"
-                    value={stats.restarted + stats.completed}
+                    value={currentStats().restarted + currentStats().completed}
                   />
                   <div>
                     <div class="text-sub">
@@ -64,19 +65,22 @@ export function TestStats(props: {
                       </span>
                     </div>
                     <div class="text-2xl leading-[1.1] md:text-3xl lg:text-5xl">
-                      {stats.completed}(
-                      {stats.completed + stats.restarted > 0
+                      {currentStats().completed}(
+                      {currentStats().completed + currentStats().restarted > 0
                         ? Math.floor(
-                            (stats.completed /
-                              (stats.completed + stats.restarted)) *
+                            (currentStats().completed /
+                              (currentStats().completed +
+                                currentStats().restarted)) *
                               100,
                           )
                         : 0}
                       %)
                     </div>
                     <div class="text-xs">
-                      {stats.completed > 0
-                        ? (stats.restarted / stats.completed).toFixed(1)
+                      {currentStats().completed > 0
+                        ? (
+                            currentStats().restarted / currentStats().completed
+                          ).toFixed(1)
                         : "0.0"}{" "}
                       restarts per completed test
                     </div>
@@ -84,7 +88,7 @@ export function TestStats(props: {
 
                   <Stat
                     header="time typing"
-                    value={stats.timeTyping}
+                    value={currentStats().timeTyping}
                     formatter={(val) =>
                       secondsToString(Math.round(val), true, true)
                     }
@@ -92,65 +96,65 @@ export function TestStats(props: {
 
                   <Stat
                     header={`highest ${getConfig.typingSpeedUnit}`}
-                    value={stats.maxWpm}
+                    value={currentStats().maxWpm}
                     formatter={formatWpm}
                   />
                   <Stat
                     header={`average ${getConfig.typingSpeedUnit}`}
-                    value={stats.avgWpm}
+                    value={currentStats().avgWpm}
                     formatter={formatWpm}
                   />
                   <Stat
                     header={`average ${getConfig.typingSpeedUnit} (last 10 tests)`}
-                    value={last10.avgWpm}
+                    value={currentLast10().avgWpm}
                     formatter={formatWpm}
                   />
 
                   <Stat
                     header={`highest raw ${getConfig.typingSpeedUnit}`}
-                    value={stats.maxRaw}
+                    value={currentStats().maxRaw}
                     formatter={formatWpm}
                   />
                   <Stat
                     header={`average raw ${getConfig.typingSpeedUnit}`}
-                    value={stats.avgRaw}
+                    value={currentStats().avgRaw}
                     formatter={formatWpm}
                   />
                   <Stat
                     header={`average raw ${getConfig.typingSpeedUnit} (last 10 tests)`}
-                    value={last10.avgRaw}
+                    value={currentLast10().avgRaw}
                     formatter={formatWpm}
                   />
 
                   <Stat
                     header={`highest acc`}
-                    value={stats.maxAcc}
+                    value={currentStats().maxAcc}
                     formatter={formatPercent}
                   />
                   <Stat
                     header={`average acc`}
-                    value={stats.avgAcc}
+                    value={currentStats().avgAcc}
                     formatter={formatPercent}
                   />
                   <Stat
                     header={`average acc (last 10 tests)`}
-                    value={last10.avgAcc}
+                    value={currentLast10().avgAcc}
                     formatter={formatPercent}
                   />
 
                   <Stat
                     header={`highest consistency`}
-                    value={stats.maxConsistency}
+                    value={currentStats().maxConsistency}
                     formatter={formatPercent}
                   />
                   <Stat
                     header={`average consistency`}
-                    value={stats.avgConsistency}
+                    value={currentStats().avgConsistency}
                     formatter={formatPercent}
                   />
                   <Stat
                     header={`average consistency (last 10 tests)`}
-                    value={last10.avgConsistency}
+                    value={currentLast10().avgConsistency}
                     formatter={formatPercent}
                   />
                 </div>
