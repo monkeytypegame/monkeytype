@@ -558,6 +558,8 @@ TribeSocket.in.room.usersUpdate((data) => {
       isAfk: user.isAfk,
       isReady: user.isReady,
       isChatting: user.isChatting,
+      // the last member left between races: their wins become firstTo
+      wins: user.wins,
     });
   }
 });

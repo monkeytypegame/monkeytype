@@ -6,6 +6,8 @@ export function canChangeConfig(override: boolean): boolean {
   if (room === undefined) return true;
 
   if (getSelf()?.isLeader) {
+    // nothing about the room changes during a match
+    if (room.match !== undefined && !override) return false;
     if (
       room.state !== "LOBBY" &&
       room.state !== "READY_TO_CONTINUE" &&
