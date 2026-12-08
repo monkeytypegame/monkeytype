@@ -187,7 +187,6 @@ export type User = {
   isTyping?: boolean;
   isAfk?: boolean;
   isChatting?: boolean;
-  points?: number;
   // set for match members while a match is in progress or just ended
   wins?: number;
 };

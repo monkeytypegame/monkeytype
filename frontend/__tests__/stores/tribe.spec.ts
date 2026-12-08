@@ -135,23 +135,19 @@ describe("tribe store", () => {
     expect(TribeState.isRaceParticipant("c")).toBe(false);
   });
 
-  it("setFinalPositions stores positions and total points", () => {
+  it("setFinalPositions stores positions", () => {
     TribeState.setRoom(makeRoom([makeUser("a"), makeUser("b")]));
     TribeState.setFinalPositions(
       {
-        1: [{ id: "b", newPoints: 3, newPointsTotal: 10 }],
-        2: [{ id: "a", newPoints: 1, newPointsTotal: 4 }],
+        1: [{ id: "b" }],
+        2: [{ id: "a" }],
       },
       { wpm: ["b"], acc: [], raw: [], consistency: [] },
       {},
       false,
     );
-    expect(TribeState.getRacePosition("b")).toEqual({
-      position: 1,
-      newPoints: 3,
-    });
-    expect(TribeState.getRoom()?.users["a"]?.points).toBe(4);
-    expect(TribeState.getSortedUsers().map((u) => u.id)).toEqual(["b", "a"]);
+    expect(TribeState.getRacePosition("b")).toEqual({ position: 1 });
+    expect(TribeState.getRacePosition("a")).toEqual({ position: 2 });
     expect(TribeState.getMiniCrowns()?.wpm).toEqual(["b"]);
   });
 

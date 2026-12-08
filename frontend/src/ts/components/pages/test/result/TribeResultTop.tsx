@@ -59,11 +59,7 @@ export function TribeResultTop(): JSXElement {
               <Show when={getWinsDotsCount() !== undefined}>
                 <td>wins</td>
               </Show>
-              <td>
-                position
-                <br />
-                <span>points</span>
-              </td>
+              <td>position</td>
               <td></td>
               <td>
                 wpm
@@ -214,14 +210,9 @@ function ResultRow(props: { participant: RaceParticipant }): JSXElement {
         )}
       </Show>
       <td class="w-16">
-        <div class="mt-[0.4rem] block text-[1.4rem] leading-[1.4rem]">
+        <div class="block text-[1.4rem] leading-[1.4rem]">
           {position() !== undefined
             ? getOrdinalNumberString(position()?.position ?? 0)
-            : "-"}
-        </div>
-        <div class="align-super text-[0.6rem] opacity-50">
-          {position() !== undefined
-            ? `+${position()?.newPoints}${position()?.newPoints === 1 ? "pt" : "pts"}`
             : "-"}
         </div>
       </td>

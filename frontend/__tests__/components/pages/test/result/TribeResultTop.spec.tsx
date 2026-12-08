@@ -72,8 +72,8 @@ describe("TribeResultTop wins column", () => {
     startRace();
     TribeState.setFinalPositions(
       {
-        1: [{ id: "b", newPoints: 1, newPointsTotal: 1 }],
-        2: [{ id: "a", newPoints: 0, newPointsTotal: 0 }],
+        1: [{ id: "b" }],
+        2: [{ id: "a" }],
       },
       noCrowns,
       { a: 1, b: 2 },

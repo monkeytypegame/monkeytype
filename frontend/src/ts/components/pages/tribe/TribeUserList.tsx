@@ -3,7 +3,7 @@ import { For, JSXElement, Show } from "solid-js";
 import { showModal } from "../../../states/modals";
 import {
   getSocketId,
-  getSortedUsers,
+  getRoom,
   isLeader,
   setTribeUserSettingsUserId,
 } from "../../../states/tribe";
@@ -19,7 +19,9 @@ export function TribeUserList(props: { class?: string }): JSXElement {
     <div class={cn("grid grid-rows-[auto_1fr]", props.class)}>
       <div class="text-sub">users</div>
       <div class="max-h-60 overflow-y-auto">
-        <For each={getSortedUsers()}>{(user) => <UserRow user={user} />}</For>
+        <For each={Object.values(getRoom()?.users ?? {})}>
+          {(user) => <UserRow user={user} />}
+        </For>
       </div>
     </div>
   );
@@ -36,11 +38,6 @@ function statusIcon(user: User): { icon: FaSolidIcon; active: boolean } {
 
 function UserRow(props: { user: User }): JSXElement {
   const isMe = (): boolean => props.user.id === getSocketId();
-  const points = (): string => {
-    const p = props.user.points;
-    if (p === undefined) return "";
-    return `${p}${p === 1 ? "pt" : "pts"}`;
-  };
 
   return (
     <div
@@ -77,7 +74,6 @@ function UserRow(props: { user: User }): JSXElement {
           />
         </Show>
       </div>
-      <div class="opacity-50">{points()}</div>
     </div>
   );
 }

@@ -23,7 +23,7 @@ export { getIsJoiningRoom, setIsJoiningRoom };
 
 export type RaceParticipant = { id: string; name: string };
 
-export type RacePosition = { position: number; newPoints: number };
+export type RacePosition = { position: number };
 
 type Race = {
   // users that started the current/last race, kept after they leave the room
@@ -356,10 +356,7 @@ export function setUserResult(
 }
 
 export function setFinalPositions(
-  positions: Record<
-    number,
-    { id: string; newPoints: number; newPointsTotal: number }[]
-  >,
+  positions: Record<number, { id: string }[]>,
   miniCrowns: TribeTypes.MiniCrowns,
   wins: Record<string, number>,
   matchOver: boolean,
@@ -367,19 +364,10 @@ export function setFinalPositions(
   const racePositions: Record<string, RacePosition> = {};
   for (const [position, users] of Object.entries(positions)) {
     for (const user of users) {
-      racePositions[user.id] = {
-        position: parseInt(position),
-        newPoints: user.newPoints,
-      };
+      racePositions[user.id] = { position: parseInt(position) };
     }
   }
   updateRoom((room) => {
-    for (const users of Object.values(positions)) {
-      for (const { id, newPointsTotal } of users) {
-        const user = room.users[id];
-        if (user !== undefined) user.points = newPointsTotal;
-      }
-    }
     for (const [id, userWins] of Object.entries(wins)) {
       const user = room.users[id];
       if (user !== undefined) user.wins = userWins;
@@ -483,13 +471,6 @@ export function canEditRoom(): boolean {
     state === TribeTypes.ROOM_STATE.READY_TO_CONTINUE
   );
 }
-
-// users sorted by points, highest first
-export const getSortedUsers = createMemo((): TribeTypes.User[] =>
-  Object.values(store.room?.users ?? {}).sort(
-    (a, b) => (b.points ?? 0) - (a.points ?? 0),
-  ),
-);
 
 // names of other users currently typing a chat message
 export const getChattingUserNames = createMemo((): string[] =>
