@@ -18,7 +18,12 @@ export function TribeMiniChart(props: { userId: string }): JSXElement {
     void createMiniChart(canvas, props.userId).then(updateChartMaxValues);
   });
 
-  onCleanup(() => destroyMiniChart(props.userId));
+  // a frozen result keeps its DOM while it fades out: keep the drawing
+  onCleanup(() =>
+    destroyMiniChart(props.userId, {
+      keepDrawing: canvas?.isConnected === true,
+    }),
+  );
 
   return (
     <div class="h-[75px] max-h-[75px] w-full">

@@ -378,6 +378,8 @@ export async function createMiniChart(
   userId: string,
 ): Promise<void> {
   try {
+    // the previous result's frozen charts are off screen by now
+    for (const chart of frozenCharts.splice(0)) chart.destroy();
     destroyMiniChart(userId);
     const chart = new Chart(canvas, getSettings());
     charts[userId] = chart;
@@ -388,11 +390,30 @@ export async function createMiniChart(
   }
 }
 
-export function destroyMiniChart(userId: string): void {
+// charts left drawn on a frozen result (destroying clears the canvas)
+const frozenCharts: Chart[] = [];
+
+/**
+ * `keepDrawing`: the canvas stays on screen (a frozen result fading out), so
+ * the chart stops reacting but keeps its drawing; the next mini chart created
+ * destroys it.
+ */
+export function destroyMiniChart(
+  userId: string,
+  options?: { keepDrawing?: boolean },
+): void {
   leaveHoverSync[userId]?.();
   // oxlint-disable-next-line no-dynamic-delete
   delete leaveHoverSync[userId];
-  charts[userId]?.destroy();
+  const chart = charts[userId];
+  if (chart !== undefined) {
+    if (options?.keepDrawing === true) {
+      chart.stop();
+      frozenCharts.push(chart);
+    } else {
+      chart.destroy();
+    }
+  }
   // oxlint-disable-next-line no-dynamic-delete
   delete charts[userId];
 }
