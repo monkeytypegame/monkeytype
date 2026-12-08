@@ -15,6 +15,9 @@ vi.mock("../../../../src/ts/tribe/tribe-socket", () => ({
 
 import {
   firstToSubgroup,
+  healthMultiplierSubgroup,
+  healthRaceMultiplierSubgroup,
+  healthSubgroup,
   secondsBetweenRaceSubgroup,
   tribeModeSubgroup,
 } from "../../../../src/ts/commandline/lists/tribe-mode";
@@ -23,7 +26,12 @@ import {
   CommandsSubgroup,
 } from "../../../../src/ts/commandline/types";
 import { TribeRoomConfig } from "../../../../src/ts/components/pages/tribe/TribeRoomConfig";
-import { enterRoom, firstTo3, makeUser } from "../../../__harness__/tribe-room";
+import {
+  enterRoom,
+  firstTo3,
+  health1000,
+  makeUser,
+} from "../../../__harness__/tribe-room";
 
 const config = {
   mode: "time",
@@ -71,6 +79,36 @@ describe("TribeRoomConfig tribe mode items", () => {
     expect(item("Tribe mode")).toHaveTextContent("single");
     expect(item("First to")).toBeNull();
     expect(item("Seconds between races")).toBeNull();
+    expect(item("Health")).toBeNull();
+  });
+
+  it("shows the health settings in health", () => {
+    enterLobby(health1000);
+    render(() => <TribeRoomConfig />);
+
+    expect(item("Tribe mode")).toHaveTextContent("health");
+    expect(item("Health")).toHaveTextContent("1000");
+    expect(item("Damage multiplier")).toHaveTextContent("1x");
+    expect(item("Race multiplier")).toHaveTextContent("0.1x");
+    expect(item("Seconds between races")).toHaveTextContent("10s");
+    expect(item("First to")).toBeNull();
+  });
+
+  it("opens the matching health commandline menu", async () => {
+    enterLobby(health1000);
+    render(() => <TribeRoomConfig />);
+
+    for (const [label, subgroup] of [
+      ["Health", healthSubgroup],
+      ["Damage multiplier", healthMultiplierSubgroup],
+      ["Race multiplier", healthRaceMultiplierSubgroup],
+      ["Seconds between races", secondsBetweenRaceSubgroup],
+    ] as const) {
+      await userEvent.click(item(label) as HTMLElement);
+      expect(showCommandlineMock).toHaveBeenLastCalledWith({
+        subgroupOverride: subgroup,
+      });
+    }
   });
 
   it("shows first to and seconds between races in first to", () => {
@@ -142,5 +180,74 @@ describe("tribe mode commands", () => {
     expect(command(secondsBetweenRaceSubgroup, "custom...").active?.()).toBe(
       true,
     );
+  });
+
+  it("switching to health fills in the defaults", () => {
+    enterLobby({ mode: "single" });
+    command(tribeModeSubgroup, "health").exec?.({});
+    expect(updateTribeModeMock).toHaveBeenCalledWith({
+      mode: "health",
+      config: {
+        health: 500,
+        multiplier: 1,
+        raceMultiplier: 0.1,
+        secondsBetweenRace: 3,
+      },
+    });
+  });
+
+  it("health settings keep the rest of the config", () => {
+    enterLobby(health1000);
+    expect(healthSubgroup.list.map((c) => c.display)).toEqual([
+      "250",
+      "500",
+      "1000",
+      "2000",
+      "custom...",
+    ]);
+    expect(healthMultiplierSubgroup.list.map((c) => c.display)).toEqual([
+      "0.5",
+      "1",
+      "2",
+      "custom...",
+    ]);
+    expect(healthRaceMultiplierSubgroup.list.map((c) => c.display)).toEqual([
+      "0",
+      "0.1",
+      "0.25",
+      "0.5",
+      "custom...",
+    ]);
+    const rest = {
+      health: 1000,
+      multiplier: 1,
+      raceMultiplier: 0.1,
+      secondsBetweenRace: 10,
+    };
+    command(healthSubgroup, "2000").exec?.({});
+    expect(updateTribeModeMock).toHaveBeenLastCalledWith({
+      mode: "health",
+      config: { ...rest, health: 2000 },
+    });
+    // exec gets the input after validation, converted to a number
+    command(healthMultiplierSubgroup, "custom...").exec?.({
+      input: 3.5 as never,
+    });
+    expect(updateTribeModeMock).toHaveBeenLastCalledWith({
+      mode: "health",
+      config: { ...rest, multiplier: 3.5 },
+    });
+    command(healthRaceMultiplierSubgroup, "0.25").exec?.({});
+    expect(updateTribeModeMock).toHaveBeenLastCalledWith({
+      mode: "health",
+      config: { ...rest, raceMultiplier: 0.25 },
+    });
+    command(secondsBetweenRaceSubgroup, "30").exec?.({});
+    expect(updateTribeModeMock).toHaveBeenLastCalledWith({
+      mode: "health",
+      config: { ...rest, secondsBetweenRace: 30 },
+    });
+    expect(command(healthSubgroup, "1000").active?.()).toBe(true);
+    expect(command(healthSubgroup, "custom...").active?.()).toBe(false);
   });
 });

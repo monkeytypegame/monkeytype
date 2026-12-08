@@ -2,6 +2,9 @@ import { For, JSXElement, Show } from "solid-js";
 
 import {
   firstToSubgroup,
+  healthMultiplierSubgroup,
+  healthRaceMultiplierSubgroup,
+  healthSubgroup,
   secondsBetweenRaceSubgroup,
   tribeModeSubgroup,
 } from "../../../commandline/lists/tribe-mode";
@@ -52,6 +55,20 @@ function isFirstTo(room: Room): boolean {
   return room.tribeMode.mode === "firstTo";
 }
 
+function isHealth(room: Room): boolean {
+  return room.tribeMode.mode === "health";
+}
+
+function playsMatches(room: Room): boolean {
+  return room.tribeMode.mode !== "single";
+}
+
+const tribeModeNames: Record<Room["tribeMode"]["mode"], string> = {
+  single: "single",
+  firstTo: "first to",
+  health: "health",
+};
+
 // room settings, not test config: they're sent to the server, never written
 // to the user config
 const tribeModeDisplay: RoomDisplay[] = [
@@ -59,7 +76,7 @@ const tribeModeDisplay: RoomDisplay[] = [
     subgroup: tribeModeSubgroup,
     icon: "fa-users",
     label: "Tribe mode",
-    text: (r) => (r.tribeMode.mode === "firstTo" ? "first to" : "single"),
+    text: (r) => tribeModeNames[r.tribeMode.mode],
   },
   {
     subgroup: firstToSubgroup,
@@ -70,14 +87,40 @@ const tribeModeDisplay: RoomDisplay[] = [
     showIf: isFirstTo,
   },
   {
+    subgroup: healthSubgroup,
+    icon: "fa-heart",
+    label: "Health",
+    text: (r) =>
+      r.tribeMode.mode === "health" ? `${r.tribeMode.config.health}` : "",
+    showIf: isHealth,
+  },
+  {
+    subgroup: healthMultiplierSubgroup,
+    icon: "fa-times",
+    label: "Damage multiplier",
+    text: (r) =>
+      r.tribeMode.mode === "health" ? `${r.tribeMode.config.multiplier}x` : "",
+    showIf: isHealth,
+  },
+  {
+    subgroup: healthRaceMultiplierSubgroup,
+    icon: "fa-chart-line",
+    label: "Race multiplier",
+    text: (r) =>
+      r.tribeMode.mode === "health"
+        ? `${r.tribeMode.config.raceMultiplier}x`
+        : "",
+    showIf: isHealth,
+  },
+  {
     subgroup: secondsBetweenRaceSubgroup,
     icon: "fa-hourglass-half",
     label: "Seconds between races",
     text: (r) =>
-      r.tribeMode.mode === "firstTo"
-        ? `${r.tribeMode.config.secondsBetweenRace}s`
-        : "",
-    showIf: isFirstTo,
+      r.tribeMode.mode === "single"
+        ? ""
+        : `${r.tribeMode.config.secondsBetweenRace}s`,
+    showIf: playsMatches,
   },
 ];
 
