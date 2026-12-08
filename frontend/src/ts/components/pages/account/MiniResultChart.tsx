@@ -26,7 +26,7 @@ export function MiniResultChart(props: { resultId: string }): JSXElement {
     <AnimatedModal id="MiniResultChartModal" modalClass="max-w-300">
       <AsyncContent queries={{ query }}>
         {({ queryData }) => {
-          const data = queryData().chartData as ChartData;
+          const chartData = (): ChartData => queryData().chartData as ChartData;
 
           return (
             <div class="h-60 w-full">
@@ -34,11 +34,15 @@ export function MiniResultChart(props: { resultId: string }): JSXElement {
                 name="MiniResult"
                 type="line"
                 data={{
-                  labels: data.wpm.map((_, index) => (index + 1).toString()),
+                  labels: chartData().wpm.map((_, index) =>
+                    (index + 1).toString(),
+                  ),
                   datasets: [
                     {
                       label: "wpm",
-                      data: data.wpm.map((it) => typingSpeedUnit().fromWpm(it)),
+                      data: chartData().wpm.map((it) =>
+                        typingSpeedUnit().fromWpm(it),
+                      ),
                       borderWidth: 3,
                       yAxisID: "wpm",
                       order: 2,
@@ -49,7 +53,7 @@ export function MiniResultChart(props: { resultId: string }): JSXElement {
                     },
                     {
                       label: "burst",
-                      data: data.burst.map((it) =>
+                      data: chartData().burst.map((it) =>
                         typingSpeedUnit().fromWpm(it),
                       ),
                       borderWidth: 3,
@@ -62,7 +66,7 @@ export function MiniResultChart(props: { resultId: string }): JSXElement {
                     },
                     {
                       label: "errors",
-                      data: data.err,
+                      data: chartData().err,
                       pointBorderColor: getTheme().error,
                       backgroundColor: getTheme().error,
                       borderWidth: 2,
