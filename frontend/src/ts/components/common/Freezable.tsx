@@ -39,8 +39,7 @@ export function Freezable(props: {
   onCleanup(dispose);
 
   return (
-    <div class="contents" inert={isFrozen()}>
-      {content}
-    </div>
+    // a plain block: in a grid it's the item, as its content was
+    <div inert={isFrozen()}>{content}</div>
   );
 }
