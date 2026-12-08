@@ -37,12 +37,6 @@ export const ChartDataSchema = z.object({
 });
 export type ChartData = z.infer<typeof ChartDataSchema>;
 
-export const KeyStatsSchema = z.object({
-  average: z.number().nonnegative(),
-  sd: z.number().nonnegative(),
-});
-export type KeyStats = z.infer<typeof KeyStatsSchema>;
-
 export const CompletedEventCustomTextSchema = z.object({
   textLen: z.number().int().nonnegative(),
   mode: CustomTextModeSchema,
@@ -104,9 +98,6 @@ const ResultBaseSchema = z.object({
 
 export const ResultSchema = ResultBaseSchema.extend({
   _id: IdSchema,
-  // no longer written: only on results saved before the bot check moved to the event log
-  keySpacingStats: KeyStatsSchema.optional(),
-  keyDurationStats: KeyStatsSchema.optional(),
   name: z.string(),
   isPb: z.boolean().optional(), //true or undefined
 });
@@ -121,8 +112,6 @@ export type Result<M extends Mode> = Omit<
 
 export const ResultMinifiedSchema = ResultSchema.omit({
   name: true,
-  keySpacingStats: true,
-  keyDurationStats: true,
   chartData: true,
 });
 export type ResultMinified = z.infer<typeof ResultMinifiedSchema>;

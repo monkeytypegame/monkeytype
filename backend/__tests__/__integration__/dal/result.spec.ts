@@ -52,8 +52,6 @@ async function createDummyData(
         keyConsistency: 100,
         chartData: { wpm: [], burst: [], err: [] },
         uid,
-        keySpacingStats: { average: 0, sd: 0 },
-        keyDurationStats: { average: 0, sd: 0 },
         difficulty: "normal",
         language: "english",
         isPb: false,

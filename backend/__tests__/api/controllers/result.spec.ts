@@ -1451,8 +1451,6 @@ function givenDbResult(uid: string, customize?: Partial<DBResult>): DBResult {
     consistency: Math.random() * 100,
     keyConsistency: Math.random() * 100,
     uid,
-    keySpacingStats: { average: Math.random() * 100, sd: Math.random() },
-    keyDurationStats: { average: Math.random() * 100, sd: Math.random() },
     isPb: true,
     chartData: {
       wpm: [Math.random() * 100],
