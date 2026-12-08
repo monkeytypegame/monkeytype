@@ -116,7 +116,8 @@ function LongText() {
   return (
     <Notice
       when={
-        getConfig.mode === "custom" && getTestSettings().savedCustomText?.isLong
+        getTestSettings().mode === "custom" &&
+        getTestSettings().savedCustomText?.isLong
       }
       icon="fa-book"
     >
