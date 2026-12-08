@@ -20,7 +20,7 @@ function rowDots(container: HTMLElement): (boolean[] | undefined)[] {
     const dots = row.querySelector('[data-ui-element="tribeWinsDots"]');
     if (dots === null) return undefined;
     return [...dots.children].map((dot) => {
-      if (dot.classList.contains("bg-main")) return true;
+      if (dot.classList.contains("bg-current")) return true;
       expect(dot).toHaveClass("bg-sub-alt");
       return false;
     });

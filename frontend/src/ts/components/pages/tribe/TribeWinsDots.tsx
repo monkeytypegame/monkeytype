@@ -2,7 +2,10 @@ import { For, JSXElement } from "solid-js";
 
 import { cn } from "../../../utils/cn";
 
-/** A user's match wins: one dot per win needed, filled for each win. */
+/**
+ * A user's match wins: one dot per win needed, filled for each win. Filled
+ * dots take the text color (the row's).
+ */
 export function TribeWinsDots(props: {
   wins: number;
   count: number;
@@ -19,7 +22,7 @@ export function TribeWinsDots(props: {
           <div
             class={cn(
               "size-2 shrink-0 rounded-full bg-sub-alt",
-              i < props.wins && "bg-main",
+              i < props.wins && "bg-current",
             )}
           ></div>
         )}

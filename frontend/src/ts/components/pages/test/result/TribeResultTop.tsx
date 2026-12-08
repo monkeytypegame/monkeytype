@@ -158,13 +158,14 @@ function ResultRow(props: { participant: RaceParticipant }): JSXElement {
     const r = result();
     if (hasResult() && r !== undefined) return `${r.wpm}`;
     const p = user()?.progress;
-    return p !== undefined ? `${p.wpm}` : "-";
+    // rounded like submitted results
+    return p !== undefined ? `${Math.round(p.wpm)}` : "-";
   };
   const acc = (): string => {
     const r = result();
     if (hasResult() && r !== undefined) return `${r.acc}%`;
     const p = user()?.progress;
-    return p !== undefined ? `${p.acc}%` : "-";
+    return p !== undefined ? `${Math.floor(p.acc)}%` : "-";
   };
   const other = (): string => {
     const u = user();

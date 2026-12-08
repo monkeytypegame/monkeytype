@@ -90,7 +90,11 @@ function BarRow(props: { participant: RaceParticipant }): JSXElement {
           <td class="px-2">
             {/* members who left lost their wins */}
             <Show when={user()?.wins !== undefined}>
-              <TribeWinsDots wins={user()?.wins ?? 0} count={count()} />
+              <TribeWinsDots
+                wins={user()?.wins ?? 0}
+                count={count()}
+                class={isMe() ? "text-main" : "text-text"}
+              />
             </Show>
           </td>
         )}
