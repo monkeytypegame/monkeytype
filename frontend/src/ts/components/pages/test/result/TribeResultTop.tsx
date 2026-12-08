@@ -187,15 +187,16 @@ function ResultRow(props: { participant: RaceParticipant }): JSXElement {
             ? { "aria-label": "Dominated", "data-balloon-pos": "up" }
             : {})}
         >
-          <Fa icon="fa-crown" fixedWidth />
           <Show when={isDominating()}>
             <div
               class={cn(
-                "absolute top-0 left-[0.45rem] -mt-[0.7rem] size-[5px] shadow-[0_0_1rem_0.2rem_var(--text-color)]",
+                "absolute top-1/2 left-1/2 size-[5px] -translate-1/2 shadow-[0_0_1rem_0.2rem_var(--text-color)]",
                 isMe() && "shadow-[0_0_1rem_0.2rem_var(--main-color)]",
               )}
             ></div>
           </Show>
+          {/* positioned, so it paints over the glow */}
+          <Fa icon="fa-crown" fixedWidth class="relative" />
         </div>
       </td>
       <td>
