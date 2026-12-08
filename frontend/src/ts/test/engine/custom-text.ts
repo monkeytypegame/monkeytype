@@ -2,8 +2,7 @@ import { CustomTextMode } from "@monkeytype/schemas/util";
 import { LocalStorageWithSchema } from "../../utils/local-storage-with-schema";
 import { isObject } from "../../utils/misc";
 import { z } from "zod";
-import { batch } from "solid-js";
-import { createStore, reconcile, unwrap } from "solid-js/store";
+import { batch, createSignal } from "solid-js";
 import { createTrigger } from "../../hooks/createTrigger";
 import { createLocalStorageSignal } from "../../hooks/createLocalStorageSignal";
 import {
@@ -112,24 +111,24 @@ export type CustomTextUpdate = {
   savedCustomText?: SavedCustomText;
 };
 
-const [current, setCurrent] = createStore<{
-  settings: CustomTextSettings;
-  savedCustomText: SavedCustomText | undefined;
-}>({
-  settings: customTextSettings.get(),
-  savedCustomText: undefined,
-});
+// written through to local storage; applied even if storing fails
+const [settings, setSettings] = createSignal<Readonly<CustomTextSettings>>(
+  customTextSettings.get(),
+);
+const [savedCustomText, setSavedCustomText] = createSignal<
+  Readonly<SavedCustomText> | undefined
+>();
 
 const [trackChange, triggerChange] = createTrigger();
 
 /** The custom text the next test is generated with. Reactive. */
 export function getCustomTextSettings(): Readonly<CustomTextSettings> {
-  return current.settings;
+  return settings();
 }
 
 /** The saved text the custom text is, if any. Reactive. */
 export function getSavedCustomText(): Readonly<SavedCustomText> | undefined {
-  return current.savedCustomText;
+  return savedCustomText();
 }
 
 /**
@@ -148,7 +147,7 @@ export function setCustomTextSettings(
   update: CustomTextUpdate,
   options: { restart?: boolean } = {},
 ): void {
-  const { text: newText, mode, pipeDelimiter, limit, savedCustomText } = update;
+  const { text: newText, mode, pipeDelimiter, limit } = update;
   const writesSettings =
     newText !== undefined ||
     mode !== undefined ||
@@ -159,10 +158,11 @@ export function setCustomTextSettings(
 
   batch(() => {
     if (writesSettings) {
-      const before = unwrap(current.settings);
-      const text = newText ?? before.text;
+      const before = settings();
+      // a copy: the caller's array may change
+      const text = newText !== undefined ? [...newText] : before.text;
       const resetsValue = newText !== undefined || mode !== undefined;
-      const settings: CustomTextSettings = {
+      const next: CustomTextSettings = {
         text,
         mode: mode ?? before.mode,
         pipeDelimiter: pipeDelimiter ?? before.pipeDelimiter,
@@ -172,13 +172,14 @@ export function setCustomTextSettings(
             limit?.value ?? (resetsValue ? text.length : before.limit.value),
         },
       };
-      customTextSettings.set(settings);
-      setCurrent("settings", reconcile(structuredClone(settings)));
+      customTextSettings.set(next);
+      setSettings(next);
       if (options.restart ?? true) triggerChange();
     }
     // a copy: it may be another store's
     if (writesSavedCustomText) {
-      setCurrent("savedCustomText", savedCustomText && { ...savedCustomText });
+      const saved = update.savedCustomText;
+      setSavedCustomText(saved && { ...saved });
     }
   });
 }
@@ -222,11 +223,8 @@ export function setCustomText(
 export function deleteCustomText(name: string, long: boolean): void {
   const { [name]: _deleted, ...rest } = savedTexts(long);
   // the custom text is no longer that saved text
-  if (
-    current.savedCustomText?.name === name &&
-    current.savedCustomText.isLong === long
-  ) {
-    setCurrent("savedCustomText", undefined);
+  if (savedCustomText()?.name === name && savedCustomText()?.isLong === long) {
+    setSavedCustomText(undefined);
   }
 
   setSavedTexts(long, rest);

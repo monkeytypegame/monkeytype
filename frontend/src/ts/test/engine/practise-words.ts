@@ -11,7 +11,6 @@ import {
 } from "./custom-text";
 import { createEffectOn } from "../../hooks/effects";
 import { createRoot } from "solid-js";
-import { unwrap } from "solid-js/store";
 import { Mode } from "@monkeytype/schemas/shared";
 import {
   getInputHistory,
@@ -164,8 +163,8 @@ export function init(
   let customText = before.customText;
   if (!practising && getConfig.mode === "custom") {
     customText = {
-      ...structuredClone(unwrap(getCustomTextSettings())),
-      savedCustomText: structuredClone(unwrap(getSavedCustomText())),
+      ...structuredClone(getCustomTextSettings()),
+      savedCustomText: structuredClone(getSavedCustomText()),
     };
   }
 
