@@ -34,7 +34,7 @@ export function TribePage(): JSXElement {
   });
 
   return (
-    <div class="full-width grid h-full items-center">
+    <div class="grid h-full items-center">
       <AnimeSwitch
         exitBeforeEnter
         animeProps={{
