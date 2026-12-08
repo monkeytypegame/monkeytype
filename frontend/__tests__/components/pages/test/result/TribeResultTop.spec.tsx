@@ -19,6 +19,7 @@ import {
   enterRoom,
   finishRace,
   firstTo3,
+  health1000,
   makeUser,
   startRace,
 } from "../../../../__harness__/tribe-room";
@@ -103,5 +104,98 @@ describe("TribeResultTop wins column", () => {
     const { container } = render(() => <TribeResultTop />);
 
     expect(rowDots(container)).toEqual([[false, false, false], undefined]);
+  });
+});
+
+/** Each row's health bar fill width and damage text. Undefined without a bar. */
+function rowHealth(
+  container: HTMLElement,
+): ({ width: string; damage: string } | undefined)[] {
+  return [...container.querySelectorAll("tbody tr")].map((row) => {
+    const bar = row.querySelector<HTMLElement>(
+      '[data-ui-element="tribeHealthBar"]',
+    );
+    if (bar === null) return undefined;
+    const fill = bar.firstElementChild as HTMLElement;
+    return {
+      width: fill.style.width,
+      damage: bar.nextElementSibling?.textContent ?? "",
+    };
+  });
+}
+
+function hasHeader(container: HTMLElement, text: string): boolean {
+  return [...container.querySelectorAll("thead td")].some(
+    (td) => td.textContent === text,
+  );
+}
+
+describe("TribeResultTop health column", () => {
+  beforeEach(() => {
+    enterRoom([makeUser("a", { isLeader: true }), makeUser("b")], {
+      tribeMode: health1000,
+    });
+  });
+
+  it("isn't shown before the first match", () => {
+    startRace();
+    const { container } = render(() => <TribeResultTop />);
+
+    expect(hasHeader(container, "health")).toBe(false);
+    expect(rowHealth(container)).toEqual([undefined, undefined]);
+  });
+
+  it("shows health right after the name, with this race's damage", () => {
+    TribeState.startMatch(["a", "b"]);
+    startRace();
+    finishRace({
+      positions: { 1: [{ id: "b" }], 2: [{ id: "a" }] },
+      health: { a: 750, b: 1000 },
+      damage: { a: 250, b: 0 },
+    });
+    const { container } = render(() => <TribeResultTop />);
+
+    expect(hasHeader(container, "health")).toBe(true);
+    expect(hasHeader(container, "wins")).toBe(false);
+    // sorted by position: b first, no damage shown for 0
+    expect(rowHealth(container)).toEqual([
+      { width: "100%", damage: "" },
+      { width: "75%", damage: "−250" },
+    ]);
+    const cells = container.querySelectorAll("tbody tr")[1]?.children;
+    expect(
+      cells?.[1]?.querySelector('[data-ui-element="tribeHealthBar"]'),
+    ).not.toBeNull();
+  });
+
+  it("shows an empty bar for a member eliminated by this race", () => {
+    TribeState.startMatch(["a", "b"]);
+    startRace();
+    finishRace({
+      positions: { 1: [{ id: "b" }], 2: [{ id: "a" }] },
+      health: { a: 0, b: 1000 },
+      damage: { a: 1000, b: 0 },
+      eliminated: ["a"],
+      matchOver: true,
+    });
+    TribeState.endMatch();
+    const { container } = render(() => <TribeResultTop />);
+
+    expect(rowHealth(container)).toEqual([
+      { width: "100%", damage: "" },
+      { width: "0%", damage: "−1000" },
+    ]);
+  });
+
+  it("shows no bar for a member who left", () => {
+    TribeState.startMatch(["a", "b"]);
+    startRace();
+    TribeState.removeUser("b");
+    const { container } = render(() => <TribeResultTop />);
+
+    expect(rowHealth(container)).toEqual([
+      { width: "100%", damage: "" },
+      undefined,
+    ]);
   });
 });

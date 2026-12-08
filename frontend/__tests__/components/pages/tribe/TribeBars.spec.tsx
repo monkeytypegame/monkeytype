@@ -9,6 +9,7 @@ import {
   enterRoom,
   finishRace,
   firstTo3,
+  health1000,
   makeUser,
   startRace,
 } from "../../../__harness__/tribe-room";
@@ -58,5 +59,82 @@ describe("TribeBars wins dots", () => {
     expect(
       cells?.[1]?.querySelector('[data-ui-element="tribeWinsDots"]'),
     ).not.toBeNull();
+  });
+});
+
+/** Each bar's health bar: its fill width and tooltip. Undefined without one. */
+function rowHealth(
+  container: HTMLElement,
+): ({ width: string; label: string | null; low: boolean } | undefined)[] {
+  return [...container.querySelectorAll("tr")].map((row) => {
+    const bar = row.querySelector<HTMLElement>(
+      '[data-ui-element="tribeHealthBar"]',
+    );
+    if (bar === null) return undefined;
+    const fill = bar.firstElementChild as HTMLElement;
+    return {
+      width: fill.style.width,
+      label: bar.getAttribute("aria-label"),
+      low: fill.classList.contains("bg-error"),
+    };
+  });
+}
+
+describe("TribeBars health bars", () => {
+  beforeEach(() => {
+    enterRoom(
+      [makeUser("a", { isLeader: true }), makeUser("b"), makeUser("c")],
+      { tribeMode: health1000 },
+    );
+  });
+
+  it("aren't shown in first to", () => {
+    enterRoom([makeUser("a"), makeUser("b")], { tribeMode: firstTo3 });
+    TribeState.startMatch(["a", "b"]);
+    startRace();
+    const { container } = render(() => <TribeBars />);
+
+    expect(rowHealth(container)).toEqual([undefined, undefined]);
+  });
+
+  it("show between the name and the bar during a match", () => {
+    TribeState.startMatch(["a", "b", "c"]);
+    startRace();
+    finishRace({ health: { a: 200, b: 600, c: 1000 } });
+    const { container } = render(() => <TribeBars />);
+
+    // own bar goes last, error color below a quarter
+    expect(rowHealth(container)).toEqual([
+      { width: "60%", label: "600 / 1000", low: false },
+      { width: "100%", label: "1000 / 1000", low: false },
+      { width: "20%", label: "200 / 1000", low: true },
+    ]);
+    const cells = container.querySelectorAll("tr")[0]?.children;
+    expect(cells?.[0]).toHaveTextContent("b");
+    expect(
+      cells?.[1]?.querySelector('[data-ui-element="tribeHealthBar"]'),
+    ).not.toBeNull();
+  });
+
+  it("eliminated members race no more, the lobby lists them with an empty bar", () => {
+    TribeState.startMatch(["a", "b", "c"]);
+    startRace();
+    finishRace({ health: { a: 0, b: 600, c: 1000 }, eliminated: ["a"] });
+    startRace();
+    expect(TribeState.getRaceParticipants().map((p) => p.id)).toEqual([
+      "b",
+      "c",
+    ]);
+
+    const test = render(() => <TribeBars />);
+    expect(rowHealth(test.container)).toHaveLength(2);
+    test.unmount();
+
+    const lobby = render(() => <TribeBars showEliminated />);
+    expect(rowHealth(lobby.container)).toEqual([
+      { width: "60%", label: "600 / 1000", low: false },
+      { width: "100%", label: "1000 / 1000", low: false },
+      { width: "0%", label: "0 / 1000", low: true },
+    ]);
   });
 });

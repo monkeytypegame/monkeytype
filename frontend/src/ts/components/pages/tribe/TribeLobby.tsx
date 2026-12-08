@@ -54,7 +54,7 @@ export function TribeLobby(): JSXElement {
   return (
     <div class="grid grid-cols-[3fr_1fr] gap-8">
       <Show when={showBars()}>
-        <TribeBars class="col-span-2" />
+        <TribeBars class="col-span-2" showEliminated />
       </Show>
       <TribeRoomConfig />
       <TribeRoomButtons location="lobby" />

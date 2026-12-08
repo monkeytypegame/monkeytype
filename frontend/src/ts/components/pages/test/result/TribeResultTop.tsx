@@ -4,11 +4,13 @@ import { createEffect, createMemo, For, JSXElement, on, Show } from "solid-js";
 import { getConfig } from "../../../../config/store";
 import {
   getMiniCrowns,
+  getRaceDamage,
   getRaceParticipants,
   getRacePosition,
   getResultsTimer,
   getRoom,
   getSocketId,
+  getStartingHealth,
   getWinsDotsCount,
   isInARoom,
   RaceParticipant,
@@ -26,6 +28,7 @@ import { cn } from "../../../../utils/cn";
 import { Anime } from "../../../common/anime";
 import { Fa } from "../../../common/Fa";
 import { User } from "../../../common/User";
+import { TribeHealthBar } from "../../tribe/TribeHealthBar";
 import { TribeWinsDots } from "../../tribe/TribeWinsDots";
 import { TribeMiniChart } from "../tribe/TribeMiniChart";
 
@@ -58,6 +61,9 @@ export function TribeResultTop(): JSXElement {
               <td></td>
               <Show when={getWinsDotsCount() !== undefined}>
                 <td>wins</td>
+              </Show>
+              <Show when={getStartingHealth() !== undefined}>
+                <td>health</td>
               </Show>
               <td>position</td>
               <td></td>
@@ -205,6 +211,26 @@ function ResultRow(props: { participant: RaceParticipant }): JSXElement {
                 wins={user()?.wins ?? 0}
                 count={count()}
               />
+            </Show>
+          </td>
+        )}
+      </Show>
+      <Show when={getStartingHealth()}>
+        {(startingHealth) => (
+          <td>
+            {/* members who left lost their health */}
+            <Show when={user()?.health !== undefined}>
+              <div class="flex items-center justify-end gap-2">
+                <TribeHealthBar
+                  class="w-24"
+                  health={user()?.health ?? 0}
+                  startingHealth={startingHealth()}
+                />
+                {/* this race's damage, fixed width so the bars line up */}
+                <div class="w-[5ch] text-left text-xs">
+                  {getRaceDamage(id()) > 0 ? `−${getRaceDamage(id())}` : ""}
+                </div>
+              </div>
             </Show>
           </td>
         )}

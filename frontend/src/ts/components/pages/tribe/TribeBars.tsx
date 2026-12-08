@@ -1,9 +1,11 @@
 import { createMemo, For, JSXElement, Show } from "solid-js";
 
 import {
+  getEliminatedMembers,
   getRaceParticipants,
   getRoom,
   getSocketId,
+  getStartingHealth,
   getWinsDotsCount,
   RaceParticipant,
 } from "../../../states/tribe";
@@ -16,19 +18,32 @@ import {
 import { cn } from "../../../utils/cn";
 import { Anime } from "../../common/anime";
 import { DiscordAvatar } from "../../common/DiscordAvatar";
+import { TribeHealthBar } from "./TribeHealthBar";
 import { TribeWinsDots } from "./TribeWinsDots";
 
 /**
- * Live progress of every race participant - on the test page and for lobby spectators.
+ * Live progress of every race participant - on the test page and for lobby
+ * spectators. The lobby also lists the members eliminated from the match, who
+ * aren't racing, with their empty health bars.
  */
-export function TribeBars(props: { class?: string }): JSXElement {
+export function TribeBars(props: {
+  class?: string;
+  showEliminated?: boolean;
+}): JSXElement {
   // own bar goes last
   const participants = (): RaceParticipant[] => {
     const self = getSocketId();
     const all = getRaceParticipants();
+    const eliminated =
+      props.showEliminated === true
+        ? getEliminatedMembers().filter(
+            (member) => !all.some((p) => p.id === member.id),
+          )
+        : [];
     return [
       ...all.filter((p) => p.id !== self),
       ...all.filter((p) => p.id === self),
+      ...eliminated,
     ];
   };
 
@@ -94,6 +109,20 @@ function BarRow(props: { participant: RaceParticipant }): JSXElement {
                 wins={user()?.wins ?? 0}
                 count={count()}
                 class={isMe() ? "text-main" : "text-text"}
+              />
+            </Show>
+          </td>
+        )}
+      </Show>
+      <Show when={getStartingHealth()}>
+        {(startingHealth) => (
+          <td class="px-2">
+            {/* members who left lost their health */}
+            <Show when={user()?.health !== undefined}>
+              <TribeHealthBar
+                class={cn("h-0.5 w-16", isMe() ? "text-main" : "text-text")}
+                health={user()?.health ?? 0}
+                startingHealth={startingHealth()}
               />
             </Show>
           </td>
