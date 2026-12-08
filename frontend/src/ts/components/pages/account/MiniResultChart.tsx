@@ -26,7 +26,7 @@ export function MiniResultChart(props: { resultId: string }): JSXElement {
     <AnimatedModal id="MiniResultChartModal" modalClass="max-w-300">
       <AsyncContent queries={{ query }}>
         {({ queryData }) => {
-          const chartData = (): ChartData => queryData().chartData as ChartData;
+          const data = (): ChartData => queryData().chartData as ChartData;
 
           return (
             <div class="h-60 w-full">
@@ -34,13 +34,11 @@ export function MiniResultChart(props: { resultId: string }): JSXElement {
                 name="MiniResult"
                 type="line"
                 data={{
-                  labels: chartData().wpm.map((_, index) =>
-                    (index + 1).toString(),
-                  ),
+                  labels: data().wpm.map((_, index) => (index + 1).toString()),
                   datasets: [
                     {
                       label: "wpm",
-                      data: chartData().wpm.map((it) =>
+                      data: data().wpm.map((it) =>
                         typingSpeedUnit().fromWpm(it),
                       ),
                       borderWidth: 3,
@@ -53,7 +51,7 @@ export function MiniResultChart(props: { resultId: string }): JSXElement {
                     },
                     {
                       label: "burst",
-                      data: chartData().burst.map((it) =>
+                      data: data().burst.map((it) =>
                         typingSpeedUnit().fromWpm(it),
                       ),
                       borderWidth: 3,
@@ -66,7 +64,7 @@ export function MiniResultChart(props: { resultId: string }): JSXElement {
                     },
                     {
                       label: "errors",
-                      data: chartData().err,
+                      data: data().err,
                       pointBorderColor: getTheme().error,
                       backgroundColor: getTheme().error,
                       borderWidth: 2,
