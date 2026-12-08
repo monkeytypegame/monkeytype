@@ -17,7 +17,7 @@ describe("applyPreset", () => {
     vi.mock("../../src/ts/test/test-logic", () => ({
       restartTest: vi.fn(),
     }));
-    vi.mock("../../src/ts/test/pace-caret", () => ({
+    vi.mock("../../src/ts/test/engine/pace-caret", () => ({
       //
     }));
     const getUserMock = vi.spyOn(UserState, "getUserData");

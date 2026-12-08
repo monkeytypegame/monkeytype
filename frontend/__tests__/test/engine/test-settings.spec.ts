@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { __testing as configTesting } from "../../../src/ts/config/testing";
-import * as CustomText from "../../../src/ts/test/custom-text";
+import * as CustomText from "../../../src/ts/test/engine/custom-text";
 import {
   getTestTimeLimit,
   isLongTest,

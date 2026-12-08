@@ -1,6 +1,9 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { setup } from "../../__testData__/controller-test";
-import { ObjectId } from "mongodb";
+import { Binary, ObjectId } from "mongodb";
+import * as EventLogsDal from "../../../src/dal/event-logs";
+import * as ResultDal from "../../../src/dal/result";
+import { DBResult } from "../../../src/utils/result";
 import * as Configuration from "../../../src/init/configuration";
 import * as AdminUuidDal from "../../../src/dal/admin-uids";
 import * as UserDal from "../../../src/dal/user";
@@ -676,6 +679,132 @@ describe("AdminController", () => {
           .send({ email: "meowdec@example.com" })
           .set("Authorization", `Bearer ${uid}`),
       ).toBeRateLimited({ max: 1, windowMs: 5000 });
+    });
+  });
+
+  describe("get saved event log", () => {
+    const getMock = vi.spyOn(EventLogsDal, "get");
+    // the MTEVENTLOG// marker bytes, then gzip bytes
+    const stored = Buffer.from([
+      ...[0x31, 0x31, 0x15, 0x10, 0xd4, 0xcb, 0x38, 0x6f, 0xff],
+      0x1f,
+      0x8b,
+      1,
+      2,
+      3,
+    ]);
+    const getResultMock = vi.spyOn(ResultDal, "getResult");
+    const saved = {
+      _id: new ObjectId(),
+      uid: "someUid",
+      slot: "time60",
+      wpm: 150,
+      resultId: new ObjectId().toHexString(),
+      eventLog: new Binary(stored),
+    };
+    // stored results omit default values: english, no punctuation
+    const result = {
+      wpm: 150,
+      acc: 98,
+      timestamp: 1000,
+      numbers: true,
+    } as DBResult;
+
+    beforeEach(() => {
+      getMock.mockClear().mockResolvedValue(saved);
+      getResultMock.mockClear().mockResolvedValue(result);
+    });
+
+    it("should return the compressed log with its metadata", async () => {
+      //WHEN
+      const { body } = await mockApp
+        .get("/admin/eventLogs?uid=someUid")
+        .set("Authorization", `Bearer ${uid}`)
+        .expect(200);
+
+      //THEN
+      expect(body).toEqual({
+        message: "Saved event log retrieved",
+        data: {
+          uid: "someUid",
+          slot: "time60",
+          wpm: 150,
+          acc: 98,
+          timestamp: 1000,
+          resultId: saved.resultId,
+          language: "english",
+          punctuation: false,
+          numbers: true,
+          eventLog: `MTEVENTLOG//H4sBAgM=`,
+        },
+      });
+      expect(getMock).toHaveBeenCalledWith("someUid", "time60");
+      expect(getResultMock).toHaveBeenCalledWith("someUid", saved.resultId);
+    });
+    it("should fail when the user has none", async () => {
+      //GIVEN
+      getMock.mockResolvedValue(null);
+
+      //WHEN
+      const { body } = await mockApp
+        .get("/admin/eventLogs?uid=someUid")
+        .set("Authorization", `Bearer ${uid}`)
+        .expect(404);
+
+      //THEN
+      expect(body.message).toEqual("No saved event log");
+    });
+    it("should fail on a stored log without the marker", async () => {
+      //GIVEN
+      getMock.mockResolvedValue({
+        ...saved,
+        eventLog: new Binary(Buffer.from([0x1f, 0x8b, 1, 2, 3])),
+      });
+
+      //WHEN
+      const { body } = await mockApp
+        .get("/admin/eventLogs?uid=someUid")
+        .set("Authorization", `Bearer ${uid}`)
+        .expect(500);
+
+      //THEN
+      expect(body.message).toMatch(/^Saved event log has no marker/);
+    });
+    it("should get the requested slot", async () => {
+      //WHEN
+      await mockApp
+        .get("/admin/eventLogs?uid=someUid&slot=englishtime60")
+        .set("Authorization", `Bearer ${uid}`)
+        .expect(200);
+
+      //THEN
+      expect(getMock).toHaveBeenCalledWith("someUid", "englishtime60");
+    });
+    it("should fail without a uid", async () => {
+      await mockApp
+        .get("/admin/eventLogs")
+        .set("Authorization", `Bearer ${uid}`)
+        .expect(422);
+    });
+    it("should fail for an empty slot", async () => {
+      await mockApp
+        .get("/admin/eventLogs?uid=someUid&slot=")
+        .set("Authorization", `Bearer ${uid}`)
+        .expect(422);
+    });
+    it("should fail if user is no admin", async () => {
+      await expectFailForNonAdmin(
+        mockApp
+          .get("/admin/eventLogs?uid=someUid")
+          .set("Authorization", `Bearer ${uid}`),
+      );
+    });
+    it("should fail if admin endpoints are disabled", async () => {
+      await expectFailForDisabledEndpoint(
+        mockApp
+          .get("/admin/eventLogs?uid=someUid")
+          .set("Authorization", `Bearer ${uid}`),
+      );
     });
   });
 

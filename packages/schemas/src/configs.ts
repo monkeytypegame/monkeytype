@@ -101,7 +101,13 @@ export const DeleteOnErrorSchema = z.enum([
 ]);
 export type DeleteOnError = z.infer<typeof DeleteOnErrorSchema>;
 
-export const KeymapModeSchema = z.enum(["off", "static", "react", "next"]);
+export const KeymapModeSchema = z.enum([
+  "off",
+  "static",
+  "react",
+  "live",
+  "next",
+]);
 export type KeymapMode = z.infer<typeof KeymapModeSchema>;
 
 export const KeymapStyleSchema = z.enum([

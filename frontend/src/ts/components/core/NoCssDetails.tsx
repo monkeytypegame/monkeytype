@@ -12,7 +12,7 @@ const keyStyle = {
 /**
  * Fills the static no-CSS warning (warnings.html) with the reload shortcut for
  * this platform and the requested stylesheets and scripts. Inline styles only:
- * it shows when the CSS failed to load.
+ * it shows when the CSS failed to load (the CSS hides it, screenshots too).
  */
 export function NoCssDetails(): JSXElement {
   const isMac = window.navigator.userAgent.toLowerCase().includes("mac");

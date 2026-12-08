@@ -5,15 +5,14 @@ import { getTestSettings, getTestTimeLimit } from "./test-settings";
 import { createSignal } from "solid-js";
 import { createTimer } from "animejs";
 import { buildEventLog, logTestEvent } from "./events/data";
-import { roundTo2 } from "@monkeytype/util/numbers";
+import { calculateWpm, roundTo2 } from "@monkeytype/util/numbers";
 import {
   getLiveCachedAccuracy,
   getLiveCachedTestDurationMs,
   getLiveCachedTestSeconds,
   getLiveCachedTimerStartMs,
 } from "./events/live-cache";
-import { getChars } from "./events/stats";
-import { calculateWpm } from "../../utils/numbers";
+import { getChars } from "@monkeytype/event-log/stats";
 import { getActiveWordIndex, isTestActive, setTimerLiveStats } from "./state";
 
 export type TimerHandlers = {
@@ -249,7 +248,7 @@ function timerStep(now: number, catchingUp: boolean): void {
     setTimerLiveStats({
       wpm: wpmAndRaw.wpm,
       raw: wpmAndRaw.raw,
-      seconds: getLiveCachedTestSeconds(now),
+      seconds: testTime,
     });
 
     //logic

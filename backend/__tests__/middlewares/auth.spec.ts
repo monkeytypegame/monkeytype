@@ -326,10 +326,7 @@ describe("middlewares/auth", () => {
       );
 
       //THEN
-      expect(prometheusRecordRequestCountryMock).toHaveBeenCalledWith(
-        "gb",
-        expect.anything(),
-      );
+      expect(prometheusRecordRequestCountryMock).toHaveBeenCalledWith("gb");
     });
     it("should allow the request with authentation on dev public endpoint", async () => {
       //WHEN

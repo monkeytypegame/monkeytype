@@ -17,7 +17,7 @@ import { createStore } from "solid-js/store";
 import { createTrigger } from "../hooks/createTrigger";
 import { createSignalWithSetters } from "../hooks/createSignalWithSetters";
 import { requestDebouncedAnimationFrame } from "../utils/debounced-animation-frame";
-import { QuoteWithTextSplit } from "../types/quotes";
+import { QuoteWithTextSplit } from "../constants/quotes";
 import { getLayout } from "../utils/json-data";
 import type { Direction } from "../utils/strings";
 import { mirrorLayoutKeys } from "../utils/key-converter";
@@ -115,6 +115,20 @@ export const [isWordsInputFocused, setWordsInputFocused] = createSignal(false);
 // Words scrolls the window to the active word on each request (during a test)
 export const [trackScrollWindowToActiveWord, triggerScrollWindowToActiveWord] =
   createTrigger();
+
+/** Where the caret is heading, in page coordinates. */
+export type CaretPosition = {
+  /** the caret's left edge */
+  x: number;
+  /** the caret's vertical centre */
+  y: number;
+};
+
+// set by the main caret's handle on each move (also while its style is off:
+// where it would be). Monkey power sparks from it
+export const [mainCaretPosition, setMainCaretPosition] = createSignal<
+  CaretPosition | undefined
+>();
 
 // dev options: shows #wordsInput below the words
 export const [isRealWordsInputShown, setRealWordsInputShown] =
@@ -231,7 +245,7 @@ const [getKeymapFlashState, setKeymapFlashState] = createStore<
   Record<string, FlashEntry | undefined>
 >({});
 
-export { getKeymapFlashState, setKeymapFlashState };
+export { getKeymapFlashState };
 
 /** Highlights the next key to press on the keymap. */
 export function highlightKeymapKey(key: string): void {
