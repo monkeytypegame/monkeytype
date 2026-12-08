@@ -2,7 +2,7 @@ import { mapRange } from "@monkeytype/util/numbers";
 import { createMemo } from "solid-js";
 
 import { getConfig } from "../config/store";
-import { isTestActive, isTestFinished } from "../test/engine/state";
+import { isTestActive } from "../test/engine/state";
 import {
   getRoom,
   getRoomState,
@@ -59,13 +59,13 @@ export function isTribeDeltaTextVisible(): boolean {
   return isInARoom() && isTestActive() && getConfig.tribeDelta === "text";
 }
 
+// no finished check: the bar fades out with the test, then the result hides it
 export function isTribeDeltaBarVisible(): boolean {
   const state = getRoomState();
   return (
     isInARoom() &&
     getConfig.tribeDelta === "bar" &&
     isRaceParticipant(getSelf()?.id) &&
-    !isTestFinished() &&
     (state === ROOM_STATE.RACE_COUNTDOWN ||
       state === ROOM_STATE.RACE_ONGOING ||
       state === ROOM_STATE.RACE_ONE_FINISHED)
