@@ -1,6 +1,14 @@
-import { ConfigKey } from "@monkeytype/schemas/configs";
 import { For, JSXElement, Show } from "solid-js";
 
+import {
+  firstToSubgroup,
+  secondsBetweenRaceSubgroup,
+  tribeModeSubgroup,
+} from "../../../commandline/lists/tribe-mode";
+import {
+  CommandlineSubgroupKey,
+  CommandsSubgroup,
+} from "../../../commandline/types";
 import { showCommandline } from "../../../states/commandline";
 import {
   canEditRoom,
@@ -8,11 +16,19 @@ import {
   isConfigSyncing,
   isLeader,
 } from "../../../states/tribe";
-import { RoomConfig } from "../../../tribe/types";
+import { Room, RoomConfig } from "../../../tribe/types";
 import { FaSolidIcon } from "../../../types/font-awesome";
 import { cn } from "../../../utils/cn";
 import { Button } from "../../common/Button";
 import { Fa } from "../../common/Fa";
+
+type RoomDisplay = {
+  subgroup: CommandsSubgroup | CommandlineSubgroupKey;
+  icon: FaSolidIcon;
+  label: string;
+  text: (room: Room) => string;
+  showIf?: (room: Room) => boolean;
+};
 
 type ConfigDisplay = {
   commandsKey: string;
@@ -21,6 +37,49 @@ type ConfigDisplay = {
   text: (config: RoomConfig) => string;
   showIf?: (config: RoomConfig) => boolean;
 };
+
+function fromConfigDisplay(item: ConfigDisplay): RoomDisplay {
+  return {
+    subgroup: item.commandsKey as CommandlineSubgroupKey,
+    icon: item.icon,
+    label: item.label,
+    text: (room) => item.text(room.config),
+    showIf: (room) => item.showIf?.(room.config) ?? true,
+  };
+}
+
+function isFirstTo(room: Room): boolean {
+  return room.tribeMode.mode === "firstTo";
+}
+
+// room settings, not test config: they're sent to the server, never written
+// to the user config
+const tribeModeDisplay: RoomDisplay[] = [
+  {
+    subgroup: tribeModeSubgroup,
+    icon: "fa-users",
+    label: "Tribe mode",
+    text: (r) => (r.tribeMode.mode === "firstTo" ? "first to" : "single"),
+  },
+  {
+    subgroup: firstToSubgroup,
+    icon: "fa-trophy",
+    label: "First to",
+    text: (r) =>
+      r.tribeMode.mode === "firstTo" ? `${r.tribeMode.config.firstTo}` : "",
+    showIf: isFirstTo,
+  },
+  {
+    subgroup: secondsBetweenRaceSubgroup,
+    icon: "fa-hourglass-half",
+    label: "Seconds between races",
+    text: (r) =>
+      r.tribeMode.mode === "firstTo"
+        ? `${r.tribeMode.config.secondsBetweenRace}s`
+        : "",
+    showIf: isFirstTo,
+  },
+];
 
 function quoteLengthText(config: RoomConfig): string {
   if (config.quoteLength.length === 4) return "any";
@@ -145,14 +204,19 @@ const configDisplay: ConfigDisplay[] = [
   },
 ];
 
+const roomDisplay: RoomDisplay[] = [
+  ...tribeModeDisplay,
+  ...configDisplay.map(fromConfigDisplay),
+];
+
 /**
  * Current room config. The leader can click an item to change it.
  */
 export function TribeRoomConfig(props: { class?: string }): JSXElement {
-  const items = (): ConfigDisplay[] => {
-    const config = getRoom()?.config;
-    if (config === undefined) return [];
-    return configDisplay.filter((item) => item.showIf?.(config) ?? true);
+  const items = (): RoomDisplay[] => {
+    const room = getRoom();
+    if (room === undefined) return [];
+    return roomDisplay.filter((item) => item.showIf?.(room) ?? true);
   };
 
   return (
@@ -170,18 +234,12 @@ export function TribeRoomConfig(props: { class?: string }): JSXElement {
               variant="text"
               class="w-full text-text [&_.fas]:text-main"
               fa={{ icon: item.icon }}
-              text={
-                getRoom()?.config !== undefined
-                  ? item.text(getRoom()?.config as RoomConfig)
-                  : ""
-              }
+              text={getRoom() !== undefined ? item.text(getRoom() as Room) : ""}
               balloon={{ text: item.label, position: "up" }}
               disabled={!canEditRoom()}
               onClick={() => {
                 if (!isLeader()) return;
-                showCommandline({
-                  subgroupOverride: item.commandsKey as ConfigKey,
-                });
+                showCommandline({ subgroupOverride: item.subgroup });
               }}
             />
           )}
