@@ -125,7 +125,8 @@ function updateRoomState(state: TribeTypes.RoomState): void {
       label: "Time left for everyone to get ready",
       value: undefined,
     });
-    if (getAutoReady()) {
+    // a match has no ready-up between races
+    if (getAutoReady() && !isMatchInProgress()) {
       TribeSocket.out.room.readyUpdate();
     }
   }

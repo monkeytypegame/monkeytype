@@ -234,12 +234,19 @@ describe("tribe store", () => {
     it("getWinsDotsCount only in first to with wins to show", () => {
       TribeState.setRoom(makeRoom([makeUser("a", { wins: 1 })]));
       expect(TribeState.getWinsDotsCount()).toBeUndefined();
-      TribeState.setRoomTribeMode(firstTo3);
+      TribeState.setRoom(makeFirstToRoom([makeUser("a", { wins: 1 })]));
       expect(TribeState.getWinsDotsCount()).toBe(3);
       TribeState.setRoom(makeFirstToRoom([makeUser("a")]));
       expect(TribeState.getWinsDotsCount()).toBeUndefined();
       TribeState.startMatch(["a"]);
       expect(TribeState.getWinsDotsCount()).toBe(3);
+    });
+
+    it("setRoomTribeMode clears the last match's wins", () => {
+      TribeState.setRoom(makeFirstToRoom([makeUser("a", { wins: 2 })]));
+      TribeState.setRoomTribeMode(firstTo3);
+      expect(TribeState.getRoom()?.users["a"]?.wins).toBeUndefined();
+      expect(TribeState.getWinsDotsCount()).toBeUndefined();
     });
   });
 

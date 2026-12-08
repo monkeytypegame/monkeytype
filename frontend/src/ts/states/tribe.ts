@@ -187,6 +187,10 @@ export function setRoomConfig(config: TribeTypes.RoomConfig): void {
 export function setRoomTribeMode(tribeMode: TribeTypes.TribeMode): void {
   updateRoom((room) => {
     room.tribeMode = tribeMode;
+    // the last match's wins don't carry over to a new mode
+    for (const user of Object.values(room.users)) {
+      delete user.wins;
+    }
   });
 }
 
