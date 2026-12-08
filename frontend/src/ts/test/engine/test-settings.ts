@@ -6,8 +6,8 @@ import { getConfig } from "../../config/store";
 import { getSelectedQuoteId } from "../../states/test";
 import { canQuickRestart } from "../../utils/quick-restart";
 import {
-  type CustomTextIndicator,
-  getCustomTextIndicator,
+  type SavedCustomText,
+  getSavedCustomText,
   getCustomTextSettings,
 } from "./custom-text";
 
@@ -52,7 +52,7 @@ export type TestSettingsKey = (typeof TEST_SETTINGS_KEYS)[number];
 export type TestSettings = Pick<ConfigType, TestSettingsKey> & {
   customText: CustomTextSettings;
   /** The saved text the custom text is, if any. */
-  customTextIndicator: CustomTextIndicator | undefined;
+  savedCustomText: SavedCustomText | undefined;
   selectedQuoteId: number;
 };
 
@@ -69,7 +69,7 @@ function snapshot(): TestSettings {
   return {
     ...config,
     customText: copy(getCustomTextSettings()),
-    customTextIndicator: copy(getCustomTextIndicator()),
+    savedCustomText: copy(getSavedCustomText()),
     selectedQuoteId: getSelectedQuoteId(),
   };
 }
@@ -85,7 +85,7 @@ const [testSettings, setTestSettings] = createStore<TestSettings>({
     limit: { mode: "word", value: 0 },
     pipeDelimiter: false,
   },
-  customTextIndicator: undefined,
+  savedCustomText: undefined,
   selectedQuoteId: 1,
 });
 
@@ -129,7 +129,7 @@ export const isLongTest = createRoot(() =>
         testSettings.words,
         testSettings.time,
         testSettings.customText,
-        testSettings.customTextIndicator?.isLong ?? false,
+        testSettings.savedCustomText?.isLong ?? false,
       ),
   ),
 );

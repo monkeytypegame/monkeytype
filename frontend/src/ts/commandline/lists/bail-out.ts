@@ -8,7 +8,7 @@ function canBailOut(): boolean {
   const limit = getCustomTextSettings().limit;
   return (
     (getConfig.mode === "custom" &&
-      getTestSettings().customTextIndicator?.isLong === true) ||
+      getTestSettings().savedCustomText?.isLong === true) ||
     (getConfig.mode === "custom" &&
       (limit.mode === "word" || limit.mode === "section") &&
       (limit.value >= 5000 || limit.value === 0)) ||

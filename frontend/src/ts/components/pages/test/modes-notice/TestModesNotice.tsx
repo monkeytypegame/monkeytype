@@ -116,12 +116,11 @@ function LongText() {
   return (
     <Notice
       when={
-        getConfig.mode === "custom" &&
-        getTestSettings().customTextIndicator?.isLong
+        getConfig.mode === "custom" && getTestSettings().savedCustomText?.isLong
       }
       icon="fa-book"
     >
-      {getTestSettings().customTextIndicator?.name} (
+      {getTestSettings().savedCustomText?.name} (
       <Kbd hotkey="Shift+Enter" /> to save progress)
     </Notice>
   );

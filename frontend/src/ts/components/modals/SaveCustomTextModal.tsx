@@ -9,7 +9,7 @@ import {
   showSuccessNotification,
 } from "../../states/notifications";
 import {
-  type CustomTextIndicator,
+  type SavedCustomText,
   getCustomTextNames,
   setCustomText,
 } from "../../test/engine/custom-text";
@@ -34,7 +34,7 @@ export function SaveCustomTextModal(props: {
     isPipeDelimiter: boolean;
   }>;
   /** The text is saved: the custom text, once applied, is this saved text. */
-  onSaved: (indicator: CustomTextIndicator) => void;
+  onSaved: (savedCustomText: SavedCustomText) => void;
 }): JSXElement {
   const form = createForm(() => ({
     defaultValues: {

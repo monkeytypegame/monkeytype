@@ -72,7 +72,7 @@ export function SavedTextsModal(props: {
         setCustomTextSettings({
           text: getCustomText(name, true),
           pipeDelimiter: getCustomTextIsPipeDelimiter(name, true),
-          indicator: { name, isLong: true },
+          savedCustomText: { name, isLong: true },
         });
         return {
           status: "success",

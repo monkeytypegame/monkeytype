@@ -14,9 +14,9 @@ import {
 } from "../../states/notifications";
 import { getLoadedChallenge, setLoadedChallenge } from "../../states/test";
 import {
-  type CustomTextIndicator,
+  type SavedCustomText,
   type CustomTextLimit,
-  getCustomTextIndicator,
+  getSavedCustomText,
   getCustomTextSettings,
   setCustomTextSettings,
 } from "../../test/engine/custom-text";
@@ -65,8 +65,8 @@ export function CustomTextModal(): JSXElement {
   const [longTextWarning, setLongTextWarning] = createSignal(false);
   const [challengeWarning, setChallengeWarning] = createSignal(false);
   // the saved text the text in the modal is, applied with it
-  const [indicator, setIndicator] = createSignal<
-    CustomTextIndicator | undefined
+  const [savedCustomText, setSavedCustomText] = createSignal<
+    SavedCustomText | undefined
   >();
 
   const [incomingChainedData, setIncomingChainedData] =
@@ -167,7 +167,7 @@ export function CustomTextModal(): JSXElement {
         mode: value.mode === "simple" ? "repeat" : value.mode,
         pipeDelimiter: value.pipeDelimiter,
         limit,
-        indicator: indicator(),
+        savedCustomText: savedCustomText(),
       });
       if (getConfig.mode !== "custom") {
         setConfig("mode", "custom");
@@ -304,8 +304,8 @@ export function CustomTextModal(): JSXElement {
       });
     });
 
-    setIndicator(getCustomTextIndicator());
-    setLongTextWarning(indicator()?.isLong ?? false);
+    setSavedCustomText(getSavedCustomText());
+    setLongTextWarning(savedCustomText()?.isLong ?? false);
     setChallengeWarning(getLoadedChallenge() !== null);
   };
 
@@ -314,7 +314,7 @@ export function CustomTextModal(): JSXElement {
     if (data === null) return;
     setIncomingChainedData(null);
 
-    if (data.long !== true && indicator()?.isLong) {
+    if (data.long !== true && savedCustomText()?.isLong) {
       showNoticeNotification("Disabled long custom text progress tracking", {
         durationMs: 5000,
       });
@@ -324,7 +324,7 @@ export function CustomTextModal(): JSXElement {
     if (data.long) {
       setLongTextWarning(true);
     }
-    setIndicator(
+    setSavedCustomText(
       data.name !== undefined
         ? { name: data.name, isLong: data.long ?? false }
         : undefined,
@@ -397,8 +397,8 @@ export function CustomTextModal(): JSXElement {
     if (e.code === "Enter" && e.ctrlKey) {
       void form.handleSubmit();
     }
-    if (indicator()?.isLong) {
-      setIndicator(undefined);
+    if (savedCustomText()?.isLong) {
+      setSavedCustomText(undefined);
       setLongTextWarning(false);
       showNoticeNotification("Disabled long custom text progress tracking", {
         durationMs: 5000,
@@ -746,7 +746,10 @@ export function CustomTextModal(): JSXElement {
           </div>
         </form>
       </AnimatedModal>
-      <SaveCustomTextModal textToSave={textToSave} onSaved={setIndicator} />
+      <SaveCustomTextModal
+        textToSave={textToSave}
+        onSaved={setSavedCustomText}
+      />
       <SavedTextsModal setChainedData={setIncomingChainedData} />
       <WordFilterModal setChainedData={setIncomingChainedData} />
       <CustomGeneratorModal setChainedData={setIncomingChainedData} />

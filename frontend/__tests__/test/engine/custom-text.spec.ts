@@ -60,28 +60,28 @@ describe("test/engine/custom-text.ts", () => {
       });
     });
 
-    it("clears the indicator on a text written without one", () => {
+    it("clears the savedCustomText on a text written without one", () => {
       CustomText.setCustomTextSettings({
         text: ["a"],
-        indicator: { name: "foo", isLong: true },
+        savedCustomText: { name: "foo", isLong: true },
       });
-      expect(CustomText.getCustomTextIndicator()).toStrictEqual({
+      expect(CustomText.getSavedCustomText()).toStrictEqual({
         name: "foo",
         isLong: true,
       });
 
       CustomText.setCustomTextSettings({ text: ["b"] });
-      expect(CustomText.getCustomTextIndicator()).toBeUndefined();
+      expect(CustomText.getSavedCustomText()).toBeUndefined();
     });
 
-    it("keeps the indicator on a write without a text", () => {
+    it("keeps the savedCustomText on a write without a text", () => {
       CustomText.setCustomTextSettings({
         text: ["a"],
-        indicator: { name: "foo", isLong: true },
+        savedCustomText: { name: "foo", isLong: true },
       });
       CustomText.setCustomTextSettings({ limit: { value: 5 } });
 
-      expect(CustomText.getCustomTextIndicator()?.name).toBe("foo");
+      expect(CustomText.getSavedCustomText()?.name).toBe("foo");
     });
 
     it("signals every settings write, unless told not to restart", () => {
@@ -97,7 +97,7 @@ describe("test/engine/custom-text.ts", () => {
       expect(writes).toBe(2);
 
       CustomText.setCustomTextSettings({ text: ["b"] }, { restart: false });
-      CustomText.setCustomTextSettings({ indicator: undefined });
+      CustomText.setCustomTextSettings({ savedCustomText: undefined });
       expect(writes).toBe(2);
       expect(CustomText.getCustomTextSettings().text).toStrictEqual(["b"]);
       dispose();
@@ -113,17 +113,17 @@ describe("test/engine/custom-text.ts", () => {
       expect(CustomText.getCustomTextSettings().pipeDelimiter).toBe(true);
     });
 
-    it("clears the indicator when its saved text is deleted", () => {
+    it("clears the savedCustomText when its saved text is deleted", () => {
       CustomText.setCustomText("foo", "a", true);
       CustomText.setCustomTextSettings({
         text: ["a"],
-        indicator: { name: "foo", isLong: true },
+        savedCustomText: { name: "foo", isLong: true },
       });
       CustomText.deleteCustomText("foo", false);
-      expect(CustomText.getCustomTextIndicator()?.name).toBe("foo");
+      expect(CustomText.getSavedCustomText()?.name).toBe("foo");
 
       CustomText.deleteCustomText("foo", true);
-      expect(CustomText.getCustomTextIndicator()).toBeUndefined();
+      expect(CustomText.getSavedCustomText()).toBeUndefined();
     });
   });
 

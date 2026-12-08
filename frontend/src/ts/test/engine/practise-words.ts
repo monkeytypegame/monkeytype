@@ -5,7 +5,7 @@ import { getConfig } from "../../config/store";
 import { setConfig } from "../../config/setters";
 import {
   type CustomTextUpdate,
-  getCustomTextIndicator,
+  getSavedCustomText,
   getCustomTextSettings,
   setCustomTextSettings,
 } from "./custom-text";
@@ -24,7 +24,7 @@ type Before = {
   mode: Mode | null;
   punctuation: boolean | null;
   numbers: boolean | null;
-  /** The custom text and its indicator, when practise left custom mode. */
+  /** The custom text and the saved text it is, when practise left custom mode. */
   customText: CustomTextUpdate | null;
 };
 
@@ -165,7 +165,7 @@ export function init(
   if (!practising && getConfig.mode === "custom") {
     customText = {
       ...structuredClone(unwrap(getCustomTextSettings())),
-      indicator: structuredClone(unwrap(getCustomTextIndicator())),
+      savedCustomText: structuredClone(unwrap(getSavedCustomText())),
     };
   }
 
@@ -184,7 +184,7 @@ export function init(
           sortableMissedBiwords.length) *
         5,
     },
-    indicator: { name: "practice", isLong: false },
+    savedCustomText: { name: "practice", isLong: false },
   });
   setConfig("mode", "custom", {
     nosave: true,

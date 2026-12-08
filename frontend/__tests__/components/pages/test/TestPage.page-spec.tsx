@@ -474,10 +474,10 @@ describe("TestPage", () => {
       setCustomText("book", "the fox", true);
       setCustomTextSettings({
         text: ["the", "fox"],
-        indicator: { name: "book", isLong: true },
+        savedCustomText: { name: "book", isLong: true },
       });
       await page.advance(1000);
-      expect(page.testSettings().customTextIndicator?.name).toBe("book");
+      expect(page.testSettings().savedCustomText?.name).toBe("book");
 
       await page.type("the fox");
       await page.advance(1000);
@@ -498,7 +498,7 @@ describe("TestPage", () => {
         text: ["the"],
         mode: "shuffle",
       });
-      expect(page.testSettings().customTextIndicator?.name).toBe("practice");
+      expect(page.testSettings().savedCustomText?.name).toBe("practice");
 
       // practise again from practise: still reverts to the first settings
       await page.type("thx");
@@ -514,7 +514,7 @@ describe("TestPage", () => {
         text: ["the", "fox"],
         mode: "repeat",
       });
-      expect(page.testSettings().customTextIndicator).toBeUndefined();
+      expect(page.testSettings().savedCustomText).toBeUndefined();
     });
 
     it("keeps the result on screen until it has faded out", async () => {

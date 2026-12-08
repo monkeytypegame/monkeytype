@@ -284,7 +284,7 @@ function requestRestart(options: RestartRequestOptions): void {
           getTestSettings().words,
           getTestSettings().time,
           getTestSettings().customText,
-          getTestSettings().customTextIndicator?.isLong ?? false,
+          getTestSettings().savedCustomText?.isLong ?? false,
         )
       ) {
         let message = "Use your mouse to confirm.";
@@ -807,9 +807,9 @@ function onResult({
     }
   }
 
-  const indicator = getTestSettings().customTextIndicator;
-  const customTextName = indicator?.name ?? "";
-  const isLong = indicator?.isLong === true;
+  const savedCustomText = getTestSettings().savedCustomText;
+  const customTextName = savedCustomText?.name ?? "";
+  const isLong = savedCustomText?.isLong === true;
   if (getTestSettings().mode === "custom" && customTextName !== "" && isLong) {
     // Let's update the custom text progress
     if (
@@ -846,12 +846,15 @@ function onResult({
       let newText = getCustomText(customTextName, true);
       newText = newText.slice(newProgress);
       // on the result screen: no restart
-      setCustomTextSettings({ text: newText, indicator }, { restart: false });
+      setCustomTextSettings(
+        { text: newText, savedCustomText },
+        { restart: false },
+      );
     } else {
       // They finished the test
       setCustomTextLongProgress(customTextName, 0);
       const text = getCustomText(customTextName, true);
-      setCustomTextSettings({ text, indicator }, { restart: false });
+      setCustomTextSettings({ text, savedCustomText }, { restart: false });
       showSuccessNotification("Long custom text completed", {
         durationMs: 5000,
         important: true,

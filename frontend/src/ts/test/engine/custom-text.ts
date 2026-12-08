@@ -87,23 +87,23 @@ const customTextSettings = new LocalStorageWithSchema({
   },
 });
 
-export type CustomTextIndicator = { name: string; isLong: boolean };
+export type SavedCustomText = { name: string; isLong: boolean };
 
 export type CustomTextUpdate = {
   text?: string[];
   mode?: CustomTextMode;
   limit?: Partial<CustomTextLimit>;
   pipeDelimiter?: boolean;
-  /** The saved text this is. A write with a text and no indicator clears it. */
-  indicator?: CustomTextIndicator;
+  /** The saved text this is. A write with a text and none clears it. */
+  savedCustomText?: SavedCustomText;
 };
 
 const [current, setCurrent] = createStore<{
   settings: CustomTextSettings;
-  indicator: CustomTextIndicator | undefined;
+  savedCustomText: SavedCustomText | undefined;
 }>({
   settings: customTextSettings.get(),
-  indicator: undefined,
+  savedCustomText: undefined,
 });
 
 const [trackChange, triggerChange] = createTrigger();
@@ -114,10 +114,8 @@ export function getCustomTextSettings(): Readonly<CustomTextSettings> {
 }
 
 /** The saved text the custom text is, if any. Reactive. */
-export function getCustomTextIndicator():
-  | Readonly<CustomTextIndicator>
-  | undefined {
-  return current.indicator;
+export function getSavedCustomText(): Readonly<SavedCustomText> | undefined {
+  return current.savedCustomText;
 }
 
 /**
@@ -136,13 +134,14 @@ export function setCustomTextSettings(
   update: CustomTextUpdate,
   options: { restart?: boolean } = {},
 ): void {
-  const { text: newText, mode, pipeDelimiter, limit, indicator } = update;
+  const { text: newText, mode, pipeDelimiter, limit, savedCustomText } = update;
   const writesSettings =
     newText !== undefined ||
     mode !== undefined ||
     pipeDelimiter !== undefined ||
     limit !== undefined;
-  const writesIndicator = newText !== undefined || "indicator" in update;
+  const writesSavedCustomText =
+    newText !== undefined || "savedCustomText" in update;
 
   batch(() => {
     if (writesSettings) {
@@ -164,7 +163,9 @@ export function setCustomTextSettings(
       if (options.restart ?? true) triggerChange();
     }
     // a copy: it may be another store's
-    if (writesIndicator) setCurrent("indicator", indicator && { ...indicator });
+    if (writesSavedCustomText) {
+      setCurrent("savedCustomText", savedCustomText && { ...savedCustomText });
+    }
   });
 }
 
@@ -211,8 +212,11 @@ export function deleteCustomText(name: string, long: boolean): void {
   // oxlint-disable-next-line no-dynamic-delete
   delete customText[name];
   // the custom text is no longer that saved text
-  if (current.indicator?.name === name && current.indicator.isLong === long) {
-    setCurrent("indicator", undefined);
+  if (
+    current.savedCustomText?.name === name &&
+    current.savedCustomText.isLong === long
+  ) {
+    setCurrent("savedCustomText", undefined);
   }
 
   if (long) {
