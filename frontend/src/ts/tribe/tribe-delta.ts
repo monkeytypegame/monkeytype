@@ -13,7 +13,8 @@ import {
 import { ROOM_STATE } from "./types";
 
 export type TribeDelta = {
-  // wpm difference to the second user when leading, to the leader otherwise (negative)
+  // wpm difference to the second user when leading, to the leader otherwise
+  // (negative); alone in the room, to the room's max wpm
   value: number;
   // bar fill, 0-100
   aheadPercent: number;
@@ -30,9 +31,22 @@ export const getTribeDelta = createMemo((): TribeDelta | undefined => {
   );
   const leader = ordered[0];
   const second = ordered[1];
-  if (leader === undefined || second === undefined) return undefined;
+  if (leader === undefined) return undefined;
 
   const selfWpm = self.progress?.wpm ?? 0;
+
+  // alone in the room: against the highest wpm the room has seen
+  if (second === undefined) {
+    const value = selfWpm - room.maxWpm;
+    return {
+      value,
+      aheadPercent: 0,
+      behindPercent:
+        value < 0
+          ? Math.abs(mapRange(selfWpm, room.minWpm, room.maxWpm, 100, 0))
+          : 0,
+    };
+  }
 
   if (leader.id === self.id) {
     const secondWpm = second.progress?.wpm ?? 0;
