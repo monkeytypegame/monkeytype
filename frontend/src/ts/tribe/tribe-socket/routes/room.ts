@@ -267,15 +267,8 @@ function backToLobby(callback: () => void): void {
   Socket.on("room_back_to_lobby", callback);
 }
 
-export type FinalPositions = Record<number, { id: string }[]>;
-
 function finalPositions(
-  callback: (data: {
-    positions: FinalPositions;
-    miniCrowns: TribeTypes.MiniCrowns;
-    wins: Record<string, number>;
-    matchOver: boolean;
-  }) => void,
+  callback: (data: TribeTypes.FinalPositionsData) => void,
 ): void {
   Socket.on("room_final_positions", callback);
 }

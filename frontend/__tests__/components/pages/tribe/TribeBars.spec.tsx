@@ -7,12 +7,11 @@ import { TribeBars } from "../../../../src/ts/components/pages/tribe/TribeBars";
 import * as TribeState from "../../../../src/ts/states/tribe";
 import {
   enterRoom,
+  finishRace,
   firstTo3,
   makeUser,
   startRace,
 } from "../../../__harness__/tribe-room";
-
-const noCrowns = { wpm: [], acc: [], raw: [], consistency: [] };
 
 /** Each bar's dots: true for filled. Undefined for a bar without dots. */
 function rowDots(container: HTMLElement): (boolean[] | undefined)[] {
@@ -46,7 +45,7 @@ describe("TribeBars wins dots", () => {
   it("show between the name and the bar during a match", () => {
     TribeState.startMatch(["a", "b"]);
     startRace();
-    TribeState.setFinalPositions({}, noCrowns, { a: 2, b: 1 }, false);
+    finishRace({ wins: { a: 2, b: 1 } });
     const { container } = render(() => <TribeBars />);
 
     // own bar goes last

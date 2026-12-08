@@ -24,12 +24,11 @@ import { TribeResultBottom } from "../../../../../src/ts/components/pages/test/r
 import * as TribeState from "../../../../../src/ts/states/tribe";
 import {
   enterRoom,
+  finishRace,
   firstTo3,
   makeUser,
   startRace,
 } from "../../../../__harness__/tribe-room";
-
-const noCrowns = { wpm: [], acc: [], raw: [], consistency: [] };
 
 function countdown(container: HTMLElement): HTMLElement | null {
   return container.querySelector('[data-ui-element="tribeNextRaceCountdown"]');
@@ -63,7 +62,7 @@ describe("TribeResultBottom", () => {
   it("shows only the next race countdown during a match", () => {
     TribeState.startMatch(["a", "b"]);
     startRace();
-    TribeState.setFinalPositions({}, noCrowns, { a: 1, b: 0 }, false);
+    finishRace({ wins: { a: 1, b: 0 } });
     const { container } = render(() => <TribeResultBottom />);
 
     expectBottomShown(false);
@@ -80,7 +79,7 @@ describe("TribeResultBottom", () => {
     const { container } = render(() => <TribeResultBottom />);
     expectBottomShown(false);
 
-    TribeState.setFinalPositions({}, noCrowns, { a: 3, b: 0 }, true);
+    finishRace({ wins: { a: 3, b: 0 }, matchOver: true });
 
     expectBottomShown(true);
     expect(countdown(container)).toBeNull();

@@ -1,10 +1,39 @@
 import * as TribeState from "../../src/ts/states/tribe";
-import { Room, TribeMode, User } from "../../src/ts/tribe/types";
+import {
+  FinalPositionsData,
+  Room,
+  TribeMode,
+  User,
+} from "../../src/ts/tribe/types";
 
 export const firstTo3: TribeMode = {
   mode: "firstTo",
   config: { firstTo: 3, secondsBetweenRace: 10 },
 };
+
+export const health1000: TribeMode = {
+  mode: "health",
+  config: {
+    health: 1000,
+    multiplier: 1,
+    raceMultiplier: 0.1,
+    secondsBetweenRace: 10,
+  },
+};
+
+/** The race's results are final: empty but for `data`. */
+export function finishRace(data: Partial<FinalPositionsData> = {}): void {
+  TribeState.setFinalPositions({
+    positions: {},
+    miniCrowns: { wpm: [], acc: [], raw: [], consistency: [] },
+    wins: {},
+    matchOver: false,
+    health: {},
+    damage: {},
+    eliminated: [],
+    ...data,
+  });
+}
 
 /** Puts the local user ("a") in a room with these users. */
 export function enterRoom(users: User[], extra: Partial<Room> = {}): void {

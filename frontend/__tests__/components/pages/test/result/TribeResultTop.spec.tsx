@@ -17,12 +17,11 @@ import { TribeResultTop } from "../../../../../src/ts/components/pages/test/resu
 import * as TribeState from "../../../../../src/ts/states/tribe";
 import {
   enterRoom,
+  finishRace,
   firstTo3,
   makeUser,
   startRace,
 } from "../../../../__harness__/tribe-room";
-
-const noCrowns = { wpm: [], acc: [], raw: [], consistency: [] };
 
 /** Each row's dots: true for filled. Undefined for a row without dots. */
 function rowDots(container: HTMLElement): (boolean[] | undefined)[] {
@@ -70,15 +69,10 @@ describe("TribeResultTop wins column", () => {
   it("shows first to dots per member, filled per win", () => {
     TribeState.startMatch(["a", "b"]);
     startRace();
-    TribeState.setFinalPositions(
-      {
-        1: [{ id: "b" }],
-        2: [{ id: "a" }],
-      },
-      noCrowns,
-      { a: 1, b: 2 },
-      false,
-    );
+    finishRace({
+      positions: { 1: [{ id: "b" }], 2: [{ id: "a" }] },
+      wins: { a: 1, b: 2 },
+    });
     const { container } = render(() => <TribeResultTop />);
 
     expect(hasWinsHeader(container)).toBe(true);
@@ -92,7 +86,7 @@ describe("TribeResultTop wins column", () => {
   it("keeps the final wins after the match ended", () => {
     TribeState.startMatch(["a", "b"]);
     startRace();
-    TribeState.setFinalPositions({}, noCrowns, { a: 3, b: 0 }, true);
+    finishRace({ wins: { a: 3, b: 0 }, matchOver: true });
     TribeState.endMatch();
     const { container } = render(() => <TribeResultTop />);
 

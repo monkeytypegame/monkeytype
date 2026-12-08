@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import * as TribeState from "../../src/ts/states/tribe";
 import { Room, User } from "../../src/ts/tribe/types";
+import { finishRace, health1000 } from "../__harness__/tribe-room";
 
 function makeUser(id: string, extra: Partial<User> = {}): User {
   return { id, name: id, ...extra };
@@ -137,15 +138,10 @@ describe("tribe store", () => {
 
   it("setFinalPositions stores positions", () => {
     TribeState.setRoom(makeRoom([makeUser("a"), makeUser("b")]));
-    TribeState.setFinalPositions(
-      {
-        1: [{ id: "b" }],
-        2: [{ id: "a" }],
-      },
-      { wpm: ["b"], acc: [], raw: [], consistency: [] },
-      {},
-      false,
-    );
+    finishRace({
+      positions: { 1: [{ id: "b" }], 2: [{ id: "a" }] },
+      miniCrowns: { wpm: ["b"], acc: [], raw: [], consistency: [] },
+    });
     expect(TribeState.getRacePosition("b")).toEqual({ position: 1 });
     expect(TribeState.getRacePosition("a")).toEqual({ position: 2 });
     expect(TribeState.getMiniCrowns()?.wpm).toEqual(["b"]);
@@ -201,13 +197,12 @@ describe("tribe store", () => {
     it("final positions set wins and end the match on matchOver", () => {
       TribeState.setRoom(makeFirstToRoom([makeUser("a"), makeUser("b")]));
       TribeState.startMatch(["a", "b"]);
-      const crowns = { wpm: [], acc: [], raw: [], consistency: [] };
-      TribeState.setFinalPositions({}, crowns, { a: 1, b: 0 }, false);
+      finishRace({ wins: { a: 1, b: 0 } });
       expect(TribeState.getRoom()?.users["a"]?.wins).toBe(1);
       expect(TribeState.getRoom()?.match?.wins).toEqual({ a: 1, b: 0 });
       expect(TribeState.isMatchInProgress()).toBe(true);
 
-      TribeState.setFinalPositions({}, crowns, { a: 3, b: 0 }, true);
+      finishRace({ wins: { a: 3, b: 0 }, matchOver: true });
       expect(TribeState.isMatchInProgress()).toBe(false);
 
       TribeState.endMatch();
@@ -243,6 +238,107 @@ describe("tribe store", () => {
       TribeState.setRoomTribeMode(firstTo3);
       expect(TribeState.getRoom()?.users["a"]?.wins).toBeUndefined();
       expect(TribeState.getWinsDotsCount()).toBeUndefined();
+    });
+  });
+
+  describe("health match", () => {
+    function makeHealthRoom(users: User[]): Room {
+      return { ...makeRoom(users), tribeMode: health1000 };
+    }
+
+    it("startMatch sets members to the config's health, others none", () => {
+      TribeState.setRoom(
+        makeHealthRoom([
+          makeUser("a", { health: 0 }),
+          makeUser("b"),
+          makeUser("c", { health: 300 }),
+        ]),
+      );
+      TribeState.startMatch(["a", "b"]);
+      const users = TribeState.getRoom()?.users;
+      expect(users?.["a"]?.health).toBe(1000);
+      expect(users?.["b"]?.health).toBe(1000);
+      expect(users?.["c"]?.health).toBeUndefined();
+      expect(TribeState.getRoom()?.match?.health).toEqual({
+        a: 1000,
+        b: 1000,
+      });
+      expect(TribeState.getStartingHealth()).toBe(1000);
+    });
+
+    it("first to matches have no health", () => {
+      TribeState.setRoom({
+        ...makeRoom([makeUser("a", { health: 200 })]),
+        tribeMode: {
+          mode: "firstTo",
+          config: { firstTo: 3, secondsBetweenRace: 10 },
+        },
+      });
+      TribeState.startMatch(["a"]);
+      expect(TribeState.getRoom()?.users["a"]?.health).toBeUndefined();
+      expect(TribeState.getRoom()?.match?.health).toBeUndefined();
+      expect(TribeState.getStartingHealth()).toBeUndefined();
+    });
+
+    it("final positions set health and damage, eliminated members leave the match", () => {
+      TribeState.setRoom(
+        makeHealthRoom([makeUser("a"), makeUser("b"), makeUser("c")]),
+      );
+      TribeState.startMatch(["a", "b", "c"]);
+      TribeState.resetUsersForRace();
+      finishRace({
+        health: { a: 1000, b: 600, c: 0 },
+        damage: { a: 0, b: 400, c: 1000 },
+        eliminated: ["c"],
+      });
+      const users = TribeState.getRoom()?.users;
+      expect(users?.["b"]?.health).toBe(600);
+      expect(users?.["c"]?.health).toBe(0);
+      expect(TribeState.getRoom()?.match).toEqual({
+        members: ["a", "b"],
+        wins: { a: 0, b: 0, c: 0 },
+        health: { a: 1000, b: 600, c: 0 },
+      });
+      expect(TribeState.getRaceDamage("a")).toBe(0);
+      expect(TribeState.getRaceDamage("b")).toBe(400);
+      expect(TribeState.getEliminatedMembers().map((m) => m.id)).toEqual(["c"]);
+
+      // not a racer from the next race on, damage resets
+      TribeState.resetUsersForRace();
+      expect(TribeState.getRaceParticipants().map((p) => p.id)).toEqual([
+        "a",
+        "b",
+      ]);
+      expect(TribeState.getRaceDamage("b")).toBe(0);
+    });
+
+    it("a member who leaves loses their health", () => {
+      TribeState.setRoom(makeHealthRoom([makeUser("a"), makeUser("b")]));
+      TribeState.startMatch(["a", "b"]);
+      TribeState.removeUser("b");
+      expect(TribeState.getRoom()?.match?.health).toEqual({ a: 1000 });
+      expect(TribeState.getEliminatedMembers()).toEqual([]);
+    });
+
+    it("keeps the final health after the match ended", () => {
+      TribeState.setRoom(makeHealthRoom([makeUser("a"), makeUser("b")]));
+      TribeState.startMatch(["a", "b"]);
+      finishRace({
+        health: { a: 800, b: 0 },
+        eliminated: ["b"],
+        matchOver: true,
+      });
+      TribeState.endMatch();
+      expect(TribeState.getRoom()?.users["a"]?.health).toBe(800);
+      expect(TribeState.getStartingHealth()).toBe(1000);
+      expect(TribeState.getEliminatedMembers()).toEqual([]);
+    });
+
+    it("setRoomTribeMode clears the last match's health", () => {
+      TribeState.setRoom(makeHealthRoom([makeUser("a", { health: 200 })]));
+      TribeState.setRoomTribeMode(health1000);
+      expect(TribeState.getRoom()?.users["a"]?.health).toBeUndefined();
+      expect(TribeState.getStartingHealth()).toBeUndefined();
     });
   });
 

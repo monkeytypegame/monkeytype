@@ -110,15 +110,41 @@ export type PublicRoomData = {
 
 export type TribeModeConfig = { firstTo: number; secondsBetweenRace: number };
 
+export type TribeHealthConfig = {
+  health: number;
+  multiplier: number;
+  raceMultiplier: number;
+  secondsBetweenRace: number;
+};
+
 /** How a room strings races together. A room setting, not part of `RoomConfig`. */
 export type TribeMode =
   | { mode: "single" }
-  | { mode: "firstTo"; config: TribeModeConfig };
+  | { mode: "firstTo"; config: TribeModeConfig }
+  | { mode: "health"; config: TribeHealthConfig };
 
-/** The match in progress: its members and their wins. */
+/**
+ * The match in progress: its members (in health mode, only those still
+ * alive) and their wins.
+ */
 export type RoomMatch = {
   members: string[];
   wins: Record<string, number>;
+  // health mode: every member who started the match, eliminated ones at 0
+  health?: Record<string, number>;
+};
+
+/** A race's final positions and what they did to the match. */
+export type FinalPositionsData = {
+  positions: Record<number, { id: string }[]>;
+  miniCrowns: MiniCrowns;
+  wins: Record<string, number>;
+  matchOver: boolean;
+  // health mode: health after this race, this race's damage per racer (0 for
+  // winners) and the members it eliminated. Empty in the other modes
+  health: Record<string, number>;
+  damage: Record<string, number>;
+  eliminated: string[];
 };
 
 export type Room = {
@@ -189,6 +215,8 @@ export type User = {
   isChatting?: boolean;
   // set for match members while a match is in progress or just ended
   wins?: number;
+  // health mode, set the same way as wins
+  health?: number;
 };
 
 export type MiniCrowns = {

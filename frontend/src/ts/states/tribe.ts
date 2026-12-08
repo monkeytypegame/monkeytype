@@ -32,6 +32,8 @@ type Race = {
   miniCrowns: TribeTypes.MiniCrowns | undefined;
   // the race's final positions ended the match
   matchOver: boolean;
+  // health mode: the health each racer lost in this race
+  damage: Record<string, number>;
 };
 
 function emptyRace(): Race {
@@ -40,6 +42,7 @@ function emptyRace(): Race {
     positions: {},
     miniCrowns: undefined,
     matchOver: false,
+    damage: {},
   };
 }
 
@@ -187,25 +190,43 @@ export function setRoomConfig(config: TribeTypes.RoomConfig): void {
 export function setRoomTribeMode(tribeMode: TribeTypes.TribeMode): void {
   updateRoom((room) => {
     room.tribeMode = tribeMode;
-    // the last match's wins don't carry over to a new mode
+    // the last match's wins and health don't carry over to a new mode
     for (const user of Object.values(room.users)) {
       delete user.wins;
+      delete user.health;
     }
   });
 }
 
-/** A match starts: everyone's wins reset, members start at 0. */
+/**
+ * A match starts: everyone's wins reset, members start at 0 wins and, in
+ * health mode, at the config's health.
+ */
 export function startMatch(members: string[]): void {
   updateRoom((room) => {
+    const startingHealth =
+      room.tribeMode.mode === "health"
+        ? room.tribeMode.config.health
+        : undefined;
     room.match = {
       members,
       wins: Object.fromEntries(members.map((id) => [id, 0])),
+      ...(startingHealth !== undefined
+        ? {
+            health: Object.fromEntries(
+              members.map((id) => [id, startingHealth]),
+            ),
+          }
+        : {}),
     };
     for (const user of Object.values(room.users)) {
       if (members.includes(user.id)) {
         user.wins = 0;
+        if (startingHealth !== undefined) user.health = startingHealth;
+        else delete user.health;
       } else {
         delete user.wins;
+        delete user.health;
       }
     }
   });
@@ -250,11 +271,13 @@ export function removeUser(userId: string): void {
     // oxlint-disable-next-line no-dynamic-delete
     delete room.users[userId];
     room.size = Object.keys(room.users).length;
-    // a member who leaves stops being a member and loses their wins
+    // a member who leaves stops being a member and loses their wins and health
     if (room.match !== undefined) {
       room.match.members = room.match.members.filter((id) => id !== userId);
       // oxlint-disable-next-line no-dynamic-delete
       delete room.match.wins[userId];
+      // oxlint-disable-next-line no-dynamic-delete
+      if (room.match.health !== undefined) delete room.match.health[userId];
     }
   });
 }
@@ -320,6 +343,7 @@ export function resetUsersForRace(): void {
     positions: {},
     miniCrowns: undefined,
     matchOver: false,
+    damage: {},
   });
 }
 
@@ -355,26 +379,40 @@ export function setUserResult(
   });
 }
 
-export function setFinalPositions(
-  positions: Record<number, { id: string }[]>,
-  miniCrowns: TribeTypes.MiniCrowns,
-  wins: Record<string, number>,
-  matchOver: boolean,
-): void {
+/**
+ * The race's results are final: positions, wins and health. Eliminated members
+ * leave the match: they aren't racers from the next race on.
+ */
+export function setFinalPositions(data: TribeTypes.FinalPositionsData): void {
   const racePositions: Record<string, RacePosition> = {};
-  for (const [position, users] of Object.entries(positions)) {
+  for (const [position, users] of Object.entries(data.positions)) {
     for (const user of users) {
       racePositions[user.id] = { position: parseInt(position) };
     }
   }
   updateRoom((room) => {
-    for (const [id, userWins] of Object.entries(wins)) {
+    for (const [id, userWins] of Object.entries(data.wins)) {
       const user = room.users[id];
       if (user !== undefined) user.wins = userWins;
       if (room.match !== undefined) room.match.wins[id] = userWins;
     }
+    for (const [id, userHealth] of Object.entries(data.health)) {
+      const user = room.users[id];
+      if (user !== undefined) user.health = userHealth;
+      if (room.match?.health !== undefined) room.match.health[id] = userHealth;
+    }
+    if (room.match !== undefined && data.eliminated.length > 0) {
+      room.match.members = room.match.members.filter(
+        (id) => !data.eliminated.includes(id),
+      );
+    }
   });
-  setStore("race", { positions: racePositions, miniCrowns, matchOver });
+  setStore("race", {
+    positions: racePositions,
+    miniCrowns: data.miniCrowns,
+    matchOver: data.matchOver,
+    damage: data.damage,
+  });
 }
 
 // match
@@ -399,6 +437,38 @@ export function getWinsDotsCount(): number | undefined {
   return hasWins ? tribeMode.config.firstTo : undefined;
 }
 
+/**
+ * The starting health the health bars are measured against: the room's
+ * health, while a match is in progress or its final health is still shown.
+ * Undefined when there is no health to show.
+ */
+export function getStartingHealth(): number | undefined {
+  const tribeMode = store.room?.tribeMode;
+  if (tribeMode?.mode !== "health") return undefined;
+  const hasHealth =
+    store.room?.match !== undefined ||
+    Object.values(store.room?.users ?? {}).some(
+      (user) => user.health !== undefined,
+    );
+  return hasHealth ? tribeMode.config.health : undefined;
+}
+
+/**
+ * Members eliminated from the match in progress: still in the room, but no
+ * longer racers.
+ */
+export function getEliminatedMembers(): RaceParticipant[] {
+  const match = store.room?.match;
+  if (match?.health === undefined) return [];
+  return Object.values(store.room?.users ?? {})
+    .filter(
+      (user) =>
+        match.health?.[user.id] !== undefined &&
+        !match.members.includes(user.id),
+    )
+    .map((user) => ({ id: user.id, name: user.name }));
+}
+
 // race getters
 
 export function getRaceParticipants(): RaceParticipant[] {
@@ -411,6 +481,11 @@ export function getRacePosition(userId: string): RacePosition | undefined {
 
 export function getMiniCrowns(): TribeTypes.MiniCrowns | undefined {
   return store.race.miniCrowns;
+}
+
+/** The health the user lost in the race. 0 when they lost none. */
+export function getRaceDamage(userId: string): number {
+  return store.race.damage[userId] ?? 0;
 }
 
 export function isRaceParticipant(userId: string | undefined): boolean {
