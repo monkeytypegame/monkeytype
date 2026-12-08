@@ -4,8 +4,10 @@ vi.mock("../../src/ts/ape", () => ({
   default: { results: { get: vi.fn() } },
 }));
 
+import type { ResultMinified } from "@monkeytype/schemas/results";
 import Ape from "../../src/ts/ape";
 import {
+  __testing,
   getLastResult,
   waitForResultsReady,
 } from "../../src/ts/collections/results";
@@ -73,5 +75,92 @@ describe("results collection: last result", () => {
     await waitForResultsReady();
     await waitFor(() => getLastResult() !== undefined, "user B's results");
     expect(getLastResult()?._id).toBe("b-only");
+  });
+});
+
+function makeMinifiedResult(
+  overrides: Partial<ResultMinified> = {},
+): ResultMinified {
+  return {
+    _id: "r1",
+    uid: "u1",
+    wpm: 100,
+    rawWpm: 100,
+    charStats: [100, 0, 0, 0],
+    acc: 100,
+    consistency: 90,
+    keyConsistency: 90,
+    mode: "time",
+    mode2: "60",
+    timestamp: 1,
+    testDuration: 60,
+    ...overrides,
+  };
+}
+
+describe("calcTimeTyping", () => {
+  it("sums testDuration and incompleteTestSeconds when afkDuration is omitted or zero", () => {
+    expect(
+      __testing.calcTimeTyping(
+        makeMinifiedResult({ testDuration: 60, incompleteTestSeconds: 15 }),
+      ),
+    ).toBe(75);
+    expect(
+      __testing.calcTimeTyping(
+        makeMinifiedResult({
+          testDuration: 60,
+          incompleteTestSeconds: 15,
+          afkDuration: 0,
+        }),
+      ),
+    ).toBe(75);
+  });
+
+  it("subtracts afkDuration from testDuration + incompleteTestSeconds", () => {
+    expect(
+      __testing.calcTimeTyping(
+        makeMinifiedResult({
+          testDuration: 60,
+          incompleteTestSeconds: 15,
+          afkDuration: 12,
+        }),
+      ),
+    ).toBe(63);
+  });
+
+  it("clamps negative totals to zero when afkDuration exceeds typed duration", () => {
+    expect(
+      __testing.calcTimeTyping(
+        makeMinifiedResult({
+          testDuration: 10,
+          incompleteTestSeconds: 0,
+          afkDuration: 25,
+        }),
+      ),
+    ).toBe(0);
+  });
+
+  it("estimates duration for legacy results missing testDuration", () => {
+    expect(
+      __testing.calcTimeTyping(
+        makeMinifiedResult({
+          mode: "time",
+          mode2: "30",
+          testDuration: undefined as unknown as number,
+          afkDuration: 5,
+        }),
+      ),
+    ).toBe(25);
+    expect(
+      __testing.calcTimeTyping(
+        makeMinifiedResult({
+          mode: "words",
+          mode2: "50",
+          wpm: 100,
+          testDuration: undefined as unknown as number,
+          afkDuration: 6,
+        }),
+      ),
+    ).toBe(24);
   });
 });
