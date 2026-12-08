@@ -128,3 +128,19 @@ _Avoid_: account chart, speed history
 **Activity calendar**:
 The contribution-style grid of one test per day coloured by activity level, on the account page (the user's own) and the profile page (a profile's).
 _Avoid_: activity graph, activity heatmap
+
+## Tribe
+
+**Race**:
+One typing test taken together by everyone racing in a tribe room.
+
+**Tribe mode**:
+How a tribe room strings races together: **single** (each race stands alone) or **first to** (races make up a match).
+_Avoid_: mode (that is the test mode: time, words, quote...)
+
+**Match**:
+In first to mode, the run of races that ends when someone reaches the target number of wins.
+_Avoid_: round, series
+
+**Win**:
+Finishing a race in 1st position; everyone tied for 1st gets one.
