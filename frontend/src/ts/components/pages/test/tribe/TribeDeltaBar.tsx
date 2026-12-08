@@ -19,6 +19,8 @@ export function TribeDeltaBar(): JSXElement {
         <div class="flex justify-end overflow-hidden rounded-l bg-sub-alt">
           <Anime
             class="h-full rounded-l bg-error"
+            // mounts at the current value (anime would start from 100%)
+            initial={{ width: `${getTribeDelta()?.behindPercent ?? 0}%` }}
             animation={{
               width: `${getTribeDelta()?.behindPercent ?? 0}%`,
               duration: duration(),
@@ -29,6 +31,7 @@ export function TribeDeltaBar(): JSXElement {
         <div class="flex justify-start overflow-hidden rounded-r bg-sub-alt">
           <Anime
             class="h-full rounded-r bg-main"
+            initial={{ width: `${getTribeDelta()?.aheadPercent ?? 0}%` }}
             animation={{
               width: `${getTribeDelta()?.aheadPercent ?? 0}%`,
               duration: duration(),

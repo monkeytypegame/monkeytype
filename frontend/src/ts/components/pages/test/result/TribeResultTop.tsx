@@ -232,6 +232,8 @@ function ResultRow(props: { participant: RaceParticipant }): JSXElement {
               <div class="h-1 w-full rounded bg-sub-alt">
                 <Anime
                   class={cn("h-1 rounded bg-sub", isMe() && "bg-main")}
+                  // mounts at the current value (anime would start from 100%)
+                  initial={{ width: `${percent()}%` }}
                   animation={{
                     width: `${percent()}%`,
                     duration: isSlowTimer() ? 0 : 1000,

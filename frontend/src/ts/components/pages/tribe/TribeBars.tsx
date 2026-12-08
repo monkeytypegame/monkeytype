@@ -90,6 +90,8 @@ function BarRow(props: { participant: RaceParticipant }): JSXElement {
               isMe() && "bg-main",
               isFailed() && "bg-colorful-error",
             )}
+            // mounts at the current value (anime would start from 100%)
+            initial={{ width: `${percent()}%` }}
             animation={{
               width: `${percent()}%`,
               duration: duration(),
