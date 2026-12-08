@@ -2,7 +2,6 @@ import * as Hangul from "hangul-js";
 import { createSignal } from "solid-js";
 import { z } from "zod";
 
-import { getConfig } from "../config/store";
 import { getKoreanStatus, getResultData, isTestFinished } from "./engine/state";
 import {
   showErrorNotification,
@@ -10,7 +9,7 @@ import {
 } from "../states/notifications";
 import { showSimpleModal } from "../states/simple-modal";
 import * as Strings from "../utils/strings";
-import { getCustomTextSettings } from "./engine/custom-text";
+import { getTestSettings } from "./engine/test-settings";
 import {
   getCorrectedWordsHistory,
   getInputHistory,
@@ -86,8 +85,8 @@ function buildWordLetters(
       displayLetter = "_";
     }
 
-    if (getConfig.mode === "zen" || targetChar !== undefined) {
-      if (getConfig.mode === "zen" || inputChar === targetChar) {
+    if (getTestSettings().mode === "zen" || targetChar !== undefined) {
+      if (getTestSettings().mode === "zen" || inputChar === targetChar) {
         if (correctedChar === inputChar || correctedChar === undefined) {
           out.push({ char: displayLetter, state: "correct", extraCorrected });
         } else {
@@ -115,10 +114,11 @@ export function buildWordsHistory(eventLog: EventLog): HistoryWord[] {
   const correctedHistory = getCorrectedWordsHistory(eventLog);
 
   const isTimedTest =
-    getConfig.mode === "time" ||
-    (getConfig.mode === "custom" &&
-      getCustomTextSettings().limit.mode === "time") ||
-    (getConfig.mode === "custom" && getCustomTextSettings().limit.value === 0);
+    getTestSettings().mode === "time" ||
+    (getTestSettings().mode === "custom" &&
+      getTestSettings().customText.limit.mode === "time") ||
+    (getTestSettings().mode === "custom" &&
+      getTestSettings().customText.limit.value === 0);
 
   const words: HistoryWord[] = [];
   const inputHistoryLength = inputHistory.length;
@@ -132,7 +132,7 @@ export function buildWordsHistory(eventLog: EventLog): HistoryWord[] {
     const isLastWord = i === inputHistoryLength - 1;
     const isPartiallyCorrect = target.startsWith(input ?? "");
     const shouldShowError =
-      getConfig.mode !== "zen" &&
+      getTestSettings().mode !== "zen" &&
       !(isLastWord && isTimedTest && isPartiallyCorrect) &&
       input !== undefined &&
       input !== "";
@@ -171,7 +171,7 @@ export async function copyWordsList(): Promise<void> {
   const eventLog = getResultData()?.eventLog;
   if (eventLog === undefined) return;
   let words;
-  if (getConfig.mode === "zen") {
+  if (getTestSettings().mode === "zen") {
     words = getInputHistory(eventLog).join("");
   } else {
     words = TestWords.words
@@ -187,7 +187,7 @@ export async function copyMissedWordsList(): Promise<void> {
   const eventLog = getResultData()?.eventLog;
   if (eventLog === undefined) return;
   let words;
-  if (getConfig.mode === "zen") {
+  if (getTestSettings().mode === "zen") {
     words = getInputHistory(eventLog).join("");
   } else {
     words = Object.keys(getMissedWords(eventLog)).join(" ");
@@ -225,7 +225,7 @@ export function copySlowWordsList(): void {
     },
     execFn: async ({ speedThreshold }) => {
       let typedWords: string[];
-      if (getConfig.mode === "zen") {
+      if (getTestSettings().mode === "zen") {
         typedWords = getInputHistory(eventLog);
       } else {
         typedWords = TestWords.words
