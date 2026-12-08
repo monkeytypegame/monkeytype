@@ -135,12 +135,20 @@ _Avoid_: activity graph, activity heatmap
 One typing test taken together by everyone racing in a tribe room.
 
 **Tribe mode**:
-How a tribe room strings races together: **single** (each race stands alone) or **first to** (races make up a match).
+How a tribe room strings races together: **single** (each race stands alone), **first to** (races make up a match) or **health** (races make up a match, played by elimination).
 _Avoid_: mode (that is the test mode: time, words, quote...)
 
 **Match**:
-In first to mode, the run of races that ends when someone reaches the target number of wins.
+In first to or health mode, the run of races that ends with one winner: someone reaches the target number of wins (first to), or is the last one standing (health).
 _Avoid_: round, series
 
 **Win**:
 Finishing a race in 1st position; everyone tied for 1st gets one.
+
+**Health**:
+In health mode, what a match member loses each race in proportion to how far behind the race winner they finished.
+_Avoid_: hp, lives
+
+**Eliminated**:
+A match member whose health reached 0: out of the match, back in the lobby until it ends.
+_Avoid_: knocked out, dead
