@@ -62,7 +62,9 @@ const delimiterOptions = [
 ];
 
 export function CustomTextModal(): JSXElement {
-  const [longTextWarning, setLongTextWarning] = createSignal(false);
+  // the long text warning, clicked away (or not needed: the text was saved here)
+  const [longTextWarningDismissed, setLongTextWarningDismissed] =
+    createSignal(false);
   const [challengeWarning, setChallengeWarning] = createSignal(false);
   // the saved text the text in the modal is, applied with it
   const [savedCustomText, setSavedCustomText] = createSignal<
@@ -178,6 +180,8 @@ export function CustomTextModal(): JSXElement {
 
   const formValues = form.useSelector((s) => s.values);
 
+  const longTextWarning = () =>
+    savedCustomText()?.isLong === true && !longTextWarningDismissed();
   const isDisabled = () => longTextWarning() || challengeWarning();
   const isLimitDisabled = () => formValues().mode === "simple" || isDisabled();
 
@@ -305,7 +309,7 @@ export function CustomTextModal(): JSXElement {
     });
 
     setSavedCustomText(getSavedCustomText());
-    setLongTextWarning(savedCustomText()?.isLong ?? false);
+    setLongTextWarningDismissed(false);
     setChallengeWarning(getLoadedChallenge() !== null);
   };
 
@@ -318,12 +322,9 @@ export function CustomTextModal(): JSXElement {
       showNoticeNotification("Disabled long custom text progress tracking", {
         durationMs: 5000,
       });
-      setLongTextWarning(false);
     }
 
-    if (data.long) {
-      setLongTextWarning(true);
-    }
+    setLongTextWarningDismissed(false);
     setSavedCustomText(
       data.name !== undefined
         ? { name: data.name, isLong: data.long ?? false }
@@ -399,7 +400,6 @@ export function CustomTextModal(): JSXElement {
     }
     if (savedCustomText()?.isLong) {
       setSavedCustomText(undefined);
-      setLongTextWarning(false);
       showNoticeNotification("Disabled long custom text progress tracking", {
         durationMs: 5000,
       });
@@ -487,7 +487,7 @@ export function CustomTextModal(): JSXElement {
               <Show when={longTextWarning()}>
                 <div
                   class="absolute inset-0 z-10 grid cursor-pointer place-items-center rounded bg-sub-alt text-center"
-                  onClick={() => setLongTextWarning(false)}
+                  onClick={() => setLongTextWarningDismissed(true)}
                 >
                   <div>
                     <p class="text-em-xl">
@@ -748,7 +748,10 @@ export function CustomTextModal(): JSXElement {
       </AnimatedModal>
       <SaveCustomTextModal
         textToSave={textToSave}
-        onSaved={setSavedCustomText}
+        onSaved={(saved) => {
+          setSavedCustomText(saved);
+          setLongTextWarningDismissed(true);
+        }}
       />
       <SavedTextsModal setChainedData={setIncomingChainedData} />
       <WordFilterModal setChainedData={setIncomingChainedData} />
