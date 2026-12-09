@@ -28,6 +28,7 @@ import {
 import { cn } from "../../utils/cn";
 import { getZodType, unwrapSchema } from "../../utils/zod";
 import { AnimatedModal } from "../common/AnimatedModal";
+import { Button } from "../common/Button";
 import { Checkbox } from "../common/form/Checkbox";
 import { InputField } from "../common/form/InputField";
 import { SubmitButton } from "../common/form/SubmitButton";
@@ -323,18 +324,30 @@ export function SimpleModal(): JSXElement {
           </div>
         </Show>
 
-        <Show when={config()?.buttonText !== undefined}>
-          <SubmitButton
-            form={form}
-            variant="button"
-            class="w-full"
-            text={config()?.buttonText}
-            skipUnchangedCheck={
-              config()?.buttonAlwaysEnabled === true ||
-              Object.keys(config()?.inputs ?? {}).length === 0
-            }
-          />
-        </Show>
+        <div class="flex gap-2">
+          <Show when={config()?.buttonText !== undefined}>
+            <SubmitButton
+              form={form}
+              variant="button"
+              class="w-full"
+              text={config()?.buttonText}
+              skipUnchangedCheck={
+                config()?.buttonAlwaysEnabled === true ||
+                Object.keys(config()?.inputs ?? {}).length === 0
+              }
+            />
+          </Show>
+          <Show when={config()?.iconButton}>
+            {(iconButton) => (
+              <Button
+                variant="button"
+                fa={{ icon: iconButton().icon, fixedWidth: true }}
+                balloon={{ text: iconButton().label, position: "up" }}
+                onClick={() => iconButton().onClick()}
+              />
+            )}
+          </Show>
+        </div>
       </form>
     </AnimatedModal>
   );

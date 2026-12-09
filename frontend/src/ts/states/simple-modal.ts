@@ -3,6 +3,7 @@ import { createSignal } from "solid-js";
 import { showModal, hideModal } from "./modals";
 import { AddNotificationOptions } from "./notifications";
 
+import type { FaSolidIcon } from "../types/font-awesome";
 import { Validation } from "../types/validation";
 import { z, ZodTypeAny } from "zod";
 
@@ -113,6 +114,12 @@ export type SimpleModalConfig<S extends z.ZodObject<any>> = {
   textAllowHtml?: boolean;
   buttonText?: string;
   buttonAlwaysEnabled?: boolean;
+  /** an icon-only button beside the submit button, `label` is its tooltip */
+  iconButton?: {
+    icon: FaSolidIcon;
+    label: string;
+    onClick: () => void;
+  };
 
   focusFirstInput?: true | "focusAndSelect";
   class?: string;

@@ -11,7 +11,8 @@ import {
   showNoticeNotification,
   showSuccessNotification,
 } from "../states/notifications";
-import { showSimpleModal } from "../states/simple-modal";
+import { hideSimpleModal, showSimpleModal } from "../states/simple-modal";
+import { tryCatch } from "@monkeytype/util/trycatch";
 import { getActiveWordIndex, isTestActive } from "../test/engine/state";
 import {
   addUser,
@@ -220,10 +221,31 @@ export function joinRoom(roomId: string, fromBrowser = false): void {
   });
 }
 
+/** Joins the room whose code is on the clipboard. */
+async function pasteAndJoin(): Promise<void> {
+  const { data, error } = await tryCatch(navigator.clipboard.readText());
+  if (error !== null) {
+    showNoticeNotification("Could not read the clipboard");
+    return;
+  }
+  const code = data.trim();
+  if (!roomCodeRegex.test(code)) {
+    showNoticeNotification(roomCodeMessage);
+    return;
+  }
+  hideSimpleModal();
+  joinRoom(code);
+}
+
 export function showEnterRoomCodeModal(): void {
   showSimpleModal({
     title: "Enter room code",
     buttonText: "join",
+    iconButton: {
+      icon: "fa-paste",
+      label: "paste and join",
+      onClick: () => void pasteAndJoin(),
+    },
     schema: z.object({
       code: z.string().regex(roomCodeRegex, { message: roomCodeMessage }),
     }),
