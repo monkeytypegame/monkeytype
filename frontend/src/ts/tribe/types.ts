@@ -154,7 +154,6 @@ export type Room = {
     [socketId: string]: User;
   };
   size: number;
-  updateRate: number;
   isPrivate: boolean;
   name: string;
   config: RoomConfig;
@@ -186,8 +185,6 @@ export type UserProgressOut = {
   raw: number;
   acc: number;
   progress: number;
-  wordIndex: number;
-  letterIndex: number;
   afk: boolean;
 };
 
@@ -197,9 +194,25 @@ export type UserProgress = {
   acc: number;
   progress: number;
   wpmProgress: number;
-  wordIndex: number;
-  letterIndex: number;
   afk: boolean;
+};
+
+/** [wordIndex, letterIndex, ms since the race started, server clock] */
+export type PositionOut = [number, number, number];
+
+/** a player's position: [socket id, wordIndex, letterIndex, ms] */
+export type PlayerPosition = [string, number, number, number];
+
+/** sent when the race starts: the shared clock and the update rates */
+export type RaceTiming = {
+  /** server Date.now() when the race started */
+  startedAt: number;
+  /** ms between position updates */
+  updateRate: number;
+  /** ms between stats updates */
+  statsRate: number;
+  /** remote carets are drawn this far in the past, 0 draws them now */
+  renderOffsetMs: number;
 };
 
 export type User = {

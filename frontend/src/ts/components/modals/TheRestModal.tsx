@@ -22,6 +22,11 @@ import {
   resetSarcasticResultMessage,
   setSarcasticResultMessage,
 } from "../../states/sarcastic-result-message";
+import {
+  getDisableTribeClientsidePrediction,
+  resetDisableTribeClientsidePrediction,
+  setDisableTribeClientsidePrediction,
+} from "../../states/tribe-prediction";
 import { cn } from "../../utils/cn";
 import { AnimatedModal } from "../common/AnimatedModal";
 import { Balloon } from "../common/Balloon";
@@ -87,6 +92,14 @@ const settings: SettingDefinition[] = [
     set: setfpsLimit,
     reset: resetFpsLimit,
     schema: fpsLimitSchema,
+  }),
+  defineSetting({
+    name: "disable tribe clientside prediction",
+    description:
+      "Tribe carets of other players stop guessing ahead of their last known position. They lag a bit more, but never overshoot.",
+    get: getDisableTribeClientsidePrediction,
+    set: setDisableTribeClientsidePrediction,
+    reset: resetDisableTribeClientsidePrediction,
   }),
 ];
 

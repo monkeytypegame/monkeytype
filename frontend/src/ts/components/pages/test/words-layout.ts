@@ -5,7 +5,6 @@ import {
   batch,
   createEffect,
   createSignal,
-  mapArray,
   on,
   onCleanup,
   onMount,
@@ -24,7 +23,8 @@ import {
 } from "../../../states/words-render";
 import { getActiveWordIndex } from "../../../test/engine/state";
 import { paceCaretTarget } from "../../../test/engine/pace-caret";
-import { getRoom, getTribeCaretTarget } from "../../../states/tribe";
+import { getTribeCaretTarget } from "../../../tribe/tribe-positions";
+import type { CaretTarget } from "../../../tribe/caret-motion";
 import { ElementWithUtils } from "../../../utils/dom";
 import * as Strings from "../../../utils/strings";
 import { Caret, getTapeLetterShift } from "./caret";
@@ -1205,61 +1205,61 @@ export function createWordsLayout(
       { defer: true },
     ),
   );
-  // the pace caret moves at a linear pace, reaching its target by its step end
+  /** moves a caret at a linear pace, reaching the target by its step end */
+  function stepTo(handle: Caret | undefined, target: CaretTarget): void {
+    try {
+      handle?.goTo({
+        wordIndex: target.wordIndex,
+        letterIndex: target.letterIndex,
+        testDirection: getTestDirection(),
+        animate: true,
+        animationOptions: {
+          // a late frame can be past the step end: snap instead
+          duration: Math.max(0, target.stepEnd - performance.now()),
+          easing: "linear",
+        },
+      });
+    } catch (e) {
+      console.error(e);
+    }
+  }
+
   createEffect(
     on(
       paceCaretTarget,
       (target) => {
         if (target === undefined) return;
-        try {
-          paceCaret()?.goTo({
-            wordIndex: target.wordIndex,
-            letterIndex: target.letterIndex,
-            testDirection: getTestDirection(),
-            animate: true,
-            animationOptions: {
-              // a late frame can be past the step end: snap instead
-              duration: Math.max(0, target.stepEnd - performance.now()),
-              easing: "linear",
-            },
-          });
-        } catch (e) {
-          console.error(e);
-        }
+        stepTo(paceCaret(), target);
       },
       { defer: true },
     ),
   );
 
-  // a tribe caret follows its player's progress, reaching it by the next
-  // progress update
-  const tribeCaretEffects = mapArray(
-    () => [...elements.tribeCarets().keys()],
-    (userId) => {
-      createEffect(
-        on(
-          () => getTribeCaretTarget(userId),
-          (target) => {
-            if (target === undefined) return;
-            try {
-              tribeCaret(userId)?.goTo({
-                wordIndex: target.wordIndex,
-                letterIndex: target.letterIndex,
-                testDirection: getTestDirection(),
-                animate: true,
-                animationOptions: {
-                  duration: getRoom()?.updateRate ?? 500,
-                },
-              });
-            } catch (e) {
-              console.error(e);
-            }
-          },
-        ),
-      );
-    },
-  );
-  createEffect(tribeCaretEffects);
+  // tribe carets follow their players letter by letter: every frame, each
+  // steps to the letter it should reach next
+  const wordLength = (index: number): number | undefined =>
+    isZen() ? undefined : render.state.words[index]?.text.length;
+  createEffect(() => {
+    if (elements.tribeCarets().size === 0) return;
+    const headingTo = new Map<string, CaretTarget>();
+    let frame = requestAnimationFrame(function step(now) {
+      for (const userId of elements.tribeCarets().keys()) {
+        const target = getTribeCaretTarget(userId, wordLength, now);
+        if (target === undefined) continue;
+        const previous = headingTo.get(userId);
+        if (
+          previous?.wordIndex === target.wordIndex &&
+          previous.letterIndex === target.letterIndex
+        ) {
+          continue;
+        }
+        headingTo.set(userId, target);
+        stepTo(tribeCaret(userId), target);
+      }
+      frame = requestAnimationFrame(step);
+    });
+    onCleanup(() => cancelAnimationFrame(frame));
+  });
 
   return {
     isCaretShown,

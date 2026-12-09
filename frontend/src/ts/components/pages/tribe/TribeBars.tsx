@@ -15,6 +15,7 @@ import {
   hasFailedResult,
   hasGoodResult,
 } from "../../../tribe/race-status";
+import { getRaceTiming } from "../../../tribe/tribe-positions";
 import { cn } from "../../../utils/cn";
 import { Anime } from "../../common/anime";
 import { DiscordAvatar } from "../../common/DiscordAvatar";
@@ -87,7 +88,7 @@ function BarRow(props: {
     return u !== undefined && hasFailedResult(u);
   };
   const duration = (): number =>
-    isSlowTimer() ? 0 : (getRoom()?.updateRate ?? 500);
+    isSlowTimer() ? 0 : (getRaceTiming()?.statsRate ?? 500);
 
   return (
     <tr

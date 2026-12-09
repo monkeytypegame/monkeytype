@@ -1,17 +1,17 @@
 import { JSXElement, Show } from "solid-js";
 
-import { getRoom } from "../../../../states/tribe";
 import {
   getTribeDelta,
   isTribeDeltaBarVisible,
 } from "../../../../tribe/tribe-delta";
+import { getRaceTiming } from "../../../../tribe/tribe-positions";
 import { Anime } from "../../../common/anime";
 
 /**
  * Wpm difference to the closest opponent - grows right when leading, left when behind.
  */
 export function TribeDeltaBar(): JSXElement {
-  const duration = (): number => getRoom()?.updateRate ?? 500;
+  const duration = (): number => getRaceTiming()?.statsRate ?? 500;
 
   return (
     <Show when={isTribeDeltaBarVisible()}>

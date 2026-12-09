@@ -43,7 +43,6 @@ export function enterRoom(users: User[], extra: Partial<Room> = {}): void {
     state: "SHOWING_RESULTS",
     users: Object.fromEntries(users.map((u) => [u.id, u])),
     size: users.length,
-    updateRate: 500,
     isPrivate: false,
     name: "room",
     config: { mode: "time", time: 15 } as Room["config"],

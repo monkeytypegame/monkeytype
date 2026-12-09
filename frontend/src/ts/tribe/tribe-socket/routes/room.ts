@@ -71,6 +71,10 @@ function progressUpdateOut(userProgress: TribeTypes.UserProgressOut): void {
   Socket.emit("room_progress_update", userProgress);
 }
 
+function positionUpdateOut(position: TribeTypes.PositionOut): void {
+  Socket.emit("room_position_update", position);
+}
+
 function afkUpdate(isAfk: boolean): void {
   Socket.emit("room_afk_update", { isAfk });
 }
@@ -224,7 +228,7 @@ function usersUpdate(
   Socket.on("room_users_update", callback);
 }
 
-function raceStarted(callback: () => void): void {
+function raceStarted(callback: (data: TribeTypes.RaceTiming) => void): void {
   Socket.on("room_race_started", callback);
 }
 
@@ -238,6 +242,12 @@ function progressUpdate(
   }) => void,
 ): void {
   Socket.on("room_progress_update", callback);
+}
+
+function positionUpdate(
+  callback: (data: { p: TribeTypes.PlayerPosition[] }) => void,
+): void {
+  Socket.on("room_position_update", callback);
 }
 
 function userResult(
@@ -296,6 +306,7 @@ export default {
     usersUpdate,
     raceStarted,
     progressUpdate,
+    positionUpdate,
     userResult,
     finishTimerCountdown,
     readyTimerCountdown,
@@ -313,6 +324,7 @@ export default {
     banUser,
     giveLeader,
     progressUpdate: progressUpdateOut,
+    positionUpdate: positionUpdateOut,
     afkUpdate,
     leave,
     backToLobby: backToLobbyOut,

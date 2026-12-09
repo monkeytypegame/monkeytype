@@ -1,13 +1,13 @@
 import { createEffect, JSXElement, on } from "solid-js";
 
 import { getConfig } from "../../../config/store";
-import { getRaceLeaderWordIndex } from "../../../states/tribe";
 import { getTestSettings } from "../../../test/engine/test-settings";
 import {
   areSpectatorWordsReady,
   followWord,
   spectatorWordsRender,
 } from "../../../tribe/spectator-words";
+import { getRaceLeaderWordIndex } from "../../../tribe/tribe-positions";
 import { Words } from "../test/Words";
 
 /**

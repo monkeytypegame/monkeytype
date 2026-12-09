@@ -475,28 +475,6 @@ export function getRaceParticipants(): RaceParticipant[] {
   return store.race.participants;
 }
 
-/**
- * The word the furthest race participant still typing is on: spectators
- * follow it. Undefined before anyone sent progress, or once all finished.
- */
-export function getRaceLeaderWordIndex(): number | undefined {
-  let leader: { wordIndex: number; letterIndex: number } | undefined;
-  for (const participant of store.race.participants) {
-    const user = store.room?.users[participant.id];
-    const progress = user?.progress;
-    if (user?.isFinished === true || progress === undefined) continue;
-    if (
-      leader === undefined ||
-      progress.wordIndex > leader.wordIndex ||
-      (progress.wordIndex === leader.wordIndex &&
-        progress.letterIndex > leader.letterIndex)
-    ) {
-      leader = progress;
-    }
-  }
-  return leader?.wordIndex;
-}
-
 /** Someone finished the race (the lobby shows the standings). */
 export function hasAnyRaceParticipantFinished(): boolean {
   return store.race.participants.some(
@@ -559,13 +537,6 @@ export function clearTribeCarets(): void {
 }
 
 /** Where a player's caret goes: their typed position. */
-export function getTribeCaretTarget(
-  userId: string,
-): { wordIndex: number; letterIndex: number } | undefined {
-  const progress = store.room?.users[userId]?.progress;
-  if (progress === undefined) return undefined;
-  return { wordIndex: progress.wordIndex, letterIndex: progress.letterIndex };
-}
 
 // room is idle - name, visibility and config can be changed
 export function canEditRoom(): boolean {

@@ -132,6 +132,7 @@ import { appendRenderedWord } from "../states/words-render";
 import * as Random from "../utils/random";
 import { getRoom, isInARoom, setAutoReady } from "../states/tribe";
 import TribeSocket from "../tribe/tribe-socket";
+import { sendFinalPosition } from "../tribe/progress-sender";
 import * as TribeTypes from "../tribe/types";
 import { isOnline } from "../states/connection";
 
@@ -1014,6 +1015,7 @@ function sendTribeResult(
   resolve: TribeTypes.ResultResolve,
 ): void {
   if (!isInARoom()) return;
+  sendFinalPosition();
   // built from the test: only the saved copy can be "toolong"
   const chartData = completedEvent.chartData as ChartData;
   TribeSocket.out.room.result({

@@ -13,7 +13,6 @@ function makeRoom(users: User[]): Room {
     state: "LOBBY",
     users: Object.fromEntries(users.map((u) => [u.id, u])),
     size: users.length,
-    updateRate: 500,
     isPrivate: false,
     name: "room",
     config: {} as Room["config"],

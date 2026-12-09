@@ -34,6 +34,14 @@ async function stats(): Promise<TribeTypes.SystemStats> {
   });
 }
 
+async function time(): Promise<{ serverTime: number }> {
+  return new Promise((resolve) => {
+    Socket.emit("system_time", (response: { serverTime: number }) => {
+      resolve(response);
+    });
+  });
+}
+
 function connect(callback: () => void): void {
   Socket.on("connect", () => {
     const engine = Socket.io.engine;
@@ -157,5 +165,6 @@ export default {
   out: {
     versionCheck,
     stats,
+    time,
   },
 };

@@ -28,7 +28,6 @@ import {
   initTribeCarets,
   isInARoom,
   isMatchInProgress,
-  isRaceActive,
   removeTribeCaret,
   removeUser,
   resetUsersForRace,
@@ -60,6 +59,9 @@ import {
   updateUser,
 } from "../states/tribe";
 import { buildEventLog, getCurrentInput } from "../test/engine/events/data";
+import { startSending, stopSending } from "./progress-sender";
+import { syncClock } from "./tribe-clock";
+import { addPositions, clearPositions, startRace } from "./tribe-positions";
 import {
   getLiveCachedAccuracy,
   getLiveCachedTestDurationMs,
@@ -86,7 +88,7 @@ import * as TribeTypes from "./types";
 const defaultName = "Guest";
 let name = defaultName;
 
-export const expectedVersion = isDevEnvironment() ? "dev" : "26.12.1";
+export const expectedVersion = isDevEnvironment() ? "dev" : "26.12.2";
 
 const roomCodeRegex = /^[0-9a-fA-F]{6}$/;
 const roomCodeMessage =
@@ -325,6 +327,7 @@ async function connect(): Promise<void> {
     });
     return;
   }
+  await syncClock();
 
   setConfig("timerStyle", "mini", {
     nosave: true,
@@ -391,8 +394,6 @@ function buildProgress(
     ),
     acc: getLiveCachedAccuracy() ?? 100,
     progress,
-    wordIndex: getActiveWordIndex(),
-    letterIndex: inputLen,
     afk: keypresses[keypresses.length - 1] === 0,
   };
 }
@@ -495,6 +496,8 @@ TribeSocket.in.room.left(() => {
   void navigateTribe("/tribe", { replace: getRoutePage() === "tribe" });
   clearTribeCarets();
   stopSpectating();
+  stopSending();
+  clearPositions();
   TribeSound.play("leave");
   reset();
   name = defaultName;
@@ -599,6 +602,10 @@ TribeSocket.in.room.stateChanged((data) => {
 TribeSocket.in.room.initRace((data) => {
   updateRoomState(TribeTypes.ROOM_STATE.RACE_INIT);
   setRoomSeed(data.seed);
+  stopSending();
+  clearPositions();
+  // the clock drifts over a long session
+  void syncClock();
   if (!getSelf()?.isTyping) {
     // spectating from the lobby
     if (getRoutePage() !== "tribe") {
@@ -621,9 +628,16 @@ TribeSocket.in.room.countdown((data) => {
   if (data.time <= 3) TribeSound.play("cd");
 });
 
-TribeSocket.in.room.raceStarted(() => {
+TribeSocket.in.room.raceStarted((timing) => {
   updateRoomState(TribeTypes.ROOM_STATE.RACE_ONGOING);
+  startRace(timing);
   if (!getSelf()?.isTyping) return;
+  startSending(timing, () => {
+    const room = getRoom();
+    return room === undefined
+      ? undefined
+      : buildProgress(room, performance.now());
+  });
   TribeSound.play("cd_go");
   setRaceCountdown(undefined);
   setTimeout(() => {
@@ -644,17 +658,18 @@ TribeSocket.in.room.progressUpdate((data) => {
     minRaw: data.roomMinRaw,
   });
 
-  if (isRaceActive() && isTestActive()) {
-    TribeSocket.out.room.progressUpdate(buildProgress(room, performance.now()));
-  }
-
-  // the carets follow the progress (Words)
+  // the bars follow the stats
   batch(() => {
     for (const [userId, userProgress] of Object.entries(data.users)) {
       if (room.users[userId]?.isFinished !== false) continue;
       setUserProgress(userId, userProgress);
     }
   });
+});
+
+TribeSocket.in.room.positionUpdate((data) => {
+  // the carets follow the positions (Words)
+  addPositions(data.p);
 });
 
 TribeSocket.in.room.userResult((data) => {
