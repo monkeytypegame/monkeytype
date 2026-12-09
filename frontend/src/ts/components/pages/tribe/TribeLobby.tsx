@@ -1,5 +1,6 @@
 import { JSXElement, Show } from "solid-js";
 
+import { getConfig } from "../../../config/store";
 import { getRoutePage } from "../../../states/router";
 import {
   getRaceParticipants,
@@ -21,6 +22,11 @@ import { TribeRoomSettingsBar } from "./TribeRoomSettingsBar";
 import { TribeSpectatorWords } from "./TribeSpectatorWords";
 import { TribeTimer } from "./TribeTimer";
 import { TribeUserPills } from "./TribeUserPills";
+
+// the test page's typing test is as wide as the line width, unless unlimited
+function isFullWidth(): boolean {
+  return getConfig.maxLineWidth === 0 || getConfig.tapeMode !== "off";
+}
 
 export function TribeLobby(): JSXElement {
   // spectating a race that is in progress
@@ -46,17 +52,29 @@ export function TribeLobby(): JSXElement {
       <Show when={showBars()}>
         <TribeTimer />
       </Show>
-      <Show when={showBars()}>
-        {/* once someone finished: the standings, bars for those still typing */}
-        <Show
-          when={hasAnyRaceParticipantFinished()}
-          fallback={<TribeBars showEliminated spectating />}
-        >
-          <TribeResultTop hideTimer />
-        </Show>
+      {/* once someone finished: the standings, bars for those still typing */}
+      <Show when={showBars() && hasAnyRaceParticipantFinished()}>
+        <TribeResultTop hideTimer />
       </Show>
-      <Show when={showWords()}>
-        <TribeSpectatorWords />
+      <Show
+        when={showBars() && (!hasAnyRaceParticipantFinished() || showWords())}
+      >
+        {/* sized like the test page's typing test, so bars and words wrap
+            as the racers see them */}
+        <div
+          class="w-full justify-self-center"
+          style={{
+            "max-width": isFullWidth() ? "100%" : `${getConfig.maxLineWidth}ch`,
+            "font-size": `${getConfig.fontSize}rem`,
+          }}
+        >
+          <Show when={!hasAnyRaceParticipantFinished()}>
+            <TribeBars class="mb-[1em] text-base" showEliminated spectating />
+          </Show>
+          <Show when={showWords()}>
+            <TribeSpectatorWords />
+          </Show>
+        </div>
       </Show>
       <Show when={showBars()}>
         <div class="h-1 rounded bg-sub-alt"></div>
