@@ -11,6 +11,7 @@ import {
   needsBotCheck,
 } from "@monkeytype/event-log/util";
 import { compressEventLog } from "@monkeytype/event-log/compress";
+import { showModal } from "../states/modals";
 import { describeSaveFailure } from "./result-save-failure";
 import { createEffect, createMemo, createRoot, on, untrack } from "solid-js";
 import * as Strings from "../utils/strings";
@@ -1026,6 +1027,9 @@ async function saveResult(
     const failure = describeSaveFailure(response.status, response.body.message);
     response.body.message = failure.message;
     showErrorNotification("Failed to save result", { response });
+    // the anticheat flagged the result: offer the questionnaire that walks
+    // through the setups it gets wrong
+    if (failure.opensAnticheatHelp) showModal("AnticheatHelp");
     return { saved: false, canRetry: failure.canRetry };
   }
 

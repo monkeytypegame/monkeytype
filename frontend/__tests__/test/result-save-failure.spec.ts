@@ -7,6 +7,7 @@ describe("describeSaveFailure", () => {
       canRetry: false,
       message:
         "Event log missing. Please refresh the page to download the new update. If the problem persists, please contact support.",
+      opensAnticheatHelp: false,
     });
   });
 
@@ -15,6 +16,7 @@ describe("describeSaveFailure", () => {
       canRetry: false,
       message:
         "Your test's event log failed validation, so this result couldn't be saved. If this keeps happening, please contact support.",
+      opensAnticheatHelp: false,
     });
   });
 
@@ -28,7 +30,18 @@ describe("describeSaveFailure", () => {
     expect(describeSaveFailure(500, "Internal error")).toEqual({
       canRetry: true,
       message: "Internal error",
+      opensAnticheatHelp: false,
     });
+  });
+
+  it("opens the anticheat help questionnaire only on a bot detection", () => {
+    for (const status of [460, 461, 463, 464, 466]) {
+      expect(describeSaveFailure(status, "x").opensAnticheatHelp).toBe(false);
+    }
+
+    expect(
+      describeSaveFailure(465, "Possible bot detected").opensAnticheatHelp,
+    ).toBe(true);
   });
 
   it("rewrites the old key data format message", () => {

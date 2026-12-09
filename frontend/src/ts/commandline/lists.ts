@@ -235,6 +235,16 @@ export const commands: CommandsSubgroup = {
       },
     },
     {
+      id: "anticheatHelp",
+      display: "Anticheat help",
+      fa: { icon: "fa-user-shield" },
+      alias: "flagged bot detected false positive",
+      opensModal: true,
+      exec: (): void => {
+        showModal("AnticheatHelp");
+      },
+    },
+    {
       id: "clearNotifications",
       display: "Clear all notifications",
       fa: { icon: "fa-trash-alt" },
