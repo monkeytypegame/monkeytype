@@ -8,8 +8,10 @@ import { showEventLogInViewer } from "../../../../states/event-log-viewer";
 import { showModal } from "../../../../states/modals";
 import { showNoticeNotification } from "../../../../states/notifications";
 import {
+  getRoom,
   isInARoom,
   isLeader,
+  isMatchInProgress,
   isMatchmakingRoom,
 } from "../../../../states/tribe";
 import { getResultData } from "../../../../test/engine/state";
@@ -19,7 +21,12 @@ import {
 } from "../../../../test/screenshot";
 import { repeatTest, restartTest } from "../../../../test/test-logic";
 import { toggleResultWords } from "../../../../test/words-history";
-import { initRace, readyUp } from "../../../../tribe/tribe";
+import {
+  initRace,
+  joinMatchmaking,
+  leaveRoom,
+  readyUp,
+} from "../../../../tribe/tribe";
 import { FaObject } from "../../../../types/font-awesome";
 import { cn } from "../../../../utils/cn";
 import { buildBalloonHtmlProperties } from "../../../common/Balloon";
@@ -70,18 +77,35 @@ export function ResultButtons(props: { glarses: boolean }): JSXElement {
           </>
         }
       >
-        {/* a matchmaking room runs its races itself */}
         <Show
           when={isLeader()}
           fallback={
-            <Show when={!isMatchmakingRoom()}>
-              <ResultButton
-                id="readyButton"
-                class="max-sm:col-span-2"
-                text="Ready"
-                fa={{ icon: "fa-check" }}
-                onClick={readyUp}
-              />
+            <Show
+              when={isMatchmakingRoom()}
+              fallback={
+                <ResultButton
+                  id="readyButton"
+                  class="max-sm:col-span-2"
+                  text="Ready"
+                  fa={{ icon: "fa-check" }}
+                  onClick={readyUp}
+                />
+              }
+            >
+              {/* the server runs the races: once the match is over, queue
+                  again or leave */}
+              <Show when={!isMatchInProgress()}>
+                <ResultButton
+                  text="Queue again"
+                  fa={{ icon: "fa-bolt" }}
+                  onClick={() => joinMatchmaking(getRoom()?.queue ?? 0)}
+                />
+                <ResultButton
+                  text="Leave room"
+                  fa={{ icon: "fa-door-open" }}
+                  onClick={leaveRoom}
+                />
+              </Show>
             </Show>
           }
         >

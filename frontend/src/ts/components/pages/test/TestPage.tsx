@@ -38,6 +38,7 @@ import {
   getSocketId,
   isInARoom,
   isRaceParticipant,
+  isMatchmakingWaiting,
 } from "../../../states/tribe";
 import { replaceWords, resetWordsRender } from "../../../states/words-render";
 import * as Funbox from "../../../test/engine/funbox/funbox";
@@ -66,6 +67,7 @@ import {
   toggleResultWords,
 } from "../../../test/words-history";
 import { randomizeTheme } from "../../../theme";
+import { leaveRoom } from "../../../tribe/tribe";
 import { cn } from "../../../utils/cn";
 import * as Misc from "../../../utils/misc";
 import { Button } from "../../common/Button";
@@ -462,26 +464,43 @@ export function TestPage(): JSXElement {
           <Monkey />
         </div>
 
-        <Button
-          variant="text"
-          dataset={{ "data-ui-element": "restartTestButton" }}
-          class={cn(
-            "mx-auto mt-4 w-max px-8 py-4 text-base transition-opacity",
-            "focus:opacity-100 focus:transition-none",
-            getConfig.quickRestart !== "off" && "hidden",
-            "pointer-coarse:block", //always show the button if using a pointer-coarse device
-            isFocusMode() && "opacity-0", //always hide if we are focused
-          )}
-          balloon={{
-            text: "Restart Test",
-            position: "down",
-          }}
-          fa={{
-            icon: "fa-redo-alt",
-            fixedWidth: true,
-          }}
-          onClick={onRestartButtonClick}
-        />
+        {/* a matchmaking room waiting for players: leave it instead */}
+        <Show
+          when={isMatchmakingWaiting()}
+          fallback={
+            <Button
+              variant="text"
+              dataset={{ "data-ui-element": "restartTestButton" }}
+              class={cn(
+                "mx-auto mt-4 w-max px-8 py-4 text-base transition-opacity",
+                "focus:opacity-100 focus:transition-none",
+                getConfig.quickRestart !== "off" && "hidden",
+                "pointer-coarse:block", //always show the button if using a pointer-coarse device
+                isFocusMode() && "opacity-0", //always hide if we are focused
+              )}
+              balloon={{
+                text: "Restart Test",
+                position: "down",
+              }}
+              fa={{
+                icon: "fa-redo-alt",
+                fixedWidth: true,
+              }}
+              onClick={onRestartButtonClick}
+            />
+          }
+        >
+          <Button
+            variant="text"
+            class={cn(
+              "mx-auto mt-4 w-max px-8 py-4 text-base",
+              isFocusMode() && "opacity-0",
+            )}
+            balloon={{ text: "Leave room", position: "down" }}
+            fa={{ icon: "fa-door-open", fixedWidth: true }}
+            onClick={leaveRoom}
+          />
+        </Show>
         <div>
           <LiveStatsTextBottom />
         </div>

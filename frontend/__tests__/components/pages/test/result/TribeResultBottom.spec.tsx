@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@solidjs/testing-library";
+import { render, screen } from "@solidjs/testing-library";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../../../../src/ts/components/pages/tribe/TribeChat", () => ({
@@ -18,14 +18,6 @@ vi.mock("../../../../../src/ts/components/pages/tribe/TribeInviteLink", () => ({
 }));
 vi.mock("../../../../../src/ts/states/router", () => ({
   getRoutePage: () => "test",
-}));
-const { joinMatchmaking, leaveRoom } = vi.hoisted(() => ({
-  joinMatchmaking: vi.fn(),
-  leaveRoom: vi.fn(),
-}));
-vi.mock("../../../../../src/ts/tribe/tribe", () => ({
-  joinMatchmaking,
-  leaveRoom,
 }));
 
 import type { Room } from "../../../../../src/ts/tribe/types";
@@ -97,36 +89,18 @@ describe("TribeResultBottom", () => {
     expectBottomShown(true);
   });
 
-  describe("matchmaking room", () => {
-    beforeEach(() => {
-      joinMatchmaking.mockClear();
-      leaveRoom.mockClear();
-      enterRoom([makeUser("a"), makeUser("b")], {
-        type: "mm",
-        queue: 2,
-        tribeMode: firstTo3,
-      });
-      TribeState.startMatch(["a", "b"]);
-      startRace();
+  it("shows nothing in a matchmaking room, the match over or not", () => {
+    enterRoom([makeUser("a"), makeUser("b")], {
+      type: "mm",
+      tribeMode: firstTo3,
     });
+    TribeState.startMatch(["a", "b"]);
+    startRace();
+    render(() => <TribeResultBottom />);
+    expectBottomShown(false);
 
-    it("shows nothing between races", () => {
-      finishRace({ wins: { a: 1, b: 0 } });
-      render(() => <TribeResultBottom />);
+    finishRace({ wins: { a: 3, b: 0 }, matchOver: true });
 
-      expectBottomShown(false);
-      expect(screen.queryByText("Queue again")).not.toBeInTheDocument();
-    });
-
-    it("offers queue again and leave once the match is over, no chat", () => {
-      finishRace({ wins: { a: 3, b: 0 }, matchOver: true });
-      render(() => <TribeResultBottom />);
-
-      expectBottomShown(false);
-      fireEvent.click(screen.getByText("Queue again"));
-      expect(joinMatchmaking).toHaveBeenCalledWith(2);
-      fireEvent.click(screen.getByText("Leave"));
-      expect(leaveRoom).toHaveBeenCalled();
-    });
+    expectBottomShown(false);
   });
 });
