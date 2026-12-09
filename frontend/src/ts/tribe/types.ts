@@ -14,6 +14,8 @@ export type SystemStats = {
     version: string,
     // players in a race now (missing from older servers)
     racing?: number,
+    // players in a room (missing from older servers)
+    inRoom?: number,
   ];
 };
 

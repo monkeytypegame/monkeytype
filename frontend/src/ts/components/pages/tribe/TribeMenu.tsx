@@ -26,6 +26,7 @@ import { Fa } from "../../common/Fa";
 type MenuStats = {
   online: number;
   racing: number | undefined;
+  inRoom: number | undefined;
   version: string;
   ping: number;
   rooms: [number, number];
@@ -49,6 +50,7 @@ export function TribeMenu(): JSXElement {
     setStats({
       online: data.stats[0],
       racing: data.stats[4],
+      inRoom: data.stats[5],
       version: data.stats[3],
       ping: Math.round(performance.now() - start),
       rooms: data.stats[1].custom,
@@ -77,8 +79,11 @@ export function TribeMenu(): JSXElement {
               {(s) => (
                 <>
                   online <span class="text-text">{s().online}</span>
+                  <Show when={s().inRoom !== undefined}>
+                    {" · "}in room <span class="text-text">{s().inRoom}</span>
+                  </Show>
                   <Show when={s().racing !== undefined}>
-                    {" · "}racing <span class="text-text">{s().racing}</span>
+                    {" · "}typing <span class="text-text">{s().racing}</span>
                   </Show>{" "}
                   · version {s().version} · ping {s().ping}ms
                 </>
