@@ -199,3 +199,43 @@ describe("TribeResultTop health column", () => {
     ]);
   });
 });
+
+describe("TribeResultTop timer", () => {
+  function timer(container: HTMLElement): HTMLElement | null {
+    return container.querySelector('[data-ui-element="tribeResultsTimer"]');
+  }
+
+  beforeEach(() => {
+    TribeState.setNextRaceCountdown(undefined);
+    enterRoom([makeUser("a", { isLeader: true }), makeUser("b")], {
+      tribeMode: firstTo3,
+    });
+  });
+
+  it("shows the next race countdown during a match", () => {
+    TribeState.startMatch(["a", "b"]);
+    startRace();
+    finishRace({ wins: { a: 1, b: 0 } });
+    const { container } = render(() => <TribeResultTop />);
+
+    expect(timer(container)).toHaveClass("opacity-0");
+
+    TribeState.setNextRaceCountdown("7");
+    expect(timer(container)).toHaveTextContent("Next race in: 7s");
+    expect(timer(container)).not.toHaveClass("opacity-0");
+  });
+
+  it("shows the results timer outside a match", () => {
+    startRace();
+    finishRace({});
+    const { container } = render(() => <TribeResultTop />);
+
+    TribeState.setResultsTimer({
+      label: "Time left for everyone to get ready",
+      value: "12",
+    });
+    expect(timer(container)).toHaveTextContent(
+      "Time left for everyone to get ready: 12s",
+    );
+  });
+});

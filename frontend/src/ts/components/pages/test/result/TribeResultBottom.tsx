@@ -2,11 +2,7 @@ import { JSXElement, Show } from "solid-js";
 
 import { getIsScreenshotting } from "../../../../states/core";
 import { getRoutePage } from "../../../../states/router";
-import {
-  getNextRaceCountdown,
-  isInARoom,
-  isMatchInProgress,
-} from "../../../../states/tribe";
+import { isInARoom, isMatchInProgress } from "../../../../states/tribe";
 import { cn } from "../../../../utils/cn";
 import { TribeChat } from "../../tribe/TribeChat";
 import { TribeInviteLink } from "../../tribe/TribeInviteLink";
@@ -15,12 +11,14 @@ import { TribeUserPills } from "../../tribe/TribeUserPills";
 
 /**
  * Tribe's part of the result screen below the result: chat, room buttons,
- * users. During a match, only the countdown to the next race.
+ * users. Hidden during a match: the next race countdown sits in the results
+ * timer above.
  */
 export function TribeResultBottom(): JSXElement {
   return (
     <Show when={isInARoom()}>
-      <Show when={!isMatchInProgress()} fallback={<NextRaceCountdown />}>
+      {/* during a match, only the timer above (next race countdown) */}
+      <Show when={!isMatchInProgress()}>
         <div
           class={cn(
             "mt-8 grid grid-cols-[3fr_1fr] gap-8",
@@ -37,20 +35,5 @@ export function TribeResultBottom(): JSXElement {
         </div>
       </Show>
     </Show>
-  );
-}
-
-function NextRaceCountdown(): JSXElement {
-  return (
-    <div
-      class={cn(
-        "mt-8 justify-self-center text-center transition-opacity duration-125",
-        getNextRaceCountdown() === undefined && "opacity-0",
-        getIsScreenshotting() && "hidden",
-      )}
-      data-ui-element="tribeNextRaceCountdown"
-    >
-      Next race in: {getNextRaceCountdown() ?? "-"}s
-    </div>
   );
 }

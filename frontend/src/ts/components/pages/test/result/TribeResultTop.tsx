@@ -7,7 +7,6 @@ import {
   getRaceDamage,
   getRaceParticipants,
   getRacePosition,
-  getResultsTimer,
   getRoom,
   getSocketId,
   getStartingHealth,
@@ -29,13 +28,14 @@ import { Anime } from "../../../common/anime";
 import { Fa } from "../../../common/Fa";
 import { User } from "../../../common/User";
 import { TribeHealthBar } from "../../tribe/TribeHealthBar";
+import { TribeTimer } from "../../tribe/TribeTimer";
 import { TribeWinsDots } from "../../tribe/TribeWinsDots";
 import { TribeMiniChart } from "../tribe/TribeMiniChart";
 
 /** Tribe's part of the result screen above the result: the race's standings. */
 export function TribeResultTop(props: {
-  /** the results timer's spacing, for where it sits */
-  timerClass?: string;
+  /** the lobby shows its own timer */
+  hideTimer?: boolean;
 }): JSXElement {
   // finished users first, by position
   const participants = createMemo((): RaceParticipant[] =>
@@ -94,25 +94,13 @@ export function TribeResultTop(props: {
             </For>
           </tbody>
         </table>
-        <ResultsTimer class={props.timerClass} />
+        <Show when={props.hideTimer !== true}>
+          {/* the table's last row brings its own padding: a smaller top
+              margin centres the timer between the table and what follows */}
+          <TribeTimer class="mt-6 mb-8" />
+        </Show>
       </div>
     </Show>
-  );
-}
-
-// the table's last row brings its own padding: a smaller top margin centres
-// the timer between the table and what follows
-function ResultsTimer(props: { class?: string }): JSXElement {
-  return (
-    <div
-      class={cn(
-        "mt-6 mb-8 justify-self-center transition-opacity duration-125",
-        getResultsTimer().value === undefined && "opacity-0",
-        props.class,
-      )}
-    >
-      {getResultsTimer().label}: {getResultsTimer().value ?? "-"}s
-    </div>
   );
 }
 

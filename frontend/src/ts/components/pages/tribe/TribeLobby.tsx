@@ -19,6 +19,7 @@ import { TribeInviteLink } from "./TribeInviteLink";
 import { TribeRoomButtons } from "./TribeRoomButtons";
 import { TribeRoomSettingsBar } from "./TribeRoomSettingsBar";
 import { TribeSpectatorWords } from "./TribeSpectatorWords";
+import { TribeTimer } from "./TribeTimer";
 import { TribeUserPills } from "./TribeUserPills";
 
 export function TribeLobby(): JSXElement {
@@ -48,12 +49,15 @@ export function TribeLobby(): JSXElement {
           when={hasAnyRaceParticipantFinished()}
           fallback={<TribeBars showEliminated spectating />}
         >
-          {/* the lobby grid's gap follows the timer */}
-          <TribeResultTop timerClass="mb-2" />
+          <TribeResultTop hideTimer />
         </Show>
       </Show>
       <Show when={showWords()}>
         <TribeSpectatorWords />
+      </Show>
+      <Show when={showBars()}>
+        <TribeTimer />
+        <div class="h-1 rounded bg-sub-alt"></div>
       </Show>
       <div class="grid grid-cols-[1fr_auto] items-center gap-8">
         <RoomTitle />

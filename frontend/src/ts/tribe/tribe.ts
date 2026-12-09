@@ -645,6 +645,8 @@ TribeSocket.in.room.countdown((data) => {
 TribeSocket.in.room.raceStarted((timing) => {
   enterRoomState(TribeTypes.ROOM_STATE.RACE_ONGOING);
   startRace(timing);
+  // spectators saw the countdown too
+  setRaceCountdown(undefined);
   if (!getSelf()?.isTyping) return;
   startSending(timing, () => {
     const room = getRoom();
@@ -653,7 +655,6 @@ TribeSocket.in.room.raceStarted((timing) => {
       : buildProgress(room, performance.now());
   });
   TribeSound.play("cd_go");
-  setRaceCountdown(undefined);
   setTimeout(() => {
     if (!isTestActive()) {
       startTest(performance.now());
