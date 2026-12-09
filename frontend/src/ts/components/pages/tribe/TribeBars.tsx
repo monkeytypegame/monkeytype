@@ -29,6 +29,8 @@ import { TribeWinsDots } from "./TribeWinsDots";
 export function TribeBars(props: {
   class?: string;
   showEliminated?: boolean;
+  /** watching from the lobby: no own bar, the others' in text color */
+  spectating?: boolean;
 }): JSXElement {
   // own bar goes last
   const participants = (): RaceParticipant[] => {
@@ -51,14 +53,22 @@ export function TribeBars(props: {
     <table class={cn("w-full border-collapse", props.class)}>
       <tbody>
         <For each={participants()}>
-          {(participant) => <BarRow participant={participant} />}
+          {(participant) => (
+            <BarRow
+              participant={participant}
+              spectating={props.spectating === true}
+            />
+          )}
         </For>
       </tbody>
     </table>
   );
 }
 
-function BarRow(props: { participant: RaceParticipant }): JSXElement {
+function BarRow(props: {
+  participant: RaceParticipant;
+  spectating: boolean;
+}): JSXElement {
   const user = () => getRoom()?.users[props.participant.id];
   const isMe = (): boolean => props.participant.id === getSocketId();
   const isFaded = (): boolean => {
@@ -83,7 +93,7 @@ function BarRow(props: { participant: RaceParticipant }): JSXElement {
     <tr
       class={cn(
         "text-sub transition-opacity",
-        isMe() && "text-text",
+        (isMe() || props.spectating) && "text-text",
         isFaded() && "opacity-25",
       )}
     >
@@ -133,6 +143,7 @@ function BarRow(props: { participant: RaceParticipant }): JSXElement {
           <Anime
             class={cn(
               "h-1 rounded bg-sub transition-colors duration-125",
+              props.spectating && "bg-text",
               isMe() && "bg-main",
               isFailed() && "bg-colorful-error",
             )}

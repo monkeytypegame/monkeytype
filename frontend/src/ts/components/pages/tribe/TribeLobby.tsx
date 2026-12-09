@@ -9,18 +9,22 @@ import {
   getRoom,
   getRoomState,
   getSocketId,
+  hasAnyRaceParticipantFinished,
   isLeader,
   isRaceParticipant,
 } from "../../../states/tribe";
+import { areSpectatorWordsReady } from "../../../tribe/spectator-words";
 import tribeSocket from "../../../tribe/tribe-socket";
 import { ROOM_STATE } from "../../../tribe/types";
 import { FaSolidIcon } from "../../../types/font-awesome";
 import { Button } from "../../common/Button";
+import { TribeResultTop } from "../test/result/TribeResultTop";
 import { TribeBars } from "./TribeBars";
 import { TribeChat } from "./TribeChat";
 import { TribeInviteLink } from "./TribeInviteLink";
 import { TribeRoomButtons } from "./TribeRoomButtons";
 import { TribeRoomConfig } from "./TribeRoomConfig";
+import { TribeSpectatorWords } from "./TribeSpectatorWords";
 import { TribeUserList } from "./TribeUserList";
 
 function showRoomNameModal(): void {
@@ -50,11 +54,34 @@ export function TribeLobby(): JSXElement {
     getRaceParticipants().length > 0 &&
     !isRaceParticipant(getSocketId()) &&
     getRoomState() !== ROOM_STATE.LOBBY;
+  // the race's words, while someone is still typing
+  const showWords = (): boolean => {
+    const state = getRoomState();
+    return (
+      showBars() &&
+      areSpectatorWordsReady() &&
+      (state === ROOM_STATE.RACE_INIT ||
+        state === ROOM_STATE.RACE_COUNTDOWN ||
+        state === ROOM_STATE.RACE_ONGOING ||
+        state === ROOM_STATE.RACE_ONE_FINISHED)
+    );
+  };
 
   return (
     <div class="grid grid-cols-[3fr_1fr] gap-8">
       <Show when={showBars()}>
-        <TribeBars class="col-span-2" showEliminated />
+        {/* once someone finished: the standings, bars for those still typing */}
+        <Show
+          when={hasAnyRaceParticipantFinished()}
+          fallback={<TribeBars class="col-span-2" showEliminated spectating />}
+        >
+          <div class="col-span-2">
+            <TribeResultTop />
+          </div>
+        </Show>
+      </Show>
+      <Show when={showWords()}>
+        <TribeSpectatorWords class="col-span-2" />
       </Show>
       <TribeRoomConfig />
       <TribeRoomButtons location="lobby" />

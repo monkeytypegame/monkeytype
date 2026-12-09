@@ -8,6 +8,7 @@ import {
   mapArray,
   on,
   onCleanup,
+  onMount,
 } from "solid-js";
 import { createStore } from "solid-js/store";
 import { debounce, throttle } from "throttle-debounce";
@@ -1084,6 +1085,17 @@ export function createWordsLayout(
       flush.newWords ? layoutNewWords() : layoutChange(flush),
     ),
   );
+  // mounted on words already rendered (eg. a spectator's): their flush went
+  // by before this layout listened. The words register in their own onMount,
+  // after this one: lay out once they all have
+  let disposed = false;
+  onCleanup(() => (disposed = true));
+  onMount(() => {
+    if (render.state.words.length === 0) return;
+    queueMicrotask(() => {
+      if (!disposed) layoutNewWords();
+    });
+  });
 
   // effects run after the bindings, so the new config classes are applied
   createEffect(

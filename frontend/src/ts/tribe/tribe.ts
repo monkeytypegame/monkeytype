@@ -77,6 +77,7 @@ import { hasGoodResult } from "./race-status";
 import { navigateTribe, openRaceTest } from "./navigate";
 import * as TribeAutoJoin from "./tribe-auto-join";
 import { receiveMessage } from "./tribe-chat";
+import { startSpectating, stopSpectating } from "./spectator-words";
 import { apply as applyTribeConfig, isConfigInfinite } from "./tribe-config";
 import TribeSocket from "./tribe-socket";
 import * as TribeSound from "./tribe-sound";
@@ -493,6 +494,7 @@ TribeSocket.in.room.left(() => {
   // the url no longer links to the room
   void navigateTribe("/tribe", { replace: getRoutePage() === "tribe" });
   clearTribeCarets();
+  stopSpectating();
   TribeSound.play("leave");
   reset();
   name = defaultName;
@@ -596,14 +598,17 @@ TribeSocket.in.room.stateChanged((data) => {
 
 TribeSocket.in.room.initRace((data) => {
   updateRoomState(TribeTypes.ROOM_STATE.RACE_INIT);
+  setRoomSeed(data.seed);
   if (!getSelf()?.isTyping) {
     // spectating from the lobby
     if (getRoutePage() !== "tribe") {
       void navigateTribe("/tribe");
     }
+    startSpectating(data.seed);
+    initTribeCarets();
     return;
   }
-  setRoomSeed(data.seed);
+  stopSpectating();
   Random.setSeed(getRoom()?.seed.toString() ?? "");
   void openRaceTest();
   setRaceCountdown("");

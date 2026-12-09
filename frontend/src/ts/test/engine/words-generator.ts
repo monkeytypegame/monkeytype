@@ -1088,17 +1088,23 @@ export function appendCommitCharacter(word: string): string {
   return `${word} `;
 }
 
-export function areAllWordsGenerated(): boolean {
+/**
+ * The test's limit is reached. `count`: words generated so far (default the
+ * test's; a tribe spectator generates its own).
+ */
+export function areAllWordsGenerated(
+  count: number = TestWords.words.length,
+): boolean {
   return (
     (getTestSettings().mode === "words" &&
-      TestWords.words.length >= getTestSettings().words &&
+      count >= getTestSettings().words &&
       getTestSettings().words > 0) ||
     (getTestSettings().mode === "custom" &&
       getTestSettings().customText.limit.mode === "word" &&
-      TestWords.words.length >= getTestSettings().customText.limit.value &&
+      count >= getTestSettings().customText.limit.value &&
       getTestSettings().customText.limit.value !== 0) ||
     (getTestSettings().mode === "quote" &&
-      TestWords.words.length >= (getCurrentQuote()?.textSplit?.length ?? 0)) ||
+      count >= (getCurrentQuote()?.textSplit?.length ?? 0)) ||
     (getTestSettings().mode === "custom" &&
       getTestSettings().customText.limit.mode === "section" &&
       sectionIndex >= getTestSettings().customText.limit.value &&

@@ -35,6 +35,11 @@
     background: var(--sub-alt-color);
   }
 
+  // spectating: nobody is "you", every player in text color
+  [data-ui-element="tribeSpectatorWords"] & .caretName {
+    color: var(--text-color);
+  }
+
   &[data-ui-error] {
     background: var(--error-color);
     opacity: 0.25;

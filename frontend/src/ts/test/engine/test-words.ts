@@ -29,6 +29,29 @@ function resolveDirection(word: string): Direction {
   return isDirectionReversed() ? reverseDirection(direction) : direction;
 }
 
+/**
+ * A generated word (ending in its commit character, if any) as a test word.
+ * Needs the language direction and reversal of this test to be set.
+ */
+export function toWord(word: string, sectionIndex: number): Word {
+  let commit: CommitChar = "";
+  if (word.endsWith(" ")) {
+    commit = " ";
+    word = word.slice(0, -1);
+  } else if (word.endsWith("\n")) {
+    commit = "\n";
+    word = word.slice(0, -1);
+  }
+  return {
+    text: word,
+    textWithCommit: word + commit,
+    commit,
+    display: word + (commitCharsToDisplay.has(commit) ? commit : ""),
+    direction: resolveDirection(word),
+    sectionIndex,
+  };
+}
+
 class Words {
   private list: Word[];
   public length: number;
@@ -68,22 +91,7 @@ class Words {
     return this.list[getActiveWordIndex()];
   }
   push(word: string, sectionIndex: number): Word {
-    let commit: CommitChar = "";
-    if (word.endsWith(" ")) {
-      commit = " ";
-      word = word.slice(0, -1);
-    } else if (word.endsWith("\n")) {
-      commit = "\n";
-      word = word.slice(0, -1);
-    }
-    const wordObj = {
-      text: word,
-      textWithCommit: word + commit,
-      commit,
-      display: word + (commitCharsToDisplay.has(commit) ? commit : ""),
-      direction: resolveDirection(word),
-      sectionIndex,
-    };
+    const wordObj = toWord(word, sectionIndex);
     this.list.push(wordObj);
     this.length = this.list.length;
 
