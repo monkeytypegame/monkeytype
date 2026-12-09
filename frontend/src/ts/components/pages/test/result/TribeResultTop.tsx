@@ -33,6 +33,12 @@ import { TribeTimer } from "../../tribe/TribeTimer";
 import { TribeWinsDots } from "../../tribe/TribeWinsDots";
 import { TribeMiniChart } from "../tribe/TribeMiniChart";
 
+/** The room's test has no end: racers are placed by how long they lasted. */
+function isInfinite(): boolean {
+  const config = getRoom()?.config;
+  return config !== undefined && isConfigInfinite(config);
+}
+
 /** Tribe's part of the result screen above the result: the race's standings. */
 export function TribeResultTop(props: {
   /** the lobby shows its own timer */
@@ -80,6 +86,9 @@ export function TribeResultTop(props: {
               </Show>
               <td>position</td>
               <td></td>
+              <Show when={isInfinite()}>
+                <td>time</td>
+              </Show>
               <td>
                 wpm
                 <br />
@@ -202,6 +211,13 @@ function ResultRow(props: {
     return getResultOtherText(u, config);
   };
 
+  const duration = (): string => {
+    const r = result();
+    return hasResult() && r !== undefined
+      ? `${Math.round(r.testDuration)}s`
+      : "-";
+  };
+
   const statClass = "grid grid-cols-[1fr_auto] items-center";
 
   return (
@@ -286,6 +302,10 @@ function ResultRow(props: {
           <Fa icon="fa-crown" fixedWidth class="relative" />
         </div>
       </td>
+      {/* infinite races are placed by how long each racer lasted */}
+      <Show when={isInfinite()}>
+        <td>{duration()}</td>
+      </Show>
       <td>
         <div class={statClass}>
           <span>{wpm()}</span>

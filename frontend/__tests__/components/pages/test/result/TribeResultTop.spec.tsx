@@ -13,6 +13,8 @@ vi.mock("../../../../../src/ts/tribe/tribe-chart-controller", () => ({
   updateChartMaxValues: vi.fn(),
 }));
 
+import type { Room, User } from "../../../../../src/ts/tribe/types";
+
 import { TribeResultTop } from "../../../../../src/ts/components/pages/test/result/TribeResultTop";
 import * as TribeState from "../../../../../src/ts/states/tribe";
 import {
@@ -283,5 +285,53 @@ describe("TribeResultTop timer", () => {
     expect(timer(container)).toHaveTextContent(
       "Time left for everyone to get ready: 12s",
     );
+  });
+});
+
+describe("TribeResultTop time column", () => {
+  function finish(id: string, testDuration: number): void {
+    TribeState.updateUser(id, {
+      isFinished: true,
+      result: {
+        wpm: 50,
+        acc: 90,
+        raw: 55,
+        consistency: 80,
+        testDuration,
+        charStats: [1, 0, 0, 0],
+        resolve: { failed: true, failedReason: "difficulty" },
+      } as unknown as User["result"],
+    });
+  }
+
+  function rowTimes(container: HTMLElement): (string | undefined)[] {
+    return [...container.querySelectorAll("tbody tr")].map((row) =>
+      [...row.querySelectorAll("td")]
+        .map((td) => td.textContent ?? "")
+        .find((text) => /^\d+s$/.test(text)),
+    );
+  }
+
+  it("shows each racer's time in infinite races", () => {
+    enterRoom([makeUser("a"), makeUser("b")], {
+      config: { mode: "time", time: 0 } as Room["config"],
+    });
+    startRace();
+    finish("a", 47.4);
+    finish("b", 12.6);
+    const { container } = render(() => <TribeResultTop />);
+
+    expect(hasHeader(container, "time")).toBe(true);
+    expect(rowTimes(container)).toEqual(["47s", "13s"]);
+  });
+
+  it("isn't shown in races with an end", () => {
+    enterRoom([makeUser("a")]);
+    startRace();
+    finish("a", 15);
+    const { container } = render(() => <TribeResultTop />);
+
+    expect(hasHeader(container, "time")).toBe(false);
+    expect(rowTimes(container)).toEqual([undefined]);
   });
 });
