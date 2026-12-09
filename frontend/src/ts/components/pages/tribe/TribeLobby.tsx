@@ -48,7 +48,8 @@ export function TribeLobby(): JSXElement {
           when={hasAnyRaceParticipantFinished()}
           fallback={<TribeBars showEliminated spectating />}
         >
-          <TribeResultTop />
+          {/* the lobby grid's gap follows the timer */}
+          <TribeResultTop timerClass="mb-2" />
         </Show>
       </Show>
       <Show when={showWords()}>

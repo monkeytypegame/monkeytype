@@ -33,7 +33,10 @@ import { TribeWinsDots } from "../../tribe/TribeWinsDots";
 import { TribeMiniChart } from "../tribe/TribeMiniChart";
 
 /** Tribe's part of the result screen above the result: the race's standings. */
-export function TribeResultTop(): JSXElement {
+export function TribeResultTop(props: {
+  /** the results timer's spacing, for where it sits */
+  timerClass?: string;
+}): JSXElement {
   // finished users first, by position
   const participants = createMemo((): RaceParticipant[] =>
     [...getRaceParticipants()].sort(
@@ -91,18 +94,21 @@ export function TribeResultTop(): JSXElement {
             </For>
           </tbody>
         </table>
-        <ResultsTimer />
+        <ResultsTimer class={props.timerClass} />
       </div>
     </Show>
   );
 }
 
-function ResultsTimer(): JSXElement {
+// the table's last row brings its own padding: a smaller top margin centres
+// the timer between the table and what follows
+function ResultsTimer(props: { class?: string }): JSXElement {
   return (
     <div
       class={cn(
-        "mt-8 mb-4 justify-self-center transition-opacity duration-125",
+        "mt-6 mb-8 justify-self-center transition-opacity duration-125",
         getResultsTimer().value === undefined && "opacity-0",
+        props.class,
       )}
     >
       {getResultsTimer().label}: {getResultsTimer().value ?? "-"}s
