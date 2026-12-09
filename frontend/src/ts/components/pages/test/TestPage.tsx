@@ -26,7 +26,6 @@ import {
   getLayoutfluidTimerText,
   isLayoutfluidTimerVisible,
   isTestInitFailed,
-  isWordsWrapperHidden,
   resetIncompleteTests,
   setFocusMode,
   setLayoutfluidTimerVisible,
@@ -73,6 +72,7 @@ import { FunboxTimer } from "./FunboxTimer";
 import { LiveStatsMini } from "./live-stats/LiveStatsMini";
 import { LiveStatsTextBottom } from "./live-stats/LiveStatsTextBottom";
 import { LiveStatsTextTop } from "./live-stats/LiveStatsTextTop";
+import { localWordsTest, localWordsTypist } from "./local-words";
 import { MemoryFunboxTimer } from "./MemoryFunboxTimer";
 import { TestModesNotice } from "./modes-notice/TestModesNotice";
 import { Monkey } from "./Monkey";
@@ -84,7 +84,7 @@ import { TestResult } from "./result/TestResult";
 import { TestConfig } from "./TestConfig";
 import { TestInitFailed } from "./TestInitFailed";
 import { TestKeymap } from "./TestKeymap";
-import { Words, wordsModeClasses } from "./Words";
+import { Words } from "./Words";
 import { WordsInput } from "./WordsInput";
 
 /**
@@ -99,7 +99,6 @@ export function TestPage(): JSXElement {
   onCleanup(leaveTestPage);
 
   let typingTestRef: HTMLDivElement | undefined;
-  let wordsWrapperRef: HTMLDivElement | undefined;
   let resultRef: HTMLDivElement | undefined;
 
   onMount(() => {
@@ -431,22 +430,12 @@ export function TestPage(): JSXElement {
         <div class="full-width">
           <LiveStatsMini />
         </div>
-        <div
-          id="wordsWrapper"
-          data-ui-element="wordsWrapper"
-          ref={(el) => (wordsWrapperRef = el)}
-          class={cn("content-grid full-width", wordsModeClasses(), {
-            hidden: isWordsWrapperHidden(),
-          })}
-          translate="no"
-          onClick={() => focusWordsEvent.dispatch({ force: false })}
-        >
+        <Words test={localWordsTest} typist={localWordsTypist}>
           <WordsInput />
           <div class="contents">
             <OutOfFocusWarning />
           </div>
-          <Words wordsWrapperRef={() => wordsWrapperRef} />
-        </div>
+        </Words>
 
         <div>
           <CompositionDisplay />

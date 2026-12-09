@@ -32,6 +32,10 @@ vi.mock("../../src/ts/test/engine/events/data", async (importOriginal) => ({
 
 import { Caret } from "../../src/ts/components/pages/test/caret";
 import { focusWordsEvent } from "../../src/ts/components/pages/test/focus-words";
+import {
+  localWordsTest,
+  localWordsTypist,
+} from "../../src/ts/components/pages/test/local-words";
 import { Words } from "../../src/ts/components/pages/test/Words";
 import { wouldActiveWordOverflow } from "../../src/ts/components/pages/test/words-layout";
 import { WordsInput } from "../../src/ts/components/pages/test/WordsInput";
@@ -71,7 +75,7 @@ let caretGoTo: MockInstance<Caret["goTo"]>;
 const caretMoves = (animate: boolean): number =>
   caretGoTo.mock.contexts.filter(
     (caret, i) =>
-      (caret as Caret).native.id === "caret" &&
+      (caret as Caret).native.dataset["uiElement"] === "caret" &&
       (caretGoTo.mock.calls[i]?.[0].animate ?? false) === animate,
   ).length;
 let nextFrameId: number;
@@ -86,25 +90,28 @@ function runFrames(): void {
 
 const cleanups: (() => void)[] = [];
 
-/** Mounts WordsInput and Words (#words), marking the test page mounted like TestPage does. */
+/** Mounts Words with WordsInput, marking the test page mounted like TestPage does. */
 function mount(): {
   words: HTMLElement;
   input: HTMLTextAreaElement;
 } {
   const typingTest = document.createElement("div");
-  const wordsWrapper = document.createElement("div");
-  typingTest.append(wordsWrapper);
   document.body.append(typingTest);
 
   const controller = new AbortController();
-  const disposeInput = render(() => <WordsInput />, wordsWrapper);
-  const input = wordsWrapper.querySelector<HTMLTextAreaElement>("#wordsInput");
-  if (input === null) throw new Error("WordsInput not mounted");
   const disposeWords = render(
-    () => <Words wordsWrapperRef={() => wordsWrapper} />,
-    wordsWrapper,
+    () => (
+      <Words test={localWordsTest} typist={localWordsTypist}>
+        <WordsInput />
+      </Words>
+    ),
+    typingTest,
   );
-  const words = wordsWrapper.querySelector<HTMLElement>("#words");
+  const input = typingTest.querySelector<HTMLTextAreaElement>("#wordsInput");
+  if (input === null) throw new Error("WordsInput not mounted");
+  const words = typingTest.querySelector<HTMLElement>(
+    '[data-ui-element="words"]',
+  );
   if (words === null) {
     throw new Error("Words not mounted");
   }
@@ -114,7 +121,6 @@ function mount(): {
       controller.abort();
       dispose();
       disposeWords();
-      disposeInput();
       typingTest.remove();
     });
   });
@@ -347,7 +353,7 @@ describe("after-input words rendering", () => {
         vi.spyOn(ElementWithUtils.prototype, "animate").mockImplementation(
           function (this: ElementWithUtils, params) {
             // the line jump's, not the carets' following it
-            if (this.native.id === "words") {
+            if (this.native.dataset["uiElement"] === "words") {
               completions.push(() => {
                 params.onComplete?.({} as never, {} as never);
               });
@@ -387,7 +393,7 @@ describe("after-input words rendering", () => {
       vi.spyOn(ElementWithUtils.prototype, "animate").mockImplementation(
         function (this: ElementWithUtils, params) {
           // the line jump's, not the carets' following it
-          if (this.native.id === "words") {
+          if (this.native.dataset["uiElement"] === "words") {
             completions.push(() => {
               params.onComplete?.({} as never, {} as never);
             });
@@ -421,15 +427,15 @@ describe("after-input words rendering", () => {
     // restarts the test (async, outliving the test). That restart's layout of
     // the new words isn't the config effect's
     function mountWithWords(): void {
-      const wordsWrapper = document.createElement("div");
-      document.body.append(wordsWrapper);
+      const container = document.createElement("div");
+      document.body.append(container);
       const dispose = render(
-        () => <Words wordsWrapperRef={() => wordsWrapper} />,
-        wordsWrapper,
+        () => <Words test={localWordsTest} typist={localWordsTypist} />,
+        container,
       );
       cleanups.push(() => {
         dispose();
-        wordsWrapper.remove();
+        container.remove();
       });
       replaceWords([{ display: "a" }, { display: "b" }, { display: "c" }], {
         activeWordIndex: 0,
@@ -551,7 +557,7 @@ describe("after-input words rendering", () => {
       const wrapperWidth = 500;
 
       function fakeTapeLayout(wordsWrapper: HTMLElement): void {
-        // words are laid out left to right after #words' margin. A line break
+        // words are laid out left to right after the words' margin. A line break
         // starts a new row, indented by its .afterNewline's margin (rows don't
         // move vertically: no line jumps)
         vi.spyOn(HTMLElement.prototype, "offsetTop", "get").mockReturnValue(0);
@@ -583,7 +589,7 @@ describe("after-input words rendering", () => {
           "offsetWidth",
           "get",
         ).mockImplementation(function (this: HTMLElement) {
-          // #words fills the wrapper
+          // the words fill the wrapper
           if (this === wordsWrapper || this.parentElement === wordsWrapper) {
             return wrapperWidth;
           }

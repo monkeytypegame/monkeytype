@@ -14,7 +14,7 @@ export function CompositionDisplay() {
         })}
         style={{
           "font-size": `${getConfig.fontSize}rem`,
-          // instant unblur, 0.25s fade to blur — matches the imperative #words path
+          // instant unblur, 0.25s fade to blur — matches the imperative words path
           transition: isOutOfFocus() ? "0.25s" : "none",
         }}
       >

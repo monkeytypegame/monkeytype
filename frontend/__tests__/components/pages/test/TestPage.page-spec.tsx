@@ -157,7 +157,7 @@ describe("TestPage", () => {
         words: ["the", "fox"],
         config: { funbox: ["read_ahead"] },
       });
-      const words = document.querySelector("#words");
+      const words = document.querySelector('[data-ui-element="words"]');
 
       await page.type("tx");
       expect(words?.classList).not.toContain("read_ahead_disabled");
@@ -177,9 +177,9 @@ describe("TestPage", () => {
 
       await page.type("the \b");
 
-      expect(document.querySelector("#words")?.classList).not.toContain(
-        "read_ahead_disabled",
-      );
+      expect(
+        document.querySelector('[data-ui-element="words"]')?.classList,
+      ).not.toContain("read_ahead_disabled");
     });
   });
 

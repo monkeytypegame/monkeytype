@@ -1,9 +1,9 @@
 import { createMemo, Index, JSXElement, onCleanup, onMount } from "solid-js";
 
+import type { RenderedWord, WordsRender } from "../../../states/words-render";
 import type { WordRegistry } from "./word-registry";
 
 import { getConfig } from "../../../config/store";
-import { RenderedWord, wordsRenderState } from "../../../states/words-render";
 import { cn } from "../../../utils/cn";
 import { createLetters, createZenLetters } from "./letters";
 import { TypoHints } from "./TypoHints";
@@ -14,12 +14,14 @@ export type WordStatus = "untyped" | "typed" | "typedIncorrectly";
 /** A rendered word: its letters and hints container. */
 export function Word(props: {
   word: RenderedWord;
+  /** the store it's rendered from */
+  render: WordsRender;
   isActive: (index: number) => boolean;
   /** registers its element while mounted, for the layout */
   register: WordRegistry["registerWord"];
 }): JSXElement {
   const letters = createMemo(() =>
-    wordsRenderState.rendersLettersFromInput
+    props.render.state.rendersLettersFromInput
       ? createZenLetters(props.word.input, props.word.composition)
       : createLetters(props.word, {
           replaceTypos:
@@ -33,7 +35,7 @@ export function Word(props: {
   // against
   const isIncorrect = (): boolean =>
     props.word.isTyped &&
-    !wordsRenderState.rendersLettersFromInput &&
+    !props.render.state.rendersLettersFromInput &&
     props.word.input !== props.word.text;
   const status = (): WordStatus => {
     if (isIncorrect()) return "typedIncorrectly";
@@ -84,7 +86,11 @@ export function Word(props: {
           );
         }}
       </Index>
-      <TypoHints word={props.word} getLetter={getLetter} />
+      <TypoHints
+        word={props.word}
+        render={props.render}
+        getLetter={getLetter}
+      />
     </div>
   );
 }

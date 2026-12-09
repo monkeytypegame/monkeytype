@@ -1,14 +1,15 @@
 import { render } from "@solidjs/testing-library";
 
+import {
+  localWordsTest,
+  localWordsTypist,
+} from "../../src/ts/components/pages/test/local-words";
 import { Words } from "../../src/ts/components/pages/test/Words";
 
-/** Renders Words in its wrapper, returns its #words element. */
+/** Renders the local test's Words, returns its words element. */
 export function renderWords(): HTMLElement {
-  let wordsWrapper: HTMLDivElement | undefined;
   const { container } = render(() => (
-    <div ref={(el) => (wordsWrapper = el)}>
-      <Words wordsWrapperRef={() => wordsWrapper} />
-    </div>
+    <Words test={localWordsTest} typist={localWordsTypist} />
   ));
-  return container.querySelector("#words") as HTMLElement;
+  return container.querySelector('[data-ui-element="words"]') as HTMLElement;
 }

@@ -230,7 +230,7 @@ export async function renderTestPage(
 
   const wordElement = (index: number): Element => {
     const el = container.querySelector(
-      `#words [data-ui-element="word"][data-wordindex="${index}"]`,
+      `[data-ui-element="words"] [data-ui-element="word"][data-wordindex="${index}"]`,
     );
     if (el === null) throw new Error(`Word ${index} is not rendered`);
     return el;

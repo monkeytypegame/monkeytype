@@ -9,6 +9,10 @@ import { __testing as configTesting } from "../../src/ts/config/testing";
 import { createWordRegistry } from "../../src/ts/components/pages/test/word-registry";
 import { replaceWords } from "../../src/ts/states/words-render";
 import { createWordsLayout } from "../../src/ts/components/pages/test/words-layout";
+import {
+  localWordsTest,
+  localWordsTypist,
+} from "../../src/ts/components/pages/test/local-words";
 import { createRoot } from "solid-js";
 
 // jsdom has no layout: words get a fake one, 5 per line
@@ -47,7 +51,7 @@ function fakeLayout(): void {
   });
 }
 
-/** Renders #wordsWrapper > #words with `count` words, and lays them out. */
+/** Renders a words wrapper with `count` words, and lays them out. */
 function renderWords(count: number): HTMLElement {
   const wordsWrapper = document.createElement("div");
   const words = document.createElement("div");
@@ -71,6 +75,8 @@ function renderWords(count: number): HTMLElement {
   const dispose = createRoot((dispose) => {
     createWordsLayout({
       registry,
+      test: localWordsTest,
+      typist: localWordsTypist,
       words: () => words,
       wordsWrapper: () => wordsWrapper,
       caret: () => undefined,

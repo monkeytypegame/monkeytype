@@ -174,7 +174,7 @@ Serial; each step needs the previous one. Verify each in the browser (`__mt.chec
 
 | Done | ID | Size | Step | Blocked by |
 |---|---|---|---|---|
-| [ ] | TR1 | L · PR | Rebuild tribe on the final architecture (router, Words, caret boundary, engine commands), taking the `newtribemerge` branch's logic and recorded tribe decisions, not porting its files one-for-one. Tribe carets are rendered by Words like the pace caret, added to the layout's `allCarets` (see the spec's Carets); `tribe-carets.ts` isn't ported | CL |
+| [ ] | TR1 | L · PR | Rebuild tribe on the final architecture (router, Words, caret boundary, engine commands), taking the `newtribemerge` branch's logic and recorded tribe decisions, not porting its files one-for-one. Tribe carets are rendered by Words like the pace caret, added to the layout's `allCarets` (see the spec's Carets); `tribe-carets.ts` isn't ported. Spectating mounts a Words per spectated player with its own `WordsTest` (a `createWordsRender()` store fed from their event log) and no typist (see the spec's reusable Words) | CL |
 
 ## Suggested sequencing for 2–3 people
 

@@ -1,50 +1,21 @@
-import { getTestSettings } from "../../../test/engine/test-settings";
 import type { JSAnimation } from "animejs";
 
 import { Accessor, createEffect, createSignal, on, onCleanup } from "solid-js";
 import { debounce, throttle } from "throttle-debounce";
 
 import { getConfig } from "../../../config/store";
-import { focusInputElement } from "../../../input/input-element";
 import { getFontPreview } from "../../../states/font";
-import {
-  getTestDirection,
-  isTestRightToLeft,
-  isWordsInputFocused,
-  setOutOfFocusMaxHeight,
-  setTestFocusState,
-  setWordsInputPosition,
-  setWordsWrapperHidden,
-  trackScrollWindowToActiveWord,
-} from "../../../states/test";
-import {
-  getActiveWordIndex,
-  isTestActive,
-  wordsHaveNewline,
-  isTestFinished,
-} from "../../../test/engine/state";
-import { isSlowTimer } from "../../../test/engine/test-timer";
-import {
-  firstMountedIndex,
-  getPendingWordInput,
-  invalidateTypoHintsLayout,
-  isWordRendered,
-  setFirstRenderedLine,
-  setFirstRenderedWordIndex,
-  onWordsFlushed,
-  type WordsFlush,
-  wordsRenderState,
-} from "../../../states/words-render";
-import { paceCaretTarget } from "../../../test/engine/pace-caret";
+import type { WordsFlush } from "../../../states/words-render";
 import { ElementWithUtils } from "../../../utils/dom";
 import { convertRemToPixels } from "../../../utils/numbers";
 import * as Strings from "../../../utils/strings";
 import { Caret, getTapeLetterShift } from "./caret";
 import type { MountedWord, WordRegistry } from "./word-registry";
+import type { WordsTest, WordsTypist } from "./words-test";
 
 type WordChange = "forward" | "back" | "initial";
 
-/** A rendered word or line break, in #words' order. */
+/** A rendered word or line break, in the words' order. */
 type LayoutItem =
   | { kind: "word"; index: number; el: ElementWithUtils }
   | {
@@ -61,19 +32,26 @@ function isLineBreak(item: LayoutItem): item is LineBreakItem {
   return item.kind === "lineBreak";
 }
 
-/** The registry of the mounted Words, for the overflow check. */
-let mountedRegistry: WordRegistry | undefined;
+/** The Words the local typist types in, for the overflow check. */
+let typedWords: { registry: WordRegistry; test: WordsTest } | undefined;
+
+function directionOf(test: WordsTest): Strings.Direction {
+  return test.isRightToLeft() ? "rtl" : "ltr";
+}
 
 /**
  * Typed input of word `index` as rendered (the last flush), with its IME
  * composition. The caret and the tape follow what's on screen, minus a letter
  * blocked by stop on letter.
  */
-function getRenderedInput(index: number): {
+function getRenderedInput(
+  test: WordsTest,
+  index: number,
+): {
   input: string;
   composition: string;
 } {
-  const word = wordsRenderState.words[index];
+  const word = test.render.state.words[index];
   if (word === undefined) return { input: "", composition: "" };
   return {
     input: word.input.slice(0, word.acceptedLength),
@@ -82,14 +60,18 @@ function getRenderedInput(index: number): {
 }
 
 /**
- * The rendered words and line breaks in #words' order, as of the last
+ * The rendered words and line breaks in the words' order, as of the last
  * flush. Words hidden by tape scroll keep only their line break.
  */
-function getLayoutItemsOf(registry: WordRegistry): LayoutItem[] {
+function getLayoutItemsOf(
+  registry: WordRegistry,
+  test: WordsTest,
+): LayoutItem[] {
   const items: LayoutItem[] = [];
-  const renderedWords = wordsRenderState.words;
-  for (let i = firstMountedIndex(); i < renderedWords.length; i++) {
-    if (isWordRendered(i)) {
+  const { render } = test;
+  const renderedWords = render.state.words;
+  for (let i = render.firstMountedIndex(); i < renderedWords.length; i++) {
+    if (render.isWordRendered(i)) {
       const word = registry.getWord(i);
       if (word !== undefined) {
         items.push({
@@ -112,20 +94,10 @@ function getLayoutItemsOf(registry: WordRegistry): LayoutItem[] {
   return items;
 }
 
-function getActiveItemIndex(items: LayoutItem[]): number {
-  const activeWordIndex = getActiveWordIndex();
+function getActiveItemIndex(test: WordsTest, items: LayoutItem[]): number {
+  const activeWordIndex = test.activeWordIndex();
   return items.findIndex(
     (item) => item.kind === "word" && item.index === activeWordIndex,
-  );
-}
-
-function isTimedTest(): boolean {
-  return (
-    getTestSettings().mode === "time" ||
-    (getTestSettings().mode === "custom" &&
-      getTestSettings().customText.limit.mode === "time") ||
-    (getTestSettings().mode === "custom" &&
-      getTestSettings().customText.limit.value === 0)
   );
 }
 
@@ -135,12 +107,13 @@ function isTimedTest(): boolean {
  */
 function getLineAboveTop(
   registry: WordRegistry,
+  test: WordsTest,
   wordIndex: number,
   wordTop: number,
 ): number | undefined {
   for (
     let i = wordIndex - 1;
-    i >= wordsRenderState.firstRenderedWordIndex;
+    i >= test.render.state.firstRenderedWordIndex;
     i--
   ) {
     const top = registry.getWord(i)?.el.offsetTop;
@@ -154,15 +127,16 @@ function getLineAboveTop(
 // (for example if the newline is typed incorrectly, or there are any extra letters after it)
 function getNlCharWidth(
   registry: WordRegistry,
+  test: WordsTest,
   /** undefined: its line's words are removed */
   lastWordInLineIndex: number | undefined,
 ): number {
   if (lastWordInLineIndex === undefined) return 0;
-  const word = wordsRenderState.words[lastWordInLineIndex];
+  const word = test.render.state.words[lastWordInLineIndex];
   if (word === undefined) return 0;
   // the line break's own letter, not a typed newline (extra or typo) after it
   const chars = Strings.splitIntoCharacters(
-    wordsRenderState.rendersLettersFromInput ? word.input : word.text,
+    test.render.state.rendersLettersFromInput ? word.input : word.text,
   );
   if (chars[chars.length - 1] !== "\n") return 0;
   const nlChar = registry
@@ -238,8 +212,10 @@ export function wouldActiveWordOverflow(
   inputValue: string,
   data: string,
 ): boolean {
-  const activeWordIndex = getActiveWordIndex();
-  const activeWord = mountedRegistry?.getWord(activeWordIndex);
+  if (typedWords === undefined) return true;
+  const { registry, test } = typedWords;
+  const activeWordIndex = test.activeWordIndex();
+  const activeWord = registry.getWord(activeWordIndex);
   // Active word not rendered yet (word change and append in the same frame),
   // or no Words mounted. Rendering here would put a reactive render on the
   // input path, so assume the worst: this guard only runs for extra letters,
@@ -253,7 +229,7 @@ export function wouldActiveWordOverflow(
   const baseHeight = activeWord.el.offsetHeight;
 
   // pending (not yet rendered) input has to be accounted for
-  const pending = getPendingWordInput(activeWordIndex);
+  const pending = test.render.getPendingWordInput(activeWordIndex);
   const { top, height } = getTopAndHeightWithDifferentData(
     activeWord,
     (pending ?? inputValue) + data,
@@ -263,7 +239,7 @@ export function wouldActiveWordOverflow(
 }
 
 /**
- * Lays out the test words (#words): line jump, tape scroll, the words
+ * Lays out the test words (the words element): line jump, tape scroll, the words
  * wrapper's height, and moves the caret and pace caret on them. Reacts to
  * words flushes, config changes, resizes and the pace caret's target until
  * its owner (the Words component) is disposed.
@@ -271,6 +247,9 @@ export function wouldActiveWordOverflow(
 export function createWordsLayout(options: {
   /** the Words' word and line break elements */
   registry: WordRegistry;
+  test: WordsTest;
+  /** the local typist, if this test is typed here */
+  typist?: WordsTypist;
   words: () => HTMLElement | undefined;
   wordsWrapper: () => HTMLElement | undefined;
   caret: () => HTMLElement | undefined;
@@ -279,11 +258,15 @@ export function createWordsLayout(options: {
   /** focused, test not over, not resizing */
   isCaretShown: Accessor<boolean>;
 } {
-  const { registry } = options;
-  mountedRegistry = registry;
-  onCleanup(() => {
-    if (mountedRegistry === registry) mountedRegistry = undefined;
-  });
+  const { registry, test, typist } = options;
+  const { render } = test;
+  if (typist !== undefined) {
+    const typed = { registry, test };
+    typedWords = typed;
+    onCleanup(() => {
+      if (typedWords === typed) typedWords = undefined;
+    });
+  }
 
   function getWordElement(index: number): ElementWithUtils | null {
     const word = registry.getWord(index);
@@ -291,22 +274,22 @@ export function createWordsLayout(options: {
   }
 
   function getActiveWordElement(): ElementWithUtils | null {
-    return getWordElement(getActiveWordIndex());
+    return getWordElement(test.activeWordIndex());
   }
 
   function getLayoutItems(): LayoutItem[] {
-    return getLayoutItemsOf(registry);
+    return getLayoutItemsOf(registry, test);
   }
 
   function wordsEl(): ElementWithUtils {
     const el = options.words();
-    if (el === undefined) throw new Error("#words not mounted");
+    if (el === undefined) throw new Error("words not mounted");
     return new ElementWithUtils(el);
   }
 
   function wordsWrapperEl(): ElementWithUtils {
     const el = options.wordsWrapper();
-    if (el === undefined) throw new Error("#wordsWrapper not mounted");
+    if (el === undefined) throw new Error("words wrapper not mounted");
     return new ElementWithUtils(el);
   }
 
@@ -322,6 +305,8 @@ export function createWordsLayout(options: {
         style: () => getConfig.caretStyle,
         wordsWrapper: () => wordsWrapperEl().native,
         wordRegistry: registry,
+        test,
+        onPosition: typist?.onCaretPosition,
       });
     }
     return caretHandle;
@@ -336,6 +321,7 @@ export function createWordsLayout(options: {
         style: () => getConfig.paceCaretStyle,
         wordsWrapper: () => wordsWrapperEl().native,
         wordRegistry: registry,
+        test,
       });
     }
     return paceCaretHandle;
@@ -351,15 +337,15 @@ export function createWordsLayout(options: {
 
   /** Moves the caret to the typed position in the rendered active word. */
   function updateCaret(noAnim: boolean): void {
-    const wordIndex = wordsRenderState.renderedActiveWordIndex;
-    const { input, composition } = getRenderedInput(wordIndex);
+    const wordIndex = render.state.renderedActiveWordIndex;
+    const { input, composition } = getRenderedInput(test, wordIndex);
     const typed = input + composition;
-    const testDirection = getTestDirection();
+    const testDirection = directionOf(test);
     caret()?.goTo({
       wordIndex,
       letterIndex: typed.length,
       testDirection,
-      ...(getTestSettings().mode === "zen" && {
+      ...(test.isZen() && {
         zenWordDirection: Strings.getWordDirection(
           Strings.splitIntoCharacters(typed).at(-1),
           testDirection,
@@ -378,11 +364,11 @@ export function createWordsLayout(options: {
     pace.stopAllAnimations();
     pace.clearMargins();
     // zen words have no letters to go to
-    if (getTestSettings().mode === "zen") return;
+    if (test.isZen()) return;
     pace.goTo({
       wordIndex: 0,
       letterIndex: 0,
-      testDirection: getTestDirection(),
+      testDirection: directionOf(test),
       animate: false,
     });
   }
@@ -392,9 +378,10 @@ export function createWordsLayout(options: {
    * (after line jump/tape scroll).
    */
   function positionWordsInput(): void {
+    if (typist === undefined) return;
     const activeWord = getActiveWordElement();
     if (activeWord === null) {
-      setWordsInputPosition((position) => ({
+      typist.setInputPosition((position) => ({
         ...position,
         centerY: 0,
         left: 0,
@@ -415,14 +402,14 @@ export function createWordsLayout(options: {
       left = wordsWrapperEl().getOffsetWidth() * (getConfig.tapeMargin / 100);
     } else if (
       activeWord.getOffsetWidth() < letterHeight &&
-      isTestRightToLeft()
+      test.isRightToLeft()
     ) {
       left = activeWord.getOffsetLeft() - letterHeight;
     } else {
       left = Math.max(0, activeWord.getOffsetLeft());
     }
 
-    setWordsInputPosition({ centerY, left, width, maxWidth });
+    typist.setInputPosition({ centerY, left, width, maxWidth });
     scrollWindowToActiveWord(false);
   }
 
@@ -433,7 +420,7 @@ export function createWordsLayout(options: {
    * test in view.
    */
   function scrollWindowToActiveWord(allowScrollUp: boolean): void {
-    if (!isTestActive()) return;
+    if (typist === undefined || !test.isActive()) return;
     const activeWord = getActiveWordElement();
     if (activeWord === null) return;
     const windowHeight = window.innerHeight;
@@ -466,7 +453,7 @@ export function createWordsLayout(options: {
   let centeringActiveLine: Promise<void> = Promise.resolve();
 
   /**
-   * Shifts #words' left margin by `marginChange`, and the carets by the
+   * Shifts the words' left margin by `marginChange`, and the carets by the
    * `widthRemoved` before them.
    */
   function shiftWords(marginChange: number, widthRemoved = marginChange): void {
@@ -485,7 +472,7 @@ export function createWordsLayout(options: {
 
   async function layoutActiveWord(wordChange: WordChange): Promise<void> {
     const generation = layoutGeneration;
-    const newActiveWordIndex = getActiveWordIndex();
+    const newActiveWordIndex = test.activeWordIndex();
     let previousActiveWordTop: number | null = null;
     if (wordChange !== "initial" && laidOutActiveWordIndex !== undefined) {
       // in zen mode, going back removes the previous word, so check for null
@@ -500,13 +487,14 @@ export function createWordsLayout(options: {
     activeWordTop = newActiveWord.getOffsetTop();
 
     if (previousActiveWordTop !== null) {
-      if (isTimedTest() || !getConfig.showAllLines) {
+      if (test.isTimed() || !getConfig.showAllLines) {
         if (activeWordTop > previousActiveWordTop) {
           // several word changes in one frame can cross more than one line:
           // jump to the line right above the active word, hiding all lines
           // before it
           const lineAboveTop = getLineAboveTop(
             registry,
+            test,
             newActiveWordIndex,
             activeWordTop,
           );
@@ -533,7 +521,7 @@ export function createWordsLayout(options: {
     // this check only needs to happen in zen mode
     // unless slow timer is on, then it needs to happen
     // because the word jump check is disabled
-    if (getTestSettings().mode !== "zen" && !isSlowTimer()) return;
+    if (!test.mayWrapWords()) return;
     if (getConfig.showAllLines) return;
     const wordAtIndex = getWordElement(wordIndex);
     if (wordAtIndex === null) return;
@@ -559,19 +547,20 @@ export function createWordsLayout(options: {
     if (!activeWordEl) return;
     const lineAboveTop = getLineAboveTop(
       registry,
-      getActiveWordIndex(),
+      test,
+      test.activeWordIndex(),
       activeWordEl.getOffsetTop(),
     );
     if (lineAboveTop !== undefined) await lineJump(lineAboveTop, true);
   }
 
   function updateWordsWrapperHeight(force = false): void {
-    if (isTestFinished()) return;
-    if (!force && getTestSettings().mode !== "custom") return;
+    if (test.isFinished()) return;
+    if (!force && !test.isCustom()) return;
     const activeWordEl = getActiveWordElement();
     if (!activeWordEl) return;
 
-    setWordsWrapperHidden(false);
+    typist?.onWrapperSized();
 
     const wordComputedStyle = window.getComputedStyle(activeWordEl.native);
     const wordMargin =
@@ -579,12 +568,12 @@ export function createWordsLayout(options: {
       parseInt(wordComputedStyle.marginBottom);
     const wordHeight = activeWordEl.getOffsetHeight() + wordMargin;
 
-    const showAllLines = getConfig.showAllLines && !isTimedTest();
+    const showAllLines = getConfig.showAllLines && !test.isTimed();
 
     if (showAllLines) {
       //allow the wrapper to grow and shink with the words
       wordsWrapperEl().setStyle({ height: "" });
-    } else if (getTestSettings().mode === "zen") {
+    } else if (test.isZen()) {
       //zen mode, showAllLines off
       wordsWrapperEl().setStyle({ height: `${wordHeight * 2}px` });
     } else {
@@ -592,7 +581,7 @@ export function createWordsLayout(options: {
         //tape off, showAllLines off, non-zen mode
         let lines = 0;
         let lastTop = 0;
-        let wordIndex = wordsRenderState.firstRenderedWordIndex;
+        let wordIndex = render.state.firstRenderedWordIndex;
         let wrapperHeight = 0;
 
         while (lines < 3) {
@@ -612,7 +601,7 @@ export function createWordsLayout(options: {
         wordsWrapperEl().setStyle({ height: `${wrapperHeight}px` });
       } else {
         //show 3 lines if tape mode is on and has newlines, otherwise use words height (because of indicate typos: below)
-        if (wordsHaveNewline()) {
+        if (test.hasNewlines()) {
           wordsWrapperEl().setStyle({ height: `${wordHeight * 3}px` });
         } else {
           const wordsHeight = wordsEl().getOffsetHeight() ?? wordHeight;
@@ -621,7 +610,7 @@ export function createWordsLayout(options: {
       }
     }
 
-    setOutOfFocusMaxHeight(wordHeight * 3);
+    typist?.setOutOfFocusMaxHeight(wordHeight * 3);
   }
 
   function updateWordsMargin(): void {
@@ -637,18 +626,18 @@ export function createWordsLayout(options: {
   }
 
   async function scrollTape(noAnimation = false): Promise<void> {
-    if (isTestFinished()) return;
+    if (test.isFinished()) return;
 
     const generation = layoutGeneration;
     await centeringActiveLine;
     if (generation !== layoutGeneration) return;
 
-    const isRtl = isTestRightToLeft();
+    const isRtl = test.isRightToLeft();
 
     const wordsWrapperWidth = wordsWrapperEl().getOffsetWidth();
     const items = getLayoutItems();
     // index of the active word in items
-    const activeItemIndex = getActiveItemIndex(items);
+    const activeItemIndex = getActiveItemIndex(test, items);
     const activeItem = items[activeItemIndex];
     if (activeItem?.kind !== "word") return;
     const activeWordEl = activeItem.el;
@@ -688,7 +677,7 @@ export function createWordsLayout(options: {
       window.getComputedStyle(activeWordEl.native).marginRight,
     );
 
-    /*calculate .afterNewline & #words new margins + determine elements to remove*/
+    /*calculate .afterNewline & words new margins + determine elements to remove*/
     for (let i = 0; i <= lastItemIndex; i++) {
       const item = items[i] as LayoutItem;
       if (item.kind === "word") {
@@ -711,11 +700,12 @@ export function createWordsLayout(options: {
         }
       } else {
         // a line of removed words has no newline glyph (getNlCharWidth: 0).
-        // Its offset carries to every later line and #words' margin, so the
+        // Its offset carries to every later line and the words' margin, so the
         // lines stay in place relative to each other
         const lineEnd = items[i - 1];
         const nlCharWidth = getNlCharWidth(
           registry,
+          test,
           lineEnd?.kind === "word" ? lineEnd.index : undefined,
         );
         fullLineWidths -= nlCharWidth + wordRightMargin;
@@ -743,9 +733,9 @@ export function createWordsLayout(options: {
 
     /* remove overflown elements */
     if (lastWordToRemove !== undefined) {
-      setFirstRenderedWordIndex(lastWordToRemove + 1);
-      // keep every line in place: the first line starts at #words' margin, the
-      // others at #words' margin plus their .afterNewline's margin
+      render.setFirstRenderedWordIndex(lastWordToRemove + 1);
+      // keep every line in place: the first line starts at the words' margin, the
+      // others at the words' margin plus their .afterNewline's margin
       const firstLineWidthRemoved = lineWidthRemoved[0] ?? 0;
       for (let i = 0; i < lineWidthRemoved.length - 1; i++) {
         const afterNewlineEl = lineBreaks[i]?.after;
@@ -762,9 +752,9 @@ export function createWordsLayout(options: {
       );
     }
 
-    /* calculate current word width to add to #words margin */
+    /* calculate current word width to add to the words margin */
     let currentWordWidth = 0;
-    const inputLength = getRenderedInput(activeItem.index).input.length;
+    const inputLength = getRenderedInput(test, activeItem.index).input.length;
     if (getConfig.tapeMode === "letter" && inputLength > 0) {
       const activeWord = registry.getWord(activeItem.index);
       if (activeWord !== undefined) {
@@ -772,7 +762,7 @@ export function createWordsLayout(options: {
       }
     }
 
-    /* change to new #words & .afterNewline margins */
+    /* change to new words & .afterNewline margins */
     const tapeMarginPx = wordsWrapperWidth * (getConfig.tapeMargin / 100);
     let newMarginOffset = wordsWidthBeforeActive + currentWordWidth;
     let newMargin = tapeMarginPx - newMarginOffset;
@@ -819,16 +809,16 @@ export function createWordsLayout(options: {
         ? getMarginLeft(beforeFirstKept.after)
         : 0;
 
-    setFirstRenderedLine(firstKeptWord.index);
+    render.setFirstRenderedLine(firstKeptWord.index);
 
     if (indent === 0) return;
-    // the indent is gone: shift #words by it instead, keeping the lines in place
+    // the indent is gone: shift the words by it instead, keeping the lines in place
     for (const lineBreak of getLayoutItems().filter(isLineBreak)) {
       lineBreak.after.setStyle({
         marginLeft: `${getMarginLeft(lineBreak.after) - indent}px`,
       });
     }
-    shiftWords(isTestRightToLeft() ? -indent : indent);
+    shiftWords(test.isRightToLeft() ? -indent : indent);
   }
 
   async function lineJump(currentTop: number, force = false): Promise<void> {
@@ -851,7 +841,7 @@ export function createWordsLayout(options: {
    */
   function getLastIndexAbove(top: number): number | undefined {
     const items = getLayoutItems();
-    for (let i = getActiveItemIndex(items) - 1; i >= 0; i--) {
+    for (let i = getActiveItemIndex(test, items) - 1; i >= 0; i--) {
       const item = items[i] as LayoutItem;
       // a line break is measured at .beforeNewline, it's the most reliable
       const el = item.kind === "word" ? item.el : item.before;
@@ -907,18 +897,20 @@ export function createWordsLayout(options: {
 
   /**
    * New words or a config change: lays everything out from scratch. Measures
-   * #words, so it has to run after the config classes are applied.
+   * the words, so it has to run after the config classes are applied.
    */
   function layoutAll(): void {
     // lay out unblurred, the out of focus state is restored below
-    setTestFocusState("focused");
+    typist?.setFocusState("focused");
     updateWordsWrapperHeight(true);
     void centerActiveLine();
     updateWordsMargin();
-    invalidateTypoHintsLayout();
+    render.invalidateTypoHintsLayout();
     updateCaret(true);
     positionWordsInput();
-    if (!isWordsInputFocused()) setTestFocusState("unfocused");
+    if (typist !== undefined && !typist.isFocused()) {
+      typist.setFocusState("unfocused");
+    }
   }
 
   /**
@@ -957,16 +949,18 @@ export function createWordsLayout(options: {
   }
 
   onCleanup(
-    onWordsFlushed((flush) =>
+    render.onWordsFlushed((flush) =>
       flush.newWords ? layoutNewWords() : layoutChange(flush),
     ),
   );
 
-  createEffect(
-    on(trackScrollWindowToActiveWord, () => scrollWindowToActiveWord(true), {
-      defer: true,
-    }),
-  );
+  if (typist !== undefined) {
+    createEffect(
+      on(typist.trackScrollRequest, () => scrollWindowToActiveWord(true), {
+        defer: true,
+      }),
+    );
+  }
 
   // effects run after the bindings, so the new config classes are applied
   createEffect(
@@ -993,15 +987,15 @@ export function createWordsLayout(options: {
     on(
       () => [getConfig.fontFamily, getConfig.fontSize, getFontPreview()],
       () => {
-        if (isTestFinished()) return;
-        invalidateTypoHintsLayout();
+        if (test.isFinished()) return;
+        render.invalidateTypoHintsLayout();
         // letter widths changed once the new font is applied (next frame) and
         // loaded (async)
         const generation = layoutGeneration;
         requestAnimationFrame(() => {
           void document.fonts.ready.then(() => {
             // words reset (restart, unmount) or the test ended meanwhile
-            if (generation !== layoutGeneration || isTestFinished()) return;
+            if (generation !== layoutGeneration || test.isFinished()) return;
             updateCaret(true);
           });
         });
@@ -1013,18 +1007,18 @@ export function createWordsLayout(options: {
   const resized = debounce(250, async () => {
     // cleared on every exit: a leftover flag hides the next test's caret
     try {
-      if (isTestFinished()) return;
+      if (test.isFinished()) return;
       const generation = layoutGeneration;
       if (getConfig.tapeMode !== "off") {
         await scrollTape();
       } else {
         const centering = centerActiveLine();
-        invalidateTypoHintsLayout();
+        render.invalidateTypoHintsLayout();
         await centering;
       }
       if (generation !== layoutGeneration) return;
       positionWordsInput();
-      focusInputElement(true);
+      typist?.focusInput();
       scrollWindowToActiveWord(true);
     } finally {
       setResizing(false);
@@ -1044,10 +1038,10 @@ export function createWordsLayout(options: {
     resized.cancel();
   });
 
-  // while the input is focused, until the test ends. Hidden while resizing,
-  // shown once the words are laid out
+  // while the input is focused (always without a typist), until the test
+  // ends. Hidden while resizing, shown once the words are laid out
   const isCaretShown = (): boolean =>
-    isWordsInputFocused() && !isTestFinished() && !isResizing();
+    (typist?.isFocused() ?? true) && !test.isFinished() && !isResizing();
   // shown again: it may have moved meanwhile
   createEffect(
     on(
@@ -1079,14 +1073,14 @@ export function createWordsLayout(options: {
   // the pace caret moves at a linear pace, reaching its target by its step end
   createEffect(
     on(
-      paceCaretTarget,
+      () => typist?.paceCaretTarget(),
       (target) => {
         if (target === undefined) return;
         try {
           paceCaret()?.goTo({
             wordIndex: target.wordIndex,
             letterIndex: target.letterIndex,
-            testDirection: getTestDirection(),
+            testDirection: directionOf(test),
             animate: true,
             animationOptions: {
               // a late frame can be past the step end: snap instead

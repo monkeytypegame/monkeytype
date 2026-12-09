@@ -8,6 +8,7 @@ import {
   isCaretDebug,
   toggleCaretDebug,
 } from "../../../../src/ts/components/pages/test/caret";
+import { localWordsTest } from "../../../../src/ts/components/pages/test/local-words";
 import { Word } from "../../../../src/ts/components/pages/test/Word";
 import {
   createWordRegistry,
@@ -18,6 +19,7 @@ import {
   replaceWords,
   resetWordsRender,
   setWordInput,
+  testWordsRender,
   wordsRenderState,
 } from "../../../../src/ts/states/words-render";
 
@@ -41,6 +43,7 @@ function renderWord(): { registry: WordRegistry; container: HTMLElement } {
       {(word) => (
         <Word
           word={word()}
+          render={testWordsRender}
           isActive={() => true}
           register={registry.registerWord}
         />
@@ -156,6 +159,7 @@ describe("Word", () => {
         style: () => "default",
         wordsWrapper: () => wordsWrapper,
         wordRegistry: registry,
+        test: localWordsTest,
       });
       paceCaret.goTo({ wordIndex: 0, letterIndex: 0, testDirection: "ltr" });
       expect(letters[0]?.classList.contains("debugCaretTarget")).toBe(true);

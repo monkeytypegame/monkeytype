@@ -65,9 +65,9 @@ export function setFocusMode(value: boolean): void {
     setFocusModeNow(value);
   });
 }
-// read by Words (#words blur), the composition display and OutOfFocusWarning.
+// read by Words (words blur), the composition display and OutOfFocusWarning.
 const outOfFocusTimeouts: (number | NodeJS.Timeout)[] = [];
-type TestFocusState = "focused" | "unfocused" | "unfocusedWindow";
+export type TestFocusState = "focused" | "unfocused" | "unfocusedWindow";
 export const [testFocusState, { setTestFocusState }] =
   createSignalWithSetters<TestFocusState>("focused")({
     setTestFocusState: (set, val: TestFocusState) => {
@@ -134,7 +134,7 @@ export const [mainCaretPosition, setMainCaretPosition] = createSignal<
 export const [isRealWordsInputShown, setRealWordsInputShown] =
   createSignal(false);
 
-// bound to #words by Words, #wordsWrapper by TestPage.
+// bound to the local test's words and their wrapper (local-words.ts).
 // Other modules write here instead of touching the DOM directly.
 export const [isWordsHidden, setWordsHidden] = createSignal(false);
 export const [isWordsWrapperHidden, setWordsWrapperHidden] =

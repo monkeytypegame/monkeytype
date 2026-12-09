@@ -42,9 +42,9 @@ type ChildSnapshot =
   | { index: number; classes: string; letters: LetterSnapshot[] }
   | { sibling: string };
 
-/** The rendered #words children: words with their letters, plus newline siblings. */
+/** The rendered words' children: words with their letters, plus newline siblings. */
 function wordsSnapshot(): ChildSnapshot[] {
-  const words = document.querySelector("#words");
+  const words = document.querySelector('[data-ui-element="words"]');
   if (words === null) return [];
   return [...words.children].map((child): ChildSnapshot => {
     if (!child.classList.contains("word")) return { sibling: child.className };
@@ -70,7 +70,7 @@ function wordsSnapshot(): ChildSnapshot[] {
 function caretOffset(): { dx: number; dy: number } | undefined {
   const caret = document.querySelector('[data-ui-element="caret"]');
   const letters = document.querySelectorAll(
-    `#words .word.active ${LETTER_SELECTOR}`,
+    `[data-ui-element="words"] .word.active ${LETTER_SELECTOR}`,
   );
   if (caret === null || letters.length === 0) return undefined;
   const index = getCurrentInput().length;
@@ -108,8 +108,10 @@ async function setCustomText(text: string): Promise<void> {
  * full lines (unless all lines are shown), the tape anchor at the tape margin.
  */
 function checkLayout(): string[] {
-  const wrapper = document.querySelector("#wordsWrapper");
-  const words = document.querySelector<HTMLElement>("#words");
+  const wrapper = document.querySelector('[data-ui-element="wordsWrapper"]');
+  const words = document.querySelector<HTMLElement>(
+    '[data-ui-element="words"]',
+  );
   const active = words?.querySelector<HTMLElement>(".word.active") ?? null;
   if (wrapper === null || words === null || active === null) {
     return ["no active word"];
@@ -176,7 +178,7 @@ function checkLayout(): string[] {
 
   const marginTop = words.style.marginTop;
   if (marginTop !== "" && marginTop !== "0px") {
-    issues.push(`#words margin-top ${marginTop} (line jump unfinished)`);
+    issues.push(`words margin-top ${marginTop} (line jump unfinished)`);
   }
   return issues;
 }
