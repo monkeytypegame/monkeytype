@@ -658,7 +658,9 @@ export function formatTypingStatsRatio(stats: {
   if (
     stats.completedTests === undefined ||
     stats.startedTests === undefined ||
-    stats.startedTests === 0
+    stats.startedTests === 0 ||
+    // restart ratio is per completed test, avoid dividing by zero
+    stats.completedTests === 0
   ) {
     return { completedPercentage: "", restartRatio: "" };
   }
