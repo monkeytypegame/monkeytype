@@ -1,52 +1,25 @@
 import { JSXElement, Show } from "solid-js";
-import { z } from "zod";
 
 import { getRoutePage } from "../../../states/router";
-import { showSimpleModal } from "../../../states/simple-modal";
 import {
-  canEditRoom,
   getRaceParticipants,
   getRoom,
   getRoomState,
   getSocketId,
   hasAnyRaceParticipantFinished,
-  isLeader,
   isRaceParticipant,
 } from "../../../states/tribe";
 import { areSpectatorWordsReady } from "../../../tribe/spectator-words";
-import tribeSocket from "../../../tribe/tribe-socket";
 import { ROOM_STATE } from "../../../tribe/types";
-import { FaSolidIcon } from "../../../types/font-awesome";
-import { Button } from "../../common/Button";
+import { Fa } from "../../common/Fa";
 import { TribeResultTop } from "../test/result/TribeResultTop";
 import { TribeBars } from "./TribeBars";
 import { TribeChat } from "./TribeChat";
 import { TribeInviteLink } from "./TribeInviteLink";
 import { TribeRoomButtons } from "./TribeRoomButtons";
-import { TribeRoomConfig } from "./TribeRoomConfig";
+import { TribeRoomSettingsBar } from "./TribeRoomSettingsBar";
 import { TribeSpectatorWords } from "./TribeSpectatorWords";
-import { TribeUserList } from "./TribeUserList";
-
-function showRoomNameModal(): void {
-  showSimpleModal({
-    title: "Change Room Name",
-    buttonText: "Save",
-    schema: z.object({
-      newName: z.string().trim().min(1, "Room name cannot be empty"),
-    }),
-    inputs: {
-      newName: {
-        type: "text",
-        placeholder: "New room name",
-        initVal: getRoom()?.name ?? "",
-      },
-    },
-    execFn: async ({ newName }) => {
-      tribeSocket.out.room.updateName(newName.trim());
-      return { status: "success", showNotification: false };
-    },
-  });
-}
+import { TribeUserPills } from "./TribeUserPills";
 
 export function TribeLobby(): JSXElement {
   // spectating a race that is in progress
@@ -68,66 +41,45 @@ export function TribeLobby(): JSXElement {
   };
 
   return (
-    <div class="grid grid-cols-[3fr_1fr] gap-8">
+    <div class="grid gap-8">
       <Show when={showBars()}>
         {/* once someone finished: the standings, bars for those still typing */}
         <Show
           when={hasAnyRaceParticipantFinished()}
-          fallback={<TribeBars class="col-span-2" showEliminated spectating />}
+          fallback={<TribeBars showEliminated spectating />}
         >
-          <div class="col-span-2">
-            <TribeResultTop />
-          </div>
+          <TribeResultTop />
         </Show>
       </Show>
       <Show when={showWords()}>
-        <TribeSpectatorWords class="col-span-2" />
+        <TribeSpectatorWords />
       </Show>
-      <TribeRoomConfig />
-      <TribeRoomButtons location="lobby" />
-      <TribeChat isActive={getRoutePage() === "tribe"} />
-      <div class="grid content-start gap-4">
-        <div class="grid gap-4">
-          <RoomProperty
-            title="name"
-            value={getRoom()?.name ?? ""}
-            icon="fa-pencil-alt"
-            onClick={showRoomNameModal}
-          />
-          <RoomProperty
-            title="visibility"
-            value={getRoom()?.isPrivate ? "private" : "public"}
-            icon={getRoom()?.isPrivate ? "fa-lock" : "fa-lock-open"}
-            onClick={() => tribeSocket.out.room.toggleVisibility()}
-          />
-        </div>
-        <TribeUserList />
+      <div class="grid grid-cols-[1fr_auto] items-center gap-8">
+        <RoomTitle />
+        <TribeRoomButtons
+          location="lobby"
+          class="grid-flow-col grid-cols-[14rem_auto_auto] whitespace-nowrap"
+        />
       </div>
-      <TribeInviteLink class="col-span-2" />
+      <TribeRoomSettingsBar />
+      <div class="grid grid-cols-[3fr_1fr] gap-8">
+        <TribeChat isActive={getRoutePage() === "tribe"} />
+        <TribeUserPills />
+      </div>
+      <TribeInviteLink />
     </div>
   );
 }
 
-function RoomProperty(props: {
-  title: string;
-  value: string;
-  icon: FaSolidIcon;
-  onClick: () => void;
-}): JSXElement {
+function RoomTitle(): JSXElement {
+  const userCount = (): number => Object.keys(getRoom()?.users ?? {}).length;
   return (
-    <div>
-      <div class="text-sub">{props.title}</div>
-      <div class="grid w-max grid-cols-[1fr_auto] items-center">
-        <div>{props.value}</div>
-        <Show when={isLeader()}>
-          <Button
-            variant="text"
-            class="ml-0.5 p-[0.3rem] text-xs"
-            fa={{ icon: props.icon, fixedWidth: true }}
-            disabled={!canEditRoom()}
-            onClick={() => props.onClick()}
-          />
-        </Show>
+    <div class="grid">
+      <div class="text-3xl">{getRoom()?.name}</div>
+      <div class="text-sub">
+        <Fa icon={getRoom()?.isPrivate ? "fa-lock" : "fa-lock-open"} />{" "}
+        {getRoom()?.isPrivate ? "private" : "public"} room · {userCount()}{" "}
+        {userCount() === 1 ? "user" : "users"}
       </div>
     </div>
   );

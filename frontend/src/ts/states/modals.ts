@@ -40,6 +40,7 @@ export type ModalId =
   | "EditResultTags"
   | "TheRest"
   | "TribeUserSettings"
+  | "TribeRoomSettings"
   | "TribeBrowsePublicRooms";
 
 export type ModalVisibility = {

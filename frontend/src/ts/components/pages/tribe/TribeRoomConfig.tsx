@@ -25,7 +25,7 @@ import { cn } from "../../../utils/cn";
 import { Button } from "../../common/Button";
 import { Fa } from "../../common/Fa";
 
-type RoomDisplay = {
+export type RoomDisplay = {
   subgroup: CommandsSubgroup | CommandlineSubgroupKey;
   icon: FaSolidIcon;
   label: string;
@@ -279,7 +279,7 @@ const failConditionsDisplay: ConfigDisplay[] = [
   },
 ];
 
-const sections: { title: string; items: RoomDisplay[] }[] = [
+export const sections: { title: string; items: RoomDisplay[] }[] = [
   { title: "tribe", items: tribeModeDisplay },
   { title: "test", items: testDisplay.map(fromConfigDisplay) },
   { title: "modifiers", items: modifiersDisplay.map(fromConfigDisplay) },
@@ -289,23 +289,33 @@ const sections: { title: string; items: RoomDisplay[] }[] = [
   },
 ];
 
-/**
- * Current room config. The leader can click an item to change it.
- */
 /** values that mean the setting does nothing: dimmed */
-const inactiveValues = new Set(["off", "none"]);
+export const inactiveValues = new Set(["off", "none"]);
+
+/** a section's items that apply to the room's config */
+export function shownItems(items: RoomDisplay[]): RoomDisplay[] {
+  const room = getRoom();
+  if (room === undefined) return [];
+  return items.filter((item) => item.showIf?.(room) ?? true);
+}
+
+/** an item's value in the room's config */
+export function itemValue(item: RoomDisplay): string {
+  const room = getRoom();
+  return room === undefined ? "" : item.text(room);
+}
+
+/** the leader changes an item from the commandline */
+export function openItem(item: RoomDisplay): void {
+  if (!isLeader()) return;
+  showCommandline({ subgroupOverride: item.subgroup });
+}
 
 /**
  * Current room config, in sections. The leader can click an item to change
  * it.
  */
 export function TribeRoomConfig(props: { class?: string }): JSXElement {
-  const shown = (items: RoomDisplay[]): RoomDisplay[] => {
-    const room = getRoom();
-    if (room === undefined) return [];
-    return items.filter((item) => item.showIf?.(room) ?? true);
-  };
-
   return (
     <div
       class={cn(
@@ -327,22 +337,16 @@ export function TribeRoomConfig(props: { class?: string }): JSXElement {
                 />
               </Show>
             </div>
-            <For each={shown(section.items)}>
+            <For each={shownItems(section.items)}>
               {(item) => {
-                const value = (): string => {
-                  const room = getRoom();
-                  return room === undefined ? "" : item.text(room);
-                };
+                const value = (): string => itemValue(item);
                 return (
                   <Button
                     variant="text"
                     class="group w-full min-w-0 justify-start px-0 py-[0.2em] text-left"
                     balloon={{ text: item.label, position: "up" }}
                     disabled={!canEditRoom()}
-                    onClick={() => {
-                      if (!isLeader()) return;
-                      showCommandline({ subgroupOverride: item.subgroup });
-                    }}
+                    onClick={() => openItem(item)}
                   >
                     <Fa icon={item.icon} fixedWidth class="text-main" />
                     <span class="whitespace-nowrap text-sub transition-colors group-hover:text-text">

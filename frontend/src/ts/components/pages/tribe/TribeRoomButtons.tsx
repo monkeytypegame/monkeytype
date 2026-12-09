@@ -21,17 +21,12 @@ export function TribeRoomButtons(props: {
   const isSpectating = (): boolean => getSelf()?.isSpectating ?? false;
   const isReady = (): boolean => getSelf()?.isReady ?? false;
 
-  // the lobby's main button stands out
-  const mainClass = (): string | undefined =>
-    props.location === "lobby" ? "py-[1.4rem]" : undefined;
-
   return (
     <div class={cn("grid content-center gap-2", props.class)}>
       <Show
         when={isLeader()}
         fallback={
           <Button
-            class={mainClass()}
             fa={{ icon: "fa-check" }}
             text="Ready"
             disabled={isSpectating() || isReady()}
@@ -41,7 +36,6 @@ export function TribeRoomButtons(props: {
       >
         {/* a spectating leader starts the race for everyone else */}
         <Button
-          class={mainClass()}
           fa={{
             icon:
               props.location === "lobby" ? "fa-keyboard" : "fa-chevron-right",

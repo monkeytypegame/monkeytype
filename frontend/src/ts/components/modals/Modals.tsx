@@ -27,6 +27,7 @@ import { SupportModal } from "./SupportModal";
 import { TheRestModal } from "./TheRestModal";
 import { ThirdPartySignUpModal } from "./ThirdPartySignUpModal";
 import { TribeBrowsePublicRoomsModal } from "./TribeBrowsePublicRoomsModal";
+import { TribeRoomSettingsModal } from "./TribeRoomSettingsModal";
 import { TribeUserSettingsModal } from "./TribeUserSettingsModal";
 import { UserReportModal } from "./UserReportModal";
 import { VersionHistoryModal } from "./VersionHistoryModal";
@@ -63,6 +64,7 @@ export function Modals(): JSXElement {
       <EditResultTagsModal />
       <TheRestModal />
       <TribeUserSettingsModal />
+      <TribeRoomSettingsModal />
       <TribeBrowsePublicRoomsModal />
     </>
   );

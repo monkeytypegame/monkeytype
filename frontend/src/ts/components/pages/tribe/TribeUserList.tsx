@@ -27,7 +27,8 @@ export function TribeUserList(props: { class?: string }): JSXElement {
   );
 }
 
-function statusIcon(user: User): { icon: FaSolidIcon; active: boolean } {
+/** the icon beside a user's name, lit while it applies */
+export function statusIcon(user: User): { icon: FaSolidIcon; active: boolean } {
   if (user.isTyping && !user.isFinished) {
     return { icon: "fa-keyboard", active: true };
   }
