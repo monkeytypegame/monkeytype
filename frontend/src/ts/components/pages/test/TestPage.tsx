@@ -88,6 +88,7 @@ import { OutOfFocusWarning } from "./OutOfFocusWarning";
 import { Premid } from "./Premid";
 import * as Replay from "./result/replay";
 import { TestResult } from "./result/TestResult";
+import { TribeResultHeader } from "./result/TribeResultHeader";
 import { TestConfig } from "./TestConfig";
 import { TestInitFailed } from "./TestInitFailed";
 import { TestKeymap } from "./TestKeymap";
@@ -423,6 +424,14 @@ export function TestPage(): JSXElement {
         }}
       >
         <Show when={isInARoom() && isRaceParticipant(getSocketId())}>
+          {/* the match's race, out of the way while typing */}
+          <TribeResultHeader
+            noTimer
+            class={cn(
+              "mb-[1em] text-base transition-opacity",
+              isFocusMode() && "opacity-0",
+            )}
+          />
           <TribeBars class="mb-[1em] text-base" />
         </Show>
         <div>

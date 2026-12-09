@@ -104,4 +104,19 @@ describe("TribeResultHeader", () => {
 
     expect(header(container)).toContain("Race 3");
   });
+
+  it("without the timer: nothing outside a match, no timer in one", () => {
+    enterRoom([makeUser("a"), makeUser("b")]);
+    const outside = render(() => <TribeResultHeader noTimer />);
+    expect(outside.container.innerHTML).toBe("");
+
+    enterRoom([makeUser("a"), makeUser("b")], { tribeMode: firstTo3 });
+    TribeState.startMatch(["a", "b"]);
+    startRace();
+    const inside = render(() => <TribeResultHeader noTimer />);
+    expect(header(inside.container)).toContain("Race 1");
+    expect(
+      inside.container.querySelector('[data-ui-element="tribeResultsTimer"]'),
+    ).toBeNull();
+  });
 });
