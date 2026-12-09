@@ -286,14 +286,20 @@ export function promptChangeName(): void {
 }
 
 export function initRace(): void {
-  const room = getRoom();
-  const everyoneReady = Object.values(room?.users ?? {}).every(
+  const users = Object.values(getRoom()?.users ?? {});
+  const everyoneReady = users.every(
     (user) =>
       user.isLeader === true ||
       user.isSpectating === true ||
       user.isReady === true,
   );
-  if (everyoneReady) {
+  const anyoneRacing = users.some(
+    (user) =>
+      (user.isLeader === true || user.isReady === true) &&
+      user.isSpectating !== true,
+  );
+  // nobody to start without: the server says why it can't start
+  if (everyoneReady || !anyoneRacing) {
     TribeSocket.out.room.init();
     return;
   }
