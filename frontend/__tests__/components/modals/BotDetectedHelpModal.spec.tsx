@@ -121,15 +121,14 @@ describe("components/modals/bot-detected-help/BotDetectedHelpModal.tsx", () => {
     expect(screen.getByText(question(2).title)).toBeInTheDocument();
   });
 
-  it("has nothing platform specific to ask on windows", () => {
+  it("asks the power toys question only on windows", () => {
     open(WINDOWS);
 
+    // the two questions everyone is asked, leaving the windows one
     clickButton("no");
     clickButton("no");
 
-    expect(shownText()).toContain("You found a new problem");
-    expect(shownText()).not.toContain(question(2).title);
-    expect(shownText()).not.toContain(question(3).title);
+    expect(screen.getByText(question(3).title)).toBeInTheDocument();
   });
 
   it("asks the mobile question only on mobile", () => {
@@ -139,7 +138,17 @@ describe("components/modals/bot-detected-help/BotDetectedHelpModal.tsx", () => {
     clickButton("no");
     clickButton("no");
 
-    expect(screen.getByText(question(3).title)).toBeInTheDocument();
+    expect(screen.getByText(question(4).title)).toBeInTheDocument();
+  });
+
+  it("doesn't ask the windows question on linux", () => {
+    open(LINUX);
+
+    clickButton("no");
+    clickButton("no");
+
+    expect(screen.queryByText(question(3).title)).toBeNull();
+    expect(screen.getByText(question(2).title)).toBeInTheDocument();
   });
 
   it("says so when there is nothing left to ask, and can start over", () => {

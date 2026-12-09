@@ -42,6 +42,13 @@ export const botDetectedHelpQuestions: BotDetectedHelpQuestion[] = [
       'KDE pops up alternate characters when a key is held, which changes how key presses reach the page. To disable them: open settings, go to keyboard, on-screen keyboard, and disable "show popup when holding a key".',
   },
   {
+    id: "windows-power-toys",
+    platform: "windows",
+    title: "Are you using PowerToys with Quick Accent enabled?",
+    instructions:
+      "Quick Accent pops up alternate characters when a key is held, which changes how key presses reach the page. To disable it: open PowerToys settings, go to Quick Accent, and turn it off.",
+  },
+  {
     id: "mobile",
     platform: "mobile",
     title: "Are you typing on a mobile device?",
