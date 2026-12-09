@@ -8,7 +8,7 @@ import {
   isLeader,
   isReadyRequested,
 } from "../../../states/tribe";
-import { initRace } from "../../../tribe/tribe";
+import { initRace, leaveRoom } from "../../../tribe/tribe";
 import tribeSocket from "../../../tribe/tribe-socket";
 import { FaSolidIcon } from "../../../types/font-awesome";
 import { cn } from "../../../utils/cn";
@@ -102,7 +102,7 @@ export function TribeRoomButtons(props: {
         balloon={
           isLobby() ? { text: "Leave room", position: "down" } : undefined
         }
-        onClick={() => tribeSocket.out.room.leave()}
+        onClick={leaveRoom}
       />
     </div>
   );

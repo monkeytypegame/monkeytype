@@ -319,6 +319,15 @@ export function initRace(): void {
   });
 }
 
+/**
+ * Leaves the room. Racing updates stop now: one arriving after the server
+ * removed us is an event from a user without a room, which disconnects.
+ */
+export function leaveRoom(): void {
+  stopSending();
+  TribeSocket.out.room.leave();
+}
+
 export function readyUp(): void {
   TribeSocket.out.room.readyUpdate();
 }
