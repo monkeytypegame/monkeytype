@@ -222,6 +222,11 @@ function countdown(callback: (data: { time: number }) => void): void {
   Socket.on("room_countdown", callback);
 }
 
+/** Infinite race: the last racer still typing ends their test. */
+function finishTest(callback: () => void): void {
+  Socket.on("room_finish_test", callback);
+}
+
 function usersUpdate(
   callback: (data: Record<string, TribeTypes.User>) => void,
 ): void {
@@ -303,6 +308,7 @@ export default {
     initRace,
     stateChanged,
     countdown,
+    finishTest,
     usersUpdate,
     raceStarted,
     progressUpdate,

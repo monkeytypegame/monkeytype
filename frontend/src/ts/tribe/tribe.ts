@@ -69,7 +69,7 @@ import {
 } from "../test/engine/events/live-cache";
 import { getChars, getKeypressesPerSecond } from "@monkeytype/event-log/stats";
 import * as TestWords from "../test/engine/test-words";
-import { fail, startTest } from "../test/test-logic";
+import { fail, finish, startTest } from "../test/test-logic";
 import { isDevEnvironment } from "../utils/env";
 import { escapeHTML, escapeRegExp } from "../utils/misc";
 import { calculateWpm } from "@monkeytype/util/numbers";
@@ -653,6 +653,11 @@ TribeSocket.in.room.initRace((data) => {
   setRaceCountdown("");
   TribeSound.play("start");
   initTribeCarets();
+});
+
+// infinite race: everyone else is out, the server ends the last one's test
+TribeSocket.in.room.finishTest(() => {
+  if (isTestActive()) finish();
 });
 
 TribeSocket.in.room.countdown((data) => {
