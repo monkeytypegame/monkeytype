@@ -20,8 +20,8 @@ function userStatus(user: User): Status {
     return { text: "racing", icon: "fa-keyboard" };
   }
   if (user.isSpectating) return { text: "spectating", icon: "fa-eye" };
-  if (user.isLeader) return { text: "leader", icon: "fa-star" };
-  return user.isReady
+  // the leader races unless spectating, like a ready player
+  return user.isReady || user.isLeader
     ? { text: "ready", icon: "fa-check" }
     : { text: "not ready", icon: "fa-hourglass-half" };
 }
@@ -52,10 +52,15 @@ function UserPill(props: { user: User }): JSXElement {
       <div class="truncate">
         {props.user.name}
         <Show when={props.user.isLeader}>
-          <Fa icon="fa-star" class="ml-2 text-xs text-main" />
+          <Fa icon="fa-star" class="ml-2 text-xs" />
         </Show>
       </div>
-      <div class="col-start-2 text-xs text-sub">
+      <div
+        class={cn(
+          "col-start-2 text-xs",
+          userStatus(props.user).text === "ready" ? "text-main" : "text-sub",
+        )}
+      >
         <Fa icon={userStatus(props.user).icon} fixedWidth class="mr-1" />
         {userStatus(props.user).text}
       </div>
