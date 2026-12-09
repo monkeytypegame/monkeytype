@@ -9,7 +9,10 @@ import {
   isTimerFlashHidden,
   showLiveStats,
 } from "../../../../states/live-stats";
-import { getRaceCountdown } from "../../../../states/tribe";
+import {
+  getRaceCountdown,
+  isMatchmakingWaiting,
+} from "../../../../states/tribe";
 import { cn } from "../../../../utils/cn";
 import { AnimeShow } from "../../../common/anime";
 import { TribeDeltaText } from "../tribe/TribeDeltaText";
@@ -32,7 +35,8 @@ export function LiveStatsMini() {
           "margin-left": isTape() ? `${getConfig.tapeMargin}%` : "0.25em",
         }}
       >
-        <Show when={getRaceCountdown()}>
+        {/* a matchmaking room's wait shows it in the header */}
+        <Show when={!isMatchmakingWaiting() && getRaceCountdown()}>
           {(countdown) => <div>{countdown()}</div>}
         </Show>
         <AnimeShow

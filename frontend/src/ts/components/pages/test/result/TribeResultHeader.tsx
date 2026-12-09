@@ -72,13 +72,21 @@ function MatchmakingWaitingHeader(props: { class?: string }): JSXElement {
     );
   };
   return (
-    <div class={cn("grid", props.class)} data-ui-element="tribeResultHeader">
-      <div class="text-3xl text-text">
-        {isClosing() ? "Get ready!" : "Waiting for players"}
+    <div
+      class={cn("grid grid-cols-[1fr_auto] items-center gap-8", props.class)}
+      data-ui-element="tribeResultHeader"
+    >
+      <div class="grid">
+        <div class="text-3xl text-text">
+          {isClosing() ? "Get ready!" : "Waiting for players"}
+        </div>
+        <div class="text-sub">
+          {getRoom()?.name} · {players()}{" "}
+          {players() === 1 ? "player" : "players"}
+        </div>
       </div>
-      <div class="text-sub">
-        {getRoom()?.name} · {players()} {players() === 1 ? "player" : "players"}
-      </div>
+      {/* the countdown to the race */}
+      <div class="text-5xl text-main">{getRaceCountdown()}</div>
     </div>
   );
 }

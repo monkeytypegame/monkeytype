@@ -29,7 +29,6 @@ import {
   isInARoom,
   isMatchInProgress,
   isMatchmakingRoom,
-  isMatchmakingWaiting,
   isRaceParticipant,
   removeTribeCaret,
   removeUser,
@@ -742,14 +741,11 @@ TribeSocket.in.room.countdown((data) => {
 });
 
 /**
- * The race countdown, next to the live stats. A matchmaking room's long first
- * countdown is shown large over the words too.
+ * The race countdown, next to the live stats (and a matchmaking room's long
+ * first one in its header).
  */
 function showCountdown(time: number): void {
   setRaceCountdown(time.toString());
-  if (isMatchmakingWaiting()) {
-    setTestCountdown({ text: time.toString(), faded: false });
-  }
 }
 
 TribeSocket.in.room.raceStarted((timing) => {
@@ -757,7 +753,6 @@ TribeSocket.in.room.raceStarted((timing) => {
   startRace(timing);
   // spectators saw the countdown too
   setRaceCountdown(undefined);
-  setTestCountdown(undefined);
   if (!getSelf()?.isTyping) return;
   startSending(timing, () => {
     const room = getRoom();
