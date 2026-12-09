@@ -28,7 +28,7 @@ function getSettings(): ChartConfiguration {
           borderWidth: 2,
           yAxisID: "wpm",
           order: 2,
-          pointRadius: 2,
+          pointRadius: 1.5,
           // the dots are just the fill: no border around them
           pointBorderWidth: 0,
           tension: 0.5,
@@ -43,7 +43,7 @@ function getSettings(): ChartConfiguration {
           borderWidth: 2,
           yAxisID: "burst",
           order: 4,
-          pointRadius: 2,
+          pointRadius: 1.5,
           // the dots are just the fill: no border around them
           pointBorderWidth: 0,
           tension: 0.5,
