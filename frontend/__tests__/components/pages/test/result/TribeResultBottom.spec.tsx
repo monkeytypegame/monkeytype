@@ -10,8 +10,8 @@ vi.mock(
     TribeRoomButtons: () => <div data-testid="roomButtons" />,
   }),
 );
-vi.mock("../../../../../src/ts/components/pages/tribe/TribeUserList", () => ({
-  TribeUserList: () => <div data-testid="userList" />,
+vi.mock("../../../../../src/ts/components/pages/tribe/TribeUserPills", () => ({
+  TribeUserPills: () => <div data-testid="userPills" />,
 }));
 vi.mock("../../../../../src/ts/components/pages/tribe/TribeInviteLink", () => ({
   TribeInviteLink: () => <div data-testid="inviteLink" />,
@@ -35,7 +35,7 @@ function countdown(container: HTMLElement): HTMLElement | null {
 }
 
 function expectBottomShown(shown: boolean): void {
-  for (const id of ["chat", "roomButtons", "userList", "inviteLink"]) {
+  for (const id of ["chat", "roomButtons", "userPills", "inviteLink"]) {
     if (shown) {
       expect(screen.getByTestId(id)).toBeInTheDocument();
     } else {
