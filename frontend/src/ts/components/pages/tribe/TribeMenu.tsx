@@ -89,13 +89,6 @@ export function TribeMenu(): JSXElement {
           <Fa icon="fa-satellite" />
         </div>
       </div>
-      <Show when={isDevEnvironment()}>
-        <Button
-          class="col-span-2"
-          text="dev room"
-          onClick={() => void tribeSocket.out.dev?.room()}
-        />
-      </Show>
       <Show when={getMatchmakingQueues().length > 0}>
         <div class="col-span-2 grid grid-rows-[auto_8rem] gap-4">
           <div class="text-sub">matchmaking</div>
@@ -143,6 +136,13 @@ export function TribeMenu(): JSXElement {
           />
         </div>
       </div>
+      <Show when={isDevEnvironment()}>
+        <Button
+          class="col-span-2"
+          text="dev room"
+          onClick={() => void tribeSocket.out.dev?.room()}
+        />
+      </Show>
       <div class="col-span-2 mt-8 text-sub">
         Remember: Things will break, the server will go down randomly. This is
         using a different database with test saving disabled, so you cannot
