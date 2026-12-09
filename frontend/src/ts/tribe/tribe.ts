@@ -763,6 +763,15 @@ TribeSocket.in.room.finalPositions((data) => {
   if (!isInARoom()) return;
   setFinalPositions(data);
 
+  if (data.eliminated.includes(TribeSocket.getId())) {
+    showNoticeNotification(
+      data.matchOver
+        ? "You have been eliminated"
+        : "You have been eliminated: you can spectate until the match ends",
+      { customTitle: "Tribe" },
+    );
+  }
+
   const winners = data.positions["1"];
   if (!winners) return;
 
