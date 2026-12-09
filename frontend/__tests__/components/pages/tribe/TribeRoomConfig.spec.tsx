@@ -147,7 +147,7 @@ describe("tribe mode commands", () => {
     command(tribeModeSubgroup, "first to").exec?.({});
     expect(updateTribeModeMock).toHaveBeenCalledWith({
       mode: "firstTo",
-      config: { firstTo: 3, secondsBetweenRace: 3 },
+      config: { firstTo: 3, secondsBetweenRace: 5 },
     });
   });
 
@@ -191,7 +191,7 @@ describe("tribe mode commands", () => {
         health: 500,
         multiplier: 1,
         raceMultiplier: 0.1,
-        secondsBetweenRace: 3,
+        secondsBetweenRace: 5,
       },
     });
   });

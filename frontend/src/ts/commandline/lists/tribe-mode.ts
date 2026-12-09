@@ -14,14 +14,14 @@ import { Command, CommandsSubgroup, withValidation } from "../types";
 
 const defaultFirstToConfig: TribeModeConfig = {
   firstTo: 3,
-  secondsBetweenRace: 3,
+  secondsBetweenRace: 5,
 };
 
 const defaultHealthConfig: TribeHealthConfig = {
   health: 500,
   multiplier: 1,
   raceMultiplier: 0.1,
-  secondsBetweenRace: 3,
+  secondsBetweenRace: 5,
 };
 
 const secondsBetweenRacePresets = [3, 5, 10, 15, 30, 60];

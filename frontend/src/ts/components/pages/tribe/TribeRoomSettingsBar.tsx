@@ -1,5 +1,10 @@
 import { For, JSXElement, Show } from "solid-js";
 
+import {
+  healthMultiplierSubgroup,
+  healthRaceMultiplierSubgroup,
+  secondsBetweenRaceSubgroup,
+} from "../../../commandline/lists/tribe-mode";
 import { showModal } from "../../../states/modals";
 import { isConfigSyncing } from "../../../states/tribe";
 import { cn } from "../../../utils/cn";
@@ -16,6 +21,13 @@ import {
 
 /** test settings shown in the bar although they're modifiers */
 const quickModifiers = new Set<RoomDisplay["subgroup"]>(["stopOnError"]);
+
+/** tribe settings left to the modal */
+const modalOnly = new Set<RoomDisplay["subgroup"]>([
+  healthMultiplierSubgroup,
+  healthRaceMultiplierSubgroup,
+  secondsBetweenRaceSubgroup,
+]);
 
 /** a section's items that are set to something */
 function activeItems(
@@ -50,12 +62,14 @@ function QuickItem(props: { item: RoomDisplay }): JSXElement {
 }
 
 /**
- * The room config in one line: tribe and test values (and stop on error), a
+ * The room config in one line: the tribe mode and its main value, test values
+ * (and stop on error), a
  * count of the other active modifiers and fail conditions. The gear opens the
  * full config.
  */
 export function TribeRoomSettingsBar(props: { class?: string }): JSXElement {
-  const tribeItems = (): RoomDisplay[] => activeItems(["tribe"]);
+  const tribeItems = (): RoomDisplay[] =>
+    activeItems(["tribe"], (item) => !modalOnly.has(item.subgroup));
   const testItems = (): RoomDisplay[] => [
     ...activeItems(["test"]),
     ...activeItems(["modifiers"], (item) => quickModifiers.has(item.subgroup)),
