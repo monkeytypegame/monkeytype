@@ -23,8 +23,11 @@ export function TribeRoomButtons(props: {
   const isSpectating = (): boolean => getSelf()?.isSpectating ?? false;
   const isReady = (): boolean => getSelf()?.isReady ?? false;
   const isLobby = (): boolean => props.location === "lobby";
-  // everyone but the leader is ready or spectating, and someone is ready
+  const isStartEnabled = (): boolean => canEditRoom() && !isConfigSyncing();
+  // the start button can be pressed, everyone but the leader is ready or
+  // spectating, and someone is ready
   const canStart = (): boolean => {
+    if (!isStartEnabled()) return false;
     const others = Object.values(getRoom()?.users ?? {}).filter(
       (user) => !user.isLeader,
     );
@@ -62,7 +65,7 @@ export function TribeRoomButtons(props: {
               props.location === "lobby" ? "fa-keyboard" : "fa-chevron-right",
           }}
           text={props.location === "lobby" ? "Start test" : "Next test"}
-          disabled={!canEditRoom() || isConfigSyncing()}
+          disabled={!isStartEnabled()}
           onClick={initRace}
         />
       </Show>
