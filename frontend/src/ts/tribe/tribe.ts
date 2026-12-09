@@ -328,7 +328,14 @@ export function leaveRoom(): void {
   TribeSocket.out.room.leave();
 }
 
+/** Readies up, unless a match is in progress: its members race on their own. */
 export function readyUp(): void {
+  if (isMatchInProgress()) {
+    showNoticeNotification(
+      "A match is in progress: you can ready up once it ends",
+    );
+    return;
+  }
   TribeSocket.out.room.readyUpdate();
 }
 

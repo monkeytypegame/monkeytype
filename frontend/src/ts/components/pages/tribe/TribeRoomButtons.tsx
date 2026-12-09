@@ -8,7 +8,7 @@ import {
   isLeader,
   isReadyRequested,
 } from "../../../states/tribe";
-import { initRace, leaveRoom } from "../../../tribe/tribe";
+import { initRace, leaveRoom, readyUp } from "../../../tribe/tribe";
 import tribeSocket from "../../../tribe/tribe-socket";
 import { FaSolidIcon } from "../../../types/font-awesome";
 import { cn } from "../../../utils/cn";
@@ -65,7 +65,7 @@ export function TribeRoomButtons(props: {
             fa={{ icon: "fa-check" }}
             text="Ready"
             disabled={isSpectating() || isReady()}
-            onClick={() => tribeSocket.out.room.readyUpdate()}
+            onClick={readyUp}
           />
         }
       >
