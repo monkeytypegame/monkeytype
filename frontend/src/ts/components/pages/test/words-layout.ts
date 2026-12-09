@@ -1205,14 +1205,21 @@ export function createWordsLayout(
       { defer: true },
     ),
   );
-  /** moves a caret at a linear pace, reaching the target by its step end */
-  function stepTo(handle: Caret | undefined, target: CaretTarget): void {
+  /**
+   * Moves a caret at a linear pace, reaching the target by its step end, or
+   * snaps it there when not smooth.
+   */
+  function stepTo(
+    handle: Caret | undefined,
+    target: CaretTarget,
+    smooth = true,
+  ): void {
     try {
       handle?.goTo({
         wordIndex: target.wordIndex,
         letterIndex: target.letterIndex,
         testDirection: getTestDirection(),
-        animate: true,
+        animate: smooth,
         animationOptions: {
           // a late frame can be past the step end: snap instead
           duration: Math.max(0, target.stepEnd - performance.now()),
@@ -1254,7 +1261,8 @@ export function createWordsLayout(
           continue;
         }
         headingTo.set(userId, target);
-        stepTo(tribeCaret(userId), target);
+        // tribe carets are smooth like the user's own caret
+        stepTo(tribeCaret(userId), target, getConfig.smoothCaret !== "off");
       }
       frame = requestAnimationFrame(step);
     });
