@@ -14,22 +14,57 @@ import {
   shownItems,
 } from "./TribeRoomConfig";
 
+/** test settings shown in the bar although they're modifiers */
+const quickModifiers = new Set<RoomDisplay["subgroup"]>(["stopOnError"]);
+
 /** a section's items that are set to something */
-function activeItems(titles: string[]): RoomDisplay[] {
+function activeItems(
+  titles: string[],
+  include: (item: RoomDisplay) => boolean = () => true,
+): RoomDisplay[] {
   return sections
     .filter((section) => titles.includes(section.title))
     .flatMap((section) => shownItems(section.items))
+    .filter((item) => include(item))
     .filter((item) => !inactiveValues.has(itemValue(item)));
 }
 
+function quickText(item: RoomDisplay): string {
+  const value = itemValue(item);
+  if (value === "on") return item.name;
+  if (item.subgroup === "stopOnError") return `stop on ${value}`;
+  return value;
+}
+
+function QuickItem(props: { item: RoomDisplay }): JSXElement {
+  return (
+    <Button
+      variant="text"
+      class="p-0"
+      fa={{ icon: props.item.icon }}
+      text={quickText(props.item)}
+      balloon={{ text: props.item.label, position: "up" }}
+      onClick={() => openItem(props.item)}
+    />
+  );
+}
+
 /**
- * The room config in one line: tribe and test values, a count of the active
- * modifiers and fail conditions. The gear opens the full config.
+ * The room config in one line: tribe and test values (and stop on error), a
+ * count of the other active modifiers and fail conditions. The gear opens the
+ * full config.
  */
 export function TribeRoomSettingsBar(props: { class?: string }): JSXElement {
-  const items = (): RoomDisplay[] => activeItems(["tribe", "test"]);
+  const tribeItems = (): RoomDisplay[] => activeItems(["tribe"]);
+  const testItems = (): RoomDisplay[] => [
+    ...activeItems(["test"]),
+    ...activeItems(["modifiers"], (item) => quickModifiers.has(item.subgroup)),
+  ];
   const extraCount = (): number =>
-    activeItems(["modifiers", "fail conditions"]).length;
+    activeItems(
+      ["modifiers", "fail conditions"],
+      (item) => !quickModifiers.has(item.subgroup),
+    ).length;
 
   return (
     <div
@@ -39,18 +74,9 @@ export function TribeRoomSettingsBar(props: { class?: string }): JSXElement {
       )}
     >
       <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sub">
-        <For each={items()}>
-          {(item) => (
-            <Button
-              variant="text"
-              class="p-0"
-              fa={{ icon: item.icon }}
-              text={itemValue(item) === "on" ? item.name : itemValue(item)}
-              balloon={{ text: item.label, position: "up" }}
-              onClick={() => openItem(item)}
-            />
-          )}
-        </For>
+        <For each={tribeItems()}>{(item) => <QuickItem item={item} />}</For>
+        <div class="h-5 w-1 rounded bg-bg"></div>
+        <For each={testItems()}>{(item) => <QuickItem item={item} />}</For>
         <Show when={extraCount() > 0}>
           <Button
             variant="text"
