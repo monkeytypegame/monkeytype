@@ -187,6 +187,40 @@ describe("TribeResultTop health column", () => {
     ]);
   });
 
+  it("places the eliminated by elimination, the first eliminated last", () => {
+    enterRoom(
+      [makeUser("a", { isLeader: true }), makeUser("b"), makeUser("c")],
+      {
+        tribeMode: health1000,
+      },
+    );
+    TribeState.startMatch(["a", "b", "c"]);
+    startRace();
+    finishRace({
+      positions: { 1: [{ id: "c" }], 2: [{ id: "b" }], 3: [{ id: "a" }] },
+      health: { a: 0, b: 500, c: 1000 },
+      eliminated: ["a"],
+    });
+    startRace();
+    finishRace({
+      positions: { 1: [{ id: "c" }], 2: [{ id: "b" }] },
+      health: { b: 0, c: 1000 },
+      eliminated: ["b"],
+      matchOver: true,
+    });
+    const { container } = render(() => <TribeResultTop />);
+
+    const rows = [...container.querySelectorAll("tbody tr")].map((row) => [
+      row.querySelector("td")?.textContent,
+      row.querySelector("td.w-16")?.textContent,
+    ]);
+    expect(rows).toEqual([
+      ["c", "1st"],
+      ["b", "2nd"],
+      ["a", "3rd"],
+    ]);
+  });
+
   it("shows no bar for a member who left", () => {
     TribeState.startMatch(["a", "b"]);
     startRace();

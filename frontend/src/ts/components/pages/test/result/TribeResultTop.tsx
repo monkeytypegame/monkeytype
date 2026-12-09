@@ -100,11 +100,17 @@ export function TribeResultTop(props: {
           </thead>
           <tbody>
             <For each={participants()}>
-              {(participant) => (
+              {(participant, index) => (
                 <ResultRow
                   participant={participant}
                   eliminated={
                     !getRaceParticipants().some((p) => p.id === participant.id)
+                  }
+                  // the eliminated place by elimination: the first one last
+                  matchPosition={
+                    getEliminatedMembers().some((m) => m.id === participant.id)
+                      ? index() + 1
+                      : undefined
                   }
                 />
               )}
@@ -133,11 +139,16 @@ function ResultRow(props: {
   participant: RaceParticipant;
   /** out of the match before this race: no stats, only the health */
   eliminated: boolean;
+  /** eliminated from the match: their place in it, not in the race */
+  matchPosition?: number;
 }): JSXElement {
   const id = (): string => props.participant.id;
   const user = (): TribeUser | undefined => getRoom()?.users[id()];
   const isMe = (): boolean => id() === getSocketId();
-  const position = () => getRacePosition(id());
+  const position = () =>
+    props.matchPosition !== undefined
+      ? { position: props.matchPosition }
+      : getRacePosition(id());
   const result = () => user()?.result;
   const hasResult = (): boolean =>
     !props.eliminated && user()?.isFinished === true && result() !== undefined;
