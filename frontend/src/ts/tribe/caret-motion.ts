@@ -155,6 +155,24 @@ export function caretTarget(options: {
   return { ...fromLinear(base, targetSteps, wordLength), stepEnd };
 }
 
+/**
+ * A caret drawn ahead of its target overshot: it waits there while the
+ * player still moves forward (they typed slower than predicted), but goes
+ * back when their newest position is behind the one before (a backspace).
+ */
+export function waitsForPlayer(
+  target: LetterPosition,
+  shown: LetterPosition | undefined,
+  samples: readonly PositionSample[],
+): boolean {
+  if (shown === undefined || !isBefore(target, shown)) return false;
+  const newest = samples[samples.length - 1];
+  const before = samples[samples.length - 2];
+  return newest === undefined || before === undefined
+    ? true
+    : !isBefore(newest, before);
+}
+
 /** a is before b */
 export function isBefore(a: LetterPosition, b: LetterPosition): boolean {
   return (

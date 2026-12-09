@@ -5,6 +5,7 @@ import {
   fromLinear,
   type PositionSample,
   toLinear,
+  waitsForPlayer,
 } from "../../src/ts/tribe/caret-motion";
 
 // words "abc defg hi"
@@ -135,5 +136,35 @@ describe("caretTarget", () => {
       wordIndex: 1,
       letterIndex: 4,
     });
+  });
+});
+
+describe("waitsForPlayer", () => {
+  const shown = { wordIndex: 1, letterIndex: 3 };
+  const behind = { wordIndex: 1, letterIndex: 2 };
+
+  it("doesn't wait when the target isn't behind the caret", () => {
+    expect(
+      waitsForPlayer({ wordIndex: 1, letterIndex: 4 }, shown, [
+        sample(1, 1, 0),
+        sample(1, 2, 50),
+      ]),
+    ).toBe(false);
+    expect(waitsForPlayer(behind, undefined, [])).toBe(false);
+  });
+
+  it("waits after a wrong guess: the player still moves forward", () => {
+    expect(
+      waitsForPlayer(behind, shown, [sample(1, 1, 0), sample(1, 2, 50)]),
+    ).toBe(true);
+    expect(
+      waitsForPlayer(behind, shown, [sample(1, 2, 0), sample(1, 2, 50)]),
+    ).toBe(true);
+  });
+
+  it("goes back on a backspace, even within the word", () => {
+    expect(
+      waitsForPlayer(behind, shown, [sample(1, 3, 0), sample(1, 2, 50)]),
+    ).toBe(false);
   });
 });

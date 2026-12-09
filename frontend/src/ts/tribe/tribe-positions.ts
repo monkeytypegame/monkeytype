@@ -7,6 +7,7 @@ import {
   type CaretTarget,
   caretTarget,
   isBefore,
+  waitsForPlayer,
   type LetterPosition,
   type PositionSample,
   type WordLength,
@@ -92,8 +93,8 @@ export function getRaceLeaderWordIndex(): number | undefined {
  * Where a remote player's caret is drawn now (call it every frame): the
  * same race moment for every player, renderOffsetMs in the past, predicted
  * ahead of their last position unless disabled. A predicted caret that
- * overshot waits for the player instead of going back, unless they went
- * back more than a word. Finished players snap to their last position.
+ * overshot waits for the player instead of going back, but a backspace
+ * moves it back. Finished players snap to their last position.
  */
 export function getTribeCaretTarget(
   userId: string,
@@ -129,8 +130,7 @@ export function getTribeCaretTarget(
   if (
     predict &&
     previous !== undefined &&
-    isBefore(target, previous) &&
-    target.wordIndex >= previous.wordIndex - 1
+    waitsForPlayer(target, previous, list)
   ) {
     return { ...previous, stepEnd: now };
   }
