@@ -37,7 +37,7 @@ type MenuStats = {
 };
 
 // the server pushes the stats; this request only measures the ping
-const pingRefreshMs = 30000;
+const pingRefreshMs = 10000;
 
 export function TribeMenu(): JSXElement {
   const [stats, setStats] = createSignal<MenuStats | undefined>();
