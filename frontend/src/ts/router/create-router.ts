@@ -18,7 +18,7 @@ import {
 } from "../test/engine/state";
 import { isFunboxActive } from "../test/engine/funbox/list";
 import { leaveTestPage } from "../test/test-logic";
-import { getRoomState, isInARoom } from "../states/tribe";
+import { getRoomState, isInARoom, isMatchmakingWaiting } from "../states/tribe";
 import { ROOM_STATE } from "../tribe/types";
 import { getTribeMode } from "../utils/tribe";
 import { finishLoadingBar } from "./loading-bar";
@@ -121,7 +121,9 @@ export function createAppRouter(
         getTribeMode() !== "disabled" &&
         isInARoom() &&
         getRoomState() !== ROOM_STATE.LOBBY &&
-        getRoomState() !== ROOM_STATE.READY_TO_CONTINUE
+        getRoomState() !== ROOM_STATE.READY_TO_CONTINUE &&
+        // a matchmaking room waiting for players: leaving it is free
+        !isMatchmakingWaiting()
       ) {
         console.debug(
           `navigation to ${nextLocation.href} blocked, a tribe race is on`,

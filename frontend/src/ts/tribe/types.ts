@@ -78,6 +78,19 @@ export type RoomJoin = {
   room: Room;
 };
 
+/** A matchmaking queue: preset settings and tribe mode, owned by the server. */
+export type MatchmakingQueue = { id: number; name: string };
+
+/**
+ * The matchmaking room joined (or created): it's in its race countdown, the
+ * race's seed and the countdown's current time come with it.
+ */
+export type MatchmakingJoin = {
+  room?: Room;
+  seed?: number;
+  countdown?: number;
+};
+
 export const ROOM_STATE = {
   LOBBY: "LOBBY",
   RACE_INIT: "RACE_INIT",
@@ -158,6 +171,10 @@ export type Room = {
   };
   size: number;
   isPrivate: boolean;
+  // "mm": a matchmaking room, run by the server (no leader, no chat)
+  type?: "custom" | "mm";
+  // a matchmaking room's queue
+  queue?: number;
   name: string;
   config: RoomConfig;
   tribeMode: TribeMode;

@@ -7,7 +7,11 @@ import { getIsScreenshotting } from "../../../../states/core";
 import { showEventLogInViewer } from "../../../../states/event-log-viewer";
 import { showModal } from "../../../../states/modals";
 import { showNoticeNotification } from "../../../../states/notifications";
-import { isInARoom, isLeader } from "../../../../states/tribe";
+import {
+  isInARoom,
+  isLeader,
+  isMatchmakingRoom,
+} from "../../../../states/tribe";
 import { getResultData } from "../../../../test/engine/state";
 import {
   captureAndCopyToClipboard,
@@ -66,16 +70,19 @@ export function ResultButtons(props: { glarses: boolean }): JSXElement {
           </>
         }
       >
+        {/* a matchmaking room runs its races itself */}
         <Show
           when={isLeader()}
           fallback={
-            <ResultButton
-              id="readyButton"
-              class="max-sm:col-span-2"
-              text="Ready"
-              fa={{ icon: "fa-check" }}
-              onClick={readyUp}
-            />
+            <Show when={!isMatchmakingRoom()}>
+              <ResultButton
+                id="readyButton"
+                class="max-sm:col-span-2"
+                text="Ready"
+                fa={{ icon: "fa-check" }}
+                onClick={readyUp}
+              />
+            </Show>
           }
         >
           <ResultButton

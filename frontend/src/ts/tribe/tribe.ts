@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { batch } from "solid-js";
+import { batch, createEffect, createRoot, createSignal, on } from "solid-js";
 
 import { setConfig } from "../config/setters";
 import { getTestSettings } from "../test/engine/test-settings";
@@ -21,12 +21,15 @@ import {
   clearTribeCarets,
   endMatch,
   getClientState,
+  getRaceCountdown,
   getResultsTimer,
   getRoom,
   getSelf,
   initTribeCarets,
   isInARoom,
   isMatchInProgress,
+  isMatchmakingRoom,
+  isMatchmakingWaiting,
   isRaceParticipant,
   removeTribeCaret,
   removeUser,
@@ -37,6 +40,7 @@ import {
   setIsConfigSyncing,
   setIsJoiningRoom,
   setLeader,
+  setMatchmakingQueues,
   setNextRaceCountdown,
   setPreloader,
   setRaceCountdown,
@@ -113,7 +117,8 @@ function updateRoomState(state: TribeTypes.RoomState): void {
   setRoomState(state);
 
   if (state === TribeTypes.ROOM_STATE.LOBBY) {
-    void navigateTribe("/tribe");
+    // a matchmaking room has no lobby: its result stays until the user leaves
+    if (!isMatchmakingRoom()) void navigateTribe("/tribe");
   } else if (state === TribeTypes.ROOM_STATE.RACE_INIT) {
     const self = getSelf();
     if (self && (self.isReady || self.isLeader)) {
@@ -233,6 +238,34 @@ export function joinRoom(roomId: string, fromBrowser = false): void {
         void navigateTribe("/tribe", { replace: true });
       }
     }
+  });
+}
+
+const [isMatchmakingJoining, setIsMatchmakingJoining] = createSignal(false);
+export { isMatchmakingJoining };
+
+/**
+ * Joins a matchmaking room of the queue (the server picks or creates it),
+ * from the menu or the last result of a matchmaking match (queue again: the
+ * server takes the user out of that room first). The room is in its race
+ * countdown: straight to the race's test.
+ */
+export function joinMatchmaking(queue: number): void {
+  if (isMatchmakingJoining()) return;
+  setIsMatchmakingJoining(true);
+  void TribeSocket.out.matchmaking.join(queue).then(async (response) => {
+    const { room, seed, countdown } = response;
+    if (room === undefined || seed === undefined) {
+      setIsMatchmakingJoining(false);
+      return;
+    }
+    setRoom(room);
+    updateClientState(TribeTypes.CLIENT_STATE.IN_ROOM);
+    updateRoomState(room.state);
+    if (countdown !== undefined) showCountdown(countdown);
+    await applyTribeConfig(room.config);
+    setIsMatchmakingJoining(false);
+    beginRace(seed);
   });
 }
 
@@ -364,6 +397,9 @@ async function connect(): Promise<void> {
     return;
   }
   await syncClock();
+  void TribeSocket.out.matchmaking
+    .queues()
+    .then((response) => setMatchmakingQueues(response.queues));
 
   setConfig("timerStyle", "mini", {
     nosave: true,
@@ -509,6 +545,8 @@ TribeSocket.in.system.notification((data) => {
 // room
 
 TribeSocket.in.room.joined((data) => {
+  // joinMatchmaking's response brings the room with its race
+  if (data.room.type === "mm") return;
   void onRoomJoined(data.room);
 });
 
@@ -528,9 +566,16 @@ TribeSocket.in.room.playerLeft((data) => {
 TribeSocket.in.room.left(() => {
   setRoom(undefined);
   updateClientState(TribeTypes.CLIENT_STATE.CONNECTED);
-  // the url no longer links to the room
-  void navigateTribe("/tribe", { replace: getRoutePage() === "tribe" });
-  TribeSound.play("leave");
+  // queue again: the next matchmaking room's race follows
+  if (!isMatchmakingJoining()) {
+    // the url no longer links to the room. Left a matchmaking room by
+    // navigating elsewhere: stays there
+    const page = getRoutePage();
+    if (page === "tribe" || page === "test") {
+      void navigateTribe("/tribe", { replace: page === "tribe" });
+    }
+    TribeSound.play("leave");
+  }
   reset();
   name = defaultName;
 });
@@ -634,8 +679,13 @@ TribeSocket.in.room.stateChanged((data) => {
 
 TribeSocket.in.room.initRace((data) => {
   enterRoomState(TribeTypes.ROOM_STATE.RACE_INIT);
+  beginRace(data.seed);
+});
+
+/** The race is initialised: its test opens, or spectating starts. */
+function beginRace(seed: number): void {
   setIsReadyRequested(false);
-  setRoomSeed(data.seed);
+  setRoomSeed(seed);
   stopSending();
   clearPositions();
   // the clock drifts over a long session
@@ -645,17 +695,18 @@ TribeSocket.in.room.initRace((data) => {
     if (getRoutePage() !== "tribe") {
       void navigateTribe("/tribe");
     }
-    startSpectating(data.seed);
+    startSpectating(seed);
     initTribeCarets();
     return;
   }
   stopSpectating();
   Random.setSeed(getRoom()?.seed.toString() ?? "");
   void openRaceTest();
-  setRaceCountdown("");
+  // joinMatchmaking shows the countdown it joined at
+  if (getRaceCountdown() === undefined) setRaceCountdown("");
   TribeSound.play("start");
   initTribeCarets();
-});
+}
 
 // infinite race: everyone else is out, the server ends the last one's test
 TribeSocket.in.room.finishTest(() => {
@@ -663,15 +714,27 @@ TribeSocket.in.room.finishTest(() => {
 });
 
 TribeSocket.in.room.countdown((data) => {
-  setRaceCountdown(data.time.toString());
+  showCountdown(data.time);
   if (data.time <= 3) TribeSound.play("cd");
 });
+
+/**
+ * The race countdown, next to the live stats. A matchmaking room's long first
+ * countdown is shown large over the words too.
+ */
+function showCountdown(time: number): void {
+  setRaceCountdown(time.toString());
+  if (isMatchmakingWaiting()) {
+    setTestCountdown({ text: time.toString(), faded: false });
+  }
+}
 
 TribeSocket.in.room.raceStarted((timing) => {
   enterRoomState(TribeTypes.ROOM_STATE.RACE_ONGOING);
   startRace(timing);
   // spectators saw the countdown too
   setRaceCountdown(undefined);
+  setTestCountdown(undefined);
   if (!getSelf()?.isTyping) return;
   startSending(timing, () => {
     const room = getRoom();
@@ -799,4 +862,21 @@ window.addEventListener("beforeunload", () => {
   if (getClientState() !== TribeTypes.CLIENT_STATE.DISCONNECTED) {
     TribeSocket.disconnect();
   }
+});
+
+// a matchmaking room lasts while its race test (or result) is open: leaving
+// the test page leaves the room. The router lets that through only while the
+// room waits for players or once its match is over
+createRoot(() => {
+  createEffect(
+    on(
+      getRoutePage,
+      (page, previous) => {
+        if (previous === "test" && page !== "test" && isMatchmakingRoom()) {
+          leaveRoom();
+        }
+      },
+      { defer: true },
+    ),
+  );
 });

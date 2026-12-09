@@ -3,6 +3,7 @@ import RoomRoutes from "./routes/room";
 import SystemRoutes from "./routes/system";
 import UserRoutes from "./routes/user";
 import DevRoutes from "./routes/dev";
+import MatchmakingRoutes from "./routes/matchmaking";
 import Socket from "./socket";
 
 function updateName(newName: string): void {
@@ -31,6 +32,7 @@ export default {
   },
   out: {
     room: RoomRoutes.out,
+    matchmaking: MatchmakingRoutes.out,
     system: SystemRoutes.out,
     user: UserRoutes.out,
     ...(isDevEnvironment()

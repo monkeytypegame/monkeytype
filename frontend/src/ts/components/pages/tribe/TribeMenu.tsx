@@ -1,8 +1,21 @@
-import { createSignal, JSXElement, onCleanup, onMount, Show } from "solid-js";
+import {
+  createSignal,
+  For,
+  JSXElement,
+  onCleanup,
+  onMount,
+  Show,
+} from "solid-js";
 
 import { showModal } from "../../../states/modals";
 import { getRoutePage } from "../../../states/router";
-import { promptChangeName, showEnterRoomCodeModal } from "../../../tribe/tribe";
+import { getMatchmakingQueues } from "../../../states/tribe";
+import {
+  isMatchmakingJoining,
+  joinMatchmaking,
+  promptChangeName,
+  showEnterRoomCodeModal,
+} from "../../../tribe/tribe";
 import { getTribeConfig } from "../../../tribe/tribe-config";
 import tribeSocket from "../../../tribe/tribe-socket";
 import { FaSolidIcon } from "../../../types/font-awesome";
@@ -15,6 +28,8 @@ type MenuStats = {
   version: string;
   ping: number;
   rooms: [number, number];
+  // matchmaking rooms, by queue id
+  mmRooms: number[];
 };
 
 const statsRefreshMs = 15000;
@@ -35,6 +50,7 @@ export function TribeMenu(): JSXElement {
       version: data.stats[3],
       ping: Math.round(performance.now() - start),
       rooms: data.stats[1].custom,
+      mmRooms: data.stats[1].mm,
     });
   };
 
@@ -75,6 +91,24 @@ export function TribeMenu(): JSXElement {
           text="dev room"
           onClick={() => void tribeSocket.out.dev?.room()}
         />
+      </Show>
+      <Show when={getMatchmakingQueues().length > 0}>
+        <div class="col-span-2 grid grid-rows-[auto_8rem] gap-4">
+          <div class="text-sub">matchmaking</div>
+          <div class="grid grid-cols-3 gap-4">
+            <For each={getMatchmakingQueues()}>
+              {(queue) => (
+                <MenuButton
+                  icon="fa-bolt"
+                  text={queue.name}
+                  subtext={`Rooms: ${stats()?.mmRooms[queue.id] ?? 0}`}
+                  disabled={isCreatingRoom() || isMatchmakingJoining()}
+                  onClick={() => joinMatchmaking(queue.id)}
+                />
+              )}
+            </For>
+          </div>
+        </div>
       </Show>
       <div class="col-span-2 grid grid-rows-[auto_8rem] gap-4">
         <div class="text-sub">custom rooms</div>

@@ -407,3 +407,49 @@ describe("tribe store", () => {
     expect(TribeState.canEditRoom()).toBe(true);
   });
 });
+
+describe("matchmaking room", () => {
+  beforeEach(() => {
+    TribeState.setSocketId("a");
+    TribeState.setRoom({
+      ...makeRoom([makeUser("a"), makeUser("b")]),
+      type: "mm",
+      state: "RACE_COUNTDOWN",
+    });
+    TribeState.resetUsersForRace();
+  });
+
+  it("is waiting during its first countdown, until the match starts", () => {
+    expect(TribeState.isMatchmakingWaiting()).toBe(true);
+    TribeState.startMatch(["a", "b"]);
+    expect(TribeState.isMatchmakingWaiting()).toBe(false);
+  });
+
+  it("races everyone, without readying up", () => {
+    expect(TribeState.getRaceParticipants().map((p) => p.id)).toEqual([
+      "a",
+      "b",
+    ]);
+    expect(TribeState.getRoom()?.users["b"]?.isTyping).toBe(true);
+  });
+
+  it("joiners race, leavers are gone from the race while waiting", () => {
+    TribeState.addUser(makeUser("c"));
+    expect(TribeState.getRoom()?.users["c"]?.isTyping).toBe(true);
+    TribeState.removeUser("b");
+    expect(TribeState.getRaceParticipants().map((p) => p.id)).toEqual([
+      "a",
+      "c",
+    ]);
+  });
+
+  it("keeps leavers in the race once it's on", () => {
+    TribeState.startMatch(["a", "b"]);
+    TribeState.setRoomState("RACE_ONGOING");
+    TribeState.removeUser("b");
+    expect(TribeState.getRaceParticipants().map((p) => p.id)).toEqual([
+      "a",
+      "b",
+    ]);
+  });
+});

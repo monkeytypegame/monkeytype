@@ -125,6 +125,28 @@ export function isInARoom(): boolean {
   return store.room !== undefined;
 }
 
+/** A matchmaking room: the server runs it, there's no leader and no chat. */
+export function isMatchmakingRoom(): boolean {
+  return store.room?.type === "mm";
+}
+
+/**
+ * A matchmaking room before its match: the long first countdown, which
+ * players still join and may leave freely.
+ */
+export function isMatchmakingWaiting(): boolean {
+  return (
+    isMatchmakingRoom() &&
+    store.room?.match === undefined &&
+    store.room?.state === TribeTypes.ROOM_STATE.RACE_COUNTDOWN
+  );
+}
+
+// the server's matchmaking queues, fetched on connect
+export const [getMatchmakingQueues, setMatchmakingQueues] = createSignal<
+  TribeTypes.MatchmakingQueue[]
+>([]);
+
 export function isRaceActive(): boolean {
   const s = store.room?.state;
   if (s === undefined) return false;
@@ -283,10 +305,20 @@ export function setRoomMinMax(data: {
 }
 
 export function addUser(user: TribeTypes.User): void {
+  // joined a waiting matchmaking room: races with everyone
+  const racing = isMatchmakingWaiting();
   updateRoom((room) => {
-    room.users[user.id] = user;
+    room.users[user.id] = racing
+      ? { ...user, isTyping: true, isFinished: false }
+      : user;
     room.size = Object.keys(room.users).length;
   });
+  if (racing) {
+    setStore("race", "participants", (participants) => [
+      ...participants,
+      { id: user.id, name: user.name },
+    ]);
+  }
 }
 
 export function removeUser(userId: string): void {
@@ -303,6 +335,12 @@ export function removeUser(userId: string): void {
       if (room.match.health !== undefined) delete room.match.health[userId];
     }
   });
+  // left a waiting matchmaking room: gone, not even in the results
+  if (isMatchmakingWaiting()) {
+    setStore("race", "participants", (participants) =>
+      participants.filter((p) => p.id !== userId),
+    );
+  }
 }
 
 /**
@@ -347,10 +385,13 @@ export function resetUsersForRace(): void {
       delete user.progress;
       delete user.isFinished;
       delete user.isTyping;
+      // a matchmaking room has no ready-up: everyone races
       const racing =
         members !== undefined
           ? members.includes(user.id)
-          : user.isReady === true || user.isLeader === true;
+          : room.type === "mm" ||
+            user.isReady === true ||
+            user.isLeader === true;
       if (racing && !user.isSpectating) {
         user.isTyping = true;
         user.isFinished = false;
