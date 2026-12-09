@@ -74,7 +74,10 @@ function BarRow(props: {
   const isMe = (): boolean => props.participant.id === getSocketId();
   const isFaded = (): boolean => {
     const u = user();
-    return u === undefined || (u.isFinished === true && !hasGoodResult(u));
+    if (u === undefined) return true;
+    // eliminated: out of health
+    if (u.health !== undefined && u.health <= 0) return true;
+    return u.isFinished === true && !hasGoodResult(u);
   };
   // keeps the last value when the user leaves
   const percent = createMemo((previous: number) => {
