@@ -11,6 +11,7 @@ import {
   getTestDirection,
   isTestRightToLeft,
   isWordsInputFocused,
+  setMainCaretPosition,
   setOutOfFocusMaxHeight,
   setTestFocusState,
   setWordsInputPosition,
@@ -322,6 +323,9 @@ export function createWordsLayout(options: {
         style: () => getConfig.caretStyle,
         wordsWrapper: () => wordsWrapperEl().native,
         wordRegistry: registry,
+        getWord: (index) => wordsRenderState.words[index],
+        isZen: () => getTestSettings().mode === "zen",
+        onPosition: setMainCaretPosition,
       });
     }
     return caretHandle;
@@ -336,6 +340,8 @@ export function createWordsLayout(options: {
         style: () => getConfig.paceCaretStyle,
         wordsWrapper: () => wordsWrapperEl().native,
         wordRegistry: registry,
+        getWord: (index) => wordsRenderState.words[index],
+        isZen: () => getTestSettings().mode === "zen",
       });
     }
     return paceCaretHandle;
