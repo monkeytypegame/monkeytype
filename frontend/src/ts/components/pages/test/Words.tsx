@@ -30,7 +30,7 @@ import { cn } from "../../../utils/cn";
 import { isCaretDebug } from "./caret";
 import { Word } from "./Word";
 import { createWordRegistry, type WordRegistry } from "./word-registry";
-import { createWordsLayout } from "./words-layout";
+import { createWordsLayout, type WordsLayoutProps } from "./words-layout";
 
 function prefixedClass(
   prefix: string,
@@ -51,7 +51,7 @@ function wordsModeClasses(): Record<string, boolean> {
   };
 }
 
-export type WordsProps = {
+export type WordsProps = WordsLayoutProps & {
   /** rendered inside the wrapper, before the words (eg. the words input) */
   children?: JSXElement;
   /** hides the words and their wrapper (eg. memory funbox) */
@@ -71,7 +71,7 @@ export function Words(props: WordsProps): JSXElement {
   let paceCaretRef: HTMLDivElement | undefined;
   const registry = createWordRegistry();
   // reads its elements lazily, they mount after it
-  const layout = createWordsLayout({
+  const layout = createWordsLayout(props, {
     registry,
     words: () => wordsRef,
     wordsWrapper: () => wordsWrapperRef,

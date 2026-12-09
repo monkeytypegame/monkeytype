@@ -69,13 +69,16 @@ function renderWords(count: number): HTMLElement {
   document.body.append(wordsWrapper);
 
   const dispose = createRoot((dispose) => {
-    createWordsLayout({
-      registry,
-      words: () => words,
-      wordsWrapper: () => wordsWrapper,
-      caret: () => undefined,
-      paceCaret: () => undefined,
-    });
+    createWordsLayout(
+      {},
+      {
+        registry,
+        words: () => words,
+        wordsWrapper: () => wordsWrapper,
+        caret: () => undefined,
+        paceCaret: () => undefined,
+      },
+    );
     return dispose;
   });
   // new words: laid out from scratch. The store stays empty, the fake words

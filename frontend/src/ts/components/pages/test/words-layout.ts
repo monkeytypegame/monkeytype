@@ -5,7 +5,6 @@ import { Accessor, createEffect, createSignal, on, onCleanup } from "solid-js";
 import { debounce, throttle } from "throttle-debounce";
 
 import { getConfig } from "../../../config/store";
-import { focusInputElement } from "../../../input/input-element";
 import { getFontPreview } from "../../../states/font";
 import {
   getTestDirection,
@@ -14,13 +13,10 @@ import {
   setMainCaretPosition,
   setOutOfFocusMaxHeight,
   setTestFocusState,
-  setWordsInputPosition,
   setWordsWrapperHidden,
-  trackScrollWindowToActiveWord,
 } from "../../../states/test";
 import {
   getActiveWordIndex,
-  isTestActive,
   wordsHaveNewline,
   isTestFinished,
 } from "../../../test/engine/state";
@@ -38,7 +34,6 @@ import {
 } from "../../../states/words-render";
 import { paceCaretTarget } from "../../../test/engine/pace-caret";
 import { ElementWithUtils } from "../../../utils/dom";
-import { convertRemToPixels } from "../../../utils/numbers";
 import * as Strings from "../../../utils/strings";
 import { Caret, getTapeLetterShift } from "./caret";
 import type { MountedWord, WordRegistry } from "./word-registry";
@@ -263,24 +258,41 @@ export function wouldActiveWordOverflow(
   return top > baseTop || height > baseHeight;
 }
 
+/** What the layout needs from its Words, besides the elements. */
+export type WordsLayoutProps = {
+  /**
+   * The active word got its final position (after line jump, tape scroll,
+   * layout from scratch) or the window was resized. `word` undefined: not
+   * rendered.
+   */
+  onActiveWordLayout?: (layout: {
+    word: HTMLElement | undefined;
+    wordsWrapper: HTMLElement;
+    reason: "layout" | "resize";
+  }) => void;
+};
+
 /**
  * Lays out the test words (#words): line jump, tape scroll, the words
  * wrapper's height, and moves the caret and pace caret on them. Reacts to
  * words flushes, config changes, resizes and the pace caret's target until
  * its owner (the Words component) is disposed.
  */
-export function createWordsLayout(options: {
-  /** the Words' word and line break elements */
-  registry: WordRegistry;
-  words: () => HTMLElement | undefined;
-  wordsWrapper: () => HTMLElement | undefined;
-  caret: () => HTMLElement | undefined;
-  paceCaret: () => HTMLElement | undefined;
-}): {
+export function createWordsLayout(
+  props: WordsLayoutProps,
+  elements: {
+    /** the Words' word and line break elements */
+    registry: WordRegistry;
+    words: () => HTMLElement | undefined;
+    wordsWrapper: () => HTMLElement | undefined;
+    caret: () => HTMLElement | undefined;
+    paceCaret: () => HTMLElement | undefined;
+  },
+): {
   /** focused, test not over, not resizing */
   isCaretShown: Accessor<boolean>;
 } {
-  const { registry } = options;
+  const { registry } = elements;
   mountedRegistry = registry;
   onCleanup(() => {
     if (mountedRegistry === registry) mountedRegistry = undefined;
@@ -300,13 +312,13 @@ export function createWordsLayout(options: {
   }
 
   function wordsEl(): ElementWithUtils {
-    const el = options.words();
+    const el = elements.words();
     if (el === undefined) throw new Error("#words not mounted");
     return new ElementWithUtils(el);
   }
 
   function wordsWrapperEl(): ElementWithUtils {
-    const el = options.wordsWrapper();
+    const el = elements.wordsWrapper();
     if (el === undefined) throw new Error("#wordsWrapper not mounted");
     return new ElementWithUtils(el);
   }
@@ -315,7 +327,7 @@ export function createWordsLayout(options: {
   let paceCaretHandle: Caret | undefined;
   /** The caret's handle, undefined before it mounts. */
   function caret(): Caret | undefined {
-    const el = options.caret();
+    const el = elements.caret();
     if (el === undefined) return undefined;
     if (caretHandle?.native !== el) {
       caretHandle = new Caret(el, {
@@ -332,7 +344,7 @@ export function createWordsLayout(options: {
   }
   /** The pace caret's handle, undefined before it mounts. */
   function paceCaret(): Caret | undefined {
-    const el = options.paceCaret();
+    const el = elements.paceCaret();
     if (el === undefined) return undefined;
     if (paceCaretHandle?.native !== el) {
       paceCaretHandle = new Caret(el, {
@@ -393,67 +405,13 @@ export function createWordsLayout(options: {
     });
   }
 
-  /**
-   * Moves the words input onto the active word, once it got its final position
-   * (after line jump/tape scroll).
-   */
-  function positionWordsInput(): void {
-    const activeWord = getActiveWordElement();
-    if (activeWord === null) {
-      setWordsInputPosition((position) => ({
-        ...position,
-        centerY: 0,
-        left: 0,
-      }));
-      return;
-    }
-
-    const letterHeight = convertRemToPixels(getConfig.fontSize);
-    // the middle of the letters, +1 for half of border
-    const centerY = activeWord.getOffsetTop() + letterHeight / 2 + 1;
-
-    const maxWidth =
-      getConfig.tapeMode !== "off" ? 100 - getConfig.tapeMargin : undefined;
-    const width = Math.max(activeWord.getOffsetWidth(), letterHeight);
-
-    let left: number;
-    if (getConfig.tapeMode !== "off") {
-      left = wordsWrapperEl().getOffsetWidth() * (getConfig.tapeMargin / 100);
-    } else if (
-      activeWord.getOffsetWidth() < letterHeight &&
-      isTestRightToLeft()
-    ) {
-      left = activeWord.getOffsetLeft() - letterHeight;
-    } else {
-      left = Math.max(0, activeWord.getOffsetLeft());
-    }
-
-    setWordsInputPosition({ centerY, left, width, maxWidth });
-    scrollWindowToActiveWord(false);
-  }
-
-  /**
-   * Scrolls the window so the active word is in its center, if the words
-   * wrapper doesn't fit on it and the word is below the center (unless
-   * allowed to scroll up). Only during a test: before it, TestPage keeps the
-   * test in view.
-   */
-  function scrollWindowToActiveWord(allowScrollUp: boolean): void {
-    if (!isTestActive()) return;
-    const activeWord = getActiveWordElement();
-    if (activeWord === null) return;
-    const windowHeight = window.innerHeight;
-
-    // dont do anything if the wrapper can fit on screen
-    if (wordsWrapperEl().getOffsetHeight() < windowHeight) return;
-
-    const activeWordBelowCenter =
-      activeWord.native.getBoundingClientRect().top > windowHeight / 2;
-
-    // only scroll down unless allowed to scroll up
-    if (!activeWordBelowCenter && !allowScrollUp) return;
-
-    activeWord.native.scrollIntoView({ block: "center" });
+  /** Reports the active word's final position (or a resize). */
+  function reportActiveWordLayout(reason: "layout" | "resize"): void {
+    props.onActiveWordLayout?.({
+      word: getActiveWordElement()?.native,
+      wordsWrapper: wordsWrapperEl().native,
+      reason,
+    });
   }
 
   let activeWordTop = 0;
@@ -531,7 +489,7 @@ export function createWordsLayout(options: {
       await scrollTape();
     }
 
-    positionWordsInput();
+    reportActiveWordLayout("layout");
   }
 
   async function lineJumpIfWrapped(wordIndex: number): Promise<void> {
@@ -923,7 +881,7 @@ export function createWordsLayout(options: {
     updateWordsMargin();
     invalidateTypoHintsLayout();
     updateCaret(true);
-    positionWordsInput();
+    reportActiveWordLayout("layout");
     if (!isWordsInputFocused()) setTestFocusState("unfocused");
   }
 
@@ -966,12 +924,6 @@ export function createWordsLayout(options: {
     onWordsFlushed((flush) =>
       flush.newWords ? layoutNewWords() : layoutChange(flush),
     ),
-  );
-
-  createEffect(
-    on(trackScrollWindowToActiveWord, () => scrollWindowToActiveWord(true), {
-      defer: true,
-    }),
   );
 
   // effects run after the bindings, so the new config classes are applied
@@ -1029,9 +981,7 @@ export function createWordsLayout(options: {
         await centering;
       }
       if (generation !== layoutGeneration) return;
-      positionWordsInput();
-      focusInputElement(true);
-      scrollWindowToActiveWord(true);
+      reportActiveWordLayout("resize");
     } finally {
       setResizing(false);
     }

@@ -32,7 +32,7 @@ vi.mock("../../src/ts/test/engine/events/data", async (importOriginal) => ({
 
 import { Caret } from "../../src/ts/components/pages/test/caret";
 import { focusWordsEvent } from "../../src/ts/components/pages/test/focus-words";
-import { Words } from "../../src/ts/components/pages/test/Words";
+import { TestPageWords } from "../../src/ts/components/pages/test/TestPageWords";
 import { wouldActiveWordOverflow } from "../../src/ts/components/pages/test/words-layout";
 import { WordsInput } from "../../src/ts/components/pages/test/WordsInput";
 import { applyConfig } from "../../src/ts/config/lifecycle";
@@ -97,9 +97,9 @@ function mount(): {
   const controller = new AbortController();
   const disposeWords = render(
     () => (
-      <Words>
+      <TestPageWords>
         <WordsInput />
-      </Words>
+      </TestPageWords>
     ),
     typingTest,
   );
@@ -423,7 +423,7 @@ describe("after-input words rendering", () => {
     function mountWithWords(): void {
       const container = document.createElement("div");
       document.body.append(container);
-      const dispose = render(() => <Words />, container);
+      const dispose = render(() => <TestPageWords />, container);
       cleanups.push(() => {
         dispose();
         container.remove();

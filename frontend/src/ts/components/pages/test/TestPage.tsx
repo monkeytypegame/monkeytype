@@ -26,7 +26,6 @@ import {
   getLayoutfluidTimerText,
   isLayoutfluidTimerVisible,
   isTestInitFailed,
-  isWordsWrapperHidden,
   resetIncompleteTests,
   setFocusMode,
   setLayoutfluidTimerVisible,
@@ -84,7 +83,7 @@ import { TestResult } from "./result/TestResult";
 import { TestConfig } from "./TestConfig";
 import { TestInitFailed } from "./TestInitFailed";
 import { TestKeymap } from "./TestKeymap";
-import { Words } from "./Words";
+import { TestPageWords } from "./TestPageWords";
 import { WordsInput } from "./WordsInput";
 
 /**
@@ -430,15 +429,12 @@ export function TestPage(): JSXElement {
         <div class="full-width">
           <LiveStatsMini />
         </div>
-        <Words
-          hidden={isWordsWrapperHidden()}
-          onClick={() => focusWordsEvent.dispatch({ force: false })}
-        >
+        <TestPageWords>
           <WordsInput />
           <div class="contents">
             <OutOfFocusWarning />
           </div>
-        </Words>
+        </TestPageWords>
 
         <div>
           <CompositionDisplay />
