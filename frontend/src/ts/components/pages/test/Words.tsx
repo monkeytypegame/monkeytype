@@ -51,6 +51,11 @@ export function Words(props: {
   typist?: WordsTypist;
   /** rendered in the wrapper before the words: the typist's input */
   children?: JSXElement;
+  /**
+   * sets the ids (wordsWrapper, words, caret, paceCaret) for custom CSS that
+   * still selects by them. One instance per page: the test page's
+   */
+  withIds?: boolean;
 }): JSXElement {
   // fixed per instance: the layout and the store are bound to them
   // oxlint-disable-next-line solid/reactivity
@@ -81,9 +86,12 @@ export function Words(props: {
       .filter((word) => render.isWordRendered(word.index) || word.endsLine),
   );
   const isOutOfFocus = (): boolean => typist?.isOutOfFocus() ?? false;
+  const id = (name: string): string | undefined =>
+    props.withIds === true ? name : undefined;
 
   return (
     <div
+      id={id("wordsWrapper")}
       data-ui-element="wordsWrapper"
       ref={(el) => (wrapperRef = el)}
       class={cn("content-grid full-width", wordsModeClasses(), {
@@ -95,6 +103,7 @@ export function Words(props: {
       {props.children}
       <Caret
         element="paceCaret"
+        id={id("paceCaret")}
         ref={(el) => (paceCaretRef = el)}
         caretStyle={getConfig.paceCaretStyle}
         hidden={typist?.paceCaretTarget() === undefined}
@@ -102,6 +111,7 @@ export function Words(props: {
       />
       <Caret
         element="caret"
+        id={id("caret")}
         ref={(el) => (caretRef = el)}
         caretStyle={getConfig.caretStyle}
         hidden={!layout.isCaretShown()}
@@ -115,6 +125,7 @@ export function Words(props: {
         }
       />
       <div
+        id={id("words")}
         ref={(el) => (wordsRef = el)}
         data-ui-element="words"
         data-ui-word-highlight={getConfig.highlightMode.replaceAll("_", "-")}
@@ -173,6 +184,7 @@ export function Words(props: {
  */
 function Caret(props: {
   element: "caret" | "paceCaret";
+  id: string | undefined;
   ref: (el: HTMLDivElement) => void;
   caretStyle: CaretStyle;
   hidden: boolean;
@@ -184,6 +196,7 @@ function Caret(props: {
   return (
     <div
       ref={props.ref}
+      id={props.id}
       data-ui-element={props.element}
       data-ui-variant={props.caretStyle}
       // the style class stays for legacy theme selectors (.banana)

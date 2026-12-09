@@ -430,7 +430,7 @@ export function TestPage(): JSXElement {
         <div class="full-width">
           <LiveStatsMini />
         </div>
-        <Words test={localWordsTest} typist={localWordsTypist}>
+        <Words test={localWordsTest} typist={localWordsTypist} withIds>
           <WordsInput />
           <div class="contents">
             <OutOfFocusWarning />
