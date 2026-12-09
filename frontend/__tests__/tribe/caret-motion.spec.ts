@@ -5,7 +5,6 @@ import {
   fromLinear,
   type PositionSample,
   toLinear,
-  waitsForPlayer,
 } from "../../src/ts/tribe/caret-motion";
 
 // words "abc defg hi"
@@ -130,41 +129,27 @@ describe("caretTarget", () => {
     });
   });
 
+  it("doesn't head for a letter the prediction doesn't reach", () => {
+    // "seem", typed "see": 1 letter per 100ms, 50ms of prediction is half a
+    // letter, so the caret stays after the second e
+    const samples = [sample(1, 2, 0), sample(1, 3, 100)];
+    expect(target(samples, 110, 50)).toEqual({
+      wordIndex: 1,
+      letterIndex: 3,
+      stepEnd: 0,
+    });
+    expect(target(samples, 400, 50)).toEqual({
+      wordIndex: 1,
+      letterIndex: 3,
+      stepEnd: 0,
+    });
+  });
+
   it("predicts no further than the word's end", () => {
     const samples = [sample(1, 2, 0), sample(1, 3, 10)];
     expect(target(samples, 200, 1000)).toMatchObject({
       wordIndex: 1,
       letterIndex: 4,
     });
-  });
-});
-
-describe("waitsForPlayer", () => {
-  const shown = { wordIndex: 1, letterIndex: 3 };
-  const behind = { wordIndex: 1, letterIndex: 2 };
-
-  it("doesn't wait when the target isn't behind the caret", () => {
-    expect(
-      waitsForPlayer({ wordIndex: 1, letterIndex: 4 }, shown, [
-        sample(1, 1, 0),
-        sample(1, 2, 50),
-      ]),
-    ).toBe(false);
-    expect(waitsForPlayer(behind, undefined, [])).toBe(false);
-  });
-
-  it("waits after a wrong guess: the player still moves forward", () => {
-    expect(
-      waitsForPlayer(behind, shown, [sample(1, 1, 0), sample(1, 2, 50)]),
-    ).toBe(true);
-    expect(
-      waitsForPlayer(behind, shown, [sample(1, 2, 0), sample(1, 2, 50)]),
-    ).toBe(true);
-  });
-
-  it("goes back on a backspace, even within the word", () => {
-    expect(
-      waitsForPlayer(behind, shown, [sample(1, 3, 0), sample(1, 2, 50)]),
-    ).toBe(false);
   });
 });

@@ -119,10 +119,13 @@ export function caretTarget(options: {
   let steps: number;
   /** letter steps per ms */
   let pace: number;
+  /** the furthest the caret gets before the next sample */
+  let reach: number;
   if (to !== undefined && toSteps !== undefined) {
     // going back (backspace) happens at the next sample
     pace = Math.max(0, (toSteps - fromSteps) / (to.ms - from.ms));
     steps = fromSteps + pace * (renderTime - from.ms);
+    reach = Math.max(fromSteps, toSteps);
   } else {
     const length = wordLength(from.wordIndex);
     const wordEnd =
@@ -140,12 +143,22 @@ export function caretTarget(options: {
     const predicting =
       renderTime - from.ms < maxPredictMs && steps < wordEnd && speed > 0;
     pace = predicting ? speed : 0;
+    reach = Math.min(
+      fromSteps + speed * maxPredictMs,
+      Math.max(fromSteps, wordEnd),
+    );
   }
 
+  // heads for the next letter only if it gets there: a prediction that
+  // stops short of it stays on the last letter it reached
   const epsilon = 1e-6;
+  const reached = Math.floor(steps + epsilon);
   const targetSteps =
-    pace > 0 ? Math.ceil(steps - epsilon) : Math.floor(steps + epsilon);
-  const stepEnd = pace > 0 ? now + (targetSteps - steps) / pace : now;
+    pace > 0
+      ? Math.min(Math.ceil(steps - epsilon), Math.floor(reach + epsilon))
+      : reached;
+  const stepEnd =
+    pace > 0 && targetSteps > steps ? now + (targetSteps - steps) / pace : now;
 
   // the samples themselves are exact, extra letters included
   if (targetSteps === fromSteps) return { ...position(from), stepEnd };
@@ -153,24 +166,6 @@ export function caretTarget(options: {
     return { ...position(to), stepEnd };
   }
   return { ...fromLinear(base, targetSteps, wordLength), stepEnd };
-}
-
-/**
- * A caret drawn ahead of its target overshot: it waits there while the
- * player still moves forward (they typed slower than predicted), but goes
- * back when their newest position is behind the one before (a backspace).
- */
-export function waitsForPlayer(
-  target: LetterPosition,
-  shown: LetterPosition | undefined,
-  samples: readonly PositionSample[],
-): boolean {
-  if (shown === undefined || !isBefore(target, shown)) return false;
-  const newest = samples[samples.length - 1];
-  const before = samples[samples.length - 2];
-  return newest === undefined || before === undefined
-    ? true
-    : !isBefore(newest, before);
 }
 
 /** a is before b */

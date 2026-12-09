@@ -7,7 +7,6 @@ import {
   type CaretTarget,
   caretTarget,
   isBefore,
-  waitsForPlayer,
   type LetterPosition,
   type PositionSample,
   type WordLength,
@@ -27,8 +26,6 @@ export { getRaceTiming };
 
 /** each remote player's recent positions, sorted by ms */
 const samples = new Map<string, PositionSample[]>();
-/** where each caret was last drawn */
-const shown = new Map<string, LetterPosition>();
 const [trackPositions, positionsChanged] = createTrigger();
 
 export function startRace(timing: RaceTiming): void {
@@ -38,7 +35,6 @@ export function startRace(timing: RaceTiming): void {
 
 export function clearPositions(): void {
   samples.clear();
-  shown.clear();
   setRaceTiming(undefined);
   positionsChanged();
 }
@@ -92,9 +88,9 @@ export function getRaceLeaderWordIndex(): number | undefined {
 /**
  * Where a remote player's caret is drawn now (call it every frame): the
  * same race moment for every player, renderOffsetMs in the past, predicted
- * ahead of their last position unless disabled. A predicted caret that
- * overshot waits for the player instead of going back, but a backspace
- * moves it back. Finished players snap to their last position.
+ * ahead of their last position unless disabled, never past what the
+ * prediction reaches. A caret ahead of the player (they stopped) goes back
+ * to their position. Finished players snap to their last position.
  */
 export function getTribeCaretTarget(
   userId: string,
@@ -108,7 +104,6 @@ export function getTribeCaretTarget(
   if (getRoom()?.users[userId]?.isFinished === true) {
     const last = list[list.length - 1];
     if (last === undefined) return undefined;
-    shown.set(userId, last);
     return {
       wordIndex: last.wordIndex,
       letterIndex: last.letterIndex,
@@ -117,26 +112,11 @@ export function getTribeCaretTarget(
   }
 
   const predict = !getDisableTribeClientsidePrediction();
-  const target = caretTarget({
+  return caretTarget({
     samples: list,
     renderTime: serverNow() - timing.startedAt - timing.renderOffsetMs,
     now,
     maxPredictMs: predict ? timing.updateRate * 1.5 : 0,
     wordLength,
   });
-  if (target === undefined) return undefined;
-
-  const previous = shown.get(userId);
-  if (
-    predict &&
-    previous !== undefined &&
-    waitsForPlayer(target, previous, list)
-  ) {
-    return { ...previous, stepEnd: now };
-  }
-  shown.set(userId, {
-    wordIndex: target.wordIndex,
-    letterIndex: target.letterIndex,
-  });
-  return target;
 }
