@@ -122,7 +122,8 @@ export function TribeMenu(): JSXElement {
       {/* like the lobby's separator */}
       <div class="col-span-2 my-4 h-1 rounded bg-sub-alt"></div>
       <Show when={getMatchmakingQueues().length > 0}>
-        <div class="col-span-2 grid grid-rows-[auto_8rem] gap-4">
+        {/* titles sit nearer their buttons than the section above */}
+        <div class="col-span-2 grid grid-rows-[auto_8rem] gap-2">
           <div class="text-sub">matchmaking</div>
           <div class="grid grid-cols-3 gap-4">
             <For each={getMatchmakingQueues()}>
@@ -139,7 +140,7 @@ export function TribeMenu(): JSXElement {
           </div>
         </div>
       </Show>
-      <div class="col-span-2 grid grid-rows-[auto_8rem] gap-4">
+      <div class="col-span-2 mt-4 grid grid-rows-[auto_8rem] gap-2">
         <div class="text-sub">custom rooms</div>
         <div class="grid grid-cols-3 gap-4">
           <MenuButton
