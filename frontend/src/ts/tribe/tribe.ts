@@ -173,7 +173,12 @@ export async function init(): Promise<void> {
 }
 
 // clears everything tied to the current room
+/** Out of the room (left or disconnected): its chat, timers and race. */
 function reset(): void {
+  clearTribeCarets();
+  stopSpectating();
+  stopSending();
+  clearPositions();
   clearChatMessages();
   setChatInput("");
   setTestCountdown(undefined);
@@ -524,10 +529,6 @@ TribeSocket.in.room.left(() => {
   updateClientState(TribeTypes.CLIENT_STATE.CONNECTED);
   // the url no longer links to the room
   void navigateTribe("/tribe", { replace: getRoutePage() === "tribe" });
-  clearTribeCarets();
-  stopSpectating();
-  stopSending();
-  clearPositions();
   TribeSound.play("leave");
   reset();
   name = defaultName;
