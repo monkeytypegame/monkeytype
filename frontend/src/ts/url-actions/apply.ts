@@ -3,6 +3,7 @@
 import { showErrorNotification } from "../states/notifications";
 import { createErrorMessage } from "../utils/error";
 import { readUrlAction, UrlAction } from "./action";
+import { botDetectedHelpAction } from "./actions/bot-detected-help";
 import { challengeAction } from "./actions/challenge";
 import { customThemeAction } from "./actions/custom-theme";
 import { discordTokenAction } from "./actions/discord-oauth";
@@ -23,6 +24,7 @@ const URL_ACTIONS: UrlAction[] = [
   testSettingsAction,
   challengeAction,
   discordTokenAction,
+  botDetectedHelpAction,
 ];
 
 /**
