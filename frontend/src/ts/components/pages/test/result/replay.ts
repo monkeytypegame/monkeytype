@@ -359,14 +359,11 @@ function playReplay(): void {
     );
   });
   timeoutList.push(
-    setTimeout(
-      () => {
-        targetCurPos = 0;
-        targetWordPos = 0;
-        setReplayState("playState", "start");
-      },
-      lastAction.time - startTime,
-    ),
+    setTimeout(() => {
+      targetCurPos = 0;
+      targetWordPos = 0;
+      setReplayState("playState", "start");
+    }, lastAction.time - startTime),
   );
 }
 
