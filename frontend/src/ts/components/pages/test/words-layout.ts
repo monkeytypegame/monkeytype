@@ -11,7 +11,7 @@ import { convertRemToPixels } from "../../../utils/numbers";
 import * as Strings from "../../../utils/strings";
 import { Caret, getTapeLetterShift } from "./caret";
 import type { MountedWord, WordRegistry } from "./word-registry";
-import type { WordsTest, WordsTypist } from "./words-test";
+import type { WordsCaret, WordsTest, WordsTypist } from "./words-test";
 
 type WordChange = "forward" | "back" | "initial";
 
@@ -240,9 +240,10 @@ export function wouldActiveWordOverflow(
 
 /**
  * Lays out the test words (the words element): line jump, tape scroll, the words
- * wrapper's height, and moves the caret and pace caret on them. Reacts to
- * words flushes, config changes, resizes and the pace caret's target until
- * its owner (the Words component) is disposed.
+ * wrapper's height, and moves the carets on them: the typist's and the
+ * registered ones (pace caret, tribe). Reacts to words flushes, config
+ * changes, resizes and the carets' targets until its owner (the Words
+ * component) is disposed.
  */
 export function createWordsLayout(options: {
   /** the Words' word and line break elements */
@@ -252,11 +253,16 @@ export function createWordsLayout(options: {
   typist?: WordsTypist;
   words: () => HTMLElement | undefined;
   wordsWrapper: () => HTMLElement | undefined;
+  /** the typist's caret, only rendered with a typist */
   caret: () => HTMLElement | undefined;
-  paceCaret: () => HTMLElement | undefined;
 }): {
   /** focused, test not over, not resizing */
   isCaretShown: Accessor<boolean>;
+  /**
+   * Moves `el` as `caret` says until the caller's owner is disposed. Call it
+   * once the element is mounted.
+   */
+  registerCaret: (caret: WordsCaret, el: HTMLElement) => void;
 } {
   const { registry, test, typist } = options;
   const { render } = test;
@@ -294,7 +300,8 @@ export function createWordsLayout(options: {
   }
 
   let caretHandle: Caret | undefined;
-  let paceCaretHandle: Caret | undefined;
+  /** the registered carets' handles */
+  const otherCarets = new Set<Caret>();
   /** The caret's handle, undefined before it mounts. */
   function caret(): Caret | undefined {
     const el = options.caret();
@@ -311,28 +318,24 @@ export function createWordsLayout(options: {
     }
     return caretHandle;
   }
-  /** The pace caret's handle, undefined before it mounts. */
-  function paceCaret(): Caret | undefined {
-    const el = options.paceCaret();
-    if (el === undefined) return undefined;
-    if (paceCaretHandle?.native !== el) {
-      paceCaretHandle = new Caret(el, {
-        isMainCaret: false,
-        style: () => getConfig.paceCaretStyle,
-        wordsWrapper: () => wordsWrapperEl().native,
-        wordRegistry: registry,
-        test,
-      });
-    }
-    return paceCaretHandle;
+  /** Every mounted caret: line jumps and tape scrolls move them all. */
+  function allCarets(): Caret[] {
+    const main = caret();
+    return main === undefined ? [...otherCarets] : [main, ...otherCarets];
   }
 
-  /**
-   * Every mounted caret. Line jumps and tape scrolls move them all, so carets
-   * added later (tribe) only need to be listed here.
-   */
-  function allCarets(): Caret[] {
-    return [caret(), paceCaret()].filter((c) => c !== undefined);
+  /** Puts a registered caret on the first letter, as new words start. */
+  function resetOtherCaret(handle: Caret): void {
+    handle.stopAllAnimations();
+    handle.clearMargins();
+    // zen words have no letters to go to
+    if (test.isZen()) return;
+    handle.goTo({
+      wordIndex: 0,
+      letterIndex: 0,
+      testDirection: directionOf(test),
+      animate: false,
+    });
   }
 
   /** Moves the caret to the typed position in the rendered active word. */
@@ -355,22 +358,11 @@ export function createWordsLayout(options: {
     });
   }
 
-  /** New words: both carets drop their animations and margins. */
+  /** New words: every caret drops its animations and margins. */
   function resetCarets(): void {
     caret()?.stopAllAnimations();
     caret()?.clearMargins();
-    const pace = paceCaret();
-    if (pace === undefined) return;
-    pace.stopAllAnimations();
-    pace.clearMargins();
-    // zen words have no letters to go to
-    if (test.isZen()) return;
-    pace.goTo({
-      wordIndex: 0,
-      letterIndex: 0,
-      testDirection: directionOf(test),
-      animate: false,
-    });
+    for (const handle of otherCarets) resetOtherCaret(handle);
   }
 
   /**
@@ -1038,10 +1030,13 @@ export function createWordsLayout(options: {
     resized.cancel();
   });
 
-  // while the input is focused (always without a typist), until the test
-  // ends. Hidden while resizing, shown once the words are laid out
+  // while the input is focused, until the test ends. Hidden while resizing,
+  // shown once the words are laid out
   const isCaretShown = (): boolean =>
-    (typist?.isFocused() ?? true) && !test.isFinished() && !isResizing();
+    typist !== undefined &&
+    typist.isFocused() &&
+    !test.isFinished() &&
+    !isResizing();
   // shown again: it may have moved meanwhile
   createEffect(
     on(
@@ -1063,21 +1058,27 @@ export function createWordsLayout(options: {
       { defer: true },
     ),
   );
-  createEffect(
-    on(
-      () => getConfig.paceCaretStyle,
-      () => paceCaret()?.resetWidth(),
-      { defer: true },
-    ),
-  );
-  // the pace caret moves at a linear pace, reaching its target by its step end
-  createEffect(
-    on(
-      () => typist?.paceCaretTarget(),
-      (target) => {
+
+  function registerCaret(entry: WordsCaret, el: HTMLElement): void {
+    const handle = new Caret(el, {
+      isMainCaret: false,
+      style: entry.style,
+      wordsWrapper: () => wordsWrapperEl().native,
+      wordRegistry: registry,
+      test,
+      marksDebugTarget: entry.debug,
+    });
+    otherCarets.add(handle);
+    onCleanup(() => otherCarets.delete(handle));
+
+    // effects run after the bindings: the new style class is applied
+    createEffect(on(entry.style, () => handle.resetWidth(), { defer: true }));
+    // it moves at a linear pace, reaching its target by its step end
+    createEffect(
+      on(entry.target, (target) => {
         if (target === undefined) return;
         try {
-          paceCaret()?.goTo({
+          handle.goTo({
             wordIndex: target.wordIndex,
             letterIndex: target.letterIndex,
             testDirection: directionOf(test),
@@ -1091,10 +1092,9 @@ export function createWordsLayout(options: {
         } catch (e) {
           console.error(e);
         }
-      },
-      { defer: true },
-    ),
-  );
+      }),
+    );
+  }
 
-  return { isCaretShown };
+  return { isCaretShown, registerCaret };
 }

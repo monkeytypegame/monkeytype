@@ -85,3 +85,18 @@
     width: 0.5em;
   }
 }
+
+// a caret's label, eg. a tribe player's name
+[data-ui-element="caretLabel"] {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  font-size: clamp(0.25em, 0.5em, 1rem);
+  color: var(--text-color);
+  background: inherit;
+  border-radius: calc(var(--roundness) / 2);
+  padding: 0 0.4em;
+  margin-bottom: -1em;
+  user-select: none;
+  white-space: nowrap;
+}

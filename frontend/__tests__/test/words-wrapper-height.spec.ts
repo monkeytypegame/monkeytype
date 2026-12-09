@@ -80,7 +80,6 @@ function renderWords(count: number): HTMLElement {
       words: () => words,
       wordsWrapper: () => wordsWrapper,
       caret: () => undefined,
-      paceCaret: () => undefined,
     });
     return dispose;
   });

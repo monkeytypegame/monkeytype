@@ -1,3 +1,4 @@
+import type { CaretStyle } from "@monkeytype/schemas/configs";
 import type { Setter } from "solid-js";
 
 import type {
@@ -7,6 +8,34 @@ import type {
 } from "../../../states/test";
 import type { WordsRender, WordToRender } from "../../../states/words-render";
 import type { PaceCaretTarget } from "../../../test/engine/pace-caret";
+
+/**
+ * Where a caret is heading: word, letter, and when it gets there
+ * (performance.now() time). It moves at a linear pace.
+ */
+export type CaretTarget = PaceCaretTarget;
+
+/**
+ * A caret besides the typist's own: the pace caret, other players' (tribe).
+ * Words renders one per entry and its layout moves them, keeping them on
+ * their letters through line jumps and tape scrolls.
+ */
+export type WordsCaret = {
+  /** its element's data-ui-element, eg. paceCaret */
+  element: string;
+  /** legacy id, set when Words has withIds */
+  id?: string;
+  /** its shape */
+  style: () => CaretStyle;
+  /** hidden while undefined */
+  target: () => CaretTarget | undefined;
+  /** its background, eg. a player's color. The stylesheet's when undefined */
+  color?: () => string | undefined;
+  /** shown under it, eg. a player's name */
+  label?: () => string | undefined;
+  /** dev options' caret debug: outlined, marks the letter it targets */
+  debug?: boolean;
+};
 
 /**
  * The test a Words instance shows: its render store and the test state its
@@ -47,9 +76,9 @@ export type WordsTest = {
 };
 
 /**
- * The local typist around a Words instance: its input, focus and pace caret.
- * Absent for a test that isn't typed here: its caret always shows, nothing
- * follows it.
+ * The local typist around a Words instance: its input, focus and caret.
+ * Absent for a test that isn't typed here: there's no main caret, only the
+ * Words' other carets.
  */
 export type WordsTypist = {
   /** the input has focus: the caret shows */
@@ -68,7 +97,6 @@ export type WordsTypist = {
   setOutOfFocusMaxHeight: (height: number) => void;
   /** the layout sized the words wrapper */
   onWrapperSized: () => void;
-  paceCaretTarget: () => PaceCaretTarget | undefined;
   /** where the main caret is heading, on each move */
   onCaretPosition: (position: CaretPosition) => void;
   onWrapperClick: () => void;

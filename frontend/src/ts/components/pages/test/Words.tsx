@@ -10,7 +10,7 @@ import {
   Show,
 } from "solid-js";
 
-import type { WordsTest, WordsTypist } from "./words-test";
+import type { WordsCaret, WordsTest, WordsTypist } from "./words-test";
 
 import { getConfig } from "../../../config/store";
 import { cn } from "../../../utils/cn";
@@ -51,6 +51,8 @@ export function Words(props: {
   typist?: WordsTypist;
   /** rendered in the wrapper before the words: the typist's input */
   children?: JSXElement;
+  /** carets besides the typist's: the pace caret, other players' */
+  carets?: WordsCaret[];
   /**
    * sets the ids (wordsWrapper, words, caret, paceCaret) for custom CSS that
    * still selects by them. One instance per page: the test page's
@@ -64,7 +66,6 @@ export function Words(props: {
   let wrapperRef: HTMLDivElement | undefined;
   let wordsRef: HTMLDivElement | undefined;
   let caretRef: HTMLDivElement | undefined;
-  let paceCaretRef: HTMLDivElement | undefined;
   const registry = createWordRegistry();
   // reads its elements lazily, they mount after it
   const layout = createWordsLayout({
@@ -74,7 +75,6 @@ export function Words(props: {
     words: () => wordsRef,
     wordsWrapper: () => wrapperRef,
     caret: () => caretRef,
-    paceCaret: () => paceCaretRef,
   });
 
   const isActive = createSelector(() => render.state.renderedActiveWordIndex);
@@ -101,29 +101,34 @@ export function Words(props: {
       onClick={() => typist?.onWrapperClick()}
     >
       {props.children}
-      <Caret
-        element="paceCaret"
-        id={id("paceCaret")}
-        ref={(el) => (paceCaretRef = el)}
-        caretStyle={getConfig.paceCaretStyle}
-        hidden={typist?.paceCaretTarget() === undefined}
-        debug={isCaretDebug()}
-      />
-      <Caret
-        element="caret"
-        id={id("caret")}
-        ref={(el) => (caretRef = el)}
-        caretStyle={getConfig.caretStyle}
-        hidden={!layout.isCaretShown()}
-        // it stops blinking while typing
-        blink={
-          typist?.isFocusMode() === true
-            ? "none"
-            : getConfig.smoothCaret === "off"
-              ? "caretFlashHard"
-              : "caretFlashSmooth"
-        }
-      />
+      <For each={props.carets ?? []}>
+        {(caret) => (
+          <OtherCaret
+            caret={caret}
+            withId={props.withIds === true}
+            register={layout.registerCaret}
+          />
+        )}
+      </For>
+      <Show when={typist}>
+        {(typist) => (
+          <Caret
+            element="caret"
+            id={id("caret")}
+            ref={(el) => (caretRef = el)}
+            caretStyle={getConfig.caretStyle}
+            hidden={!layout.isCaretShown()}
+            // it stops blinking while typing
+            blink={
+              typist().isFocusMode()
+                ? "none"
+                : getConfig.smoothCaret === "off"
+                  ? "caretFlashHard"
+                  : "caretFlashSmooth"
+            }
+          />
+        )}
+      </Show>
       <div
         id={id("words")}
         ref={(el) => (wordsRef = el)}
@@ -178,12 +183,36 @@ export function Words(props: {
   );
 }
 
+/** A caret besides the typist's, registered with the layout once mounted. */
+function OtherCaret(props: {
+  caret: WordsCaret;
+  withId: boolean;
+  register: (caret: WordsCaret, el: HTMLElement) => void;
+}): JSXElement {
+  let ref: HTMLDivElement | undefined;
+  onMount(() => {
+    if (ref !== undefined) props.register(props.caret, ref);
+  });
+  return (
+    <Caret
+      element={props.caret.element}
+      id={props.withId ? props.caret.id : undefined}
+      ref={(el) => (ref = el)}
+      caretStyle={props.caret.style()}
+      hidden={props.caret.target() === undefined}
+      debug={props.caret.debug === true && isCaretDebug()}
+      color={props.caret.color?.()}
+      label={props.caret.label?.()}
+    />
+  );
+}
+
 /**
- * A caret element (caret, paceCaret). Words' layout moves it through its ref;
- * this renders its style class, visibility and blinking.
+ * A caret element (caret, paceCaret, ...). Words' layout moves it through its
+ * ref; this renders its style class, visibility, blinking, color and label.
  */
 function Caret(props: {
-  element: "caret" | "paceCaret";
+  element: string;
   id: string | undefined;
   ref: (el: HTMLDivElement) => void;
   caretStyle: CaretStyle;
@@ -192,6 +221,10 @@ function Caret(props: {
   debug?: boolean;
   /** its blink animation, the stylesheet's when undefined */
   blink?: "none" | "caretFlashHard" | "caretFlashSmooth";
+  /** its background, the stylesheet's when undefined */
+  color?: string;
+  /** shown under it */
+  label?: string;
 }): JSXElement {
   return (
     <div
@@ -208,8 +241,13 @@ function Caret(props: {
       style={{
         "font-size": `${getConfig.fontSize}rem`,
         "animation-name": props.blink,
+        "background-color": props.color,
       }}
-    ></div>
+    >
+      <Show when={props.label}>
+        <div data-ui-element="caretLabel">{props.label}</div>
+      </Show>
+    </div>
   );
 }
 

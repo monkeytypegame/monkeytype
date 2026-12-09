@@ -1,3 +1,4 @@
+import { getConfig } from "../../../config/store";
 import { focusInputElement } from "../../../input/input-element";
 import {
   isErrorBorderDisabled,
@@ -29,7 +30,7 @@ import { getTestSettings } from "../../../test/engine/test-settings";
 import { isSlowTimer } from "../../../test/engine/test-timer";
 import * as TestWords from "../../../test/engine/test-words";
 import { focusWordsEvent } from "./focus-words";
-import type { WordsTest, WordsTypist } from "./words-test";
+import type { WordsCaret, WordsTest, WordsTypist } from "./words-test";
 
 function isTimedTest(): boolean {
   const settings = getTestSettings();
@@ -65,7 +66,7 @@ export const localWordsTest: WordsTest = {
   getWord: (index) => TestWords.words.get(index),
 };
 
-/** The local typist: #wordsInput, its focus and the pace caret. */
+/** The local typist: #wordsInput and its focus. */
 export const localWordsTypist: WordsTypist = {
   isFocused: isWordsInputFocused,
   isOutOfFocus: showOutOfFocusWarning,
@@ -76,7 +77,15 @@ export const localWordsTypist: WordsTypist = {
   trackScrollRequest: trackScrollWindowToActiveWord,
   setOutOfFocusMaxHeight,
   onWrapperSized: () => setWordsWrapperHidden(false),
-  paceCaretTarget,
   onCaretPosition: setMainCaretPosition,
   onWrapperClick: () => focusWordsEvent.dispatch({ force: false }),
+};
+
+/** The local test's pace caret. */
+export const localPaceCaret: WordsCaret = {
+  element: "paceCaret",
+  id: "paceCaret",
+  style: () => getConfig.paceCaretStyle,
+  target: paceCaretTarget,
+  debug: true,
 };

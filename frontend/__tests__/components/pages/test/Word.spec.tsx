@@ -160,6 +160,7 @@ describe("Word", () => {
         wordsWrapper: () => wordsWrapper,
         wordRegistry: registry,
         test: localWordsTest,
+        marksDebugTarget: true,
       });
       paceCaret.goTo({ wordIndex: 0, letterIndex: 0, testDirection: "ltr" });
       expect(letters[0]?.classList.contains("debugCaretTarget")).toBe(true);

@@ -72,7 +72,11 @@ import { FunboxTimer } from "./FunboxTimer";
 import { LiveStatsMini } from "./live-stats/LiveStatsMini";
 import { LiveStatsTextBottom } from "./live-stats/LiveStatsTextBottom";
 import { LiveStatsTextTop } from "./live-stats/LiveStatsTextTop";
-import { localWordsTest, localWordsTypist } from "./local-words";
+import {
+  localPaceCaret,
+  localWordsTest,
+  localWordsTypist,
+} from "./local-words";
 import { MemoryFunboxTimer } from "./MemoryFunboxTimer";
 import { TestModesNotice } from "./modes-notice/TestModesNotice";
 import { Monkey } from "./Monkey";
@@ -430,7 +434,12 @@ export function TestPage(): JSXElement {
         <div class="full-width">
           <LiveStatsMini />
         </div>
-        <Words test={localWordsTest} typist={localWordsTypist} withIds>
+        <Words
+          test={localWordsTest}
+          typist={localWordsTypist}
+          carets={[localPaceCaret]}
+          withIds
+        >
           <WordsInput />
           <div class="contents">
             <OutOfFocusWarning />

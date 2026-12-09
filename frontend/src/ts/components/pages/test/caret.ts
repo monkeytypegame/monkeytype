@@ -62,7 +62,7 @@ export function getTapeLetterShift(
 }
 
 /**
- * Imperative handle on a caret element (caret, paceCaret), private to the
+ * Imperative handle on a caret element (caret, paceCaret, ...), private to the
  * Words layout: positions it on a letter and keeps it in sync with line
  * jumps and tape scrolls. Its style class, visibility and blinking are
  * rendered by Words.
@@ -77,6 +77,7 @@ export class Caret {
   private isMainCaret: boolean;
   private test: WordsTest;
   private onPosition: ((position: CaretPosition) => void) | undefined;
+  private marksDebugTarget: boolean;
   private cumulativeTapeMarginCorrection: number = 0;
 
   private posAnimation: JSAnimation | null = null;
@@ -96,6 +97,8 @@ export class Caret {
       test: WordsTest;
       /** main caret: where it's heading, on each move */
       onPosition?: (position: CaretPosition) => void;
+      /** dev options' caret debug: marks the letter it targets */
+      marksDebugTarget?: boolean;
     },
   ) {
     this.element = new ElementWithUtils(element);
@@ -105,6 +108,7 @@ export class Caret {
     this.getWordsWrapper = options.wordsWrapper;
     this.test = options.test;
     this.onPosition = options.onPosition;
+    this.marksDebugTarget = options.marksDebugTarget ?? false;
   }
 
   /** The element, eg. to check it's still the rendered one. */
@@ -466,7 +470,7 @@ export class Caret {
       }
     }
 
-    if (isCaretDebug() && !this.isMainCaret) {
+    if (isCaretDebug() && this.marksDebugTarget) {
       setCaretDebugTarget({
         letter: targetLetter,
         ...(letter !== targetLetter && { visibleLetter: letter }),
