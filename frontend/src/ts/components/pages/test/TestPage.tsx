@@ -428,11 +428,12 @@ export function TestPage(): JSXElement {
           <TribeResultHeader
             noTimer
             class={cn(
-              "mb-[1em] text-base transition-opacity",
+              "full-width mb-[1em] text-base transition-opacity",
               isFocusMode() && "opacity-0",
             )}
           />
-          <TribeBars class="mb-[1em] text-base" />
+          {/* as wide as the words */}
+          <TribeBars class="full-width mb-[1em] text-base" />
         </Show>
         <div>
           <CapsWarning />
