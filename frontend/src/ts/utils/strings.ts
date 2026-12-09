@@ -124,7 +124,7 @@ export function splitByAndKeep(text: string, delimiters: string[]): string[] {
  * Matches are ignored if they appear as part of a larger word
  * not included in the matches array.
  * @param text The full text in which to highlight words.
- * @param matches An array of words to highlight.
+ * @param matches An array of words to highlight. Must be regex-escaped, they are joined into a regex.
  * @return The full text with all matching words highlighted.
  */
 export function highlightMatches(text: string, matches: string[]): string {
