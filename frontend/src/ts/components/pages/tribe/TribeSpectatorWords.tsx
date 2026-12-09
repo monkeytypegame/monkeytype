@@ -1,7 +1,7 @@
 import { createEffect, JSXElement, on } from "solid-js";
 
 import { getConfig } from "../../../config/store";
-import { getSpectatorFunboxes } from "../../../states/test";
+import { getAppliedFunboxes, getSpectatorFunboxes } from "../../../states/test";
 import { getTestSettings } from "../../../test/engine/test-settings";
 import {
   areSpectatorWordsReady,
@@ -24,10 +24,14 @@ export function TribeSpectatorWords(props: { class?: string }): JSXElement {
   );
 
   const settings = getTestSettings;
+  // on the test page (the result screen) the funbox flips the page already
   const flipTransform = (): string | undefined => {
-    const funboxes = getSpectatorFunboxes();
-    if (funboxes.includes("upside_down")) return "scaleX(-1) scaleY(-1)";
-    if (funboxes.includes("mirror")) return "scaleX(-1)";
+    const applied = new Set(getAppliedFunboxes());
+    const funboxes = new Set(
+      getSpectatorFunboxes().filter((fb) => !applied.has(fb)),
+    );
+    if (funboxes.has("upside_down")) return "scaleX(-1) scaleY(-1)";
+    if (funboxes.has("mirror")) return "scaleX(-1)";
     return undefined;
   };
   return (

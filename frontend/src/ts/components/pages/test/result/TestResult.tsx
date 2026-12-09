@@ -30,6 +30,7 @@ import { ResultSecondaryStats } from "./ResultSecondaryStats";
 import { ResultWordsHistory } from "./ResultWordsHistory";
 import { TribeResultBottom } from "./TribeResultBottom";
 import { TribeResultTop } from "./TribeResultTop";
+import { TribeResultWatch } from "./TribeResultWatch";
 
 // clicks on these keep their own focus
 const INTERACTIVE_SELECTOR =
@@ -70,6 +71,7 @@ export function TestResult(props: {
         {/* apart from the result below */}
         <TribeResultTop class="mb-8" />
       </Freezable>
+      <TribeResultWatch />
       <Show when={getGlarsesMode()}>
         <div class="col-span-full pb-8 text-center text-[2rem]">
           <Fa icon="fa-check" />

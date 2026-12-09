@@ -2,7 +2,12 @@ import { JSXElement, Show } from "solid-js";
 
 import { getIsScreenshotting } from "../../../../states/core";
 import { getRoutePage } from "../../../../states/router";
-import { isInARoom, isMatchInProgress } from "../../../../states/tribe";
+import {
+  getRoom,
+  isInARoom,
+  isMatchInProgress,
+} from "../../../../states/tribe";
+import { isConfigInfinite } from "../../../../tribe/tribe-config";
 import { cn } from "../../../../utils/cn";
 import { TribeChat } from "../../tribe/TribeChat";
 import { TribeInviteLink } from "../../tribe/TribeInviteLink";
@@ -11,14 +16,18 @@ import { TribeUserPills } from "../../tribe/TribeUserPills";
 
 /**
  * Tribe's part of the result screen below the result: chat, room buttons,
- * users. Hidden during a match: the next race countdown sits in the results
- * timer above.
+ * users. Hidden during a match (the next race countdown sits in the results
+ * timer above), except in infinite races, which are long: chat and users
+ * then, without the room buttons.
  */
 export function TribeResultBottom(): JSXElement {
+  const isInfinite = (): boolean => {
+    const config = getRoom()?.config;
+    return config !== undefined && isConfigInfinite(config);
+  };
   return (
     <Show when={isInARoom()}>
-      {/* during a match, only the timer above (next race countdown) */}
-      <Show when={!isMatchInProgress()}>
+      <Show when={!isMatchInProgress() || isInfinite()}>
         <div
           class={cn(
             "mt-8 grid grid-cols-[3fr_1fr] gap-8",
@@ -28,7 +37,9 @@ export function TribeResultBottom(): JSXElement {
           {/* chat and players as in the lobby, the room buttons above */}
           <TribeChat isActive={getRoutePage() === "test"} />
           <div class="grid content-start gap-8">
-            <TribeRoomButtons location="result" />
+            <Show when={!isMatchInProgress()}>
+              <TribeRoomButtons location="result" />
+            </Show>
             <TribeUserPills />
           </div>
           <TribeInviteLink class="col-span-2" />

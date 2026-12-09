@@ -20,6 +20,8 @@ vi.mock("../../../../../src/ts/states/router", () => ({
   getRoutePage: () => "test",
 }));
 
+import type { Room } from "../../../../../src/ts/tribe/types";
+
 import { TribeResultBottom } from "../../../../../src/ts/components/pages/test/result/TribeResultBottom";
 import * as TribeState from "../../../../../src/ts/states/tribe";
 import {
@@ -60,6 +62,20 @@ describe("TribeResultBottom", () => {
     render(() => <TribeResultBottom />);
 
     expectBottomShown(false);
+  });
+
+  it("keeps chat and users during an infinite match, without the buttons", () => {
+    enterRoom([makeUser("a", { isLeader: true }), makeUser("b")], {
+      tribeMode: firstTo3,
+      config: { mode: "time", time: 0 } as Room["config"],
+    });
+    TribeState.startMatch(["a", "b"]);
+    startRace();
+    render(() => <TribeResultBottom />);
+
+    expect(screen.getByTestId("chat")).toBeInTheDocument();
+    expect(screen.getByTestId("userPills")).toBeInTheDocument();
+    expect(screen.queryByTestId("roomButtons")).not.toBeInTheDocument();
   });
 
   it("is back to normal after the deciding race", () => {
