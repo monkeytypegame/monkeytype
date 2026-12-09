@@ -61,6 +61,7 @@ export const localWordsTest: WordsTest = {
   isJoiningScript,
   isWordsHidden,
   isWrapperHidden: isWordsWrapperHidden,
+  onWrapperSized: () => setWordsWrapperHidden(false),
   isReadAheadDisabled,
   isErrorBorderDisabled,
   getWord: (index) => TestWords.words.get(index),
@@ -76,7 +77,6 @@ export const localWordsTypist: WordsTypist = {
   focusInput: () => focusInputElement(true),
   trackScrollRequest: trackScrollWindowToActiveWord,
   setOutOfFocusMaxHeight,
-  onWrapperSized: () => setWordsWrapperHidden(false),
   onCaretPosition: setMainCaretPosition,
   onWrapperClick: () => focusWordsEvent.dispatch({ force: false }),
 };

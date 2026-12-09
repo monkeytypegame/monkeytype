@@ -68,7 +68,10 @@ export type WordsTest = {
   /** no spaces between words: words may wrap mid-word */
   isJoiningScript: () => boolean;
   isWordsHidden: () => boolean;
+  /** hidden by the test (memory funbox) */
   isWrapperHidden: () => boolean;
+  /** the layout sized the words wrapper: it shows again */
+  onWrapperSized: () => void;
   isReadAheadDisabled: () => boolean;
   isErrorBorderDisabled: () => boolean;
   /** test word `index`, also before it's rendered */
@@ -95,8 +98,6 @@ export type WordsTypist = {
   /** scrolls the window to the active word on each call of its trigger */
   trackScrollRequest: () => void;
   setOutOfFocusMaxHeight: (height: number) => void;
-  /** the layout sized the words wrapper */
-  onWrapperSized: () => void;
   /** where the main caret is heading, on each move */
   onCaretPosition: (position: CaretPosition) => void;
   onWrapperClick: () => void;

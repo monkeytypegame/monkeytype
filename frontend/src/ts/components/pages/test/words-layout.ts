@@ -552,7 +552,7 @@ export function createWordsLayout(options: {
     const activeWordEl = getActiveWordElement();
     if (!activeWordEl) return;
 
-    typist?.onWrapperSized();
+    test.onWrapperSized();
 
     const wordComputedStyle = window.getComputedStyle(activeWordEl.native);
     const wordMargin =
