@@ -62,7 +62,7 @@ export function TribeRoomButtons(props: {
             </div>
             <Button
               fa={{ icon: "fa-mug-hot" }}
-              text="Take a break"
+              text="Spectate"
               active={isAfk()}
               disabled={isReady()}
               onClick={() => tribeSocket.out.room.afkUpdate(!isAfk())}
