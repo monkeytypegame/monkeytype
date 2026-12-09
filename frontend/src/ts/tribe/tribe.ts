@@ -558,7 +558,20 @@ TribeSocket.in.room.playerJoined((data) => {
 
 TribeSocket.in.room.playerLeft((data) => {
   if (!isInARoom()) return;
+  const wasMatchInProgress = isMatchInProgress();
   removeUser(data.userId);
+  // a matchmaking match's last member left wins it (the server ends it)
+  const members = getRoom()?.match?.members;
+  if (
+    isMatchmakingRoom() &&
+    wasMatchInProgress &&
+    members?.length === 1 &&
+    members[0] === TribeSocket.getId()
+  ) {
+    showSuccessNotification("Everyone else left - you win!", {
+      customTitle: "Tribe",
+    });
+  }
   TribeSound.play("leave");
   removeTribeCaret(data.userId);
 });
@@ -654,7 +667,17 @@ TribeSocket.in.room.matchStarted((data) => {
 });
 
 TribeSocket.in.room.matchEnded(() => {
+  const state = getRoom()?.state;
   endMatch();
+  // a matchmaking match ended before its next race (the last member left):
+  // no result to show, out of the room
+  if (
+    isMatchmakingRoom() &&
+    (state === TribeTypes.ROOM_STATE.RACE_INIT ||
+      state === TribeTypes.ROOM_STATE.RACE_COUNTDOWN)
+  ) {
+    leaveRoom();
+  }
 });
 
 TribeSocket.in.room.usersUpdate((data) => {
@@ -820,9 +843,13 @@ function updateTimer(value: string): void {
 }
 
 TribeSocket.in.room.raceForceFinish((data) => {
-  if (isTestActive()) {
-    fail(data.reason);
+  if (!isTestActive()) return;
+  // everyone else left a matchmaking match: the result stands, not failed
+  if (data.reason === "last player standing") {
+    finish();
+    return;
   }
+  fail(data.reason);
 });
 
 TribeSocket.in.room.readyTimerOver(() => {
