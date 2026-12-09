@@ -85,7 +85,7 @@ export function TribeMenu(): JSXElement {
             </Show>
           </div>
         </div>
-        <div class="text-5xl text-sub-alt">
+        <div class="text-5xl text-sub">
           <Fa icon="fa-satellite" />
         </div>
       </div>
