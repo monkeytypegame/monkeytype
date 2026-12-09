@@ -58,7 +58,7 @@ export function TribeLobby(): JSXElement {
         <RoomTitle />
         <TribeRoomButtons
           location="lobby"
-          class="grid-flow-col grid-cols-[14rem_auto_auto] whitespace-nowrap"
+          class="grid-flow-col grid-cols-[14rem_auto_auto]"
         />
       </div>
       <TribeRoomSettingsBar />
@@ -79,7 +79,7 @@ function RoomTitle(): JSXElement {
       <div class="text-sub">
         <Fa icon={getRoom()?.isPrivate ? "fa-lock" : "fa-lock-open"} />{" "}
         {getRoom()?.isPrivate ? "private" : "public"} room · {userCount()}{" "}
-        {userCount() === 1 ? "user" : "users"}
+        {userCount() === 1 ? "player" : "players"}
       </div>
     </div>
   );

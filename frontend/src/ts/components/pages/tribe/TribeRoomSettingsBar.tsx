@@ -1,7 +1,7 @@
 import { For, JSXElement, Show } from "solid-js";
 
 import { showModal } from "../../../states/modals";
-import { isConfigSyncing, isLeader } from "../../../states/tribe";
+import { isConfigSyncing } from "../../../states/tribe";
 import { cn } from "../../../utils/cn";
 import { Button } from "../../common/Button";
 import { Fa } from "../../common/Fa";
@@ -65,11 +65,9 @@ export function TribeRoomSettingsBar(props: { class?: string }): JSXElement {
       </div>
       <Button
         variant="text"
+        class="whitespace-nowrap"
         fa={{ icon: "fa-cog" }}
-        balloon={{
-          text: isLeader() ? "Room settings" : "Room info",
-          position: "left",
-        }}
+        text="more settings"
         onClick={() => showModal("TribeRoomSettings")}
       />
     </div>

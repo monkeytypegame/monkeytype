@@ -68,7 +68,7 @@ function playsMatches(room: Room): boolean {
 }
 
 const tribeModeNames: Record<Room["tribeMode"]["mode"], string> = {
-  single: "single",
+  single: "single race",
   firstTo: "first to",
   health: "health",
 };

@@ -20,6 +20,11 @@ export function TribeRoomButtons(props: {
 }): JSXElement {
   const isSpectating = (): boolean => getSelf()?.isSpectating ?? false;
   const isReady = (): boolean => getSelf()?.isReady ?? false;
+  const isLobby = (): boolean => props.location === "lobby";
+  // in the lobby: one tall row, the secondary actions as icons
+  const tall = (): string | undefined => (isLobby() ? "h-[4.5em]" : undefined);
+  const iconOnly = (): string | undefined =>
+    isLobby() ? "h-[4.5em] w-[4.5em]" : undefined;
 
   return (
     <div class={cn("grid content-center gap-2", props.class)}>
@@ -27,6 +32,7 @@ export function TribeRoomButtons(props: {
         when={isLeader()}
         fallback={
           <Button
+            class={tall()}
             fa={{ icon: "fa-check" }}
             text="Ready"
             disabled={isSpectating() || isReady()}
@@ -36,6 +42,7 @@ export function TribeRoomButtons(props: {
       >
         {/* a spectating leader starts the race for everyone else */}
         <Button
+          class={tall()}
           fa={{
             icon:
               props.location === "lobby" ? "fa-keyboard" : "fa-chevron-right",
@@ -46,8 +53,10 @@ export function TribeRoomButtons(props: {
         />
       </Show>
       <Button
+        class={iconOnly()}
         fa={{ icon: "fa-eye" }}
-        text="Spectate"
+        text={isLobby() ? undefined : "Spectate"}
+        balloon={isLobby() ? { text: "Spectate", position: "down" } : undefined}
         active={isSpectating()}
         disabled={isReady()}
         onClick={() => tribeSocket.out.room.spectatingUpdate(!isSpectating())}
@@ -61,8 +70,12 @@ export function TribeRoomButtons(props: {
         />
       </Show>
       <Button
+        class={iconOnly()}
         fa={{ icon: "fa-door-open" }}
-        text="Leave room"
+        text={isLobby() ? undefined : "Leave room"}
+        balloon={
+          isLobby() ? { text: "Leave room", position: "down" } : undefined
+        }
         onClick={() => tribeSocket.out.room.leave()}
       />
     </div>

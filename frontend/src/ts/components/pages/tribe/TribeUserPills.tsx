@@ -11,9 +11,15 @@ import { User } from "../../../tribe/types";
 import { cn } from "../../../utils/cn";
 import { Button } from "../../common/Button";
 import { Fa } from "../../common/Fa";
-import { statusIcon } from "./TribeUserList";
 
-/** the room's users as pills, stacked */
+function userStatus(user: User): string {
+  if (user.isTyping && !user.isFinished) return "racing";
+  if (user.isSpectating) return "spectating";
+  if (user.isLeader) return "leader";
+  return user.isReady ? "ready" : "not ready";
+}
+
+/** the room's users, stacked, each with a status below the name */
 export function TribeUserPills(props: { class?: string }): JSXElement {
   return (
     <div class={cn("grid content-start gap-2", props.class)}>
@@ -31,27 +37,22 @@ function UserPill(props: { user: User }): JSXElement {
   return (
     <div
       class={cn(
-        "flex items-center gap-2 rounded-full bg-sub-alt px-4 py-2 text-text",
-        {
-          "text-main": isMe(),
-          "opacity-50": props.user.isSpectating,
-        },
+        "grid grid-cols-[auto_1fr_auto] items-center gap-x-2 text-text",
+        isMe() && "text-main",
       )}
     >
-      <Fa icon="fa-user-circle" />
-      <div class="truncate">{props.user.name}</div>
-      <Fa
-        icon={statusIcon(props.user).icon}
-        fixedWidth
-        class={cn(
-          "text-xs",
-          statusIcon(props.user).active ? "text-main" : "text-sub",
-        )}
-      />
+      <Fa icon="fa-user-circle" class="row-span-2 text-2xl" />
+      <div class="truncate">
+        {props.user.name}
+        <Show when={props.user.isLeader}>
+          <Fa icon="fa-star" class="ml-2 text-xs text-main" />
+        </Show>
+      </div>
+      <div class="col-start-2 text-xs text-sub">{userStatus(props.user)}</div>
       <Show when={isLeader() && !isMe()}>
         <Button
           variant="text"
-          class="ml-auto p-0 text-xs"
+          class="col-start-3 row-span-2 row-start-1 p-0 text-xs"
           fa={{ icon: "fa-cog", fixedWidth: true }}
           onClick={() => {
             setTribeUserSettingsUserId(props.user.id);
