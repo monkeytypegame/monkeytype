@@ -81,6 +81,7 @@ import { receiveMessage } from "./tribe-chat";
 import { startSpectating, stopSpectating } from "./spectator-words";
 import { apply as applyTribeConfig, isConfigInfinite } from "./tribe-config";
 import TribeSocket from "./tribe-socket";
+import { playFartReverb } from "../audio/other";
 import * as TribeSound from "./tribe-sound";
 import * as TribeTypes from "./types";
 
@@ -763,7 +764,9 @@ TribeSocket.in.room.finalPositions((data) => {
   if (!isInARoom()) return;
   setFinalPositions(data);
 
-  if (data.eliminated.includes(TribeSocket.getId())) {
+  const isEliminated = data.eliminated.includes(TribeSocket.getId());
+  if (isEliminated) {
+    void playFartReverb();
     showNoticeNotification(
       data.matchOver
         ? "You have been eliminated"
@@ -778,7 +781,7 @@ TribeSocket.in.room.finalPositions((data) => {
   if (winners.some((u) => u.id === TribeSocket.getId())) {
     TribeSound.play("finish_win");
     TribeSound.play("glow");
-  } else {
+  } else if (!isEliminated) {
     TribeSound.play("finish");
   }
 });
