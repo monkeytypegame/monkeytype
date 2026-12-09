@@ -46,7 +46,7 @@ export const botDetectedHelpQuestions: BotDetectedHelpQuestion[] = [
     platform: "windows",
     title: "Are you using PowerToys with Quick Accent enabled?",
     instructions:
-      "Quick Accent watches the space key and replaces it with an accent when it is held, so the space key events the page sees are not the ones you sent. To disable it: open PowerToys settings, go to Quick Accent, and turn it off.",
+      "Quick Accent watches the space key and replaces it with an accent when it is held, so the space key events are modified in an unrealistic way. To disable it: open PowerToys settings, go to Quick Accent, and turn it off.",
   },
   {
     id: "mobile",
