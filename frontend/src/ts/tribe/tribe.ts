@@ -47,6 +47,7 @@ import {
   setRoomName,
   setRoomSeed,
   setRoomState,
+  setIsReadyRequested,
   setRoomTribeMode,
   setSocketId,
   setTestCountdown,
@@ -178,6 +179,7 @@ function reset(): void {
   setResultsTimer({ ...getResultsTimer(), value: undefined });
   setNextRaceCountdown(undefined);
   setIsConfigSyncing(false);
+  setIsReadyRequested(false);
 }
 
 function onDisconnected(text: string, subtext: string): void {
@@ -547,6 +549,7 @@ TribeSocket.in.room.chatMessage((data) => {
     "i",
   );
   if (!data.isSystem && data.from?.id !== TribeSocket.getId()) {
+    if (/\bready\b/i.test(message)) setIsReadyRequested(true);
     if (mentionRegex.test(message)) {
       if (getRoutePage() !== "tribe" && getRoutePage() !== "test") {
         showNoticeNotification(message, {
@@ -611,6 +614,7 @@ TribeSocket.in.room.stateChanged((data) => {
 
 TribeSocket.in.room.initRace((data) => {
   enterRoomState(TribeTypes.ROOM_STATE.RACE_INIT);
+  setIsReadyRequested(false);
   setRoomSeed(data.seed);
   stopSending();
   clearPositions();

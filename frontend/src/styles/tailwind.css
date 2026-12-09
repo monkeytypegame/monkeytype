@@ -43,6 +43,18 @@
     }
   }
 
+  --animate-ring-pulse: ring-pulse 1.5s ease-in-out infinite;
+
+  @keyframes ring-pulse {
+    0%,
+    100% {
+      box-shadow: 0 0 0 0.15em transparent;
+    }
+    50% {
+      box-shadow: 0 0 0 0.15em var(--main-color);
+    }
+  }
+
   @keyframes ring-flash {
     0% {
       box-shadow: 0 0 0 var(--em-spacing) var(--main-color);

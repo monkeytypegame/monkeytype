@@ -584,6 +584,9 @@ export function clearChatMessages(): void {
   setChatMessages([]);
 }
 
+// someone said "ready" in chat: the ready button pulses until the next race
+export const [isReadyRequested, setIsReadyRequested] = createSignal(false);
+
 // shared between the lobby and result screen chat inputs
 export const [getChatInput, setChatInput] = createSignal("");
 

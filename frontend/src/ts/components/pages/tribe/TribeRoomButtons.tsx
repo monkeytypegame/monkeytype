@@ -2,9 +2,11 @@ import { JSXElement, Show } from "solid-js";
 
 import {
   canEditRoom,
+  getRoom,
   getSelf,
   isConfigSyncing,
   isLeader,
+  isReadyRequested,
 } from "../../../states/tribe";
 import { initRace } from "../../../tribe/tribe";
 import tribeSocket from "../../../tribe/tribe-socket";
@@ -21,6 +23,18 @@ export function TribeRoomButtons(props: {
   const isSpectating = (): boolean => getSelf()?.isSpectating ?? false;
   const isReady = (): boolean => getSelf()?.isReady ?? false;
   const isLobby = (): boolean => props.location === "lobby";
+  // everyone but the leader is ready or spectating, and someone is ready
+  const canStart = (): boolean => {
+    const others = Object.values(getRoom()?.users ?? {}).filter(
+      (user) => !user.isLeader,
+    );
+    return (
+      others.some((user) => user.isReady) &&
+      others.every((user) => user.isReady === true || user.isSpectating)
+    );
+  };
+  const readyPulse = (): boolean =>
+    isReadyRequested() && !isReady() && !isSpectating();
   // in the lobby: one tall row, the secondary actions as icons
   const tall = (): string | undefined => (isLobby() ? "h-[4.5em]" : undefined);
   const iconOnly = (): string | undefined =>
@@ -32,7 +46,7 @@ export function TribeRoomButtons(props: {
         when={isLeader()}
         fallback={
           <Button
-            class={tall()}
+            class={cn(tall(), readyPulse() && "animate-ring-pulse")}
             fa={{ icon: "fa-check" }}
             text="Ready"
             disabled={isSpectating() || isReady()}
@@ -42,7 +56,7 @@ export function TribeRoomButtons(props: {
       >
         {/* a spectating leader starts the race for everyone else */}
         <Button
-          class={tall()}
+          class={cn(tall(), canStart() && "animate-ring-pulse")}
           fa={{
             icon:
               props.location === "lobby" ? "fa-keyboard" : "fa-chevron-right",
