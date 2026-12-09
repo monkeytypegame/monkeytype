@@ -4,6 +4,7 @@ import {
   getResultOtherText,
   hasFailedResult,
   hasGoodResult,
+  isResultOutOfRunning,
 } from "../../src/ts/tribe/race-status";
 import { Result, RoomConfig, User } from "../../src/ts/tribe/types";
 
@@ -117,5 +118,45 @@ describe("race-status", () => {
         config({ mode: "time", time: 0 }),
       ),
     ).toBe("12s");
+  });
+});
+
+describe("isResultOutOfRunning", () => {
+  const finished = (id: string, resolve: Result["resolve"]): User => ({
+    id,
+    name: id,
+    isFinished: true,
+    result: result(resolve),
+  });
+  const passed = finished("p", { login: false, bailedOut: false });
+  const failed = finished("f", {
+    login: false,
+    bailedOut: false,
+    failed: true,
+    failedReason: "difficulty",
+  });
+  const invalid = finished("i", {
+    login: false,
+    bailedOut: false,
+    valid: false,
+    invalidReason: "afk",
+  });
+
+  it("keeps failed results in the running when nobody passed", () => {
+    expect(isResultOutOfRunning(failed, [failed, invalid])).toBe(false);
+  });
+
+  it("takes failed results out once someone passed", () => {
+    expect(isResultOutOfRunning(failed, [failed, passed])).toBe(true);
+  });
+
+  it("always takes invalid results out, never passes", () => {
+    expect(isResultOutOfRunning(invalid, [invalid])).toBe(true);
+    expect(isResultOutOfRunning(passed, [passed, failed])).toBe(false);
+  });
+
+  it("keeps racers still typing in the running", () => {
+    const typing = { id: "t", name: "t", isFinished: false } as User;
+    expect(isResultOutOfRunning(typing, [typing, passed])).toBe(false);
   });
 });

@@ -7,6 +7,7 @@ import {
   getMiniCrowns,
   getRaceDamage,
   getRaceParticipants,
+  getRacers,
   getRacePosition,
   getRoom,
   getSocketId,
@@ -19,7 +20,7 @@ import { isSlowTimer } from "../../../../test/engine/test-timer";
 import {
   getProgressPercent,
   getResultOtherText,
-  hasGoodResult,
+  isResultOutOfRunning,
 } from "../../../../tribe/race-status";
 import { updateChartMaxValues } from "../../../../tribe/tribe-chart-controller";
 import { isConfigInfinite } from "../../../../tribe/tribe-config";
@@ -174,10 +175,8 @@ function ResultRow(props: {
   };
   const isFaded = (): boolean => {
     const u = user();
-    const config = getRoom()?.config;
     if (u === undefined || props.eliminated) return true;
-    if (config === undefined || isConfigInfinite(config)) return false;
-    return u.isFinished === true && !hasGoodResult(u);
+    return isResultOutOfRunning(u, getRacers());
   };
   const percent = createMemo((previous: number) => {
     const u = user();

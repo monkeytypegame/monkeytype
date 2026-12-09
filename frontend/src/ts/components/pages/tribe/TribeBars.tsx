@@ -3,6 +3,7 @@ import { createMemo, For, JSXElement, Show } from "solid-js";
 import {
   getEliminatedMembers,
   getRaceParticipants,
+  getRacers,
   getRoom,
   getSocketId,
   getStartingHealth,
@@ -13,7 +14,7 @@ import { isSlowTimer } from "../../../test/engine/test-timer";
 import {
   getProgressPercent,
   hasFailedResult,
-  hasGoodResult,
+  isResultOutOfRunning,
 } from "../../../tribe/race-status";
 import { getRaceTiming } from "../../../tribe/tribe-positions";
 import { cn } from "../../../utils/cn";
@@ -73,7 +74,7 @@ function BarRow(props: {
     if (u === undefined) return true;
     // eliminated: out of health
     if (u.health !== undefined && u.health <= 0) return true;
-    return u.isFinished === true && !hasGoodResult(u);
+    return isResultOutOfRunning(u, getRacers());
   };
   // keeps the last value when the user leaves
   const percent = createMemo((previous: number) => {

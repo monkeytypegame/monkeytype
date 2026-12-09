@@ -486,6 +486,14 @@ export function getRaceParticipants(): RaceParticipant[] {
   return store.race.participants;
 }
 
+/** The race's participants still in the room. */
+export function getRacers(): TribeTypes.User[] {
+  return store.race.participants.flatMap((p) => {
+    const user = store.room?.users[p.id];
+    return user !== undefined ? [user] : [];
+  });
+}
+
 /** Someone finished the race (the lobby shows the standings). */
 export function hasAnyRaceParticipantFinished(): boolean {
   return store.race.participants.some(
