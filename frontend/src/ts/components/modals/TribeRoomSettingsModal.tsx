@@ -10,12 +10,11 @@ export function TribeRoomSettingsModal(): JSXElement {
     <AnimatedModal
       id="TribeRoomSettings"
       title={isLeader() ? "Room settings" : "Room info"}
-      modalClass="max-w-4xl"
+      modalClass="max-w-2xl"
     >
-      <div class="grid gap-8">
-        <div class="flex gap-12">
-          <TribeRoomProperties />
-        </div>
+      <div class="grid gap-4">
+        <TribeRoomProperties />
+        <div class="h-1 rounded bg-sub-alt"></div>
         <TribeRoomConfig />
       </div>
     </AnimatedModal>

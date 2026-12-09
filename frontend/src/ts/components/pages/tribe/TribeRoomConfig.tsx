@@ -14,12 +14,7 @@ import {
 } from "../../../commandline/types";
 import { showCommandline } from "../../../states/commandline";
 import { showModal } from "../../../states/modals";
-import {
-  canEditRoom,
-  getRoom,
-  isConfigSyncing,
-  isLeader,
-} from "../../../states/tribe";
+import { canEditRoom, getRoom, isLeader } from "../../../states/tribe";
 import { Room, RoomConfig } from "../../../tribe/types";
 import { FaSolidIcon } from "../../../types/font-awesome";
 import { cn } from "../../../utils/cn";
@@ -325,61 +320,49 @@ export function openItem(item: RoomDisplay): void {
 }
 
 /**
- * Current room config, in sections. The leader can click an item to change
- * it.
+ * Current room config: a row per setting with its value as a button, a
+ * separator between sections. The leader can click a value to change it.
  */
 export function TribeRoomConfig(props: { class?: string }): JSXElement {
   return (
-    <div
-      class={cn(
-        "grid grid-cols-[repeat(auto-fit,minmax(13rem,1fr))] gap-x-12 gap-y-6 select-none",
-        props.class,
-      )}
-    >
+    <div class={cn("grid gap-4 select-none", props.class)}>
       <For each={sections}>
-        {(section, index) => (
-          <div class="grid max-w-72 min-w-0 content-start gap-1">
-            <div class="text-sub">
-              {section.title}
-              <Show when={index() === 1 && isConfigSyncing()}>
-                <Fa
-                  icon="fa-circle-notch"
-                  spin
-                  fixedWidth
-                  class="ml-2 text-main"
-                />
-              </Show>
+        {(section, i) => (
+          <>
+            <Show when={i() > 0}>
+              <div class="h-1 rounded bg-sub-alt"></div>
+            </Show>
+            <div class="grid gap-2">
+              <For each={shownItems(section.items)}>
+                {(item) => <SettingRow item={item} />}
+              </For>
             </div>
-            <For each={shownItems(section.items)}>
-              {(item) => {
-                const value = (): string => itemValue(item);
-                return (
-                  <Button
-                    variant="text"
-                    class="group w-full min-w-0 justify-start px-0 py-[0.2em] text-left"
-                    balloon={{ text: item.label, position: "up" }}
-                    disabled={!canEditRoom()}
-                    onClick={() => openItem(item)}
-                  >
-                    <Fa icon={item.icon} fixedWidth class="text-main" />
-                    <span class="whitespace-nowrap text-sub transition-colors group-hover:text-text">
-                      {item.name}
-                    </span>
-                    <span
-                      class={cn(
-                        "ml-auto truncate pl-4",
-                        inactiveValues.has(value()) ? "text-sub" : "text-text",
-                      )}
-                    >
-                      {value()}
-                    </span>
-                  </Button>
-                );
-              }}
-            </For>
-          </div>
+          </>
         )}
       </For>
+    </div>
+  );
+}
+
+function SettingRow(props: { item: RoomDisplay }): JSXElement {
+  const value = (): string => itemValue(props.item);
+  return (
+    <div class="grid grid-cols-[1fr_10rem] items-center gap-4">
+      <div class="flex items-center gap-[0.5em] text-sub">
+        <Fa icon={props.item.icon} fixedWidth />
+        {props.item.name}
+      </div>
+      <Button
+        class={cn(
+          "w-full",
+          inactiveValues.has(value()) &&
+            "[--themable-button-text:var(--sub-color)]",
+        )}
+        text={value()}
+        balloon={{ text: props.item.label, position: "left" }}
+        disabled={!canEditRoom()}
+        onClick={() => openItem(props.item)}
+      />
     </div>
   );
 }
