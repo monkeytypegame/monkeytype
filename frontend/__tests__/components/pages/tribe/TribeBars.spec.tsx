@@ -132,6 +132,10 @@ describe("TribeBars health bars", () => {
       { width: "100%", label: "1000 / 1000", low: false },
       { width: "0%", label: "0 / 1000", low: true },
     ]);
+    const faded = [...bars.container.querySelectorAll("tr")].map((row) =>
+      row.classList.contains("opacity-25"),
+    );
+    expect(faded).toEqual([false, false, true]);
   });
 
   it("eliminated members are listed the latest eliminated first", () => {
