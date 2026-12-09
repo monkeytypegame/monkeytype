@@ -59,10 +59,11 @@ export function TribeLobby(): JSXElement {
       <Show
         when={showBars() && (!hasAnyRaceParticipantFinished() || showWords())}
       >
-        {/* sized like the test page's typing test, so bars and words wrap
-            as the racers see them */}
+        {/* sized like the test page's typing test (a content grid of its
+            own: line width, then its inline padding), so bars and words
+            wrap as the racers see them */}
         <div
-          class="w-full justify-self-center"
+          class="content-grid w-full justify-self-center"
           style={{
             "max-width": isFullWidth() ? "100%" : `${getConfig.maxLineWidth}ch`,
             "font-size": `${getConfig.fontSize}rem`,
