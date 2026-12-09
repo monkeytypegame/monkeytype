@@ -155,6 +155,11 @@ export function isMatchmakingWaiting(): boolean {
   );
 }
 
+// when the user joined the current matchmaking room (performance.now())
+export const [getMatchmakingJoinedAt, setMatchmakingJoinedAt] = createSignal<
+  number | undefined
+>(undefined);
+
 // the server's matchmaking queues, fetched on connect
 export const [getMatchmakingQueues, setMatchmakingQueues] = createSignal<
   TribeTypes.MatchmakingQueue[]

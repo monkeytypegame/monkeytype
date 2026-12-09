@@ -143,7 +143,9 @@ describe("TribeResultHeader", () => {
     TribeState.setRaceCountdown("9");
     const { container } = render(() => <TribeResultHeader noTimer />);
     expect(header(container)).toContain("Waiting for players");
-    expect(header(container)).toContain("short quotes · 2 players");
+    expect(header(container)).toContain(
+      "short quotes · 2 players · waiting 0:00",
+    );
 
     TribeState.setRaceCountdown("5");
     expect(header(container)).toContain("Get ready!");

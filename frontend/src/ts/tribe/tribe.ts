@@ -39,6 +39,7 @@ import {
   setIsConfigSyncing,
   setIsJoiningRoom,
   setLeader,
+  setMatchmakingJoinedAt,
   setMatchmakingQueues,
   setNextRaceCountdown,
   setPreloader,
@@ -259,6 +260,7 @@ export function joinMatchmaking(queue: number): void {
       return;
     }
     setRoom(room);
+    setMatchmakingJoinedAt(performance.now());
     updateClientState(TribeTypes.CLIENT_STATE.IN_ROOM);
     updateRoomState(room.state);
     if (countdown !== undefined) showCountdown(countdown);

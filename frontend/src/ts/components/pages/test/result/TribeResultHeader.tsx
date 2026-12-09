@@ -1,6 +1,7 @@
-import { JSXElement, Show } from "solid-js";
+import { createSignal, JSXElement, onCleanup, onMount, Show } from "solid-js";
 
 import {
+  getMatchmakingJoinedAt,
   getMatchStatus,
   getRaceCountdown,
   getRaceUser,
@@ -64,6 +65,18 @@ export function TribeResultHeader(props: {
 /** A matchmaking room before its match: open to joins until 5s are left. */
 function MatchmakingWaitingHeader(props: { class?: string }): JSXElement {
   const players = (): number => Object.keys(getRoom()?.users ?? {}).length;
+  // how long the user has waited, ticking every second
+  const [now, setNow] = createSignal(performance.now());
+  onMount(() => {
+    const interval = setInterval(() => setNow(performance.now()), 1000);
+    onCleanup(() => clearInterval(interval));
+  });
+  const waited = (): string => {
+    const joinedAt = getMatchmakingJoinedAt();
+    const seconds =
+      joinedAt === undefined ? 0 : Math.floor((now() - joinedAt) / 1000);
+    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  };
   // joins close at 5s left
   const isClosing = (): boolean => {
     const countdown = getRaceCountdown();
@@ -82,7 +95,7 @@ function MatchmakingWaitingHeader(props: { class?: string }): JSXElement {
         </div>
         <div class="text-sub">
           {getRoom()?.name} · {players()}{" "}
-          {players() === 1 ? "player" : "players"}
+          {players() === 1 ? "player" : "players"} · waiting {waited()}
         </div>
       </div>
       {/* the countdown to the race */}
