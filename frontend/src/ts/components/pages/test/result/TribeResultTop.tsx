@@ -58,6 +58,9 @@ export function TribeResultTop(props: {
   return (
     <Show when={isInARoom() && participants().length > 0}>
       <div class="grid">
+        <Show when={props.hideTimer !== true}>
+          <TribeTimer class="mb-8" />
+        </Show>
         <table class="w-full border-collapse">
           <thead class="text-xs text-sub">
             <tr class="[&_span]:opacity-50 [&>td]:px-2 [&>td]:text-right [&>td:first-child]:pl-0 [&>td:first-child]:text-left">
@@ -94,11 +97,6 @@ export function TribeResultTop(props: {
             </For>
           </tbody>
         </table>
-        <Show when={props.hideTimer !== true}>
-          {/* the table's last row brings its own padding: a smaller top
-              margin centres the timer between the table and what follows */}
-          <TribeTimer class="mt-6 mb-8" />
-        </Show>
       </div>
     </Show>
   );

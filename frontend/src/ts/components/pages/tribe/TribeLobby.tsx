@@ -44,6 +44,9 @@ export function TribeLobby(): JSXElement {
   return (
     <div class="grid gap-8">
       <Show when={showBars()}>
+        <TribeTimer />
+      </Show>
+      <Show when={showBars()}>
         {/* once someone finished: the standings, bars for those still typing */}
         <Show
           when={hasAnyRaceParticipantFinished()}
@@ -56,7 +59,6 @@ export function TribeLobby(): JSXElement {
         <TribeSpectatorWords />
       </Show>
       <Show when={showBars()}>
-        <TribeTimer />
         <div class="h-1 rounded bg-sub-alt"></div>
       </Show>
       <div class="grid grid-cols-[1fr_auto] items-center gap-8">
