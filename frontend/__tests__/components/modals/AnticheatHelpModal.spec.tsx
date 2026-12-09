@@ -1,0 +1,163 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@solidjs/testing-library";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { AnticheatHelpModal } from "../../../src/ts/components/modals/anticheat-help/AnticheatHelpModal";
+import { anticheatHelpQuestions } from "../../../src/ts/components/modals/anticheat-help/questions";
+import { hideModal, showModal } from "../../../src/ts/states/modals";
+
+const WINDOWS = "Mozilla/5.0 (Windows NT 10.0; Win64; x64)";
+const LINUX = "Mozilla/5.0 (X11; Linux x86_64)";
+const MOBILE = "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36";
+
+describe("components/modals/anticheat-help/AnticheatHelpModal.tsx", () => {
+  // The ruled-out list lives in localStorage behind a signal the modal reads on
+  // open, so every test starts from an empty one.
+  beforeEach(() => {
+    localStorage.clear();
+    HTMLDialogElement.prototype.showModal = vi.fn();
+    HTMLDialogElement.prototype.show = vi.fn();
+    HTMLDialogElement.prototype.close = vi.fn();
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+    hideModal("AnticheatHelp");
+  });
+
+  /** Opens the modal on the given platform, unmounting any previous one. */
+  function open(userAgent = WINDOWS): void {
+    cleanup();
+    vi.stubGlobal("navigator", { userAgent });
+    showModal("AnticheatHelp");
+    render(() => <AnticheatHelpModal />);
+  }
+
+  function question(index: number): (typeof anticheatHelpQuestions)[number] {
+    const found = anticheatHelpQuestions[index];
+    if (found === undefined) throw new Error(`no question at ${index}`);
+    return found;
+  }
+
+  function clickButton(text: string): void {
+    const button = screen.getByText(text).closest("button");
+    if (button === null) throw new Error(`"${text}" is not in a button`);
+    fireEvent.click(button);
+  }
+
+  // document.querySelector is mocked in this project's setup, so read the body
+  function shownText(): string {
+    return document.body.textContent ?? "";
+  }
+
+  function exhausted(): boolean {
+    return shownText().includes("None of these are the problem");
+  }
+
+  it("asks the first question", () => {
+    open();
+
+    expect(screen.getByText(question(0).title)).toBeInTheDocument();
+  });
+
+  it("asks the next question on a no", () => {
+    open();
+
+    clickButton("no");
+
+    expect(screen.queryByText(question(0).title)).toBeNull();
+    expect(screen.getByText(question(1).title)).toBeInTheDocument();
+  });
+
+  it("shows the fix on a yes, and carries on when it is still happening", () => {
+    open();
+
+    clickButton("yes");
+
+    expect(screen.getByText(question(0).instructions)).toBeInTheDocument();
+
+    clickButton("still happening");
+
+    expect(screen.getByText(question(1).title)).toBeInTheDocument();
+  });
+
+  it("closes when the fix worked", async () => {
+    open();
+
+    clickButton("yes");
+    clickButton("this fixed it");
+
+    await waitFor(() => {
+      expect(screen.queryByText(question(0).instructions)).toBeNull();
+    });
+  });
+
+  it("picks up where it left off the next time it is opened", () => {
+    open();
+
+    clickButton("no");
+
+    hideModal("AnticheatHelp");
+    open();
+
+    // the ruled-out question is not asked again
+    expect(screen.queryByText(question(0).title)).toBeNull();
+    expect(screen.getByText(question(1).title)).toBeInTheDocument();
+  });
+
+  it("asks the linux question only on linux", () => {
+    open(LINUX);
+
+    // the two questions everyone is asked, leaving the linux one
+    clickButton("no");
+    clickButton("no");
+
+    expect(screen.getByText(question(2).title)).toBeInTheDocument();
+  });
+
+  it("has nothing platform specific to ask on windows", () => {
+    open(WINDOWS);
+
+    clickButton("no");
+    clickButton("no");
+
+    expect(shownText()).toContain("None of these are the problem");
+    expect(shownText()).not.toContain(question(2).title);
+    expect(shownText()).not.toContain(question(3).title);
+  });
+
+  it("asks the mobile question only on mobile", () => {
+    open(MOBILE);
+
+    // the two questions everyone is asked, then the mobile one
+    clickButton("no");
+    clickButton("no");
+
+    expect(screen.getByText(question(3).title)).toBeInTheDocument();
+  });
+
+  it("says so when there is nothing left to ask, and can start over", () => {
+    open(WINDOWS);
+
+    // rule out every question that applies to this platform
+    let asked = 0;
+    while (!exhausted()) {
+      if (asked++ >= anticheatHelpQuestions.length) {
+        throw new Error("the questionnaire never ran out");
+      }
+      clickButton("no");
+    }
+
+    expect(shownText()).toContain("None of these are the problem");
+
+    clickButton("start over");
+
+    expect(screen.getByText(question(0).title)).toBeInTheDocument();
+  });
+});

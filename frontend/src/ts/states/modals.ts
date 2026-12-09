@@ -38,7 +38,8 @@ export type ModalId =
   | "ForgotPassword"
   | "UserReport"
   | "EditResultTags"
-  | "TheRest";
+  | "TheRest"
+  | "AnticheatHelp";
 
 export type ModalVisibility = {
   visible: boolean;
