@@ -12,6 +12,8 @@ export type SystemStats = {
     },
     queueLengths: [number, number, number, number],
     version: string,
+    // players in a race now (missing from older servers)
+    racing?: number,
   ];
 };
 
