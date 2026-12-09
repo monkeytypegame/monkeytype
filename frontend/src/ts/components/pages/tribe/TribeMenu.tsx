@@ -64,26 +64,30 @@ export function TribeMenu(): JSXElement {
 
   return (
     <div class="grid grid-cols-[3fr_1fr] gap-x-8 gap-y-2 select-none">
-      <div class="relative col-span-2 grid grid-cols-[2fr_1fr] items-center">
-        <div class="text-[2.5rem] text-text">
-          Welcome to <span class="text-main">Tribe</span>
-        </div>
-        <Show when={stats()}>
-          {(s) => (
-            <div class="justify-self-end text-right text-sub">
-              <div>
-                Online <span class="text-text">{s().online}</span>
-              </div>
-              <div class="text-[0.65rem]">Version {s().version}</div>
-              <div class="text-[0.65rem]">Ping {s().ping}ms</div>
-            </div>
-          )}
-        </Show>
-        <Show when={isLoadingStats()}>
-          <div class="absolute right-0 -mr-6 text-sub">
-            <Fa icon="fa-circle-notch" spin />
+      {/* like the room headers: title, stats below, an icon on the right */}
+      <div class="col-span-2 grid grid-cols-[1fr_auto] items-center gap-8">
+        <div class="grid">
+          <div class="text-3xl text-text">
+            Welcome to <span class="text-main">Tribe</span>
           </div>
-        </Show>
+          <div class="text-sub">
+            <Show when={stats()} fallback="connecting">
+              {(s) => (
+                <>
+                  online <span class="text-text">{s().online}</span> · version{" "}
+                  {s().version} · ping {s().ping}ms
+                </>
+              )}
+            </Show>
+            <Show when={isLoadingStats()}>
+              {" "}
+              <Fa icon="fa-circle-notch" spin />
+            </Show>
+          </div>
+        </div>
+        <div class="text-5xl text-main">
+          <Fa icon="fa-satellite" />
+        </div>
       </div>
       <Show when={isDevEnvironment()}>
         <Button
