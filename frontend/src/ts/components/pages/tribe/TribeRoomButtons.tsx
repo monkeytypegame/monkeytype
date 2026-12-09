@@ -61,7 +61,7 @@ export function TribeRoomButtons(props: {
               />
             </div>
             <Button
-              fa={{ icon: "fa-mug-hot" }}
+              fa={{ icon: "fa-eye" }}
               text="Spectate"
               active={isAfk()}
               disabled={isReady()}

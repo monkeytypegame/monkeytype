@@ -31,7 +31,7 @@ function statusIcon(user: User): { icon: FaSolidIcon; active: boolean } {
   if (user.isTyping && !user.isFinished) {
     return { icon: "fa-keyboard", active: true };
   }
-  if (user.isAfk) return { icon: "fa-mug-hot", active: true };
+  if (user.isAfk) return { icon: "fa-eye", active: true };
   if (user.isLeader) return { icon: "fa-star", active: true };
   return { icon: "fa-check", active: user.isReady ?? false };
 }
