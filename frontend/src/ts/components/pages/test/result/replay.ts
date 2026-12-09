@@ -1,7 +1,6 @@
 import { createStore, produce } from "solid-js/store";
 
 import { playClick, playError } from "../../../../audio";
-import * as Arrays from "../../../../utils/arrays";
 import { getConfig } from "../../../../config/store";
 import { getResultData } from "../../../../test/engine/state";
 import {
@@ -274,13 +273,9 @@ function loadOldReplay(): number {
     }
   });
 
-  const datatime = loaded.actions[startingIndex]?.time;
-
-  if (datatime === undefined) {
-    throw new Error("Failed to load old replay: datatime is undefined");
-  }
-
-  const time = Math.max(0, Math.floor(datatime / 1000));
+  const actionTime =
+    loaded.actions[startingIndex]?.time ?? loaded.actions.at(-1)?.time ?? 0;
+  const time = Math.max(0, Math.floor(actionTime / 1000));
   updateStatsString(time);
 
   return startingIndex;
@@ -325,22 +320,24 @@ function updateStatsString(time: number): void {
 }
 
 function playReplay(): void {
-  curPos = 0;
-  wordPos = 0;
+  const lastAction = loaded.actions.at(-1);
+  if (lastAction === undefined) return;
 
-  setReplayState("playState", "playing");
   initializeReplayPrompt();
-  const startingIndex = loadOldReplay();
-  const lastTime = loaded.actions[startingIndex]?.time;
-
-  if (lastTime === undefined) {
-    throw new Error("Failed to play replay: lastTime is undefined");
+  let startingIndex = loadOldReplay();
+  if (startingIndex === loaded.actions.length) {
+    targetCurPos = 0;
+    targetWordPos = 0;
+    initializeReplayPrompt();
+    startingIndex = loadOldReplay();
   }
 
-  let swTime = Math.round(lastTime / 1000);
-  const swEndTime = Math.round(
-    (Arrays.lastElementFromArray(loaded.actions) as Replay).time / 1000,
-  );
+  const startTime = loaded.actions[startingIndex]?.time;
+  if (startTime === undefined) return;
+
+  setReplayState("playState", "playing");
+  let swTime = Math.round(startTime / 1000);
+  const swEndTime = Math.round(lastAction.time / 1000);
   while (swTime <= swEndTime) {
     const time = swTime;
     stopwatchList.push(
@@ -348,7 +345,7 @@ function playReplay(): void {
         () => {
           updateStatsString(time);
         },
-        time * 1000 - lastTime,
+        time * 1000 - startTime,
       ),
     );
     swTime++;
@@ -358,7 +355,7 @@ function playReplay(): void {
     timeoutList.push(
       setTimeout(() => {
         handleDisplayLogic(item);
-      }, item.time - lastTime),
+      }, item.time - startTime),
     );
   });
   timeoutList.push(
@@ -368,7 +365,7 @@ function playReplay(): void {
         targetWordPos = 0;
         setReplayState("playState", "start");
       },
-      (Arrays.lastElementFromArray(loaded.actions) as Replay).time - lastTime,
+      lastAction.time - startTime,
     ),
   );
 }
@@ -386,5 +383,7 @@ export function jumpToLetter(wordIndex: number, letterIndex: number): void {
   targetWordPos = wordIndex;
   targetCurPos = letterIndex;
   initializeReplayPrompt();
-  loadOldReplay();
+  if (loadOldReplay() === loaded.actions.length) {
+    setReplayState("playState", "start");
+  }
 }
