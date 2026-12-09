@@ -73,8 +73,14 @@ describe("components/modals/bot-detected-help/BotDetectedHelpModal.tsx", () => {
     return shownText().includes("You found a new problem");
   }
 
-  it("asks the first question", () => {
+  it("asks the first question everyone is asked", () => {
     open();
+
+    expect(screen.getByText(question(1).title)).toBeInTheDocument();
+  });
+
+  it("asks the mobile question first on mobile", () => {
+    open(MOBILE);
 
     expect(screen.getByText(question(0).title)).toBeInTheDocument();
   });
@@ -84,8 +90,8 @@ describe("components/modals/bot-detected-help/BotDetectedHelpModal.tsx", () => {
 
     clickButton("no");
 
-    expect(screen.queryByText(question(0).title)).toBeNull();
-    expect(screen.getByText(question(1).title)).toBeInTheDocument();
+    expect(screen.queryByText(question(1).title)).toBeNull();
+    expect(screen.getByText(question(2).title)).toBeInTheDocument();
   });
 
   it("shows the fix on a yes, and carries on when it is still happening", () => {
@@ -94,11 +100,11 @@ describe("components/modals/bot-detected-help/BotDetectedHelpModal.tsx", () => {
     clickButton("yes");
 
     // the steps are a list of bullets under the description
-    expect(fixShown(0)).toBe(true);
+    expect(fixShown(1)).toBe(true);
 
     clickButton("still happening");
 
-    expect(screen.getByText(question(1).title)).toBeInTheDocument();
+    expect(screen.getByText(question(2).title)).toBeInTheDocument();
   });
 
   it("closes when the fix worked", async () => {
@@ -108,7 +114,7 @@ describe("components/modals/bot-detected-help/BotDetectedHelpModal.tsx", () => {
     clickButton("this fixed it");
 
     await waitFor(() => {
-      expect(fixShown(0)).toBe(false);
+      expect(fixShown(1)).toBe(false);
     });
   });
 
@@ -121,8 +127,8 @@ describe("components/modals/bot-detected-help/BotDetectedHelpModal.tsx", () => {
     open();
 
     // the ruled-out question is not asked again
-    expect(screen.queryByText(question(0).title)).toBeNull();
-    expect(screen.getByText(question(1).title)).toBeInTheDocument();
+    expect(screen.queryByText(question(1).title)).toBeNull();
+    expect(screen.getByText(question(2).title)).toBeInTheDocument();
   });
 
   it("asks the linux question only on linux", () => {
@@ -132,23 +138,13 @@ describe("components/modals/bot-detected-help/BotDetectedHelpModal.tsx", () => {
     clickButton("no");
     clickButton("no");
 
-    expect(screen.getByText(question(2).title)).toBeInTheDocument();
+    expect(screen.getByText(question(3).title)).toBeInTheDocument();
   });
 
   it("asks the power toys question only on windows", () => {
     open(WINDOWS);
 
     // the two questions everyone is asked, leaving the windows one
-    clickButton("no");
-    clickButton("no");
-
-    expect(screen.getByText(question(3).title)).toBeInTheDocument();
-  });
-
-  it("asks the mobile question only on mobile", () => {
-    open(MOBILE);
-
-    // the two questions everyone is asked, then the mobile one
     clickButton("no");
     clickButton("no");
 
@@ -161,8 +157,8 @@ describe("components/modals/bot-detected-help/BotDetectedHelpModal.tsx", () => {
     clickButton("no");
     clickButton("no");
 
-    expect(screen.queryByText(question(3).title)).toBeNull();
-    expect(screen.getByText(question(2).title)).toBeInTheDocument();
+    expect(screen.queryByText(question(4).title)).toBeNull();
+    expect(screen.getByText(question(3).title)).toBeInTheDocument();
   });
 
   it("says so when there is nothing left to ask, and can start over", () => {
@@ -191,6 +187,6 @@ describe("components/modals/bot-detected-help/BotDetectedHelpModal.tsx", () => {
 
     clickButton("start over");
 
-    expect(screen.getByText(question(0).title)).toBeInTheDocument();
+    expect(screen.getByText(question(1).title)).toBeInTheDocument();
   });
 });

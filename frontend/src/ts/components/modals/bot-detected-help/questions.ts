@@ -25,6 +25,16 @@ type BotDetectedHelpQuestion = {
 
 export const botDetectedHelpQuestions: BotDetectedHelpQuestion[] = [
   {
+    id: "mobile",
+    platform: "mobile",
+    title: "Are you typing on a mobile device?",
+    description:
+      "Mobile keyboards can't report key timings the way the anticheat expects, so it will often flag mobile tests.",
+    instructions: [
+      "If you mostly type on mobile, opt out of the leaderboards in your account settings.",
+    ],
+  },
+  {
     id: "browser-extensions",
     title: "Are you using browser extensions?",
     description: "Extensions change how key presses reach the page.",
@@ -69,16 +79,6 @@ export const botDetectedHelpQuestions: BotDetectedHelpQuestion[] = [
       "Open PowerToys settings.",
       "Go to Quick Accent.",
       "Turn it off.",
-    ],
-  },
-  {
-    id: "mobile",
-    platform: "mobile",
-    title: "Are you typing on a mobile device?",
-    description:
-      "Mobile keyboards can't report key timings the way the anticheat expects, so it will often flag mobile tests.",
-    instructions: [
-      "If you mostly type on mobile, opt out of the leaderboards in your account settings.",
     ],
   },
 ];
