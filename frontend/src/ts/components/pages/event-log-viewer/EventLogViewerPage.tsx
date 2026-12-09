@@ -13,11 +13,14 @@ import {
   getKeypressDurations,
   getKeypressSpacing,
   getResultStats,
+  getCorrectWordCharsAt,
 } from "@monkeytype/event-log/stats";
 import {
   computeBellness,
   computeCrossStats,
   computeDistStats,
+  computePhaseLock,
+  computeWordRhythm,
   probit,
   type QuantumFit,
   type Significant,
@@ -34,6 +37,7 @@ import {
   CategoryScale,
   Chart,
   LinearScale,
+  LineController,
   LineElement,
   PointElement,
   ScatterController,
@@ -113,6 +117,7 @@ Chart.register(
   BarElement,
   CategoryScale,
   LinearScale,
+  LineController,
   LineElement,
   PointElement,
   ScatterController,
@@ -1128,6 +1133,9 @@ function PreviewContent(props: {
       {/* FINAL RESULT PANEL */}
       <ResultPanel ctx={props.ctx} />
 
+      {/* WPM PANEL */}
+      <WpmPanel ctx={statsLog()} fullCtx={props.ctx} />
+
       {/* KEYMAP PANEL */}
       <div class="bg-bg-secondary flex shrink-0 flex-col gap-2 rounded-lg p-3">
         <Balloon
@@ -2056,6 +2064,42 @@ function DistributionPanel(props: {
   // than inside either. durationsRaw keeps its 0 placeholders here on purpose -
   // dropping them would shift every later index out of alignment with spacing
   const cross = createMemo(() => computeCrossStats(spacing(), durationsRaw()));
+  const keydowns = createMemo(() =>
+    props.ctx.events.filter((e) => e.type === "keydown"),
+  );
+  // each keydown labelled by the input it produced rather than its code, so
+  // logs without real codes (NoCode…) still show where the spaces are
+  const keydownLabels = createMemo(() => {
+    const labels: string[] = [];
+    for (const e of props.ctx.events) {
+      if (e.type === "keydown") {
+        labels.push(e.data.code);
+      } else if (e.type === "input" && labels.length > 0) {
+        const last = labels.length - 1;
+        if (e.data.inputType === "insertText") {
+          labels[last] = e.data.data === " " ? "Space" : "Key";
+        } else if (e.data.inputType.startsWith("delete")) {
+          labels[last] = "Backspace";
+        }
+      }
+    }
+    return labels;
+  });
+  const words = createMemo(() => computeWordRhythm(keydownLabels(), spacing()));
+  const tickDown = createMemo(() =>
+    computePhaseLock(keydowns().map((e) => e.testMs)),
+  );
+  const tickUp = createMemo(() =>
+    computePhaseLock(
+      props.ctx.events.filter((e) => e.type === "keyup").map((e) => e.testMs),
+    ),
+  );
+  const ratio = (value: number | null | undefined): string =>
+    value === null || value === undefined ? "-" : `${value.toFixed(2)}×`;
+  const lock = (value: { strength: number; z: number } | null): string =>
+    value === null
+      ? "-"
+      : `${value.strength.toFixed(2)} (z ${value.z.toFixed(1)})`;
 
   const open = getDistributionOpen;
   const setOpen = setDistributionOpen;
@@ -2136,6 +2180,35 @@ function DistributionPanel(props: {
                 : `${(cross().overlapRunsZ as number).toFixed(1)}σ`
             }
             balloon="Runs test on that overlap series. Rolling comes in bursts - through a familiar sequence you roll, elsewhere you do not - so the binary series should clump, giving a negative z. A generator whose holds and gaps are independent produces overlaps at random and sits near zero. Being binary this gets the exact runs test null for free."
+          />
+        </div>
+        <div class="flex flex-wrap gap-x-3 gap-y-1 font-mono text-xs">
+          <span class="text-sub">words</span>
+          <Stat
+            label="in-word cv"
+            value={words()?.inWordCv.toFixed(2) ?? "-"}
+            balloon="Spread of the gaps between two letters of the same word, sd/mean, pauses over 2.5× the median left out. Read it against the two space ratios: a hand types the inside of a word as one chunk and slows at the boundary, so the boundary slowdown stands out of this spread. A generator drawing every gap from one distribution has no boundary. Not flagged."
+          />
+          <Stat
+            label="→space"
+            value={ratio(words()?.intoSpace)}
+            balloon="Median gap from the last letter of a word into the space, over the in-word median. Above 1 means the typist slows down going into the space. Not flagged."
+          />
+          <Stat
+            label="space→"
+            value={ratio(words()?.outOfSpace)}
+            balloon="Median gap from the space to the first letter of the next word, over the in-word median - the word onset, where the next word gets read and planned. Humans are usually slowest here. Not flagged."
+          />
+          <span class="text-sub">os tick</span>
+          <Stat
+            label="down"
+            value={lock(tickDown())}
+            balloon="Phase lock of the keydown timestamps to Windows' 15.625ms (64Hz) timer tick: how tightly the timestamps sit on one phase of that tick, 0 to 1, with the Rayleigh z (about 1 by chance, p ≈ e^-z). A bot sleeping between keys on Windows wakes on the scheduler tick, so its events share a phase however long each sleep was; a hand has no reason to. Unlike quantum, which looks at the gaps, this looks at the timestamps themselves. Not flagged."
+          />
+          <Stat
+            label="up"
+            value={lock(tickUp())}
+            balloon="The same phase lock for keyup timestamps. A bot that schedules releases with the same sleep locks here too. Not flagged."
           />
         </div>
       </Show>
@@ -2360,6 +2433,20 @@ function DistributionChart(props: {
                 bad={isLow(s().cv, limits().cv)}
               />
               <Stat
+                label="iqr"
+                value={s().iqrRelative?.toFixed(2) ?? "-"}
+                balloon="(p75-p25)/p50 - the middle half's width relative to the median. The robust partner of cv: built from percentiles, so pauses can't inflate it. Not flagged."
+              />
+              <Stat
+                label="max/med"
+                value={
+                  s().maxOverMedian === null
+                    ? "-"
+                    : `${(s().maxOverMedian as number).toFixed(1)}×`
+                }
+                balloon="Longest value over the median. Real hands pause and hesitate somewhere in a test, so the longest gap is many medians long; a generator that never stops keeps this small. Not flagged."
+              />
+              <Stat
                 label="lo"
                 value={s().spreadLow?.toFixed(2) ?? "-"}
                 balloon={statBalloon("spreadLow", props.kind)}
@@ -2429,6 +2516,7 @@ function DistributionChart(props: {
 }
 
 const SCATTER_HEIGHT = 170;
+const WPM_HEIGHT = 400;
 
 const KEY_ORDER = [
   "Backquote",
@@ -2678,14 +2766,31 @@ function ScatterPanel(props: {
   const releaseOffsets = createMemo(() =>
     getReleaseOffsets(spacing(), durations()),
   );
-  const releaseOffsetBins = createMemo(() =>
-    binValues(
-      releaseOffsets(),
-      -RELEASE_OFFSET_RANGE_MS,
-      RELEASE_OFFSET_RANGE_MS,
-      NEAR_ZERO_STEP_MS,
-    ),
-  );
+  const [showReleaseEnds, setShowReleaseEnds] = createSignal(true);
+  // everything outside the range lands in the end bars, so a log whose
+  // releases all sit far from the next press still shows where they went
+  // plotted as overlap - release minus next press - so released early reads
+  // left and still held reads right. Bins are (start, end], which keeps a
+  // release on the same ms as the next press on the released side
+  const releaseOffsetBins = createMemo(() => {
+    const range = RELEASE_OFFSET_RANGE_MS;
+    const { starts } = binValues([], -range, range, NEAR_ZERO_STEP_MS);
+    const counts = new Array<number>(starts.length).fill(0);
+    const last = counts.length - 1;
+    for (const offset of releaseOffsets()) {
+      const overlap = -offset;
+      let index =
+        Math.ceil(
+          Math.round(((overlap + range) / NEAR_ZERO_STEP_MS) * 100) / 100,
+        ) - 1;
+      if (index < 0 || index > last) {
+        if (!showReleaseEnds()) continue;
+        index = index < 0 ? 0 : last;
+      }
+      counts[index] = (counts[index] as number) + 1;
+    }
+    return { starts, counts };
+  });
   const releaseBalance = createMemo(() =>
     getReleaseBalance(releaseOffsets(), RELEASE_WINDOW_MS),
   );
@@ -2798,7 +2903,7 @@ function ScatterPanel(props: {
           />
           <NearZeroHistogram
             title="8. release vs next press"
-            balloon={`When each key came up relative to the next keypress: gap to the next key minus hold, in ${NEAR_ZERO_STEP_MS}ms bins. Right of 0 the key was released before the next press, left of 0 it was still held (rollover). A human's releases land anywhere, so the bars run smoothly across 0 with both sides filled. A bot that times releases against presses piles up on one side and leaves the other empty - a spike just right of 0 is the release on next press tool, a band right of 0 with nothing left of it is the same trick with a random lead. A coarse clock (frame batching, firefox's whole ms) gives regular spikes on both sides, which is the clock, not the typist.`}
+            balloon={`When each key came up relative to the next keypress: hold minus gap to the next key, in ${NEAR_ZERO_STEP_MS}ms bins. Left of 0 the key was released before the next press, right of 0 it was still held (rollover). The first and last bars also count everything further out, so they show how many releases sit well clear of the next press. A human's releases land anywhere, so the bars run smoothly across 0 with both sides filled. A bot that times releases against presses piles up on one side and leaves the other empty - a spike just left of 0 is the release on next press tool, a band left of 0 with nothing right of it is the same trick with a random lead. A coarse clock (frame batching, firefox's whole ms) gives regular spikes on both sides, which is the clock, not the typist.`}
             stats={
               releaseBalance() === null
                 ? undefined
@@ -2812,8 +2917,22 @@ function ScatterPanel(props: {
                 color: getTheme().main,
               },
             ]}
-            xTitle="released before next press (ms)"
+            xTitle="← released before next press · still held after next press →"
             zeroLine
+            openEnds={showReleaseEnds()}
+            action={
+              <Button
+                variant="text"
+                class="text-xs"
+                text={showReleaseEnds() ? "hide ends" : "show ends"}
+                balloon={{
+                  text: showReleaseEnds()
+                    ? `Stop counting releases beyond ±${RELEASE_OFFSET_RANGE_MS}ms in the end bars`
+                    : `Count releases beyond ±${RELEASE_OFFSET_RANGE_MS}ms in the end bars`,
+                }}
+                onClick={() => setShowReleaseEnds(!showReleaseEnds())}
+              />
+            }
           />
           <NearZeroHistogram
             title="9. press / release intervals"
@@ -2963,7 +3082,7 @@ function ScatterChart(props: {
 }
 
 /** range of chart 8, either side of the next press */
-const RELEASE_OFFSET_RANGE_MS = 20;
+const RELEASE_OFFSET_RANGE_MS = 30;
 /** range of chart 9, from 0 */
 const KEY_EVENT_INTERVAL_RANGE_MS = 20;
 const NEAR_ZERO_STEP_MS = 0.5;
@@ -2985,6 +3104,10 @@ function NearZeroHistogram(props: {
   xTitle: string;
   /** mark 0 with a line */
   zeroLine?: boolean;
+  /** the first and last bars also hold everything beyond them */
+  openEnds?: boolean;
+  /** shown beside the title */
+  action?: JSXElement;
 }): JSXElement {
   const total = (): number =>
     props.series.reduce(
@@ -3010,15 +3133,18 @@ function NearZeroHistogram(props: {
 
   return (
     <div class="flex flex-col gap-1">
-      <Balloon
-        class="cursor-help font-mono text-xs text-text underline decoration-sub decoration-dotted underline-offset-2"
-        text={props.balloon}
-        position="up"
-        length="xlarge"
-        break
-      >
-        {props.title}
-      </Balloon>
+      <div class="flex items-center justify-between gap-2">
+        <Balloon
+          class="cursor-help font-mono text-xs text-text underline decoration-sub decoration-dotted underline-offset-2"
+          text={props.balloon}
+          position="up"
+          length="xlarge"
+          break
+        >
+          {props.title}
+        </Balloon>
+        {props.action}
+      </div>
       <Show when={props.stats}>
         <div class="font-mono text-xs text-sub">{props.stats}</div>
       </Show>
@@ -3077,6 +3203,12 @@ function NearZeroHistogram(props: {
                     // a label every 5 ms
                     callback: (_value, index) => {
                       const start = props.starts[index];
+                      if (props.openEnds === true) {
+                        if (index === 0) return `≤${start}`;
+                        if (index === props.starts.length - 1) {
+                          return `${(start ?? 0) + NEAR_ZERO_STEP_MS}+`;
+                        }
+                      }
                       return start !== undefined && start % 5 === 0
                         ? String(start)
                         : "";
@@ -3097,11 +3229,338 @@ function NearZeroHistogram(props: {
                 tooltip: {
                   callbacks: {
                     title: (items) => {
-                      const start = props.starts[items[0]?.dataIndex ?? -1];
+                      const index = items[0]?.dataIndex ?? -1;
+                      const start = props.starts[index];
                       if (start === undefined) return "";
-                      return `${start} to ${start + NEAR_ZERO_STEP_MS}ms`;
+                      const end = start + NEAR_ZERO_STEP_MS;
+                      if (props.openEnds === true) {
+                        if (index === 0) return `below ${end}ms`;
+                        if (index === props.starts.length - 1) {
+                          return `${start}ms and above`;
+                        }
+                      }
+                      return `${start} to ${end}ms`;
                     },
                     label: (item) => `${item.dataset.label}: ${item.raw}`,
+                  },
+                },
+              },
+            }}
+          />
+        </div>
+      </Show>
+    </div>
+  );
+}
+
+type TypedChar = {
+  testMs: number;
+  correct: boolean;
+  commitsWord: boolean;
+  /** an incorrect character that a later delete removed */
+  corrected: boolean;
+};
+
+/** every real character typed - automatic inputs have no keypress */
+function typedChars(ctx: EventLog): TypedChar[] {
+  const chars: TypedChar[] = [];
+  // incorrect characters still in the input, with where they sit
+  let live: { char: TypedChar; wordIndex: number; charIndex: number }[] = [];
+  for (const event of ctx.events) {
+    if (event.type !== "input") continue;
+    const data = event.data;
+    if (!("correct" in data)) {
+      // a delete leaves its word holding inputValue, and every later word empty
+      live = live.filter((entry) => {
+        const removed =
+          entry.wordIndex > data.wordIndex ||
+          (entry.wordIndex === data.wordIndex &&
+            entry.charIndex >= data.inputValue.length);
+        if (removed) entry.char.corrected = true;
+        return !removed;
+      });
+      continue;
+    }
+    if (data.automatic === true) continue;
+    const char: TypedChar = {
+      testMs: event.testMs,
+      correct: data.correct,
+      commitsWord: data.commitsWord === true,
+      corrected: false,
+    };
+    chars.push(char);
+    if (!data.correct) {
+      live.push({ char, wordIndex: data.wordIndex, charIndex: data.charIndex });
+    }
+  }
+  return chars;
+}
+
+type ErrorPoint = ScatterPoint & { corrected: boolean };
+
+const WPM_LINES = ["wpm", "raw", "burst", "errors"] as const;
+type WpmLine = (typeof WPM_LINES)[number];
+
+/**
+ * At every typed character, from the start of the test: wpm, counted the way
+ * the result counts it - only words typed correctly, so a mistake left in a
+ * word drops the whole word - and raw (every character typed). burst is one point per committed word: the characters since the
+ * previous commit, space included, over the time since it. errors marks
+ * each incorrect character on the wpm line, flagged if it was later deleted;
+ * ones typed before that line starts go on its first point. Characters, not
+ * keydowns, so modifiers and backspaces count as time spent rather than
+ * progress.
+ */
+function wpmSeries(ctx: EventLog): Record<
+  Exclude<WpmLine, "errors">,
+  ScatterPoint[]
+> & {
+  errors: ErrorPoint[];
+} {
+  const series: Record<Exclude<WpmLine, "errors">, ScatterPoint[]> & {
+    errors: ErrorPoint[];
+  } = {
+    wpm: [],
+    raw: [],
+    burst: [],
+    errors: [],
+  };
+  const chars = typedChars(ctx);
+  const correctWordChars = getCorrectWordCharsAt(
+    ctx,
+    chars.map((char) => char.testMs),
+  );
+  // x is how many keys had gone down by each character
+  const keydownMs = ctx.events
+    .filter((e) => e.type === "keydown")
+    .map((e) => e.testMs);
+  let keydowns = 0;
+  // incorrect characters typed before the wpm line starts
+  let earlyErrors: TypedChar[] = [];
+  const toWpm = (count: number, ms: number): number => count / 5 / (ms / 60000);
+  let wordStartMs = 0;
+  let wordChars = 0;
+  for (let i = 0; i < chars.length; i++) {
+    const char = chars[i] as TypedChar;
+    const t = char.testMs;
+    while (
+      keydowns < keydownMs.length &&
+      (keydownMs[keydowns] as number) <= t
+    ) {
+      keydowns++;
+    }
+    const x = keydowns;
+    wordChars++;
+    // the first key starts the test at 0ms, where wpm is undefined
+    if (t > 0) {
+      const wpm = { x, y: toWpm(correctWordChars[i] ?? 0, t) };
+      series.wpm.push(wpm);
+      series.raw.push({ x, y: toWpm(i + 1, t) });
+      if (!char.correct) earlyErrors.push(char);
+      for (const error of earlyErrors) {
+        series.errors.push({ ...wpm, corrected: error.corrected });
+      }
+      earlyErrors = [];
+    } else if (!char.correct) {
+      earlyErrors.push(char);
+    }
+    if (char.commitsWord) {
+      if (t > wordStartMs) {
+        series.burst.push({ x, y: toWpm(wordChars, t - wordStartMs) });
+      }
+      wordStartMs = t;
+      wordChars = 0;
+    }
+  }
+  return series;
+}
+
+function WpmPanel(props: {
+  ctx: EventLog;
+  /** the whole log - only used to fix the axis bounds so they hold still */
+  fullCtx: EventLog;
+}): JSXElement {
+  const [hidden, setHidden] = createSignal<ReadonlySet<WpmLine>>(new Set());
+  const toggle = (line: WpmLine): void => {
+    const next = new Set(hidden());
+    if (next.has(line)) next.delete(line);
+    else next.add(line);
+    setHidden(next);
+  };
+  const series = createMemo(() => wpmSeries(props.ctx));
+  const full = createMemo(() => wpmSeries(props.fullCtx));
+  const xMax = (): number =>
+    Math.max(
+      props.fullCtx.events.filter((e) => e.type === "keydown").length,
+      1,
+    );
+  const [fromZero, setFromZero] = createSignal(true);
+  // ChartJs only redraws when its data changes, so a new y range on its own
+  // (from 0 / from lowest) is pushed to the chart here
+  const [chart, setChart] = createSignal<Chart<"line"> | undefined>();
+  createEffect(() => {
+    const instance = chart();
+    const min = yMin();
+    const max = yMax();
+    const y = instance?.options.scales?.["y"];
+    if (instance === undefined || y === undefined) return;
+    if (y.min === min && y.max === max) return;
+    y.min = min;
+    y.max = max;
+    instance.update("none");
+  });
+  const shownValues = createMemo(() =>
+    WPM_LINES.filter(
+      (line) => line !== "errors" && !hidden().has(line),
+    ).flatMap((line) => full()[line].map((p) => p.y)),
+  );
+  // the top of the whole run over the lines on show, ignoring the odd burst
+  // so it doesn't flatten everything else
+  const yMax = (): number => {
+    const values = shownValues();
+    if (values.length === 0) return 100;
+    return Math.ceil(percentileOf(values, 0.99) / 25) * 25 + 25;
+  };
+  // from 0, or from the lowest point of the lines on show
+  const yMin = (): number => {
+    const values = shownValues();
+    if (fromZero() || values.length === 0) return 0;
+    return Math.max(Math.floor(Math.min(...values) / 25) * 25, 0);
+  };
+  const color = (line: WpmLine): string => {
+    const theme = getTheme();
+    // the result chart's colours
+    if (line === "wpm") return theme.main;
+    if (line === "raw") return `${theme.main}99`;
+    if (line === "burst") return theme.sub;
+    return theme.error;
+  };
+
+  return (
+    <div class="bg-bg-secondary flex shrink-0 flex-col gap-2 rounded-lg p-3">
+      <div class="flex items-center justify-between gap-2">
+        <Balloon
+          class="cursor-help text-xs tracking-wider text-sub uppercase"
+          text="Speed at every typed character over the whole test, against how many keys had been pressed, like the result graph: wpm (counted like the result: a word left with a mistake in it counts for nothing) and raw (every character) since the start, burst one point per word from the previous space to this one, and errors on the wpm line at every incorrect character - a cross if it stayed, a triangle if it was deleted. Backspaces and modifiers count as time, not characters. Click a line's name to hide it. Humans warm up, so wpm and raw usually climb early and burst wanders; a generator with a fixed target tends to start at speed and hold a flat band. Follows the playhead."
+          position="up"
+          length="xlarge"
+          break
+        >
+          Wpm
+        </Balloon>
+        <div class="flex items-center gap-1">
+          <Button
+            variant="button"
+            text={fromZero() ? "from 0" : "from lowest"}
+            balloon={{
+              text: fromZero()
+                ? "Scale from the lowest wpm, raw or burst on show"
+                : "Scale from 0",
+            }}
+            onClick={() => setFromZero(!fromZero())}
+          />
+        </div>
+      </div>
+      <div class="flex gap-3 font-mono text-xs">
+        <For each={WPM_LINES}>
+          {(line) => (
+            <button
+              type="button"
+              class={cn(
+                "flex items-center gap-1",
+                hidden().has(line)
+                  ? "text-sub line-through opacity-50"
+                  : "text-sub",
+              )}
+              onClick={() => toggle(line)}
+            >
+              <div
+                class="h-2 w-2 rounded-sm"
+                style={{ "background-color": color(line) }}
+              ></div>
+              {line}
+            </button>
+          )}
+        </For>
+      </div>
+      <Show
+        when={series().raw.length > 0}
+        fallback={
+          <div
+            class="flex items-center justify-center rounded bg-bg text-xs text-sub"
+            style={{ height: `${WPM_HEIGHT}px` }}
+          >
+            No data
+          </div>
+        }
+      >
+        <div style={{ height: `${WPM_HEIGHT}px` }}>
+          <ChartJs
+            name="wpm"
+            type="line"
+            onChartInit={(instance) => setChart(instance)}
+            data={{
+              // drawn last on top: raw under wpm
+              datasets: (["raw", "wpm", "burst", "errors"] as const)
+                .filter((line) => !hidden().has(line))
+                .map((line) => ({
+                  label: line,
+                  showLine: line !== "errors",
+                  // lower draws on top: errors over the line they sit on
+                  order: line === "errors" ? 0 : 1,
+                  pointStyle:
+                    line === "errors"
+                      ? (context: { raw: unknown }) =>
+                          (context.raw as ErrorPoint | undefined)?.corrected ===
+                          true
+                            ? "triangle"
+                            : "crossRot"
+                      : "circle",
+                  data: series()[line],
+                  borderColor: color(line),
+                  backgroundColor: color(line),
+                  borderWidth: 1.5,
+                  pointRadius: line === "errors" ? 6 : 0,
+                  pointHoverRadius: line === "errors" ? 8 : 3,
+                  tension: 0,
+                  fill: false,
+                })),
+            }}
+            options={{
+              responsive: true,
+              maintainAspectRatio: false,
+              animation: false,
+              interaction: { mode: "nearest", axis: "x", intersect: false },
+              scales: {
+                x: {
+                  type: "linear",
+                  min: 0,
+                  max: xMax(),
+                  title: { display: true, text: "keypress" },
+                  ticks: { maxTicksLimit: 12 },
+                },
+                y: {
+                  type: "linear",
+                  min: yMin(),
+                  max: yMax(),
+                  title: { display: true, text: "wpm" },
+                  ticks: { maxTicksLimit: 6 },
+                },
+              },
+              plugins: {
+                legend: { display: false },
+                tooltip: {
+                  callbacks: {
+                    title: (items) => {
+                      const point = items[0]?.raw as ScatterPoint | undefined;
+                      return point === undefined ? "" : `keypress ${point.x}`;
+                    },
+                    label: (item) => {
+                      const y = (item.raw as ScatterPoint).y.toFixed(0);
+                      return item.dataset.label === "errors"
+                        ? `${(item.raw as ErrorPoint).corrected ? "corrected error" : "error"} at ${y} wpm`
+                        : `${item.dataset.label}: ${y} wpm`;
+                    },
                   },
                 },
               },
