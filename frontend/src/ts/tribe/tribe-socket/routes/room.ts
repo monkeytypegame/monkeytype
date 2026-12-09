@@ -75,8 +75,8 @@ function positionUpdateOut(position: TribeTypes.PositionOut): void {
   Socket.emit("room_position_update", position);
 }
 
-function afkUpdate(isAfk: boolean): void {
-  Socket.emit("room_afk_update", { isAfk });
+function spectatingUpdate(isSpectating: boolean): void {
+  Socket.emit("room_spectating_update", { isSpectating });
 }
 
 function chattingUpdate(isChatting: boolean): void {
@@ -159,10 +159,10 @@ function userIsReady(callback: (data: { userId: string }) => void): void {
   Socket.on("room_user_is_ready", callback);
 }
 
-function userAfkUpdate(
-  callback: (data: { userId: string; isAfk: boolean }) => void,
+function userSpectatingUpdate(
+  callback: (data: { userId: string; isSpectating: boolean }) => void,
 ): void {
-  Socket.on("room_user_afk_update", callback);
+  Socket.on("room_user_spectating_update", callback);
 }
 
 function leaderChanged(callback: (data: { userId: string }) => void): void {
@@ -292,7 +292,7 @@ export default {
     visibilityChanged,
     nameChanged,
     userIsReady,
-    userAfkUpdate,
+    userSpectatingUpdate,
     leaderChanged,
     chattingChanged,
     chatMessage,
@@ -325,7 +325,7 @@ export default {
     giveLeader,
     progressUpdate: progressUpdateOut,
     positionUpdate: positionUpdateOut,
-    afkUpdate,
+    spectatingUpdate,
     leave,
     backToLobby: backToLobbyOut,
     chattingUpdate,

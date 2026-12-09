@@ -36,7 +36,7 @@ export function TribeRoomButtons(props: {
   location: "lobby" | "result";
   class?: string;
 }): JSXElement {
-  const isAfk = (): boolean => getSelf()?.isAfk ?? false;
+  const isSpectating = (): boolean => getSelf()?.isSpectating ?? false;
   const isReady = (): boolean => getSelf()?.isReady ?? false;
 
   return (
@@ -49,13 +49,13 @@ export function TribeRoomButtons(props: {
               <Button
                 fa={{ icon: "fa-check" }}
                 text="Ready"
-                disabled={isAfk() || isReady()}
+                disabled={isSpectating() || isReady()}
                 onClick={() => tribeSocket.out.room.readyUpdate()}
               />
               <Button
                 fa={{ icon: "fa-magic", fixedWidth: true }}
                 active={getAutoReady()}
-                disabled={isAfk()}
+                disabled={isSpectating()}
                 balloon={{ text: "Auto ready", position: "left" }}
                 onClick={toggleAutoReady}
               />
@@ -63,9 +63,11 @@ export function TribeRoomButtons(props: {
             <Button
               fa={{ icon: "fa-eye" }}
               text="Spectate"
-              active={isAfk()}
+              active={isSpectating()}
               disabled={isReady()}
-              onClick={() => tribeSocket.out.room.afkUpdate(!isAfk())}
+              onClick={() =>
+                tribeSocket.out.room.spectatingUpdate(!isSpectating())
+              }
             />
           </>
         }

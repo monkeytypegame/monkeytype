@@ -296,7 +296,9 @@ export function initRace(): void {
   const room = getRoom();
   const everyoneReady = Object.values(room?.users ?? {}).every(
     (user) =>
-      user.isLeader === true || user.isAfk === true || user.isReady === true,
+      user.isLeader === true ||
+      user.isSpectating === true ||
+      user.isReady === true,
   );
   if (everyoneReady) {
     TribeSocket.out.room.init();
@@ -524,8 +526,8 @@ TribeSocket.in.room.userIsReady((data) => {
   updateUser(data.userId, { isReady: true });
 });
 
-TribeSocket.in.room.userAfkUpdate((data) => {
-  updateUser(data.userId, { isAfk: data.isAfk });
+TribeSocket.in.room.userSpectatingUpdate((data) => {
+  updateUser(data.userId, { isSpectating: data.isSpectating });
 });
 
 TribeSocket.in.room.leaderChanged((data) => {
@@ -592,7 +594,7 @@ TribeSocket.in.room.usersUpdate((data) => {
   for (const [userId, user] of Object.entries(data)) {
     updateUser(userId, {
       isTyping: user.isTyping,
-      isAfk: user.isAfk,
+      isSpectating: user.isSpectating,
       isReady: user.isReady,
       isChatting: user.isChatting,
       // the last member left between races: their wins become firstTo

@@ -62,17 +62,17 @@ describe("tribe store", () => {
 
   it("updateUser ignores undefined fields", () => {
     TribeState.setRoom(makeRoom([makeUser("a", { isReady: true })]));
-    TribeState.updateUser("a", { isReady: undefined, isAfk: true });
+    TribeState.updateUser("a", { isReady: undefined, isSpectating: true });
     const user = TribeState.getRoom()?.users["a"];
     expect(user?.isReady).toBe(true);
-    expect(user?.isAfk).toBe(true);
+    expect(user?.isSpectating).toBe(true);
   });
 
   it("setLeader moves leadership", () => {
     TribeState.setRoom(
       makeRoom([
         makeUser("a", { isLeader: true }),
-        makeUser("b", { isReady: true, isAfk: true }),
+        makeUser("b", { isReady: true, isSpectating: true }),
       ]),
     );
     TribeState.setLeader("b");
@@ -80,17 +80,17 @@ describe("tribe store", () => {
     expect(users?.["a"]?.isLeader).toBeUndefined();
     expect(users?.["b"]).toMatchObject({
       isLeader: true,
-      isAfk: false,
+      isSpectating: false,
       isReady: false,
     });
     expect(TribeState.isLeader()).toBe(false);
   });
 
-  it("resetUsersForRace marks ready non-afk users as typing", () => {
+  it("resetUsersForRace marks ready users not spectating as typing", () => {
     TribeState.setRoom(
       makeRoom([
         makeUser("a", { isLeader: true, isFinished: true }),
-        makeUser("b", { isReady: true, isAfk: true }),
+        makeUser("b", { isReady: true, isSpectating: true }),
         makeUser("c"),
       ]),
     );
@@ -176,12 +176,12 @@ describe("tribe store", () => {
       expect(TribeState.isMatchInProgress()).toBe(true);
     });
 
-    it("members race without readying up, unless afk", () => {
+    it("members race without readying up, unless spectating", () => {
       TribeState.setRoom(
         makeFirstToRoom([
           makeUser("a", { isLeader: true }),
           makeUser("b"),
-          makeUser("c", { isAfk: true }),
+          makeUser("c", { isSpectating: true }),
           makeUser("d", { isReady: true }),
         ]),
       );

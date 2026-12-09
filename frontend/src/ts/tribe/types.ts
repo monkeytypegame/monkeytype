@@ -224,7 +224,7 @@ export type User = {
   progress?: UserProgress;
   isFinished?: boolean;
   isTyping?: boolean;
-  isAfk?: boolean;
+  isSpectating?: boolean;
   isChatting?: boolean;
   // set for match members while a match is in progress or just ended
   wins?: number;

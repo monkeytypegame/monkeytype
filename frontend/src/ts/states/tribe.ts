@@ -308,14 +308,14 @@ export function setLeader(userId: string): void {
       delete user.isLeader;
     }
     leader.isLeader = true;
-    leader.isAfk = false;
+    leader.isSpectating = false;
     leader.isReady = false;
   });
 }
 
 /**
  * Clears per-race data and marks the racing users as typing: during a match
- * the non-afk members, otherwise ready (or leading), non-afk users.
+ * the members not spectating, otherwise ready (or leading) users not spectating.
  */
 export function resetUsersForRace(): void {
   updateRoom((room) => {
@@ -329,7 +329,7 @@ export function resetUsersForRace(): void {
         members !== undefined
           ? members.includes(user.id)
           : user.isReady === true || user.isLeader === true;
-      if (racing && !user.isAfk) {
+      if (racing && !user.isSpectating) {
         user.isTyping = true;
         user.isFinished = false;
       }
