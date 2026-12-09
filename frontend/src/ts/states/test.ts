@@ -136,7 +136,7 @@ export const [mainCaretPosition, setMainCaretPosition] = createSignal<
 export const [isRealWordsInputShown, setRealWordsInputShown] =
   createSignal(false);
 
-// bound to #words by Words, #wordsWrapper by TestPage.
+// bound to the test page's Words (the words, their wrapper).
 // Other modules write here instead of touching the DOM directly.
 export const [isWordsHidden, setWordsHidden] = createSignal(false);
 export const [isWordsWrapperHidden, setWordsWrapperHidden] =

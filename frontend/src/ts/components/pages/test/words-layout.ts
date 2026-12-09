@@ -69,12 +69,14 @@ export type WordsLayoutProps = {
   overflowGuarded?: boolean;
   /**
    * The active word got its final position (after line jump, tape scroll,
-   * layout from scratch) or the window was resized. Undefined: not rendered.
+   * layout from scratch) or the window was resized. `word` undefined: not
+   * rendered.
    */
-  onActiveWordLayout?: (
-    word: HTMLElement | undefined,
-    reason: "layout" | "resize",
-  ) => void;
+  onActiveWordLayout?: (layout: {
+    word: HTMLElement | undefined;
+    wordsWrapper: HTMLElement;
+    reason: "layout" | "resize";
+  }) => void;
   /** Where the main caret is heading, in page coordinates. */
   onMainCaretMove?: (position: { x: number; y: number }) => void;
   /** The height of a line, measured when the wrapper is sized. */
@@ -521,7 +523,11 @@ export function createWordsLayout(
 
   /** Reports the active word's final position (or a resize). */
   function reportActiveWordLayout(reason: "layout" | "resize"): void {
-    props.onActiveWordLayout?.(getActiveWordElement()?.native, reason);
+    props.onActiveWordLayout?.({
+      word: getActiveWordElement()?.native,
+      wordsWrapper: wordsWrapperEl().native,
+      reason,
+    });
   }
 
   let activeWordTop = 0;

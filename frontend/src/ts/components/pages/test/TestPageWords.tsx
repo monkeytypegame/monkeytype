@@ -4,6 +4,7 @@ import { focusInputElement } from "../../../input/input-element";
 import {
   isFocusMode,
   isWordsInputFocused,
+  isWordsWrapperHidden,
   setMainCaretPosition,
   setOutOfFocusMaxHeight,
   setWordsWrapperHidden,
@@ -15,6 +16,7 @@ import { isTestFinished } from "../../../test/engine/state";
 import { getTestSettings } from "../../../test/engine/test-settings";
 import { isSlowTimer } from "../../../test/engine/test-timer";
 import { positionWordsInput, scrollWindowToActiveWord } from "./active-word";
+import { focusWordsEvent } from "./focus-words";
 import { Words } from "./Words";
 
 function isTimedTest(): boolean {
@@ -29,33 +31,21 @@ function isTimedTest(): boolean {
 
 /**
  * The local test's Words: follows the local player, and the words input and
- * the window follow its active word.
+ * the window follow its active word. Clicking the words focuses them.
  */
 export function TestPageWords(props: {
-  wordsWrapperRef: () => HTMLElement | undefined;
+  /** inside the words wrapper: the words input, the out of focus warning */
+  children?: JSXElement;
 }): JSXElement {
-  // the active word, as last laid out
-  let activeWord: HTMLElement | undefined;
-
-  const onActiveWordLayout = (
-    word: HTMLElement | undefined,
-    reason: "layout" | "resize",
-  ): void => {
-    activeWord = word;
-    const wrapper = props.wordsWrapperRef();
-    if (wrapper === undefined) return;
-    positionWordsInput(word, wrapper);
-    if (reason === "resize") focusInputElement(true);
-    scrollWindowToActiveWord(word, wrapper, reason === "resize");
-  };
+  // the active word and its wrapper, as last laid out
+  let laidOut: { word: HTMLElement | undefined; wordsWrapper: HTMLElement };
 
   createEffect(
     on(
       trackScrollWindowToActiveWord,
       () => {
-        const wrapper = props.wordsWrapperRef();
-        if (wrapper === undefined) return;
-        scrollWindowToActiveWord(activeWord, wrapper, true);
+        if (laidOut === undefined) return;
+        scrollWindowToActiveWord(laidOut.word, laidOut.wordsWrapper, true);
       },
       { defer: true },
     ),
@@ -66,7 +56,8 @@ export function TestPageWords(props: {
       render={localWordsRender}
       isTestPage
       paceCaret
-      wordsWrapperRef={props.wordsWrapperRef}
+      hidden={isWordsWrapperHidden()}
+      onClick={() => focusWordsEvent.dispatch({ force: false })}
       focused={isWordsInputFocused()}
       blurred={showOutOfFocusWarning()}
       focusMode={isFocusMode()}
@@ -76,10 +67,17 @@ export function TestPageWords(props: {
       // the overflow guard (before-insert-text) is off in zen and with the
       // slow timer
       overflowGuarded={getTestSettings().mode !== "zen" && !isSlowTimer()}
-      onActiveWordLayout={onActiveWordLayout}
+      onActiveWordLayout={({ word, wordsWrapper, reason }) => {
+        laidOut = { word, wordsWrapper };
+        positionWordsInput(word, wordsWrapper);
+        if (reason === "resize") focusInputElement(true);
+        scrollWindowToActiveWord(word, wordsWrapper, reason === "resize");
+      }}
       onMainCaretMove={setMainCaretPosition}
       onLineHeight={(height) => setOutOfFocusMaxHeight(height * 3)}
       onBeforeWrapperSize={() => setWordsWrapperHidden(false)}
-    />
+    >
+      {props.children}
+    </Words>
   );
 }

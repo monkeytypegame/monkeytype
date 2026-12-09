@@ -45,7 +45,11 @@ function wordsModeClasses(): Record<string, boolean> {
 }
 
 export type WordsProps = WordsLayoutProps & {
-  wordsWrapperRef?: () => HTMLElement | undefined;
+  /** rendered inside the wrapper, before the words (eg. the words input) */
+  children?: JSXElement;
+  /** hides the words and their wrapper (eg. memory funbox) */
+  hidden?: boolean;
+  onClick?: () => void;
   /** renders the pace caret */
   paceCaret?: boolean;
   /** blurred (out of focus warning) */
@@ -55,13 +59,15 @@ export type WordsProps = WordsLayoutProps & {
 };
 
 /**
- * Renders the words of its render source and the carets on them, and lays
- * them out. The only thing that moves the carets. Follows the player whose
- * progress the render holds: its caret is the main caret, its active word
- * drives line jumps and tape scroll. The test page's Words is the one with
- * the #words, #caret and #paceCaret ids (custom CSS).
+ * Renders the words of its render source and the carets on them in their
+ * wrapper, which clips them, and lays them out. The only thing that moves the
+ * carets. Follows the player whose progress the render holds: its caret is
+ * the main caret, its active word drives line jumps and tape scroll. The test
+ * page's Words is the one with the #wordsWrapper, #words, #caret and
+ * #paceCaret ids (custom CSS).
  */
 export function Words(props: WordsProps): JSXElement {
+  let wordsWrapperRef: HTMLDivElement | undefined;
   let wordsRef: HTMLDivElement | undefined;
   let caretRef: HTMLDivElement | undefined;
   let paceCaretRef: HTMLDivElement | undefined;
@@ -92,7 +98,17 @@ export function Words(props: WordsProps): JSXElement {
     props.blurred === true && !layout.isMeasuring();
 
   return (
-    <>
+    <div
+      id={id("wordsWrapper")}
+      data-ui-element="wordsWrapper"
+      ref={(el) => (wordsWrapperRef = el)}
+      class={cn("content-grid full-width", wordsModeClasses(), {
+        hidden: props.hidden === true,
+      })}
+      translate="no"
+      onClick={() => props.onClick?.()}
+    >
+      {props.children}
       <Show when={props.paceCaret}>
         <Caret
           id={id("paceCaret")}

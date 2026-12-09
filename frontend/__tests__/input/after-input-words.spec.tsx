@@ -98,8 +98,12 @@ function mount(): {
 
   const controller = new AbortController();
   const disposeWords = render(
-    () => <TestPageWords wordsWrapperRef={() => wordsWrapper} />,
-    wordsWrapper,
+    () => (
+      <TestPageWords>
+        <WordsInput />
+      </TestPageWords>
+    ),
+    typingTest,
   );
   const input = typingTest.querySelector<HTMLTextAreaElement>("#wordsInput");
   if (input === null) throw new Error("WordsInput not mounted");
@@ -421,12 +425,9 @@ describe("after-input words rendering", () => {
     // restarts the test (async, outliving the test). That restart's layout of
     // the new words isn't the config effect's
     function mountWithWords(): void {
-      const wordsWrapper = document.createElement("div");
-      document.body.append(wordsWrapper);
-      const dispose = render(
-        () => <TestPageWords wordsWrapperRef={() => wordsWrapper} />,
-        wordsWrapper,
-      );
+      const container = document.createElement("div");
+      document.body.append(container);
+      const dispose = render(() => <TestPageWords />, container);
       cleanups.push(() => {
         dispose();
         container.remove();

@@ -806,12 +806,7 @@ describe("Words", () => {
     function renderOtherWords(
       wordsRender: ReturnType<typeof createWordsRender>,
     ): HTMLElement {
-      let wrapper: HTMLDivElement | undefined;
-      const { container } = render(() => (
-        <div ref={(el) => (wrapper = el)}>
-          <Words render={wordsRender} wordsWrapperRef={() => wrapper} />
-        </div>
-      ));
+      const { container } = render(() => <Words render={wordsRender} />);
       const words = container.querySelector<HTMLElement>(
         '[data-ui-element="words"]',
       );
@@ -831,6 +826,12 @@ describe("Words", () => {
       expect(wordEls(testWords).map(letterTexts)).toEqual([["a"]]);
       expect(wordEls(otherWords).map(letterTexts)).toEqual([["b"], ["c"]]);
       expect(otherWords.id).toBe("");
+      // its own wrapper clips it
+      expect(otherWords.parentElement?.dataset["uiElement"]).toBe(
+        "wordsWrapper",
+      );
+      expect(otherWords.parentElement?.id).toBe("");
+      expect(document.querySelectorAll("#wordsWrapper")).toHaveLength(1);
       expect(wordEls(otherWords)[1]?.classList.contains("active")).toBe(true);
       expect(document.querySelectorAll("#words")).toHaveLength(1);
       expect(document.querySelectorAll("#caret")).toHaveLength(1);
