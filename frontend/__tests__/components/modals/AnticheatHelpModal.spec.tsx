@@ -159,7 +159,7 @@ describe("components/modals/anticheat-help/AnticheatHelpModal.tsx", () => {
     // ...and the ways to report it
     expect(screen.getByText("email").closest("a")).toHaveAttribute(
       "href",
-      "mailto:contact@monkeytype.com?subject=[AntiCheat]",
+      "mailto:contact@monkeytype.com?subject=[BotDetected]",
     );
     expect(screen.getByText("discord").closest("a")).toHaveAttribute(
       "href",

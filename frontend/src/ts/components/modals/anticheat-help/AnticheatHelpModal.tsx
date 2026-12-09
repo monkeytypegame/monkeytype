@@ -115,7 +115,7 @@ export function AnticheatHelpModal(): JSXElement {
               variant="button"
               text="email"
               fa={{ icon: "fa-envelope", fixedWidth: true }}
-              href="mailto:contact@monkeytype.com?subject=[AntiCheat]"
+              href="mailto:contact@monkeytype.com?subject=[BotDetected]"
             />
             <Button
               variant="button"
