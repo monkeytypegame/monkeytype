@@ -13,18 +13,11 @@ import {
 import { getConfig } from "../../../config/store";
 import {
   isErrorBorderDisabled,
-  isFocusMode,
   isJoiningScript,
   isLanguageRightToLeft,
   isReadAheadDisabled,
   isWordsHidden,
-  showOutOfFocusWarning,
 } from "../../../states/test";
-import {
-  firstMountedIndex,
-  isWordRendered,
-  wordsRenderState,
-} from "../../../states/words-render";
 import { paceCaretTarget } from "../../../test/engine/pace-caret";
 import { cn } from "../../../utils/cn";
 import { isCaretDebug } from "./caret";
@@ -52,20 +45,23 @@ function wordsModeClasses(): Record<string, boolean> {
 }
 
 export type WordsProps = WordsLayoutProps & {
-  /** rendered inside the wrapper, before the words (eg. the words input) */
-  children?: JSXElement;
-  /** hides the words and their wrapper (eg. memory funbox) */
-  hidden?: boolean;
-  onClick?: () => void;
+  wordsWrapperRef?: () => HTMLElement | undefined;
+  /** renders the pace caret */
+  paceCaret?: boolean;
+  /** blurred (out of focus warning) */
+  blurred?: boolean;
+  /** the typist is typing: the caret doesn't blink */
+  focusMode?: boolean;
 };
 
 /**
- * Renders #words with the test words and the carets on them in their wrapper
- * (#wordsWrapper), which clips them, and lays them out. The only thing that
- * moves the carets.
+ * Renders the words of its render source and the carets on them, and lays
+ * them out. The only thing that moves the carets. Follows the player whose
+ * progress the render holds: its caret is the main caret, its active word
+ * drives line jumps and tape scroll. The test page's Words is the one with
+ * the #words, #caret and #paceCaret ids (custom CSS).
  */
 export function Words(props: WordsProps): JSXElement {
-  let wordsWrapperRef: HTMLDivElement | undefined;
   let wordsRef: HTMLDivElement | undefined;
   let caretRef: HTMLDivElement | undefined;
   let paceCaretRef: HTMLDivElement | undefined;
@@ -78,45 +74,44 @@ export function Words(props: WordsProps): JSXElement {
     caret: () => caretRef,
     paceCaret: () => paceCaretRef,
   });
+  // oxlint-disable-next-line solid/reactivity -- a Words follows one render for its lifetime, like its layout
+  const state = props.render.state;
+  const id = (name: string): string | undefined =>
+    props.isTestPage === true ? name : undefined;
 
-  const isActive = createSelector(
-    () => wordsRenderState.renderedActiveWordIndex,
-  );
+  const isActive = createSelector(() => state.renderedActiveWordIndex);
   // words that render anything: the word, or only its line break (tape
   // hidden words ending a line keep it, so the lines don't collapse)
   const wordItems = createMemo(() =>
-    wordsRenderState.words
-      .slice(firstMountedIndex())
-      .filter((word) => isWordRendered(word.index) || word.endsLine),
+    state.words
+      .slice(layout.firstMountedIndex())
+      .filter((word) => layout.isWordRendered(word.index) || word.endsLine),
   );
+  // measured unblurred
+  const isBlurred = (): boolean =>
+    props.blurred === true && !layout.isMeasuring();
 
   return (
-    <div
-      id="wordsWrapper"
-      data-ui-element="wordsWrapper"
-      ref={(el) => (wordsWrapperRef = el)}
-      class={cn("content-grid full-width", wordsModeClasses(), {
-        hidden: props.hidden === true,
-      })}
-      translate="no"
-      onClick={() => props.onClick?.()}
-    >
-      {props.children}
+    <>
+      <Show when={props.paceCaret}>
+        <Caret
+          id={id("paceCaret")}
+          element="paceCaret"
+          ref={(el) => (paceCaretRef = el)}
+          caretStyle={getConfig.paceCaretStyle}
+          hidden={paceCaretTarget() === undefined}
+          debug={isCaretDebug()}
+        />
+      </Show>
       <Caret
-        id="paceCaret"
-        ref={(el) => (paceCaretRef = el)}
-        caretStyle={getConfig.paceCaretStyle}
-        hidden={paceCaretTarget() === undefined}
-        debug={isCaretDebug()}
-      />
-      <Caret
-        id="caret"
+        id={id("caret")}
+        element="caret"
         ref={(el) => (caretRef = el)}
         caretStyle={getConfig.caretStyle}
         hidden={!layout.isCaretShown()}
         // it stops blinking while typing
         blink={
-          isFocusMode()
+          props.focusMode === true
             ? "none"
             : getConfig.smoothCaret === "off"
               ? "caretFlashHard"
@@ -124,7 +119,7 @@ export function Words(props: WordsProps): JSXElement {
         }
       />
       <div
-        id="words"
+        id={id("words")}
         ref={(el) => (wordsRef = el)}
         data-ui-element="words"
         data-ui-word-highlight={getConfig.highlightMode.replaceAll("_", "-")}
@@ -140,7 +135,7 @@ export function Words(props: WordsProps): JSXElement {
           rightToLeftTest: isLanguageRightToLeft(),
           ...prefixedClass("highlight", getConfig.highlightMode),
           ...prefixedClass("typed-effect", getConfig.typedEffect),
-          blurred: showOutOfFocusWarning(),
+          blurred: isBlurred(),
           hidden: isWordsHidden(),
           read_ahead_disabled: isReadAheadDisabled(),
           noErrorBorder: isErrorBorderDisabled(),
@@ -149,19 +144,19 @@ export function Words(props: WordsProps): JSXElement {
         // only what .blurred changes: font size and margins must apply at once,
         // the layout measures them right away
         style={{
-          transition: showOutOfFocusWarning()
-            ? "opacity 0.25s, filter 0.25s"
-            : "none",
+          transition: isBlurred() ? "opacity 0.25s, filter 0.25s" : "none",
         }}
       >
         <For each={wordItems()}>
           {(word) => (
             <>
-              <Show when={isWordRendered(word.index)}>
+              <Show when={layout.isWordRendered(word.index)}>
                 <Word
                   word={word}
                   isActive={isActive}
                   register={registry.registerWord}
+                  rendersLettersFromInput={state.rendersLettersFromInput}
+                  trackTypoHintsLayout={layout.trackTypoHintsLayout}
                 />
               </Show>
               <Show when={word.endsLine}>
@@ -179,11 +174,13 @@ export function Words(props: WordsProps): JSXElement {
 }
 
 /**
- * A caret element (#caret, #paceCaret). Words' layout moves it through its
+ * A caret element (caret, pace caret). Words' layout moves it through its
  * ref; this renders its style class, visibility and blinking.
  */
 function Caret(props: {
-  id: string;
+  /** the test page's: #caret, #paceCaret */
+  id: string | undefined;
+  element: "caret" | "paceCaret";
   ref: (el: HTMLDivElement) => void;
   caretStyle: CaretStyle;
   hidden: boolean;
@@ -196,7 +193,7 @@ function Caret(props: {
     <div
       id={props.id}
       ref={props.ref}
-      data-ui-element={props.id}
+      data-ui-element={props.element}
       data-ui-variant={props.caretStyle}
       // the style class stays for legacy theme selectors (#caret.banana)
       // not cn: tailwind-merge drops a style class like block next to hidden

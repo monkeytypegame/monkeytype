@@ -7,7 +7,7 @@ vi.mock("../../src/ts/theme", () => ({
 
 import { __testing as configTesting } from "../../src/ts/config/testing";
 import { createWordRegistry } from "../../src/ts/components/pages/test/word-registry";
-import { replaceWords } from "../../src/ts/states/words-render";
+import { localWordsRender } from "../../src/ts/states/words-render";
 import { createWordsLayout } from "../../src/ts/components/pages/test/words-layout";
 import { createRoot } from "solid-js";
 
@@ -48,7 +48,7 @@ function fakeLayout(): void {
 }
 
 /** Renders #wordsWrapper > #words with `count` words, and lays them out. */
-function renderWords(count: number): HTMLElement {
+function renderWords(count: number, options: { timed: boolean }): HTMLElement {
   const wordsWrapper = document.createElement("div");
   const words = document.createElement("div");
   const registry = createWordRegistry();
@@ -70,7 +70,7 @@ function renderWords(count: number): HTMLElement {
 
   const dispose = createRoot((dispose) => {
     createWordsLayout(
-      {},
+      { render: localWordsRender, timed: options.timed },
       {
         registry,
         words: () => words,
@@ -83,7 +83,7 @@ function renderWords(count: number): HTMLElement {
   });
   // new words: laid out from scratch. The store stays empty, the fake words
   // are registered above
-  replaceWords([], { activeWordIndex: 0 });
+  localWordsRender.replaceWords([], { activeWordIndex: 0 });
   cleanups.push(() => {
     dispose();
     wordsWrapper.remove();
@@ -107,7 +107,7 @@ describe("words wrapper height", () => {
   it("shows three lines in a timed test", () => {
     configTesting.replaceConfig({ mode: "time", tapeMode: "off" });
     // 10 lines of words
-    const wordsWrapper = renderWords(wordsPerLine * 10);
+    const wordsWrapper = renderWords(wordsPerLine * 10, { timed: true });
 
     expect(wordsWrapper.style.height).toBe(`${lineHeight * 3}px`);
   });
@@ -118,7 +118,7 @@ describe("words wrapper height", () => {
       tapeMode: "off",
       showAllLines: true,
     });
-    const wordsWrapper = renderWords(wordsPerLine * 10);
+    const wordsWrapper = renderWords(wordsPerLine * 10, { timed: true });
 
     expect(wordsWrapper.style.height).toBe(`${lineHeight * 3}px`);
   });
@@ -126,7 +126,7 @@ describe("words wrapper height", () => {
   it("keeps three lines' height when the words fill fewer lines", () => {
     configTesting.replaceConfig({ mode: "words", tapeMode: "off" });
     // one line of words
-    const wordsWrapper = renderWords(wordsPerLine);
+    const wordsWrapper = renderWords(wordsPerLine, { timed: false });
 
     expect(wordsWrapper.style.height).toBe(`${lineHeight * 3}px`);
   });

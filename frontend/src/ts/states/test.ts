@@ -90,7 +90,8 @@ export const showOutOfFocusWarning = createRoot(() =>
   ),
 );
 
-// max-height of the warning, kept in sync with the words wrapper by the words layout.
+// max-height of the warning, kept in sync with the words wrapper by TestPage
+// (3 lines, as Words measures them).
 export const [outOfFocusMaxHeight, setOutOfFocusMaxHeight] = createSignal<
   number | undefined
 >(undefined);
@@ -109,10 +110,11 @@ export const [wordsInputPosition, setWordsInputPosition] =
   createSignal<WordsInputPosition>({ centerY: 0, left: 0 });
 
 // whether #wordsInput has focus, set by WordsInput on focus/blur: false while
-// the window is out of focus. Words shows the caret while it's true
+// the window is out of focus. The test's Words shows the caret while it's true
 export const [isWordsInputFocused, setWordsInputFocused] = createSignal(false);
 
-// Words scrolls the window to the active word on each request (during a test)
+// TestPage scrolls the window to the active word on each request (during a
+// test)
 export const [trackScrollWindowToActiveWord, triggerScrollWindowToActiveWord] =
   createTrigger();
 
@@ -124,7 +126,7 @@ export type CaretPosition = {
   y: number;
 };
 
-// set by the main caret's handle on each move (also while its style is off:
+// set from the test's Words main caret on each move (also while its style is off:
 // where it would be). Monkey power sparks from it
 export const [mainCaretPosition, setMainCaretPosition] = createSignal<
   CaretPosition | undefined

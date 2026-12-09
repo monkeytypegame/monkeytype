@@ -1,23 +1,20 @@
 import { batch } from "solid-js";
 import { createStore, produce } from "solid-js/store";
-import { createTrigger } from "../hooks/createTrigger";
 import { createFrameBuffer } from "../utils/frame-buffer";
 import type { Direction } from "../utils/strings";
 
 /**
- * Display state of the test words (#words), made by createWordsRender. A view
- * cache: the event log stays the source of truth for input, TestWords for the
- * words themselves.
+ * What a Words component renders: the words and the progress of the player it
+ * follows on them (input, active word). A view cache: for the local test, the
+ * event log stays the source of truth for input, TestWords for the words.
  *
  * Writers (input path) only touch a plain buffer. One shared animation frame
  * applies the buffer to the reactive store inside a batch, then runs the
  * flushed hooks against the updated DOM. replaceWords (restart, not the input
  * path) renders and runs the hooks right away.
  *
- * Exceptions, applied immediately: the first rendered word/line break indices
- * are only raised by layout code (line jump, tape scroll), so it can measure
- * the result. The typo hints layout is only invalidated outside the input
- * path (font, resize, layout).
+ * Which words and lines a Words shows (line jump, tape scroll) is that Words'
+ * own layout state, not part of this.
  */
 
 /** What rendering needs from a test word. */
@@ -44,13 +41,11 @@ export type RenderedWord = {
 
 export type WordsRenderState = {
   words: RenderedWord[];
-  /** words below this index are not rendered (line jump, tape scroll) */
-  firstRenderedWordIndex: number;
   /**
-   * line breaks of words below this index are not rendered (line jump). Tape
-   * scroll hides words only, their line breaks keep the lines in place
+   * bumped whenever the words are replaced or reset: layout state kept for
+   * the previous words (first rendered word and line) no longer applies
    */
-  firstRenderedLineBreakIndex: number;
+  generation: number;
   /**
    * hidden words keep their line breaks: set once a word ends a line this test
    * (zen: typed newline), stays set after zen backspace
@@ -86,7 +81,7 @@ export type WordsFlush = {
   updatedWords: number[];
 };
 
-/** A render source: its reactive state and its writers. */
+/** A Words' render source: its reactive state and its writers. */
 export type WordsRender = {
   /** Read-only reactive view for the Words component. */
   state: Readonly<WordsRenderState>;
@@ -125,40 +120,24 @@ export type WordsRender = {
   ) => void;
   /** Frees the words: cancels a pending flush, empties the state. */
   reset: () => void;
-  /**
-   * Tape scroll: stops rendering words below `index`, keeping their line
-   * breaks. Not for the input path: renders synchronously so the caller can
-   * measure the updated DOM.
-   */
-  setFirstRenderedWordIndex: (index: number) => void;
-  /**
-   * Line jump: stops rendering words below `index` and their line breaks. Not
-   * for the input path, renders synchronously like setFirstRenderedWordIndex.
-   */
-  setFirstRenderedLine: (index: number) => void;
-  /** Whether the word is rendered, as of the last flush. Reactive. */
-  isWordRendered: (index: number) => boolean;
-  /**
-   * First word with anything mounted: its word, or only its line break
-   * (tape). Reactive.
-   */
-  firstMountedIndex: () => number;
 };
 
-function emptyState(options: { zen?: boolean } = {}): WordsRenderState {
+function emptyState(
+  generation: number,
+  options: { zen?: boolean } = {},
+): WordsRenderState {
   return {
     words: [],
-    firstRenderedWordIndex: 0,
-    firstRenderedLineBreakIndex: 0,
+    generation,
     keepsLineBreaks: false,
     renderedActiveWordIndex: 0,
     rendersLettersFromInput: options.zen ?? false,
   };
 }
 
-/** Creates a render source for the Words component. */
+/** Creates a render source for a Words component. */
 export function createWordsRender(): WordsRender {
-  const [store, setStore] = createStore<WordsRenderState>(emptyState());
+  const [store, setStore] = createStore<WordsRenderState>(emptyState(0));
   const flushedHooks = new Set<(flushed: WordsFlush) => void>();
 
   function runFlushedHooks(flushed: WordsFlush): void {
@@ -296,7 +275,7 @@ export function createWordsRender(): WordsRender {
     replaceWords(words, options) {
       buffer.clear();
       batch(() => {
-        setStore(emptyState(options));
+        setStore(emptyState(store.generation + 1, options));
         const rendered = words.map((word, index) =>
           createRenderedWord(index, word),
         );
@@ -314,50 +293,39 @@ export function createWordsRender(): WordsRender {
     },
     reset() {
       buffer.clear();
-      setStore(emptyState());
-    },
-    setFirstRenderedWordIndex(index) {
-      setStore("firstRenderedWordIndex", (current) => Math.max(current, index));
-    },
-    setFirstRenderedLine(index) {
-      batch(() => {
-        setStore("firstRenderedWordIndex", (current) =>
-          Math.max(current, index),
-        );
-        setStore("firstRenderedLineBreakIndex", (current) =>
-          Math.max(current, index),
-        );
-      });
-    },
-    isWordRendered(index) {
-      return index >= store.firstRenderedWordIndex;
-    },
-    firstMountedIndex() {
-      // without line breaks, hidden words mount nothing
-      return store.keepsLineBreaks
-        ? store.firstRenderedLineBreakIndex
-        : store.firstRenderedWordIndex;
+      setStore(emptyState(store.generation + 1));
     },
   };
 }
 
-const [trackTypoHintsLayout, triggerTypoHintsLayout] = createTrigger();
-
-/** Re-runs the caller whenever typo hints have to re-measure their letters. */
-export { trackTypoHintsLayout };
+let testWordRenderedCheck: ((index: number) => boolean) | undefined;
 
 /**
- * Letter widths may have changed (font, resize): typo hints re-measure. Not
- * part of the input path, applies immediately.
+ * Registers the test page's Words' check of which words it renders (line
+ * jump, tape scroll). Returns the unregister.
  */
-export function invalidateTypoHintsLayout(): void {
-  triggerTypoHintsLayout();
+export function registerTestWordRenderedCheck(
+  check: (index: number) => boolean,
+): () => void {
+  testWordRenderedCheck = check;
+  return () => {
+    // a remount may have registered a new check already
+    if (testWordRenderedCheck === check) testWordRenderedCheck = undefined;
+  };
+}
+
+/**
+ * Whether the local test's word `index` is rendered on the test page (not
+ * removed by a line jump or tape scroll). True with no Words mounted.
+ */
+export function isWordRendered(index: number): boolean {
+  return testWordRenderedCheck?.(index) ?? true;
 }
 
 /** The local test's render source, fed by the input path. */
 export const localWordsRender = createWordsRender();
 
-// the local test's state and writers, for the input path and Words
+// the local test's writers, for the input path and the test page
 export const wordsRenderState = localWordsRender.state;
 export const {
   appendRenderedWord,
@@ -367,14 +335,5 @@ export const {
   truncateWords,
   replaceWords,
   getPendingWordInput,
-  setFirstRenderedWordIndex,
-  setFirstRenderedLine,
-  isWordRendered,
-  firstMountedIndex,
 } = localWordsRender;
 export const resetWordsRender = localWordsRender.reset;
-/**
- * Runs `hook` after every flush and replaceWords, once the DOM reflects the
- * store. Returns the unregister.
- */
-export const onWordsFlushed = localWordsRender.onFlushed;

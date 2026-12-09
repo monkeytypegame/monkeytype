@@ -84,6 +84,7 @@ import { TestConfig } from "./TestConfig";
 import { TestInitFailed } from "./TestInitFailed";
 import { TestKeymap } from "./TestKeymap";
 import { TestPageWords } from "./TestPageWords";
+import { wordsModeClasses } from "./Words";
 import { WordsInput } from "./WordsInput";
 
 /**
@@ -434,7 +435,8 @@ export function TestPage(): JSXElement {
           <div class="contents">
             <OutOfFocusWarning />
           </div>
-        </TestPageWords>
+          <TestPageWords wordsWrapperRef={() => wordsWrapperRef} />
+        </div>
 
         <div>
           <CompositionDisplay />

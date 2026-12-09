@@ -19,7 +19,7 @@ Each step can start once the previous step's **bold** items are done. Everything
 - [x] 7. **T6a** engine state (done) → **T6b** restart via flag (done) and **T6c** finish split (done).
 - [ ] 8. **T7** drop the page-mount workaround (done). Alongside: **T8a → T8a2 → T8b → T8c → T8d** dissolve test-logic (U6 done with T6c). C4 done (it no longer needed T8d).
 - [ ] 9. **CL1–CL4** final cleanup, including the announced removal of legacy theme selectors.
-- [ ] 10. **TR1** tribe.
+- [ ] 10. **RW1** reusable Words (done), then **TR1** tribe.
 
 ## The shape
 
@@ -57,7 +57,7 @@ Every track can start now. These are the only steps that wait on another track:
 | **L12** test/caret SCSS | T1, T3 | Rewrites styles for elements those steps change |
 | **CL1** delete the DOM-wrapper library | T7, T8d, all L, U2 | Its last users go away there |
 | **CL3** remove legacy theme selectors | T1, L11, L12 | Bundled themes must be moved over first |
-| **TR1** tribe | CL | Lands after everything else |
+| **TR1** tribe | CL, RW1 | Lands after everything else; spectating and other players' carets build on reusable Words |
 
 Fully independent from start to finish: H, U1–U5d, U7, U8a–U8d, C1–C3, C5, EP1, EP2, EP4, L1, L2, L4–L10, L13.
 
@@ -170,11 +170,17 @@ Serial; each step needs the previous one. Verify each in the browser (`__mt.chec
 | [ ] | CL3 | M · PR | **Announced removal of legacy theme selectors** (old ids, classes, `letter`): the single break for user custom CSS; `<letter>`/`<hint>` become `<span>`s (live test, words history, replay) and drop their state classes; delete remaining SCSS | T1, L11, L12 |
 | [ ] | CL4 | S · commit | Update coding standards and agent docs to describe only the final patterns; done only when `grep -rn "Stepping stone:" frontend/src` finds nothing | CL1 |
 
+## Track RW: reusable Words (prep for tribe spectating)
+
+| Done | ID | Size | Step | Blocked by |
+|---|---|---|---|---|
+| [x] | RW1 | L · PR | Words mountable anywhere: renders a given render source (`createWordsRender()`; the local test's is `localWordsRender`), follows the player it holds (main caret, line jumps, tape); per-mount shown words (line jump, tape scroll); test facts as props, side effects as callbacks (no global test-state writes); `TestPageWords` is the test page's mount (ids, pace caret, overflow and rendered-word checks, input position, window scroll). Follow-the-leader and other players' carets left to TR1. Done in the `reusable-words` PR (link to follow). Behaviour change: a full re-layout no longer writes the global focus state, so the out of focus warning keeps "focus the window" after one, and the words stay blurred while unfocused instead of unblurring for a second | none |
+
 ## Track TR: tribe (last)
 
 | Done | ID | Size | Step | Blocked by |
 |---|---|---|---|---|
-| [ ] | TR1 | L · PR | Rebuild tribe on the final architecture (router, Words, caret boundary, engine commands), taking the `newtribemerge` branch's logic and recorded tribe decisions, not porting its files one-for-one. Tribe carets are rendered by Words like the pace caret, added to the layout's `allCarets` (see the spec's Carets); `tribe-carets.ts` isn't ported | CL |
+| [ ] | TR1 | L · PR | Rebuild tribe on the final architecture (router, Words, caret boundary, engine commands), taking the `newtribemerge` branch's logic and recorded tribe decisions, not porting its files one-for-one. Tribe carets are rendered by Words like the pace caret, added to the layout's `allCarets` (see the spec's Carets): other players as positions-only carets on the test page's mount; `tribe-carets.ts` isn't ported. Spectating mounts Words with a render source fed the followed player's (or leader's) position; settle the open points in the spec's Spectating first, incl. the server sending the seed to mid-race joiners | CL, RW1 |
 
 ## Suggested sequencing for 2–3 people
 
