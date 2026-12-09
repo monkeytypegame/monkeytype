@@ -153,6 +153,11 @@ export const [getAppliedFunboxes, setAppliedFunboxes] = createSignal<
   FunboxName[]
 >([]);
 
+/** The funboxes of the race a tribe lobby spectator watches. */
+export const [getSpectatorFunboxes, setSpectatorFunboxes] = createSignal<
+  FunboxName[]
+>([]);
+
 // memory funbox countdown in seconds, null when off. MemoryFunboxTimer runs it.
 // equals: false so restarting with the same duration restarts the countdown.
 export const [getMemoryTimerDuration, setMemoryTimerDuration] = createSignal<

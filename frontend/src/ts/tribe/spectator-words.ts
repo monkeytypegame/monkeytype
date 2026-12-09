@@ -6,6 +6,7 @@ import {
   setIsDirectionReversed,
   setIsLanguageRightToLeft,
   setIsRepeated,
+  setSpectatorFunboxes,
 } from "../states/test";
 import * as CustomText from "../test/engine/custom-text";
 import { isFunboxActiveWithProperty } from "../test/engine/funbox/active";
@@ -64,6 +65,7 @@ export function startSpectating(seed: number): void {
     // as the test's init does
     setIsLanguageRightToLeft(language.rightToLeft ?? false);
     setIsDirectionReversed(isFunboxActiveWithProperty("reverseDirection"));
+    setSpectatorFunboxes([...getConfig.funbox]);
     takeTestSettings(CustomText.getData());
     setIsRepeated(false);
     Random.setSeed(seed.toString());
@@ -81,6 +83,7 @@ export function startSpectating(seed: number): void {
 /** The race is over or left: drops its words. */
 export function stopSpectating(): void {
   race++;
+  setSpectatorFunboxes([]);
   words = [];
   followedWordIndex = 0;
   setSpectatorWordsReady(false);

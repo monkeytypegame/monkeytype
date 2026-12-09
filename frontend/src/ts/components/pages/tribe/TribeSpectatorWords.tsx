@@ -1,6 +1,7 @@
 import { createEffect, JSXElement, on } from "solid-js";
 
 import { getConfig } from "../../../config/store";
+import { getSpectatorFunboxes } from "../../../states/test";
 import { getTestSettings } from "../../../test/engine/test-settings";
 import {
   areSpectatorWordsReady,
@@ -23,12 +24,22 @@ export function TribeSpectatorWords(props: { class?: string }): JSXElement {
   );
 
   const settings = getTestSettings;
+  const flipTransform = (): string | undefined => {
+    const funboxes = getSpectatorFunboxes();
+    if (funboxes.includes("upside_down")) return "scaleX(-1) scaleY(-1)";
+    if (funboxes.includes("mirror")) return "scaleX(-1)";
+    return undefined;
+  };
   return (
     // the test page sets the font size on its typing test
     <div
       data-ui-element="tribeSpectatorWords"
       class={props.class}
-      style={{ "font-size": `${getConfig.fontSize}rem` }}
+      style={{
+        "font-size": `${getConfig.fontSize}rem`,
+        // these funboxes flip the test page's main: here only the words
+        transform: flipTransform(),
+      }}
     >
       <Words
         render={spectatorWordsRender}
