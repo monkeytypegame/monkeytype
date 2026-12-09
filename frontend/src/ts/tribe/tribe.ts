@@ -27,6 +27,7 @@ import {
   initTribeCarets,
   isInARoom,
   isMatchInProgress,
+  isRaceParticipant,
   removeTribeCaret,
   removeUser,
   resetUsersForRace,
@@ -776,7 +777,8 @@ TribeSocket.in.room.finalPositions((data) => {
   }
 
   const winners = data.positions["1"];
-  if (!winners) return;
+  // spectators hear no finish sounds
+  if (!winners || !isRaceParticipant(TribeSocket.getId())) return;
 
   if (winners.some((u) => u.id === TribeSocket.getId())) {
     TribeSound.play("finish_win");
