@@ -13,6 +13,8 @@ import {
 import type { WordsCaret, WordsTest, WordsTypist } from "./words-test";
 
 import { getConfig } from "../../../config/store";
+// display state, like the config: the viewer's custom background
+import { isErrorBorderDisabled } from "../../../states/test";
 import { cn } from "../../../utils/cn";
 import { isCaretDebug } from "./caret";
 import { Word } from "./Word";
@@ -149,7 +151,7 @@ export function Words(props: {
           blurred: isOutOfFocus(),
           hidden: test.isWordsHidden(),
           read_ahead_disabled: test.isReadAheadDisabled(),
-          noErrorBorder: test.isErrorBorderDisabled(),
+          noErrorBorder: isErrorBorderDisabled(),
           joiningScript: test.isJoiningScript(),
         })}
         // only what .blurred changes: font size and margins must apply at once,

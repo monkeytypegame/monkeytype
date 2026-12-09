@@ -73,7 +73,6 @@ export type WordsTest = {
   /** the layout sized the words wrapper: it shows again */
   onWrapperSized: () => void;
   isReadAheadDisabled: () => boolean;
-  isErrorBorderDisabled: () => boolean;
   /** test word `index`, also before it's rendered */
   getWord: (index: number) => WordToRender | undefined;
 };

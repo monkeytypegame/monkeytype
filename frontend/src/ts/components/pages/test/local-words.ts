@@ -1,7 +1,6 @@
 import { getConfig } from "../../../config/store";
 import { focusInputElement } from "../../../input/input-element";
 import {
-  isErrorBorderDisabled,
   isFocusMode,
   isJoiningScript,
   isLanguageRightToLeft,
@@ -63,7 +62,6 @@ export const localWordsTest: WordsTest = {
   isWrapperHidden: isWordsWrapperHidden,
   onWrapperSized: () => setWordsWrapperHidden(false),
   isReadAheadDisabled,
-  isErrorBorderDisabled,
   getWord: (index) => TestWords.words.get(index),
 };
 
