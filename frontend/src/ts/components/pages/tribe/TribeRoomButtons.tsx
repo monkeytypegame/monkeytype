@@ -26,7 +26,9 @@ export function TribeRoomButtons(props: {
   const isLobby = (): boolean => props.location === "lobby";
   // a spectating leader starts a race they won't type in
   const startText = (): string => {
-    if (isSpectating()) return isLobby() ? "Start race" : "Next race";
+    if (isSpectating()) {
+      return isLobby() ? "Start for others" : "Next for others";
+    }
     return isLobby() ? "Start test" : "Next test";
   };
   const startIcon = (): FaSolidIcon => {
