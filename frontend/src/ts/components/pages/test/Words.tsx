@@ -40,8 +40,8 @@ function prefixedClass(
   return { [`${prefix}-${value.replaceAll("_", "-")}`]: true };
 }
 
-/** Classes shared by #words and #wordsWrapper. */
-export function wordsModeClasses(): Record<string, boolean> {
+/** Classes shared by the words and their wrapper. */
+function wordsModeClasses(): Record<string, boolean> {
   return {
     tape: getConfig.tapeMode !== "off",
     blind: getConfig.blindMode,
@@ -51,13 +51,21 @@ export function wordsModeClasses(): Record<string, boolean> {
   };
 }
 
+export type WordsProps = {
+  /** rendered inside the wrapper, before the words (eg. the words input) */
+  children?: JSXElement;
+  /** hides the words and their wrapper (eg. memory funbox) */
+  hidden?: boolean;
+  onClick?: () => void;
+};
+
 /**
- * Renders #words with the test words and the carets on them, and lays them
- * out. The only thing that moves the carets.
+ * Renders #words with the test words and the carets on them in their wrapper
+ * (#wordsWrapper), which clips them, and lays them out. The only thing that
+ * moves the carets.
  */
-export function Words(props: {
-  wordsWrapperRef?: () => HTMLElement | undefined;
-}): JSXElement {
+export function Words(props: WordsProps): JSXElement {
+  let wordsWrapperRef: HTMLDivElement | undefined;
   let wordsRef: HTMLDivElement | undefined;
   let caretRef: HTMLDivElement | undefined;
   let paceCaretRef: HTMLDivElement | undefined;
@@ -66,7 +74,7 @@ export function Words(props: {
   const layout = createWordsLayout({
     registry,
     words: () => wordsRef,
-    wordsWrapper: () => props.wordsWrapperRef?.(),
+    wordsWrapper: () => wordsWrapperRef,
     caret: () => caretRef,
     paceCaret: () => paceCaretRef,
   });
@@ -83,7 +91,17 @@ export function Words(props: {
   );
 
   return (
-    <>
+    <div
+      id="wordsWrapper"
+      data-ui-element="wordsWrapper"
+      ref={(el) => (wordsWrapperRef = el)}
+      class={cn("content-grid full-width", wordsModeClasses(), {
+        hidden: props.hidden === true,
+      })}
+      translate="no"
+      onClick={() => props.onClick?.()}
+    >
+      {props.children}
       <Caret
         id="paceCaret"
         ref={(el) => (paceCaretRef = el)}
@@ -156,7 +174,7 @@ export function Words(props: {
           )}
         </For>
       </div>
-    </>
+    </div>
   );
 }
 

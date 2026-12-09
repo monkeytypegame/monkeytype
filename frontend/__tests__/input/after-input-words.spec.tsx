@@ -92,19 +92,20 @@ function mount(): {
   input: HTMLTextAreaElement;
 } {
   const typingTest = document.createElement("div");
-  const wordsWrapper = document.createElement("div");
-  typingTest.append(wordsWrapper);
   document.body.append(typingTest);
 
   const controller = new AbortController();
-  const disposeInput = render(() => <WordsInput />, wordsWrapper);
-  const input = wordsWrapper.querySelector<HTMLTextAreaElement>("#wordsInput");
-  if (input === null) throw new Error("WordsInput not mounted");
   const disposeWords = render(
-    () => <Words wordsWrapperRef={() => wordsWrapper} />,
-    wordsWrapper,
+    () => (
+      <Words>
+        <WordsInput />
+      </Words>
+    ),
+    typingTest,
   );
-  const words = wordsWrapper.querySelector<HTMLElement>("#words");
+  const input = typingTest.querySelector<HTMLTextAreaElement>("#wordsInput");
+  if (input === null) throw new Error("WordsInput not mounted");
+  const words = typingTest.querySelector<HTMLElement>("#words");
   if (words === null) {
     throw new Error("Words not mounted");
   }
@@ -114,7 +115,6 @@ function mount(): {
       controller.abort();
       dispose();
       disposeWords();
-      disposeInput();
       typingTest.remove();
     });
   });
@@ -421,15 +421,12 @@ describe("after-input words rendering", () => {
     // restarts the test (async, outliving the test). That restart's layout of
     // the new words isn't the config effect's
     function mountWithWords(): void {
-      const wordsWrapper = document.createElement("div");
-      document.body.append(wordsWrapper);
-      const dispose = render(
-        () => <Words wordsWrapperRef={() => wordsWrapper} />,
-        wordsWrapper,
-      );
+      const container = document.createElement("div");
+      document.body.append(container);
+      const dispose = render(() => <Words />, container);
       cleanups.push(() => {
         dispose();
-        wordsWrapper.remove();
+        container.remove();
       });
       replaceWords([{ display: "a" }, { display: "b" }, { display: "c" }], {
         activeWordIndex: 0,
