@@ -23,7 +23,7 @@ export function AccountTab() {
       <UpdateAccountName />
       <UpdateStreakOffset />
       <OptOutLeaderboard />
-      <AnticheatHelp />
+      <BotDetectedHelp />
       <ResetPersonalBests />
     </>
   );
@@ -163,10 +163,10 @@ function OptOutLeaderboard() {
   );
 }
 
-function AnticheatHelp() {
+function BotDetectedHelp() {
   return (
     <Section
-      title="anticheat help"
+      title="bot detected help"
       fa={{ icon: "fa-user-shield" }}
       description={
         <>
@@ -176,7 +176,7 @@ function AnticheatHelp() {
       }
       button={{
         text: "open",
-        onClick: () => showModal("AnticheatHelp"),
+        onClick: () => showModal("BotDetectedHelp"),
       }}
     />
   );

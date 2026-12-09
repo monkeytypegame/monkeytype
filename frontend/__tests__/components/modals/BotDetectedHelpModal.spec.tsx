@@ -7,15 +7,15 @@ import {
 } from "@solidjs/testing-library";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { AnticheatHelpModal } from "../../../src/ts/components/modals/anticheat-help/AnticheatHelpModal";
-import { anticheatHelpQuestions } from "../../../src/ts/components/modals/anticheat-help/questions";
+import { BotDetectedHelpModal } from "../../../src/ts/components/modals/bot-detected-help/BotDetectedHelpModal";
+import { botDetectedHelpQuestions } from "../../../src/ts/components/modals/bot-detected-help/questions";
 import { hideModal, showModal } from "../../../src/ts/states/modals";
 
 const WINDOWS = "Mozilla/5.0 (Windows NT 10.0; Win64; x64)";
 const LINUX = "Mozilla/5.0 (X11; Linux x86_64)";
 const MOBILE = "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36";
 
-describe("components/modals/anticheat-help/AnticheatHelpModal.tsx", () => {
+describe("components/modals/bot-detected-help/BotDetectedHelpModal.tsx", () => {
   // The ruled-out list lives in localStorage behind a signal the modal reads on
   // open, so every test starts from an empty one.
   beforeEach(() => {
@@ -28,19 +28,19 @@ describe("components/modals/anticheat-help/AnticheatHelpModal.tsx", () => {
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
-    hideModal("AnticheatHelp");
+    hideModal("BotDetectedHelp");
   });
 
   /** Opens the modal on the given platform, unmounting any previous one. */
   function open(userAgent = WINDOWS): void {
     cleanup();
     vi.stubGlobal("navigator", { userAgent });
-    showModal("AnticheatHelp");
-    render(() => <AnticheatHelpModal />);
+    showModal("BotDetectedHelp");
+    render(() => <BotDetectedHelpModal />);
   }
 
-  function question(index: number): (typeof anticheatHelpQuestions)[number] {
-    const found = anticheatHelpQuestions[index];
+  function question(index: number): (typeof botDetectedHelpQuestions)[number] {
+    const found = botDetectedHelpQuestions[index];
     if (found === undefined) throw new Error(`no question at ${index}`);
     return found;
   }
@@ -103,7 +103,7 @@ describe("components/modals/anticheat-help/AnticheatHelpModal.tsx", () => {
 
     clickButton("no");
 
-    hideModal("AnticheatHelp");
+    hideModal("BotDetectedHelp");
     open();
 
     // the ruled-out question is not asked again
@@ -148,7 +148,7 @@ describe("components/modals/anticheat-help/AnticheatHelpModal.tsx", () => {
     // rule out every question that applies to this platform
     let asked = 0;
     while (!exhausted()) {
-      if (asked++ >= anticheatHelpQuestions.length) {
+      if (asked++ >= botDetectedHelpQuestions.length) {
         throw new Error("the questionnaire never ran out");
       }
       clickButton("no");

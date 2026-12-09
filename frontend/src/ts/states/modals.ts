@@ -39,7 +39,7 @@ export type ModalId =
   | "UserReport"
   | "EditResultTags"
   | "TheRest"
-  | "AnticheatHelp";
+  | "BotDetectedHelp";
 
 export type ModalVisibility = {
   visible: boolean;

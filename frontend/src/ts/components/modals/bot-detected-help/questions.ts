@@ -3,7 +3,7 @@
  * anticheat has flagged, in the order they are asked.
  *
  * This file is the whole questionnaire — add a question by appending to
- * `anticheatHelpQuestions`, and nothing else needs to change.
+ * `botDetectedHelpQuestions`, and nothing else needs to change.
  *
  * - `id` is what gets stored in localStorage as ruled out, so never reuse or
  *   rename one.
@@ -11,16 +11,16 @@
  * - `platform` limits a question to one platform; leave it out to ask everyone.
  */
 
-export type AnticheatHelpPlatform = "linux" | "macos" | "windows" | "mobile";
+export type BotDetectedHelpPlatform = "linux" | "macos" | "windows" | "mobile";
 
-type AnticheatHelpQuestion = {
+type BotDetectedHelpQuestion = {
   id: string;
   title: string;
   instructions: string;
-  platform?: AnticheatHelpPlatform;
+  platform?: BotDetectedHelpPlatform;
 };
 
-export const anticheatHelpQuestions: AnticheatHelpQuestion[] = [
+export const botDetectedHelpQuestions: BotDetectedHelpQuestion[] = [
   {
     id: "browser-extensions",
     title: "Are you using browser extensions?",

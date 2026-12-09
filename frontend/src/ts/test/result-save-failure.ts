@@ -16,11 +16,11 @@ const REFRESH_HINT =
 export function describeSaveFailure(
   status: number,
   message: string,
-): { canRetry: boolean; message: string; opensAnticheatHelp: boolean } {
+): { canRetry: boolean; message: string; opensBotDetectedHelp: boolean } {
   return {
     canRetry: !NO_RETRY_STATUSES.has(status),
     message: rewrite(),
-    opensAnticheatHelp: ANTICHEAT_REJECTIONS.has(status),
+    opensBotDetectedHelp: ANTICHEAT_REJECTIONS.has(status),
   };
 
   function rewrite(): string {

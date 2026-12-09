@@ -5,7 +5,7 @@ import { createLocalStorageSignal } from "../../../hooks/createLocalStorageSigna
 import { hideModal } from "../../../states/modals";
 import { AnimatedModal } from "../../common/AnimatedModal";
 import { Button } from "../../common/Button";
-import { anticheatHelpQuestions, AnticheatHelpPlatform } from "./questions";
+import { botDetectedHelpQuestions, BotDetectedHelpPlatform } from "./questions";
 
 /**
  * Walks someone through the setups that make the anticheat flag their results.
@@ -15,9 +15,9 @@ import { anticheatHelpQuestions, AnticheatHelpPlatform } from "./questions";
  * localStorage, is where the questionnaire picks up the next time the anticheat
  * flags them.
  */
-export function AnticheatHelpModal(): JSXElement {
+export function BotDetectedHelpModal(): JSXElement {
   const [ruledOutIds, setRuledOutIds] = createLocalStorageSignal({
-    key: "anticheatHelpRuledOut",
+    key: "botDetectedHelpRuledOut",
     schema: z.array(z.string()),
     fallback: [],
   });
@@ -27,7 +27,7 @@ export function AnticheatHelpModal(): JSXElement {
 
   /** the questions that apply to this platform, in the order they are asked */
   const applicable = createMemo(() =>
-    anticheatHelpQuestions.filter(
+    botDetectedHelpQuestions.filter(
       (question) =>
         question.platform === undefined ||
         question.platform === currentPlatform(),
@@ -52,8 +52,8 @@ export function AnticheatHelpModal(): JSXElement {
 
   return (
     <AnimatedModal
-      id="AnticheatHelp"
-      title="Anticheat help"
+      id="BotDetectedHelp"
+      title="Bot detected help"
       modalClass="max-w-lg"
       beforeShow={() => {
         setFixingId(null);
@@ -69,7 +69,7 @@ export function AnticheatHelpModal(): JSXElement {
                 text="this fixed it"
                 onClick={() => {
                   ruleOut(question().id);
-                  hideModal("AnticheatHelp");
+                  hideModal("BotDetectedHelp");
                 }}
               />
               <Button
@@ -140,7 +140,7 @@ const BUGS_AND_SUPPORT_CHANNEL =
   "https://discord.com/channels/713194177403420752/713195115275091969";
 
 /** The platform this browser is on, for the questions that only apply to one. */
-function currentPlatform(): AnticheatHelpPlatform | undefined {
+function currentPlatform(): BotDetectedHelpPlatform | undefined {
   const userAgent = navigator.userAgent;
 
   // Android user agents also say "Linux", so check mobile first

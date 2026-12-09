@@ -235,13 +235,13 @@ export const commands: CommandsSubgroup = {
       },
     },
     {
-      id: "anticheatHelp",
-      display: "Anticheat help",
+      id: "botDetectedHelp",
+      display: "Bot detected help",
       fa: { icon: "fa-user-shield" },
       alias: "flagged bot detected false positive",
       opensModal: true,
       exec: (): void => {
-        showModal("AnticheatHelp");
+        showModal("BotDetectedHelp");
       },
     },
     {

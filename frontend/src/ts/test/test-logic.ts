@@ -1029,7 +1029,7 @@ async function saveResult(
     showErrorNotification("Failed to save result", { response });
     // the anticheat flagged the result: offer the questionnaire that walks
     // through the setups it gets wrong
-    if (failure.opensAnticheatHelp) showModal("AnticheatHelp");
+    if (failure.opensBotDetectedHelp) showModal("BotDetectedHelp");
     return { saved: false, canRetry: failure.canRetry };
   }
 
