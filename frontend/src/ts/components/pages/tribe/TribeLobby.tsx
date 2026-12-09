@@ -54,14 +54,14 @@ export function TribeLobby(): JSXElement {
     getRaceParticipants().length > 0 &&
     !isRaceParticipant(getSocketId()) &&
     getRoomState() !== ROOM_STATE.LOBBY;
-  // the race's words, while someone is still typing
+  // the race's words, while someone is still typing: from the countdown on,
+  // when the racers see them too
   const showWords = (): boolean => {
     const state = getRoomState();
     return (
       showBars() &&
       areSpectatorWordsReady() &&
-      (state === ROOM_STATE.RACE_INIT ||
-        state === ROOM_STATE.RACE_COUNTDOWN ||
+      (state === ROOM_STATE.RACE_COUNTDOWN ||
         state === ROOM_STATE.RACE_ONGOING ||
         state === ROOM_STATE.RACE_ONE_FINISHED)
     );

@@ -98,6 +98,15 @@ function updateClientState(state: TribeTypes.ClientState): void {
   setClientState(state);
 }
 
+/**
+ * A state change arrives both as its own event (init race, race started)
+ * and as room_state_changed: applies it once.
+ */
+function enterRoomState(state: TribeTypes.RoomState): void {
+  if (getRoom()?.state === state) return;
+  updateRoomState(state);
+}
+
 function updateRoomState(state: TribeTypes.RoomState): void {
   if (!isInARoom()) return;
   setRoomState(state);
@@ -594,13 +603,13 @@ TribeSocket.in.room.usersUpdate((data) => {
 });
 
 TribeSocket.in.room.stateChanged((data) => {
-  updateRoomState(data.state);
+  enterRoomState(data.state);
 });
 
 // race
 
 TribeSocket.in.room.initRace((data) => {
-  updateRoomState(TribeTypes.ROOM_STATE.RACE_INIT);
+  enterRoomState(TribeTypes.ROOM_STATE.RACE_INIT);
   setRoomSeed(data.seed);
   stopSending();
   clearPositions();
@@ -629,7 +638,7 @@ TribeSocket.in.room.countdown((data) => {
 });
 
 TribeSocket.in.room.raceStarted((timing) => {
-  updateRoomState(TribeTypes.ROOM_STATE.RACE_ONGOING);
+  enterRoomState(TribeTypes.ROOM_STATE.RACE_ONGOING);
   startRace(timing);
   if (!getSelf()?.isTyping) return;
   startSending(timing, () => {
