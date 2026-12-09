@@ -130,7 +130,7 @@ import { resetModifierState } from "../states/modifiers";
 import { nthElementFromArray } from "../utils/arrays";
 import { appendRenderedWord } from "../states/words-render";
 import * as Random from "../utils/random";
-import { getRoom, isInARoom, setAutoReady } from "../states/tribe";
+import { getRoom, isInARoom } from "../states/tribe";
 import TribeSocket from "../tribe/tribe-socket";
 import { sendFinalPosition } from "../tribe/progress-sender";
 import * as TribeTypes from "../tribe/types";
@@ -880,7 +880,6 @@ function onResult({
     completedEvent.testDuration - completedEvent.afkDuration,
   );
 
-  if (check === "afk") setAutoReady(false);
   // the room's result: how the test ended, or how its save went
   const tribeEnd = {
     bailedOut: completedEvent.bailedOut,

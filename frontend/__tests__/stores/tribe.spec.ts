@@ -68,7 +68,7 @@ describe("tribe store", () => {
     expect(user?.isSpectating).toBe(true);
   });
 
-  it("setLeader moves leadership", () => {
+  it("setLeader moves leadership, a spectator keeps spectating", () => {
     TribeState.setRoom(
       makeRoom([
         makeUser("a", { isLeader: true }),
@@ -80,7 +80,7 @@ describe("tribe store", () => {
     expect(users?.["a"]?.isLeader).toBeUndefined();
     expect(users?.["b"]).toMatchObject({
       isLeader: true,
-      isSpectating: false,
+      isSpectating: true,
       isReady: false,
     });
     expect(TribeState.isLeader()).toBe(false);

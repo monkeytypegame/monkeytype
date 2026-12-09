@@ -20,7 +20,6 @@ import {
   clearReadyFlags,
   clearTribeCarets,
   endMatch,
-  getAutoReady,
   getClientState,
   getResultsTimer,
   getRoom,
@@ -31,7 +30,6 @@ import {
   removeTribeCaret,
   removeUser,
   resetUsersForRace,
-  setAutoReady,
   setChatInput,
   setClientState,
   setFinalPositions,
@@ -138,10 +136,6 @@ function updateRoomState(state: TribeTypes.RoomState): void {
       label: "Time left for everyone to get ready",
       value: undefined,
     });
-    // a match has no ready-up between races
-    if (getAutoReady() && !isMatchInProgress()) {
-      TribeSocket.out.room.readyUpdate();
-    }
   }
 }
 
@@ -208,7 +202,6 @@ async function onRoomJoined(room: TribeTypes.Room): Promise<void> {
   updateRoomState(room.state);
   await applyTribeConfig(room.config);
   TribeSound.play("join");
-  setAutoReady(false);
   // the url links to the room
   if (getRoutePage() === "tribe") {
     void navigateTribe("/tribe", { replace: true });

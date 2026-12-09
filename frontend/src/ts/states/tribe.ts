@@ -11,10 +11,8 @@ const [getSocketId, setSocketId] = createSignal<string | undefined>(undefined);
 const [getClientState, setClientState] = createSignal<TribeTypes.ClientState>(
   TribeTypes.CLIENT_STATE.DISCONNECTED,
 );
-const [getAutoReady, setAutoReady] = createSignal(false);
 
 export { getSocketId, setSocketId, getClientState, setClientState };
-export { getAutoReady, setAutoReady };
 
 // true while auto-joining a room right after connecting, keeps the preloader visible
 const [getIsJoiningRoom, setIsJoiningRoom] = createSignal(false);
@@ -308,7 +306,6 @@ export function setLeader(userId: string): void {
       delete user.isLeader;
     }
     leader.isLeader = true;
-    leader.isSpectating = false;
     leader.isReady = false;
   });
 }
