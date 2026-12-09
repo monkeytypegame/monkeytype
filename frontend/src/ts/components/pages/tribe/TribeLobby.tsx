@@ -73,7 +73,8 @@ export function TribeLobby(): JSXElement {
             <TribeBars class="mb-[1em] text-base" showEliminated spectating />
           </Show>
           <Show when={showWords()}>
-            <TribeSpectatorWords />
+            {/* like the test page's words: past the inline padding */}
+            <TribeSpectatorWords class="full-width" />
           </Show>
         </div>
       </Show>
