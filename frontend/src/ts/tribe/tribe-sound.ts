@@ -1,5 +1,6 @@
 import { Howl } from "howler";
 import { getSelf } from "../states/tribe";
+import { isTestActive } from "../test/engine/state";
 
 const sounds: Record<string, Howl> = {
   join: new Howl({ src: "/sound/tribe-sounds/join.wav" }),
@@ -15,8 +16,9 @@ const sounds: Record<string, Howl> = {
 };
 
 export function play(name: string): void {
+  // no room sounds while typing: racing, or in a test of their own
   if (
-    getSelf()?.isTyping === true &&
+    (getSelf()?.isTyping === true || isTestActive()) &&
     ["join", "leave", "chat", "chat_mention"].includes(name)
   ) {
     return;
