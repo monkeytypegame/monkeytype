@@ -27,7 +27,9 @@ export function TribePage(): JSXElement {
     }
   });
   onCleanup(() => {
-    if (!isInARoom()) {
+    // cleaned up on the way back to the tribe page (left a room from the test
+    // page, the route page not updated yet): stays connected then
+    if (!isInARoom() && !location.pathname.startsWith("/tribe")) {
       tribeSocket.disconnect();
       resetPreloader();
     }
