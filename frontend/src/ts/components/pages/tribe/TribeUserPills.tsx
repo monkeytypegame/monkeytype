@@ -5,6 +5,7 @@ import {
   getRoom,
   getSocketId,
   isLeader,
+  isMatchInProgress,
   setTribeUserSettingsUserId,
 } from "../../../states/tribe";
 import { User } from "../../../tribe/types";
@@ -19,7 +20,14 @@ function userStatus(user: User): Status {
   if (user.isTyping && !user.isFinished) {
     return { text: "racing", icon: "fa-keyboard" };
   }
-  if (user.isSpectating) return { text: "spectating", icon: "fa-eye" };
+  // outside the match in progress (joined later or eliminated): they can
+  // only watch until it ends
+  const isOutOfMatch =
+    isMatchInProgress() &&
+    getRoom()?.match?.members.includes(user.id) === false;
+  if (user.isSpectating || isOutOfMatch) {
+    return { text: "spectating", icon: "fa-eye" };
+  }
   // the leader waits for the others to get ready
   if (user.isLeader) return { text: "waiting", icon: "fa-clock" };
   return user.isReady
