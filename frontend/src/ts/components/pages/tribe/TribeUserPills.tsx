@@ -20,8 +20,9 @@ function userStatus(user: User): Status {
     return { text: "racing", icon: "fa-keyboard" };
   }
   if (user.isSpectating) return { text: "spectating", icon: "fa-eye" };
-  // the leader races unless spectating, like a ready player
-  return user.isReady || user.isLeader
+  // the leader waits for the others to get ready
+  if (user.isLeader) return { text: "waiting", icon: "fa-clock" };
+  return user.isReady
     ? { text: "ready", icon: "fa-check" }
     : { text: "not ready", icon: "fa-hourglass-half" };
 }
