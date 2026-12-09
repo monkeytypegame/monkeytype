@@ -1,4 +1,4 @@
-import { createMemo, createSignal, JSXElement, Show } from "solid-js";
+import { createMemo, createSignal, For, JSXElement, Show } from "solid-js";
 import { z } from "zod";
 
 import { createLocalStorageSignal } from "../../../hooks/createLocalStorageSignal";
@@ -54,7 +54,7 @@ export function BotDetectedHelpModal(): JSXElement {
     <AnimatedModal
       id="BotDetectedHelp"
       title="Bot detected help"
-      modalClass="max-w-lg"
+      modalClass="max-w-2xl"
       beforeShow={() => {
         setFixingId(null);
       }}
@@ -62,11 +62,12 @@ export function BotDetectedHelpModal(): JSXElement {
       <Show when={fixing()}>
         {(question) => (
           <div class="grid gap-4">
-            {/* the steps are a line each, so the newlines are kept and the
-                indentation of the source is not */}
-            <div class="whitespace-pre-line text-sub">
-              {trimLines(question().instructions)}
-            </div>
+            <div class="text-sub">{question().description}</div>
+            <ul class="grid list-disc gap-1 pl-4 text-sub">
+              <For each={question().instructions}>
+                {(step) => <li>{step}</li>}
+              </For>
+            </ul>
             <div class="grid grid-cols-2 gap-2">
               <Button
                 variant="button"
@@ -137,15 +138,6 @@ export function BotDetectedHelpModal(): JSXElement {
       </Show>
     </AnimatedModal>
   );
-}
-
-/** The instructions line by line, without the indentation of the source. */
-function trimLines(instructions: string): string {
-  return instructions
-    .split("\n")
-    .map((line) => line.trim())
-    .join("\n")
-    .trim();
 }
 
 /** #bugs-and-support on the monkeytype discord */

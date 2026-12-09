@@ -45,21 +45,16 @@ describe("components/modals/bot-detected-help/BotDetectedHelpModal.tsx", () => {
     return found;
   }
 
-  /** The instructions as they are rendered: each line trimmed, blank lines
-   * kept as the break between the reason and the bullets. */
-  function instructions(index: number): string {
-    return question(index)
-      .instructions.split("\n")
-      .map((line) => line.trim())
-      .join("\n")
-      .trim();
-  }
+  /** The fix on screen: the description, then one bullet per step. */
+  function fixShown(index: number): boolean {
+    const found = question(index);
+    const items = [
+      ...document.querySelectorAll("#BotDetectedHelpModal ul li"),
+    ].map((el) => el.textContent);
 
-  /** The instructions element, matched on its text rather than a substring. */
-  function instructionsShown(index: number): boolean {
-    const expected = instructions(index);
-    return [...document.querySelectorAll("#BotDetectedHelpModal div")].some(
-      (el) => el.textContent === expected,
+    return (
+      shownText().includes(found.description) &&
+      JSON.stringify(items) === JSON.stringify(found.instructions)
     );
   }
 
@@ -98,8 +93,8 @@ describe("components/modals/bot-detected-help/BotDetectedHelpModal.tsx", () => {
 
     clickButton("yes");
 
-    // the instructions keep their line breaks, so the steps read as steps
-    expect(instructionsShown(0)).toBe(true);
+    // the steps are a list of bullets under the description
+    expect(fixShown(0)).toBe(true);
 
     clickButton("still happening");
 
@@ -113,7 +108,7 @@ describe("components/modals/bot-detected-help/BotDetectedHelpModal.tsx", () => {
     clickButton("this fixed it");
 
     await waitFor(() => {
-      expect(instructionsShown(0)).toBe(false);
+      expect(fixShown(0)).toBe(false);
     });
   });
 
