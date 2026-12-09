@@ -13,6 +13,7 @@ import {
   CommandsSubgroup,
 } from "../../../commandline/types";
 import { showCommandline } from "../../../states/commandline";
+import { showModal } from "../../../states/modals";
 import {
   canEditRoom,
   getRoom,
@@ -33,6 +34,8 @@ export type RoomDisplay = {
   name: string;
   text: (room: Room) => string;
   showIf?: (room: Room) => boolean;
+  /** opens something other than the subgroup's list */
+  open?: () => void;
 };
 
 type ConfigDisplay = {
@@ -42,6 +45,7 @@ type ConfigDisplay = {
   name: string;
   text: (config: RoomConfig) => string;
   showIf?: (config: RoomConfig) => boolean;
+  open?: () => void;
 };
 
 function fromConfigDisplay(item: ConfigDisplay): RoomDisplay {
@@ -52,6 +56,7 @@ function fromConfigDisplay(item: ConfigDisplay): RoomDisplay {
     name: item.name,
     text: (room) => item.text(room.config),
     showIf: (room) => item.showIf?.(room.config) ?? true,
+    open: item.open,
   };
 }
 
@@ -178,6 +183,7 @@ const testDisplay: ConfigDisplay[] = [
   },
   {
     commandsKey: "customText",
+    open: () => showModal("CustomText"),
     icon: "fa-tools",
     label: "Custom Text",
     name: "text",
@@ -192,7 +198,7 @@ const testDisplay: ConfigDisplay[] = [
     text: (c) => c.difficulty,
   },
   {
-    commandsKey: "languages",
+    commandsKey: "language",
     icon: "fa-globe-americas",
     label: "Language",
     name: "language",
@@ -225,6 +231,8 @@ const modifiersDisplay: ConfigDisplay[] = [
   },
   {
     commandsKey: "customLayoutfluid",
+    open: () =>
+      showCommandline({ commandOverride: "setCustomLayoutfluidCustom" }),
     icon: "fa-th-large",
     label: "Custom Layout Fluid",
     name: "layouts",
@@ -233,6 +241,7 @@ const modifiersDisplay: ConfigDisplay[] = [
   },
   {
     commandsKey: "customPolyglot",
+    open: () => showCommandline({ commandOverride: "setCustomPolyglotCustom" }),
     icon: "fa-language",
     label: "Custom Polyglot",
     name: "languages",
@@ -308,6 +317,10 @@ export function itemValue(item: RoomDisplay): string {
 /** the leader changes an item from the commandline */
 export function openItem(item: RoomDisplay): void {
   if (!isLeader()) return;
+  if (item.open !== undefined) {
+    item.open();
+    return;
+  }
   showCommandline({ subgroupOverride: item.subgroup });
 }
 
