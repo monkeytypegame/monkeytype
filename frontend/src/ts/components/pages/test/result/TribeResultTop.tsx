@@ -3,6 +3,7 @@ import { createEffect, createMemo, For, JSXElement, on, Show } from "solid-js";
 
 import { getConfig } from "../../../../config/store";
 import {
+  getEliminatedMembers,
   getMiniCrowns,
   getRaceDamage,
   getRaceParticipants,
@@ -38,14 +39,18 @@ export function TribeResultTop(props: {
   hideTimer?: boolean;
   class?: string;
 }): JSXElement {
-  // finished users first, by position
-  const participants = createMemo((): RaceParticipant[] =>
-    [...getRaceParticipants()].sort(
+  // finished users first, by position, then members eliminated earlier
+  const participants = createMemo((): RaceParticipant[] => {
+    const racing = [...getRaceParticipants()].sort(
       (a, b) =>
         (getRacePosition(a.id)?.position ?? Infinity) -
         (getRacePosition(b.id)?.position ?? Infinity),
-    ),
-  );
+    );
+    const eliminated = getEliminatedMembers().filter(
+      (member) => !racing.some((p) => p.id === member.id),
+    );
+    return [...racing, ...eliminated];
+  });
 
   // mini charts follow the result chart's scale toggle
   createEffect(
@@ -94,7 +99,14 @@ export function TribeResultTop(props: {
           </thead>
           <tbody>
             <For each={participants()}>
-              {(participant) => <ResultRow participant={participant} />}
+              {(participant) => (
+                <ResultRow
+                  participant={participant}
+                  eliminated={
+                    !getRaceParticipants().some((p) => p.id === participant.id)
+                  }
+                />
+              )}
             </For>
           </tbody>
         </table>
@@ -116,14 +128,18 @@ function MiniCrown(props: {
   );
 }
 
-function ResultRow(props: { participant: RaceParticipant }): JSXElement {
+function ResultRow(props: {
+  participant: RaceParticipant;
+  /** out of the match before this race: no stats, only the health */
+  eliminated: boolean;
+}): JSXElement {
   const id = (): string => props.participant.id;
   const user = (): TribeUser | undefined => getRoom()?.users[id()];
   const isMe = (): boolean => id() === getSocketId();
   const position = () => getRacePosition(id());
   const result = () => user()?.result;
   const hasResult = (): boolean =>
-    user()?.isFinished === true && result() !== undefined;
+    !props.eliminated && user()?.isFinished === true && result() !== undefined;
   const isWinner = (): boolean => position()?.position === 1;
   const isDominating = (): boolean => {
     const crowns = getMiniCrowns();
@@ -138,19 +154,21 @@ function ResultRow(props: { participant: RaceParticipant }): JSXElement {
   const isFaded = (): boolean => {
     const u = user();
     const config = getRoom()?.config;
-    if (u === undefined) return true;
+    if (u === undefined || props.eliminated) return true;
     if (config === undefined || isConfigInfinite(config)) return false;
     return u.isFinished === true && !hasGoodResult(u);
   };
   const percent = createMemo((previous: number) => {
     const u = user();
     const config = getRoom()?.config;
+    if (props.eliminated) return 0;
     if (u === undefined || config === undefined) return previous;
     return getProgressPercent(u, config);
   }, 0);
 
   const wpm = (): string => {
     const r = result();
+    if (props.eliminated) return "-";
     if (hasResult() && r !== undefined) return `${r.wpm}`;
     const p = user()?.progress;
     // rounded like submitted results
@@ -158,6 +176,7 @@ function ResultRow(props: { participant: RaceParticipant }): JSXElement {
   };
   const acc = (): string => {
     const r = result();
+    if (props.eliminated) return "-";
     if (hasResult() && r !== undefined) return `${r.acc}%`;
     const p = user()?.progress;
     return p !== undefined ? `${Math.floor(p.acc)}%` : "-";
@@ -166,6 +185,7 @@ function ResultRow(props: { participant: RaceParticipant }): JSXElement {
     const u = user();
     const config = getRoom()?.config;
     if (u === undefined) return "left";
+    if (props.eliminated) return "eliminated";
     if (!u.isFinished || config === undefined) return "-";
     return getResultOtherText(u, config);
   };
