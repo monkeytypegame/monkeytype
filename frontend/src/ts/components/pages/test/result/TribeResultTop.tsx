@@ -36,6 +36,7 @@ import { TribeMiniChart } from "../tribe/TribeMiniChart";
 export function TribeResultTop(props: {
   /** the lobby shows its own timer */
   hideTimer?: boolean;
+  class?: string;
 }): JSXElement {
   // finished users first, by position
   const participants = createMemo((): RaceParticipant[] =>
@@ -57,7 +58,7 @@ export function TribeResultTop(props: {
 
   return (
     <Show when={isInARoom() && participants().length > 0}>
-      <div class="grid">
+      <div class={cn("grid", props.class)}>
         <Show when={props.hideTimer !== true}>
           <TribeTimer class="mb-8" />
         </Show>

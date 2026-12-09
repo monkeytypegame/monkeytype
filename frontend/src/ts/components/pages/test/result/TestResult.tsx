@@ -67,7 +67,8 @@ export function TestResult(props: {
       }}
     >
       <Freezable freeze={trackResultFreeze}>
-        <TribeResultTop />
+        {/* apart from the result below */}
+        <TribeResultTop class="mb-8" />
       </Freezable>
       <Show when={getGlarsesMode()}>
         <div class="col-span-full pb-8 text-center text-[2rem]">
