@@ -21,6 +21,12 @@ export type DistStats = {
   mean: number;
   sd: number;
   cv: number;
+  // (p75-p25)/p50: the middle half's width relative to the median. Like cv
+  // but built from percentiles, so pauses can't inflate it
+  iqrRelative: number | null;
+  // max/p50: the longest interval against the typical one. Hands pause and
+  // hesitate; a generator without pauses keeps this small
+  maxOverMedian: number | null;
   // the two halves of the body, each relative to the median. kept apart rather
   // than summed because a mixed log - a generator for most of the test and a
   // real person for the rest - widens the upper half enough to hide a pinched
@@ -466,7 +472,9 @@ export function computeDistStats(values: number[]): DistStats | null {
     sorted[Math.floor(p * (sorted.length - 1))] as number;
 
   const p10 = quantile(0.1);
+  const p25 = quantile(0.25);
   const p50 = quantile(0.5);
+  const p75 = quantile(0.75);
   const p90 = quantile(0.9);
 
   const mean = values.reduce((a, b) => a + b, 0) / values.length;
@@ -484,6 +492,8 @@ export function computeDistStats(values: number[]): DistStats | null {
     mean,
     sd,
     cv: mean > 0 ? sd / mean : 0,
+    iqrRelative: p50 > 0 ? (p75 - p25) / p50 : null,
+    maxOverMedian: p50 > 0 ? (sorted[sorted.length - 1] as number) / p50 : null,
     spreadLow: p50 > 0 ? (p50 - p10) / p50 : null,
     spreadHigh: p50 > 0 ? (p90 - p50) / p50 : null,
     autocorrelation: computeAutocorrelation(values),
@@ -494,4 +504,96 @@ export function computeDistStats(values: number[]): DistStats | null {
     kurtosis: computeKurtosis(values),
     skew: m2 > 0 ? m3 / m2 ** 1.5 : 0,
   };
+}
+
+// ===== word rhythm =====
+
+export type WordRhythm = {
+  /** in-word gaps (pauses over PAUSE_CUTOFF_MULTIPLE × median left out) */
+  inWordCount: number;
+  inWordMedian: number;
+  inWordCv: number;
+  /** median gap into a space over the in-word median */
+  intoSpace: number | null;
+  /** median gap out of a space (word onset) over the in-word median */
+  outOfSpace: number | null;
+};
+
+const NOT_A_LETTER = /^(Space|Backspace|Enter|Tab|Shift|Control|Alt|Meta|Caps)/;
+
+/**
+ * Spread of the gaps inside words against the slowdown around spaces. Humans
+ * type the inside of a word as one motor chunk and slow down at the boundary;
+ * a generator drawing every gap from one distribution has no boundary.
+ * `codes[i]` is the code of keydown i and `spacings[i]` the gap from keydown
+ * i to i + 1.
+ */
+export function computeWordRhythm(
+  codes: string[],
+  spacings: number[],
+): WordRhythm | null {
+  const inWord: number[] = [];
+  const into: number[] = [];
+  const outOf: number[] = [];
+  for (let i = 0; i < spacings.length; i++) {
+    const a = codes[i];
+    const b = codes[i + 1];
+    if (a === undefined || b === undefined) continue;
+    const gap = spacings[i] as number;
+    const aLetter = !NOT_A_LETTER.test(a);
+    const bLetter = !NOT_A_LETTER.test(b);
+    if (aLetter && bLetter) inWord.push(gap);
+    else if (aLetter && b === "Space") into.push(gap);
+    else if (a === "Space" && bLetter) outOf.push(gap);
+  }
+  const median = (values: number[]): number | null => {
+    if (values.length === 0) return null;
+    const sorted = [...values].sort((x, y) => x - y);
+    return sorted[Math.floor((sorted.length - 1) / 2)] as number;
+  };
+  const rawMedian = median(inWord);
+  if (rawMedian === null || rawMedian <= 0) return null;
+  const typing = inWord.filter((g) => g < rawMedian * PAUSE_CUTOFF_MULTIPLE);
+  const mean = typing.reduce((x, y) => x + y, 0) / typing.length;
+  const sd = Math.sqrt(
+    typing.reduce((x, y) => x + (y - mean) ** 2, 0) / typing.length,
+  );
+  const inWordMedian = median(typing) as number;
+  const intoMedian = median(into);
+  const outOfMedian = median(outOf);
+  return {
+    inWordCount: typing.length,
+    inWordMedian,
+    inWordCv: mean > 0 ? sd / mean : 0,
+    intoSpace: intoMedian === null ? null : intoMedian / inWordMedian,
+    outOfSpace: outOfMedian === null ? null : outOfMedian / inWordMedian,
+  };
+}
+
+// ===== phase lock =====
+
+/** Windows' default timer tick: 64 Hz */
+export const WINDOWS_TICK_MS = 1000 / 64;
+
+export type PhaseLock = {
+  /** 0 phases anywhere, 1 every timestamp on the same phase of the tick */
+  strength: number;
+  /** Rayleigh z = n × strength²: about 1 by chance, p ≈ e^-z */
+  z: number;
+};
+
+/**
+ * Whether absolute timestamps sit on a fixed phase of a timer tick. A bot
+ * that sleeps between keys on Windows wakes on the 15.625 ms scheduler tick,
+ * so its events land at the same phase however long it slept; a hand has
+ * no reason to. Unlike `quantum`, which looks at differences, this looks at
+ * the timestamps themselves.
+ */
+export function computePhaseLock(
+  timestamps: number[],
+  period = WINDOWS_TICK_MS,
+): PhaseLock | null {
+  if (timestamps.length < 20) return null;
+  const strength = combStrength(timestamps, period);
+  return { strength, z: timestamps.length * strength ** 2 };
 }
