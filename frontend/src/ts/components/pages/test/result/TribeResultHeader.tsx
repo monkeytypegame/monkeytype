@@ -1,0 +1,61 @@
+import { JSXElement, Show } from "solid-js";
+
+import { getMatchStatus, getRaceUser } from "../../../../states/tribe";
+import { cn } from "../../../../utils/cn";
+import { TribeTimer } from "../../tribe/TribeTimer";
+
+/** "a", "a and b", "a, b and c" */
+function joinNames(ids: string[]): string {
+  const names = ids.map((id) => getRaceUser(id)?.name ?? "?");
+  if (names.length <= 1) return names[0] ?? "";
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+function wins(ids: string[]): string {
+  return ids.length === 1 ? "wins" : "win";
+}
+
+/**
+ * Above the results table: during a match, the race (or the match's end) as
+ * a title like the lobby's room title, with its winners and who is on match
+ * point. The room's timer on the right. Outside a match, only the timer.
+ * Also the lobby's, spectating a race.
+ */
+export function TribeResultHeader(props: { class?: string }): JSXElement {
+  return (
+    <Show when={getMatchStatus()} fallback={<TribeTimer class={props.class} />}>
+      {(status) => (
+        <div
+          class={cn(
+            "grid grid-cols-[1fr_auto] items-center gap-8",
+            props.class,
+          )}
+          data-ui-element="tribeResultHeader"
+        >
+          <div class="grid">
+            <div class={cn("text-3xl", status().over && "text-main")}>
+              {status().over ? "Match over" : `Race ${status().race}`}
+            </div>
+            <div class="text-sub">
+              {status().mode === "health"
+                ? "health"
+                : `first to ${status().firstTo}`}
+              <Show when={status().winners.length > 0}>
+                {" · "}
+                {joinNames(status().winners)} {wins(status().winners)} the{" "}
+                {status().over ? "match" : "race"}
+              </Show>
+              <Show when={status().matchPoint.length > 0}>
+                {" · "}
+                <span class="text-main">
+                  Match point for {joinNames(status().matchPoint)}!
+                </span>
+              </Show>
+            </div>
+          </div>
+          <TribeTimer />
+        </div>
+      )}
+    </Show>
+  );
+}

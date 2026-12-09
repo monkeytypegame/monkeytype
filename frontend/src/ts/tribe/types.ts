@@ -148,6 +148,9 @@ export type RoomMatch = {
   // health mode: eliminated members, the first eliminated first (missing
   // from older servers)
   eliminated?: string[];
+  // the match's races with final positions so far (missing from older
+  // servers)
+  races?: number;
 };
 
 /** A race's final positions and what they did to the match. */

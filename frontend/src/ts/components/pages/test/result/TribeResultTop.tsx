@@ -31,9 +31,9 @@ import { Anime } from "../../../common/anime";
 import { Fa } from "../../../common/Fa";
 import { User } from "../../../common/User";
 import { TribeHealthBar } from "../../tribe/TribeHealthBar";
-import { TribeTimer } from "../../tribe/TribeTimer";
 import { TribeWinsDots } from "../../tribe/TribeWinsDots";
 import { TribeMiniChart } from "../tribe/TribeMiniChart";
+import { TribeResultHeader } from "./TribeResultHeader";
 
 /** The room's test has no end: racers are placed by how long they lasted. */
 function isInfinite(): boolean {
@@ -43,7 +43,7 @@ function isInfinite(): boolean {
 
 /** Tribe's part of the result screen above the result: the race's standings. */
 export function TribeResultTop(props: {
-  /** the lobby shows its own timer */
+  /** the lobby shows its own timer (and no header) */
   hideTimer?: boolean;
   class?: string;
 }): JSXElement {
@@ -74,7 +74,7 @@ export function TribeResultTop(props: {
     <Show when={isInARoom() && participants().length > 0}>
       <div class={cn("grid", props.class)}>
         <Show when={props.hideTimer !== true}>
-          <TribeTimer class="mb-8" />
+          <TribeResultHeader class="mb-8" />
         </Show>
         <table class="w-full border-collapse">
           <thead class="text-xs text-sub">

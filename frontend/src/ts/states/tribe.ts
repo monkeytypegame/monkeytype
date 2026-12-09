@@ -55,10 +55,16 @@ const [store, setStore] = createStore<{
   // first (the server's order). Kept after the match ends, until the next one
   // starts
   eliminated: string[];
+  // the current (or last) match's races with final positions
+  matchRaces: number;
+  // the last match's winners, from its end until the next match starts
+  matchWinners: string[] | undefined;
 }>({
   room: undefined,
   race: emptyRace(),
   eliminated: [],
+  matchRaces: 0,
+  matchWinners: undefined,
 });
 
 export type TribeView = "preloader" | "menu" | "lobby";
@@ -196,6 +202,8 @@ export function setRoom(
     room,
     race: emptyRace(),
     eliminated: [...(room?.match?.eliminated ?? [])],
+    matchRaces: room?.match?.races ?? 0,
+    matchWinners: undefined,
   });
 }
 
@@ -235,7 +243,7 @@ export function setRoomConfig(config: TribeTypes.RoomConfig): void {
 }
 
 export function setRoomTribeMode(tribeMode: TribeTypes.TribeMode): void {
-  setStore("eliminated", []);
+  setStore({ eliminated: [], matchRaces: 0, matchWinners: undefined });
   updateRoom((room) => {
     room.tribeMode = tribeMode;
     // the last match's wins and health don't carry over to a new mode
@@ -251,7 +259,7 @@ export function setRoomTribeMode(tribeMode: TribeTypes.TribeMode): void {
  * health mode, at the config's health.
  */
 export function startMatch(members: string[]): void {
-  setStore("eliminated", []);
+  setStore({ eliminated: [], matchRaces: 0, matchWinners: undefined });
   updateRoom((room) => {
     const startingHealth =
       room.tribeMode.mode === "health"
@@ -281,11 +289,15 @@ export function startMatch(members: string[]): void {
   });
 }
 
-/** The match ended. The users keep their final wins until the next match starts. */
-export function endMatch(): void {
+/**
+ * The match ended, won by `winners`. The users keep their final wins until
+ * the next match starts.
+ */
+export function endMatch(winners: string[] = []): void {
   updateRoom((room) => {
     delete room.match;
   });
+  setStore("matchWinners", winners);
 }
 
 export function setRoomSeed(seed: number): void {
@@ -497,6 +509,9 @@ export function setFinalPositions(data: TribeTypes.FinalPositionsData): void {
     matchOver: data.matchOver,
     damage: data.damage,
   });
+  if (store.room?.match !== undefined) {
+    setStore("matchRaces", (races) => races + 1);
+  }
 }
 
 // match
@@ -504,6 +519,52 @@ export function setFinalPositions(data: TribeTypes.FinalPositionsData): void {
 /** A match is in progress and the last race didn't end it. */
 export function isMatchInProgress(): boolean {
   return store.room?.match !== undefined && !store.race.matchOver;
+}
+
+/**
+ * The results header's match: the race shown (or the match's end), its
+ * winners, and who is a win away from the match. Undefined outside a match of
+ * several races (and before the first one).
+ */
+export type MatchStatus = {
+  mode: "firstTo" | "health";
+  firstTo: number | undefined;
+  over: boolean;
+  // the race shown: the one being raced, or the last one finished
+  race: number;
+  // the race's winners, or the match's once it's over (ids)
+  winners: string[];
+  // firstTo: members a race win away from winning the match (ids)
+  matchPoint: string[];
+};
+
+export function getMatchStatus(): MatchStatus | undefined {
+  const tribeMode = store.room?.tribeMode;
+  if (tribeMode === undefined || tribeMode.mode === "single") return undefined;
+  const match = store.room?.match;
+  const over = store.race.matchOver || store.matchWinners !== undefined;
+  if (match === undefined && !over) return undefined;
+  const raceWinners = Object.entries(store.race.positions)
+    .filter(([, p]) => p.position === 1)
+    .map(([id]) => id);
+  const isRaceFinal = Object.keys(store.race.positions).length > 0;
+  const firstTo =
+    tribeMode.mode === "firstTo" ? tribeMode.config.firstTo : undefined;
+  const matchPoint =
+    over || match === undefined || firstTo === undefined
+      ? []
+      : match.members.filter((id) => match.wins[id] === firstTo - 1);
+  return {
+    mode: tribeMode.mode,
+    firstTo,
+    over,
+    race: store.matchRaces + (isRaceFinal ? 0 : 1),
+    winners:
+      over && store.matchWinners !== undefined && store.matchWinners.length > 0
+        ? store.matchWinners
+        : raceWinners,
+    matchPoint,
+  };
 }
 
 /**

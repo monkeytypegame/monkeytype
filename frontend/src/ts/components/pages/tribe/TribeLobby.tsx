@@ -13,6 +13,7 @@ import {
 import { areSpectatorWordsReady } from "../../../tribe/spectator-words";
 import { ROOM_STATE } from "../../../tribe/types";
 import { Fa } from "../../common/Fa";
+import { TribeResultHeader } from "../test/result/TribeResultHeader";
 import { TribeResultTop } from "../test/result/TribeResultTop";
 import { TribeBars } from "./TribeBars";
 import { TribeChat } from "./TribeChat";
@@ -20,7 +21,6 @@ import { TribeInviteLink } from "./TribeInviteLink";
 import { TribeRoomButtons } from "./TribeRoomButtons";
 import { TribeRoomSettingsBar } from "./TribeRoomSettingsBar";
 import { TribeSpectatorWords } from "./TribeSpectatorWords";
-import { TribeTimer } from "./TribeTimer";
 import { TribeUserPills } from "./TribeUserPills";
 
 // the test page's typing test is as wide as the line width, unless unlimited
@@ -50,7 +50,7 @@ export function TribeLobby(): JSXElement {
   return (
     <div class="grid gap-8">
       <Show when={showBars()}>
-        <TribeTimer />
+        <TribeResultHeader />
       </Show>
       {/* once someone finished: the standings, bars for those still typing */}
       <Show when={showBars() && hasAnyRaceParticipantFinished()}>

@@ -1,0 +1,107 @@
+import { render } from "@solidjs/testing-library";
+import { beforeEach, describe, expect, it } from "vitest";
+
+import { TribeResultHeader } from "../../../../../src/ts/components/pages/test/result/TribeResultHeader";
+import * as TribeState from "../../../../../src/ts/states/tribe";
+import {
+  enterRoom,
+  finishRace,
+  firstTo3,
+  health1000,
+  makeUser,
+  startRace,
+} from "../../../../__harness__/tribe-room";
+
+function header(container: HTMLElement): string | undefined {
+  return container
+    .querySelector('[data-ui-element="tribeResultHeader"]')
+    ?.textContent?.replace(/\s+/g, " ")
+    .trim();
+}
+
+describe("TribeResultHeader", () => {
+  beforeEach(() => {
+    enterRoom([makeUser("a"), makeUser("b")], { tribeMode: firstTo3 });
+  });
+
+  it("isn't shown outside a match", () => {
+    enterRoom([makeUser("a"), makeUser("b")]);
+    startRace();
+    const { container } = render(() => <TribeResultHeader />);
+
+    expect(header(container)).toBeUndefined();
+    expect(
+      container.querySelector('[data-ui-element="tribeResultsTimer"]'),
+    ).not.toBeNull();
+  });
+
+  it("shows the race being raced, then its winner", () => {
+    TribeState.startMatch(["a", "b"]);
+    startRace();
+    const { container } = render(() => <TribeResultHeader />);
+    expect(header(container)).toContain("Race 1");
+
+    finishRace({ positions: { 1: [{ id: "b" }] }, wins: { a: 0, b: 1 } });
+
+    expect(header(container)).toContain("Race 1");
+    expect(header(container)).toContain("first to 3 · b wins the race");
+  });
+
+  it("counts the match's races", () => {
+    TribeState.startMatch(["a", "b"]);
+    startRace();
+    finishRace({ positions: { 1: [{ id: "a" }] }, wins: { a: 1, b: 0 } });
+    startRace();
+    const { container } = render(() => <TribeResultHeader />);
+
+    expect(header(container)).toContain("Race 2");
+  });
+
+  it("calls match point for those a win away", () => {
+    TribeState.startMatch(["a", "b"]);
+    startRace();
+    finishRace({ positions: { 1: [{ id: "a" }] }, wins: { a: 2, b: 2 } });
+    const { container } = render(() => <TribeResultHeader />);
+
+    expect(header(container)).toContain("Match point for a and b!");
+  });
+
+  it("shows the match's end and its winner", () => {
+    TribeState.startMatch(["a", "b"]);
+    startRace();
+    finishRace({
+      positions: { 1: [{ id: "b" }] },
+      wins: { a: 2, b: 3 },
+      matchOver: true,
+    });
+    const { container } = render(() => <TribeResultHeader />);
+    expect(header(container)).toContain("Match over");
+    expect(header(container)).toContain("b wins the match");
+    expect(header(container)).not.toContain("Match point");
+
+    // the last other member left between races: the server names the winner
+    TribeState.startMatch(["a", "b"]);
+    TribeState.endMatch(["a"]);
+    expect(header(container)).toContain("a wins the match");
+  });
+
+  it("names the health mode", () => {
+    enterRoom([makeUser("a"), makeUser("b")], { tribeMode: health1000 });
+    TribeState.startMatch(["a", "b"]);
+    startRace();
+    const { container } = render(() => <TribeResultHeader />);
+
+    expect(header(container)).toContain("Race 1");
+    expect(header(container)).toContain("health");
+  });
+
+  it("starts counting from the server's races on joining mid-match", () => {
+    enterRoom([makeUser("a"), makeUser("b")], {
+      tribeMode: firstTo3,
+      match: { members: ["a", "b"], wins: { a: 1, b: 1 }, races: 2 },
+    });
+    const { container } = render(() => <TribeResultHeader />);
+
+    expect(header(container)).toContain("Race 3");
+  });
+});
