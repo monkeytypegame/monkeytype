@@ -1,4 +1,4 @@
-import { JSXElement } from "solid-js";
+import { createMemo, JSXElement } from "solid-js";
 
 import {
   getNextRaceCountdown,
@@ -23,16 +23,28 @@ function currentTimer(): { label: string; value: string | undefined } {
 
 /** room countdowns as a pill, faded out while nothing counts down */
 export function TribeTimer(props: { class?: string }): JSXElement {
+  // while fading out, keep the last countdown's text instead of whatever
+  // timer label falls through
+  const shown = createMemo<{ label: string; value: string | undefined }>(
+    (previous) => {
+      const timer = currentTimer();
+      if (timer.value !== undefined) return timer;
+      return previous.value === undefined ? timer : previous;
+    },
+    { label: "", value: undefined },
+  );
+  const isCounting = (): boolean => currentTimer().value !== undefined;
+
   return (
     <div
       class={cn(
         "justify-self-center rounded bg-main px-4 py-2 text-bg transition-opacity duration-125",
-        currentTimer().value === undefined && "opacity-0",
+        !isCounting() && "opacity-0",
         props.class,
       )}
       data-ui-element="tribeResultsTimer"
     >
-      {currentTimer().label}: {currentTimer().value ?? "-"}s
+      {shown().label}: {shown().value ?? "-"}s
     </div>
   );
 }

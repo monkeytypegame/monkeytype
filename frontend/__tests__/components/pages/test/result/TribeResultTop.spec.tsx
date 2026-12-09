@@ -225,6 +225,18 @@ describe("TribeResultTop timer", () => {
     expect(timer(container)).not.toHaveClass("opacity-0");
   });
 
+  it("keeps the last countdown's text while fading out", () => {
+    TribeState.startMatch(["a", "b"]);
+    startRace();
+    finishRace({ wins: { a: 1, b: 0 } });
+    const { container } = render(() => <TribeResultTop />);
+
+    TribeState.setNextRaceCountdown("1");
+    TribeState.setNextRaceCountdown(undefined);
+    expect(timer(container)).toHaveTextContent("Next race in: 1s");
+    expect(timer(container)).toHaveClass("opacity-0");
+  });
+
   it("shows the results timer outside a match", () => {
     startRace();
     finishRace({});
