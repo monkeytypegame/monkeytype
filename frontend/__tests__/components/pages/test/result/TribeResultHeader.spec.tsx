@@ -132,4 +132,21 @@ describe("TribeResultHeader", () => {
       "first to 3 · race 1 · everyone was afk",
     );
   });
+
+  it("says a matchmaking room is waiting for players, then to get ready", () => {
+    enterRoom([makeUser("a"), makeUser("b")], {
+      type: "mm",
+      name: "short quotes",
+      state: "RACE_COUNTDOWN",
+      tribeMode: firstTo3,
+    });
+    TribeState.setRaceCountdown("9");
+    const { container } = render(() => <TribeResultHeader noTimer />);
+    expect(header(container)).toContain("Waiting for players");
+    expect(header(container)).toContain("short quotes · 2 players");
+
+    TribeState.setRaceCountdown("5");
+    expect(header(container)).toContain("Get ready!");
+    TribeState.setRaceCountdown(undefined);
+  });
 });

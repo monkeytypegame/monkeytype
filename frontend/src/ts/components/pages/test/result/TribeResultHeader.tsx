@@ -1,6 +1,12 @@
 import { JSXElement, Show } from "solid-js";
 
-import { getMatchStatus, getRaceUser } from "../../../../states/tribe";
+import {
+  getMatchStatus,
+  getRaceCountdown,
+  getRaceUser,
+  getRoom,
+  isMatchmakingWaiting,
+} from "../../../../states/tribe";
 import { cn } from "../../../../utils/cn";
 import { TribeTimer } from "../../tribe/TribeTimer";
 
@@ -38,12 +44,46 @@ function overTitle(winners: string[], cancelReason?: string): string {
  * a title like the lobby's room title, with its winners and who is on match
  * point. The room's timer on the right. Outside a match, only the timer.
  * Also the lobby's, spectating a race, and the race's test's (without the
- * timer: nothing outside a match).
+ * timer: nothing outside a match). A matchmaking room waiting for players
+ * says so.
  */
 export function TribeResultHeader(props: {
   class?: string;
   noTimer?: boolean;
 }): JSXElement {
+  return (
+    <Show
+      when={!isMatchmakingWaiting()}
+      fallback={<MatchmakingWaitingHeader class={props.class} />}
+    >
+      <MatchHeader class={props.class} noTimer={props.noTimer} />
+    </Show>
+  );
+}
+
+/** A matchmaking room before its match: open to joins until 5s are left. */
+function MatchmakingWaitingHeader(props: { class?: string }): JSXElement {
+  const players = (): number => Object.keys(getRoom()?.users ?? {}).length;
+  // joins close at 5s left
+  const isClosing = (): boolean => {
+    const countdown = getRaceCountdown();
+    return (
+      countdown !== undefined && countdown !== "" && Number(countdown) <= 5
+    );
+  };
+  return (
+    <div class={cn("grid", props.class)} data-ui-element="tribeResultHeader">
+      <div class="text-3xl text-text">
+        {isClosing() ? "Get ready!" : "Waiting for players"}
+      </div>
+      <div class="text-sub">
+        {getRoom()?.name} · {players()} {players() === 1 ? "player" : "players"}
+      </div>
+    </div>
+  );
+}
+
+function MatchHeader(props: { class?: string; noTimer?: boolean }): JSXElement {
   return (
     <Show
       when={getMatchStatus()}
