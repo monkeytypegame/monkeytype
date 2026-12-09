@@ -59,12 +59,15 @@ const [store, setStore] = createStore<{
   matchRaces: number;
   // the last match's winners, from its end until the next match starts
   matchWinners: string[] | undefined;
+  // why the last match was cancelled (no winners), until the next one starts
+  matchCancelReason: string | undefined;
 }>({
   room: undefined,
   race: emptyRace(),
   eliminated: [],
   matchRaces: 0,
   matchWinners: undefined,
+  matchCancelReason: undefined,
 });
 
 export type TribeView = "preloader" | "menu" | "lobby";
@@ -204,6 +207,7 @@ export function setRoom(
     eliminated: [...(room?.match?.eliminated ?? [])],
     matchRaces: room?.match?.races ?? 0,
     matchWinners: undefined,
+    matchCancelReason: undefined,
   });
 }
 
@@ -243,7 +247,12 @@ export function setRoomConfig(config: TribeTypes.RoomConfig): void {
 }
 
 export function setRoomTribeMode(tribeMode: TribeTypes.TribeMode): void {
-  setStore({ eliminated: [], matchRaces: 0, matchWinners: undefined });
+  setStore({
+    eliminated: [],
+    matchRaces: 0,
+    matchWinners: undefined,
+    matchCancelReason: undefined,
+  });
   updateRoom((room) => {
     room.tribeMode = tribeMode;
     // the last match's wins and health don't carry over to a new mode
@@ -259,7 +268,12 @@ export function setRoomTribeMode(tribeMode: TribeTypes.TribeMode): void {
  * health mode, at the config's health.
  */
 export function startMatch(members: string[]): void {
-  setStore({ eliminated: [], matchRaces: 0, matchWinners: undefined });
+  setStore({
+    eliminated: [],
+    matchRaces: 0,
+    matchWinners: undefined,
+    matchCancelReason: undefined,
+  });
   updateRoom((room) => {
     const startingHealth =
       room.tribeMode.mode === "health"
@@ -290,14 +304,15 @@ export function startMatch(members: string[]): void {
 }
 
 /**
- * The match ended, won by `winners`. The users keep their final wins until
- * the next match starts.
+ * The match ended, won by `winners`, or cancelled (no winners) for
+ * `cancelReason`. The users keep their final wins until the next match
+ * starts.
  */
-export function endMatch(winners: string[] = []): void {
+export function endMatch(winners: string[] = [], cancelReason?: string): void {
   updateRoom((room) => {
     delete room.match;
   });
-  setStore("matchWinners", winners);
+  setStore({ matchWinners: winners, matchCancelReason: cancelReason });
 }
 
 export function setRoomSeed(seed: number): void {
@@ -530,6 +545,8 @@ export type MatchStatus = {
   mode: "firstTo" | "health";
   firstTo: number | undefined;
   over: boolean;
+  // the match ended without a winner: why (the server's reason code)
+  cancelReason: string | undefined;
   // the race shown: the one being raced, or the last one finished
   race: number;
   // the race's winners, or the match's once it's over (ids)
@@ -558,6 +575,7 @@ export function getMatchStatus(): MatchStatus | undefined {
     mode: tribeMode.mode,
     firstTo,
     over,
+    cancelReason: store.matchCancelReason,
     // over: the race that ended it (none raced after it)
     race: store.matchRaces + (isRaceFinal || over ? 0 : 1),
     winners:

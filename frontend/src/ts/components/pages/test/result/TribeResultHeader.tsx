@@ -15,6 +15,24 @@ function wins(ids: string[]): string {
   return ids.length === 1 ? "wins" : "win";
 }
 
+// why the server cancelled a match, by its reason code
+const cancelReasons: Record<string, string> = {
+  everyone_afk: "everyone was afk",
+  nobody_typed: "everyone was afk",
+  all_members_left: "every player left",
+  all_eliminated: "everyone was eliminated",
+};
+
+function cancelText(reason: string): string {
+  return cancelReasons[reason] ?? reason.replaceAll("_", " ");
+}
+
+function overTitle(winners: string[], cancelReason?: string): string {
+  if (cancelReason !== undefined) return "Match cancelled";
+  if (winners.length === 0) return "Match over";
+  return `${joinNames(winners)} ${wins(winners)} the match!`;
+}
+
 /**
  * Above the results table: during a match, the race (or the match's end) as
  * a title like the lobby's room title, with its winners and who is on match
@@ -47,11 +65,7 @@ export function TribeResultHeader(props: {
             <div class="text-3xl text-text">
               <Show
                 when={!status().over}
-                fallback={
-                  status().winners.length > 0
-                    ? `${joinNames(status().winners)} ${wins(status().winners)} the match!`
-                    : "Match over"
-                }
+                fallback={overTitle(status().winners, status().cancelReason)}
               >
                 Race {status().race}
               </Show>
@@ -61,7 +75,17 @@ export function TribeResultHeader(props: {
                 ? "health"
                 : `first to ${status().firstTo}`}
               {/* over: the race that ended it */}
-              <Show when={!status().over} fallback={` · race ${status().race}`}>
+              <Show
+                when={!status().over}
+                fallback={
+                  <>
+                    {` · race ${status().race}`}
+                    <Show when={status().cancelReason}>
+                      {(reason) => ` · ${cancelText(reason())}`}
+                    </Show>
+                  </>
+                }
+              >
                 <Show when={status().winners.length > 0}>
                   {" · "}
                   {joinNames(status().winners)} {wins(status().winners)} the

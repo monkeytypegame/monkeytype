@@ -668,7 +668,7 @@ TribeSocket.in.room.matchStarted((data) => {
 
 TribeSocket.in.room.matchEnded((data) => {
   const state = getRoom()?.state;
-  endMatch(data.winners);
+  endMatch(data.winners, data.cancelled?.reason);
   // a matchmaking match ended before its next race (the last member left):
   // no result to show, out of the room
   if (

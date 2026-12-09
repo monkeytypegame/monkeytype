@@ -204,7 +204,13 @@ function matchStarted(callback: (data: { members: string[] }) => void): void {
   Socket.on("room_match_started", callback);
 }
 
-function matchEnded(callback: (data: { winners: string[] }) => void): void {
+function matchEnded(
+  callback: (data: {
+    winners: string[];
+    // the match ended without a winner
+    cancelled?: { reason: string };
+  }) => void,
+): void {
   Socket.on("room_match_ended", callback);
 }
 

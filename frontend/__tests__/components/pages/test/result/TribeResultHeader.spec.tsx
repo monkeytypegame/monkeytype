@@ -119,4 +119,17 @@ describe("TribeResultHeader", () => {
       inside.container.querySelector('[data-ui-element="tribeResultsTimer"]'),
     ).toBeNull();
   });
+
+  it("says why a match was cancelled", () => {
+    TribeState.startMatch(["a", "b"]);
+    startRace();
+    finishRace({ positions: {}, wins: { a: 0, b: 0 }, matchOver: true });
+    TribeState.endMatch([], "everyone_afk");
+    const { container } = render(() => <TribeResultHeader />);
+
+    expect(header(container)).toContain("Match cancelled");
+    expect(header(container)).toContain(
+      "first to 3 · race 1 · everyone was afk",
+    );
+  });
 });
