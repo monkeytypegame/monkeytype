@@ -10,6 +10,7 @@ import {
 } from "../../../states/tribe";
 import { initRace } from "../../../tribe/tribe";
 import tribeSocket from "../../../tribe/tribe-socket";
+import { FaSolidIcon } from "../../../types/font-awesome";
 import { cn } from "../../../utils/cn";
 import { Button } from "../../common/Button";
 
@@ -23,6 +24,15 @@ export function TribeRoomButtons(props: {
   const isSpectating = (): boolean => getSelf()?.isSpectating ?? false;
   const isReady = (): boolean => getSelf()?.isReady ?? false;
   const isLobby = (): boolean => props.location === "lobby";
+  // a spectating leader starts a race they won't type in
+  const startText = (): string => {
+    if (isSpectating()) return isLobby() ? "Start race" : "Next race";
+    return isLobby() ? "Start test" : "Next test";
+  };
+  const startIcon = (): FaSolidIcon => {
+    if (isSpectating()) return "fa-play";
+    return isLobby() ? "fa-keyboard" : "fa-chevron-right";
+  };
   const isStartEnabled = (): boolean => canEditRoom() && !isConfigSyncing();
   // the start button can be pressed, everyone but the leader is ready or
   // spectating, and someone is ready
@@ -60,11 +70,8 @@ export function TribeRoomButtons(props: {
         {/* a spectating leader starts the race for everyone else */}
         <Button
           class={cn(tall(), canStart() && "animate-ring-pulse")}
-          fa={{
-            icon:
-              props.location === "lobby" ? "fa-keyboard" : "fa-chevron-right",
-          }}
-          text={props.location === "lobby" ? "Start test" : "Next test"}
+          fa={{ icon: startIcon() }}
+          text={startText()}
           disabled={!isStartEnabled()}
           onClick={initRace}
         />
