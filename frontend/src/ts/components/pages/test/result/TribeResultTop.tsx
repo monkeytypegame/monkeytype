@@ -7,6 +7,7 @@ import {
   getMiniCrowns,
   getRaceDamage,
   getRaceParticipants,
+  getRaceUser,
   getRacers,
   getRacePosition,
   getRoom,
@@ -153,7 +154,7 @@ function ResultRow(props: {
   matchPosition?: number;
 }): JSXElement {
   const id = (): string => props.participant.id;
-  const user = (): TribeUser | undefined => getRoom()?.users[id()];
+  const user = (): TribeUser | undefined => getRaceUser(id());
   const isMe = (): boolean => id() === getSocketId();
   const position = () =>
     props.matchPosition !== undefined

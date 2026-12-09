@@ -99,6 +99,39 @@ describe("TribeResultTop wins column", () => {
     ]);
   });
 
+  it("keeps a member who left after the match was over as they were", () => {
+    TribeState.startMatch(["a", "b"]);
+    startRace();
+    TribeState.updateUser("b", {
+      isFinished: true,
+      result: {
+        wpm: 80,
+        acc: 97,
+        raw: 82,
+        consistency: 70,
+        charStats: [1, 0, 0, 0],
+        resolve: { login: false, bailedOut: false },
+      } as User["result"],
+    });
+    finishRace({
+      positions: { 1: [{ id: "b" }], 2: [{ id: "a" }] },
+      wins: { a: 0, b: 3 },
+      matchOver: true,
+    });
+    TribeState.endMatch();
+    TribeState.removeUser("b");
+    const { container } = render(() => <TribeResultTop />);
+
+    expect(rowDots(container)).toEqual([
+      [true, true, true],
+      [false, false, false],
+    ]);
+    const winner = container.querySelector("tbody tr");
+    expect(winner).not.toHaveClass("opacity-25");
+    expect(winner?.textContent).toContain("80");
+    expect(winner?.textContent).not.toContain("left");
+  });
+
   it("shows no dots for a member who left", () => {
     TribeState.startMatch(["a", "b"]);
     startRace();

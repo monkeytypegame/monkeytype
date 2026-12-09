@@ -1,5 +1,5 @@
 import { createMemo, createSignal } from "solid-js";
-import { createStore, produce } from "solid-js/store";
+import { createStore, produce, unwrap } from "solid-js/store";
 import { createTrigger } from "../hooks/createTrigger";
 import * as TribeTypes from "../tribe/types";
 import type { FaSolidIcon } from "../types/font-awesome";
@@ -32,6 +32,9 @@ type Race = {
   matchOver: boolean;
   // health mode: the health each racer lost in this race
   damage: Record<string, number>;
+  // racers who left once the race's (and match's) results were final: their
+  // results stay shown as they were
+  departed: Record<string, TribeTypes.User>;
 };
 
 function emptyRace(): Race {
@@ -41,6 +44,7 @@ function emptyRace(): Race {
     miniCrowns: undefined,
     matchOver: false,
     damage: {},
+    departed: {},
   };
 }
 
@@ -322,6 +326,15 @@ export function addUser(user: TribeTypes.User): void {
 }
 
 export function removeUser(userId: string): void {
+  // left after the final results: their row stays as it was
+  const user = store.room?.users[userId];
+  if (
+    user !== undefined &&
+    store.race.positions[userId] !== undefined &&
+    !isMatchInProgress()
+  ) {
+    setStore("race", "departed", userId, structuredClone(unwrap(user)));
+  }
   updateRoom((room) => {
     // oxlint-disable-next-line no-dynamic-delete
     delete room.users[userId];
@@ -407,6 +420,7 @@ export function resetUsersForRace(): void {
     miniCrowns: undefined,
     matchOver: false,
     damage: {},
+    departed: {},
   });
 }
 
@@ -541,10 +555,17 @@ export function getRaceParticipants(): RaceParticipant[] {
   return store.race.participants;
 }
 
-/** The race's participants still in the room. */
+/**
+ * A race participant: in the room, or left once the results were final.
+ */
+export function getRaceUser(userId: string): TribeTypes.User | undefined {
+  return store.room?.users[userId] ?? store.race.departed[userId];
+}
+
+/** The race's participants still in the room, or left after the results. */
 export function getRacers(): TribeTypes.User[] {
   return store.race.participants.flatMap((p) => {
-    const user = store.room?.users[p.id];
+    const user = getRaceUser(p.id);
     return user !== undefined ? [user] : [];
   });
 }
