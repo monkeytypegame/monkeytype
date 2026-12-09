@@ -53,6 +53,7 @@ vi.mock("../../src/ts/url-actions/actions/bot-detected-help", () => ({
     param: "botDetectedHelp",
     failure: "Failed botDetectedHelp",
     encoding: "plain",
+    valueless: true,
     schema: z.string(),
     apply: vi.fn(),
   },
@@ -87,11 +88,19 @@ describe("applyUrlActions", () => {
     expect(applyUrlActions(location("?foo=1", "top"))).toBeUndefined();
   });
 
-  it("opens the bot detected help questionnaire for its param", () => {
-    const rest = applyUrlActions(location("?botDetectedHelp=1&foo=1"));
+  it("opens the bot detected help questionnaire for a valueless param", () => {
+    // with no value at all, and with one: both are the same link
+    for (const [searchStr, expected] of [
+      ["?botDetectedHelp&foo=1", { foo: "1" }],
+      ["?botDetectedHelp=1", {}],
+    ] as const) {
+      vi.mocked(applyBotDetectedHelp).mockClear();
 
-    expect(rest).toEqual({ search: { foo: "1" }, hash: "" });
-    expect(applyBotDetectedHelp).toHaveBeenCalled();
+      const rest = applyUrlActions(location(searchStr));
+
+      expect(rest).toEqual({ search: expected, hash: "" });
+      expect(applyBotDetectedHelp).toHaveBeenCalledWith("");
+    }
   });
 
   it("drops the action params and keeps the rest", () => {

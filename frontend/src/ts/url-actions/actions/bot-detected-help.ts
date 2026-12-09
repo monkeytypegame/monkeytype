@@ -1,4 +1,4 @@
-// Bot detected help links (?botDetectedHelp=1): a url action (../action.ts)
+// Bot detected help links (?botDetectedHelp): a url action (../action.ts)
 
 import { z } from "zod";
 
@@ -10,7 +10,8 @@ export const botDetectedHelpAction = defineSearchAction({
   param: "botDetectedHelp",
   encoding: "plain",
   failure: "Failed to open bot detected help",
-  // its presence is the action: the value only has to be there
+  // the param on its own is the link, so its value is never read
+  valueless: true,
   schema: z.string(),
   apply: (): void => {
     showModal("BotDetectedHelp");

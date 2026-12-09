@@ -48,7 +48,16 @@ function getActionParams(
   action: UrlAction,
   url: UrlParts,
 ): Record<string, string> {
-  return getRawParams(action.in === "search" ? url.searchStr : url.hash);
+  const params = getRawParams(
+    action.in === "search" ? url.searchStr : url.hash,
+  );
+
+  // a valueless action is triggered by the param alone: ?botDetectedHelp
+  if (action.valueless === true) {
+    return Object.hasOwn(params, action.param) ? { [action.param]: "" } : {};
+  }
+
+  return params;
 }
 
 function dropAction(action: UrlAction, url: UrlParts): UrlParts {
