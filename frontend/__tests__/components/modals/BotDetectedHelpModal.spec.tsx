@@ -45,6 +45,24 @@ describe("components/modals/bot-detected-help/BotDetectedHelpModal.tsx", () => {
     return found;
   }
 
+  /** The instructions as they are rendered: each line trimmed, blank lines
+   * kept as the break between the reason and the bullets. */
+  function instructions(index: number): string {
+    return question(index)
+      .instructions.split("\n")
+      .map((line) => line.trim())
+      .join("\n")
+      .trim();
+  }
+
+  /** The instructions element, matched on its text rather than a substring. */
+  function instructionsShown(index: number): boolean {
+    const expected = instructions(index);
+    return [...document.querySelectorAll("#BotDetectedHelpModal div")].some(
+      (el) => el.textContent === expected,
+    );
+  }
+
   function clickButton(text: string): void {
     const button = screen.getByText(text).closest("button");
     if (button === null) throw new Error(`"${text}" is not in a button`);
@@ -80,7 +98,8 @@ describe("components/modals/bot-detected-help/BotDetectedHelpModal.tsx", () => {
 
     clickButton("yes");
 
-    expect(screen.getByText(question(0).instructions)).toBeInTheDocument();
+    // the instructions keep their line breaks, so the steps read as steps
+    expect(instructionsShown(0)).toBe(true);
 
     clickButton("still happening");
 
@@ -94,7 +113,7 @@ describe("components/modals/bot-detected-help/BotDetectedHelpModal.tsx", () => {
     clickButton("this fixed it");
 
     await waitFor(() => {
-      expect(screen.queryByText(question(0).instructions)).toBeNull();
+      expect(instructionsShown(0)).toBe(false);
     });
   });
 

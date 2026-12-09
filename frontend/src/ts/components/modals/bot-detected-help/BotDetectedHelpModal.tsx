@@ -62,7 +62,11 @@ export function BotDetectedHelpModal(): JSXElement {
       <Show when={fixing()}>
         {(question) => (
           <div class="grid gap-4">
-            <div class="text-sub">{question().instructions}</div>
+            {/* the steps are a line each, so the newlines are kept and the
+                indentation of the source is not */}
+            <div class="whitespace-pre-line text-sub">
+              {trimLines(question().instructions)}
+            </div>
             <div class="grid grid-cols-2 gap-2">
               <Button
                 variant="button"
@@ -133,6 +137,15 @@ export function BotDetectedHelpModal(): JSXElement {
       </Show>
     </AnimatedModal>
   );
+}
+
+/** The instructions line by line, without the indentation of the source. */
+function trimLines(instructions: string): string {
+  return instructions
+    .split("\n")
+    .map((line) => line.trim())
+    .join("\n")
+    .trim();
 }
 
 /** #bugs-and-support on the monkeytype discord */
