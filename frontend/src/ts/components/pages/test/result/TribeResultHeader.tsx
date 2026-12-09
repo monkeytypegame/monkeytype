@@ -44,7 +44,7 @@ export function TribeResultHeader(props: {
           data-ui-element="tribeResultHeader"
         >
           <div class="grid">
-            <div class={cn("text-3xl", status().over && "text-main")}>
+            <div class="text-3xl text-text">
               <Show
                 when={!status().over}
                 fallback={
