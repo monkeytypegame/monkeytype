@@ -111,7 +111,7 @@ export function TribeRoomSettingsBar(props: { class?: string }): JSXElement {
         variant="text"
         class="whitespace-nowrap"
         fa={{ icon: "fa-cog" }}
-        text="more settings"
+        text="more"
         onClick={() => showModal("TribeRoomSettings")}
       />
     </div>
