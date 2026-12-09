@@ -19,14 +19,15 @@ import {
   shownItems,
 } from "./TribeRoomConfig";
 
-/** test settings shown in the bar although they're modifiers */
-const quickModifiers = new Set<RoomDisplay["subgroup"]>(["stopOnError"]);
+/** a modifier shown in the bar, even when off */
+const stopOnError: RoomDisplay["subgroup"] = "stopOnError";
 
-/** tribe settings left to the modal */
+/** tribe and test settings left to the modal */
 const modalOnly = new Set<RoomDisplay["subgroup"]>([
   healthMultiplierSubgroup,
   healthRaceMultiplierSubgroup,
   secondsBetweenRaceSubgroup,
+  "difficulty",
 ]);
 
 /** a section's items that are set to something */
@@ -43,8 +44,10 @@ function activeItems(
 
 function quickText(item: RoomDisplay): string {
   const value = itemValue(item);
+  if (item.subgroup === stopOnError) {
+    return value === "off" ? "stop on error off" : `stop on ${value}`;
+  }
   if (value === "on") return item.name;
-  if (item.subgroup === "stopOnError") return `stop on ${value}`;
   return value;
 }
 
@@ -62,22 +65,23 @@ function QuickItem(props: { item: RoomDisplay }): JSXElement {
 }
 
 /**
- * The room config in one line: the tribe mode and its main value, test values
- * (and stop on error), a
- * count of the other active modifiers and fail conditions. The gear opens the
- * full config.
+ * The room config in one line: the tribe mode and its main value, the main
+ * test values and stop on error, a count of the other active modifiers and
+ * fail conditions. The gear opens the full config.
  */
 export function TribeRoomSettingsBar(props: { class?: string }): JSXElement {
   const tribeItems = (): RoomDisplay[] =>
     activeItems(["tribe"], (item) => !modalOnly.has(item.subgroup));
   const testItems = (): RoomDisplay[] => [
-    ...activeItems(["test"]),
-    ...activeItems(["modifiers"], (item) => quickModifiers.has(item.subgroup)),
+    ...activeItems(["test"], (item) => !modalOnly.has(item.subgroup)),
+    ...shownItems(
+      sections.find((s) => s.title === "modifiers")?.items ?? [],
+    ).filter((item) => item.subgroup === stopOnError),
   ];
   const extraCount = (): number =>
     activeItems(
       ["modifiers", "fail conditions"],
-      (item) => !quickModifiers.has(item.subgroup),
+      (item) => item.subgroup !== stopOnError,
     ).length;
 
   return (
