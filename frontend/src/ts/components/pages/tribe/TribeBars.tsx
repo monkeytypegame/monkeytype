@@ -131,7 +131,7 @@ function BarRow(props: {
             {/* members who left lost their health */}
             <Show when={user()?.health !== undefined}>
               <TribeHealthBar
-                class={cn("h-0.5 w-16", isMe() ? "text-main" : "text-text")}
+                class={cn("w-16", isMe() ? "text-main" : "text-text")}
                 health={user()?.health ?? 0}
                 startingHealth={startingHealth()}
               />
