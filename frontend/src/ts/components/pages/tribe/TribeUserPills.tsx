@@ -8,15 +8,22 @@ import {
   setTribeUserSettingsUserId,
 } from "../../../states/tribe";
 import { User } from "../../../tribe/types";
+import { FaSolidIcon } from "../../../types/font-awesome";
 import { cn } from "../../../utils/cn";
 import { Button } from "../../common/Button";
 import { Fa } from "../../common/Fa";
 
-function userStatus(user: User): string {
-  if (user.isTyping && !user.isFinished) return "racing";
-  if (user.isSpectating) return "spectating";
-  if (user.isLeader) return "leader";
-  return user.isReady ? "ready" : "not ready";
+type Status = { text: string; icon: FaSolidIcon };
+
+function userStatus(user: User): Status {
+  if (user.isTyping && !user.isFinished) {
+    return { text: "racing", icon: "fa-keyboard" };
+  }
+  if (user.isSpectating) return { text: "spectating", icon: "fa-eye" };
+  if (user.isLeader) return { text: "leader", icon: "fa-star" };
+  return user.isReady
+    ? { text: "ready", icon: "fa-check" }
+    : { text: "not ready", icon: "fa-hourglass-half" };
 }
 
 /** the room's users, stacked, each with a status below the name */
@@ -48,7 +55,10 @@ function UserPill(props: { user: User }): JSXElement {
           <Fa icon="fa-star" class="ml-2 text-xs text-main" />
         </Show>
       </div>
-      <div class="col-start-2 text-xs text-sub">{userStatus(props.user)}</div>
+      <div class="col-start-2 text-xs text-sub">
+        <Fa icon={userStatus(props.user).icon} fixedWidth class="mr-1" />
+        {userStatus(props.user).text}
+      </div>
       <Show when={isLeader() && !isMe()}>
         <Button
           variant="text"
