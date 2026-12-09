@@ -48,6 +48,12 @@ export type ResultData = {
   /** a field is undefined or NaN: never saved */
   malformed: boolean;
   check: ResultDataCheck;
+  /**
+   * The check for a tribe race: a race decides its own length (an infinite one
+   * ends when everyone else is out), so it is never too short. Not saved
+   * either way: saving follows `check`.
+   */
+  tribeCheck: ResultDataCheck;
   /** no keypresses in the last 5 seconds (never for a bail out) */
   afkDetected: boolean;
   end: TestEnd;
@@ -71,6 +77,9 @@ export function buildResultData(eventLog: EventLog, end: TestEnd): ResultData {
     completedEvent,
     malformed: countUndefined(completedEvent) > 0,
     check: checkResult(completedEvent, eventLog, end, afkDetected),
+    tribeCheck: checkResult(completedEvent, eventLog, end, afkDetected, {
+      allowShort: true,
+    }),
     afkDetected,
     end,
     eventLog,
@@ -92,11 +101,31 @@ function countUndefined(input: unknown): number {
   }
 }
 
+/** Shorter than a result worth saving: a short config or a short open test. */
+function isShortTest(ce: CompletedResult, mode2Number: number): boolean {
+  const settings = getTestSettings();
+  return (
+    (settings.mode === "time" && mode2Number < 15 && mode2Number > 0) ||
+    (settings.mode === "time" && mode2Number === 0 && ce.testDuration < 15) ||
+    (settings.mode === "words" && mode2Number < 10 && mode2Number > 0) ||
+    (settings.mode === "words" && mode2Number === 0 && ce.testDuration < 15) ||
+    (settings.mode === "custom" &&
+      (settings.customText.limit.mode === "word" ||
+        settings.customText.limit.mode === "section") &&
+      settings.customText.limit.value < 10) ||
+    (settings.mode === "custom" &&
+      settings.customText.limit.mode === "time" &&
+      settings.customText.limit.value < 15) ||
+    (settings.mode === "zen" && ce.testDuration < 15)
+  );
+}
+
 function checkResult(
   ce: CompletedResult,
   eventLog: EventLog,
   end: TestEnd,
   afkDetected: boolean,
+  options: { allowShort?: boolean } = {},
 ): ResultDataCheck {
   const settings = getTestSettings();
   const bailedOut = end.type === "bailedOut";
@@ -114,18 +143,7 @@ function checkResult(
   if (end.type === "failed") return "failed";
   if (
     ce.testDuration < 1 ||
-    (settings.mode === "time" && mode2Number < 15 && mode2Number > 0) ||
-    (settings.mode === "time" && mode2Number === 0 && ce.testDuration < 15) ||
-    (settings.mode === "words" && mode2Number < 10 && mode2Number > 0) ||
-    (settings.mode === "words" && mode2Number === 0 && ce.testDuration < 15) ||
-    (settings.mode === "custom" &&
-      (settings.customText.limit.mode === "word" ||
-        settings.customText.limit.mode === "section") &&
-      settings.customText.limit.value < 10) ||
-    (settings.mode === "custom" &&
-      settings.customText.limit.mode === "time" &&
-      settings.customText.limit.value < 15) ||
-    (settings.mode === "zen" && ce.testDuration < 15)
+    (options.allowShort !== true && isShortTest(ce, mode2Number))
   ) {
     return "tooShort";
   }

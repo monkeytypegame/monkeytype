@@ -788,6 +788,7 @@ function onResult({
   completedEvent: ce,
   malformed,
   check,
+  tribeCheck,
   afkDetected,
   end,
   eventLog,
@@ -880,11 +881,13 @@ function onResult({
     completedEvent.testDuration - completedEvent.afkDuration,
   );
 
-  // the room's result: how the test ended, or how its save went
+  // the room's result: how the test ended, or how its save went. Its own
+  // check: a race is never too short
+  const tribeInvalid = tribeCheck !== "ok" && tribeCheck !== "failed";
   const tribeEnd = {
     bailedOut: completedEvent.bailedOut,
-    ...(invalid
-      ? { valid: false as const, invalidReason: invalidMessages[check] }
+    ...(tribeInvalid
+      ? { valid: false as const, invalidReason: invalidMessages[tribeCheck] }
       : difficultyFailed
         ? { failed: true as const, failedReason: failReason }
         : {}),
