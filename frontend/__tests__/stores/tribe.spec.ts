@@ -1,3 +1,4 @@
+import { createEffect, createRoot, on } from "solid-js";
 import { describe, it, expect, beforeEach } from "vitest";
 import * as TribeState from "../../src/ts/states/tribe";
 import { Room, User } from "../../src/ts/tribe/types";
@@ -361,6 +362,21 @@ describe("tribe store", () => {
       expect(TribeState.getRoom()?.users["a"]?.health).toBeUndefined();
       expect(TribeState.getStartingHealth()).toBeUndefined();
     });
+  });
+
+  it("leaving freezes the result, a disconnect doesn't", () => {
+    let freezes = 0;
+    createRoot(() => {
+      createEffect(
+        on(TribeState.trackResultFreeze, () => freezes++, { defer: true }),
+      );
+    });
+    TribeState.setRoom(makeRoom([makeUser("a")]));
+    TribeState.setRoom(undefined);
+    expect(freezes).toBe(1);
+    TribeState.setRoom(makeRoom([makeUser("a")]));
+    TribeState.setRoom(undefined, { freeze: false });
+    expect(freezes).toBe(1);
   });
 
   it("setRoom clears race data", () => {

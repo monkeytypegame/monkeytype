@@ -149,8 +149,22 @@ const RESULT_LEAVING_STATES = new Set<TribeTypes.RoomState>([
   TribeTypes.ROOM_STATE.RACE_COUNTDOWN,
 ]);
 
-export function setRoom(room: TribeTypes.Room | undefined): void {
-  if (room === undefined && store.room !== undefined) freezeResult();
+/**
+ * @param options.freeze leaving the room fades the result out: its tribe
+ * parts freeze as they were. A disconnect keeps the result shown, so they go
+ * (false)
+ */
+export function setRoom(
+  room: TribeTypes.Room | undefined,
+  options: { freeze?: boolean } = {},
+): void {
+  if (
+    room === undefined &&
+    store.room !== undefined &&
+    options.freeze !== false
+  ) {
+    freezeResult();
+  }
   // root-level set replaces the room instead of merging into the previous one
   setStore({
     room,

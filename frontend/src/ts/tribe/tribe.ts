@@ -191,7 +191,8 @@ function reset(): void {
 
 function onDisconnected(text: string, subtext: string): void {
   setSocketId(undefined);
-  setRoom(undefined);
+  // the result stays: its tribe parts go with the room
+  setRoom(undefined, { freeze: false });
   updateClientState(TribeTypes.CLIENT_STATE.DISCONNECTED);
   setIsJoiningRoom(false);
   setPreloader({
