@@ -43,6 +43,8 @@ function renderWord(): { registry: WordRegistry; container: HTMLElement } {
           word={word()}
           isActive={() => true}
           register={registry.registerWord}
+          rendersLettersFromInput={wordsRenderState.rendersLettersFromInput}
+          trackTypoHintsLayout={() => undefined}
         />
       )}
     </Show>

@@ -33,7 +33,10 @@ vi.mock("../../src/ts/test/engine/events/data", async (importOriginal) => ({
 import { Caret } from "../../src/ts/components/pages/test/caret";
 import { focusWordsEvent } from "../../src/ts/components/pages/test/focus-words";
 import { TestPageWords } from "../../src/ts/components/pages/test/TestPageWords";
-import { wouldActiveWordOverflow } from "../../src/ts/components/pages/test/words-layout";
+import {
+  __testing as layoutTesting,
+  wouldActiveWordOverflow,
+} from "../../src/ts/components/pages/test/words-layout";
 import { WordsInput } from "../../src/ts/components/pages/test/WordsInput";
 import { applyConfig } from "../../src/ts/config/lifecycle";
 import { setConfig } from "../../src/ts/config/setters";
@@ -49,7 +52,6 @@ import {
   resetWordsRender,
   setActiveWord,
   setWordInput,
-  wordsRenderState,
 } from "../../src/ts/states/words-render";
 import * as CustomText from "../../src/ts/test/engine/custom-text";
 import {
@@ -408,7 +410,9 @@ describe("after-input words rendering", () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
 
       // nothing left to lay out: no lines removed
-      expect(wordsRenderState.firstRenderedWordIndex).toBe(0);
+      expect(
+        layoutTesting.getTestPageShownWords()?.firstRenderedWordIndex(),
+      ).toBe(0);
       expect(words.children).toHaveLength(0);
     });
   });
