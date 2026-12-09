@@ -66,7 +66,7 @@ export async function getLanguageQuotes(
   if (cached?.language === quotesLang) return cached.quotes;
 
   const { data, error } = await tryCatch(
-    cachedFetchJson<QuoteData>(`quotes/${quotesLang}.json`),
+    cachedFetchJson<QuoteData>(`/quotes/${quotesLang}.json`),
   );
   if (error) {
     if (
