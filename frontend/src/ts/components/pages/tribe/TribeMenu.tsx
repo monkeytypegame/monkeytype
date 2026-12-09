@@ -89,6 +89,8 @@ export function TribeMenu(): JSXElement {
           <Fa icon="fa-satellite" />
         </div>
       </div>
+      {/* like the lobby's separator */}
+      <div class="col-span-2 my-4 h-1 rounded bg-sub-alt"></div>
       <Show when={getMatchmakingQueues().length > 0}>
         <div class="col-span-2 grid grid-rows-[auto_8rem] gap-4">
           <div class="text-sub">matchmaking</div>
