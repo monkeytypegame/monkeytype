@@ -2,11 +2,7 @@ import { createMemo, createSignal, JSXElement, Show } from "solid-js";
 import { z } from "zod";
 
 import { createLocalStorageSignal } from "../../../hooks/createLocalStorageSignal";
-import {
-  hideModal,
-  hideModalAndClearChain,
-  showModal,
-} from "../../../states/modals";
+import { hideModal } from "../../../states/modals";
 import { AnimatedModal } from "../../common/AnimatedModal";
 import { Button } from "../../common/Button";
 import { anticheatHelpQuestions, AnticheatHelpPlatform } from "./questions";
@@ -112,17 +108,21 @@ export function AnticheatHelpModal(): JSXElement {
       <Show when={fixing() === undefined && asked() === undefined}>
         <div class="grid gap-4">
           <div class="text-sub">
-            None of these are the problem. Please{" "}
+            You found a new problem. Please tell us about your setup:
+          </div>
+          <div class="grid grid-cols-2 gap-2">
             <Button
-              variant="text"
-              text="get in touch"
-              onClick={() => {
-                // the questionnaire is done with: don't hand it back on close
-                hideModalAndClearChain("AnticheatHelp");
-                showModal("Contact");
-              }}
-            />{" "}
-            and describe your setup.
+              variant="button"
+              text="email"
+              fa={{ icon: "fa-envelope", fixedWidth: true }}
+              href="mailto:contact@monkeytype.com?subject=[AntiCheat]"
+            />
+            <Button
+              variant="button"
+              text="discord"
+              fa={{ icon: "fa-discord", variant: "brand", fixedWidth: true }}
+              href={BUGS_AND_SUPPORT_CHANNEL}
+            />
           </div>
           <Button
             variant="button"
@@ -134,6 +134,10 @@ export function AnticheatHelpModal(): JSXElement {
     </AnimatedModal>
   );
 }
+
+/** #bugs-and-support on the monkeytype discord */
+const BUGS_AND_SUPPORT_CHANNEL =
+  "https://discord.com/channels/713194177403420752/713195115275091969";
 
 /** The platform this browser is on, for the questions that only apply to one. */
 function currentPlatform(): AnticheatHelpPlatform | undefined {

@@ -1,8 +1,9 @@
 // statuses where retrying sends the same rejected data
 const NO_RETRY_STATUSES = new Set([460, 461, 463, 464, 465, 466]);
 
-/** the anticheat rejected the result as a bot's */
-const BOT_DETECTED = 465;
+// statuses where the anticheat rejected the result, and the questionnaire is
+// worth offering: 463 failed validation, 465 bot detection
+const ANTICHEAT_REJECTIONS = new Set([463, 465]);
 
 const REFRESH_HINT =
   "Please refresh the page to download the new update. If the problem persists, please contact support.";
@@ -19,7 +20,7 @@ export function describeSaveFailure(
   return {
     canRetry: !NO_RETRY_STATUSES.has(status),
     message: rewrite(),
-    opensAnticheatHelp: status === BOT_DETECTED,
+    opensAnticheatHelp: ANTICHEAT_REJECTIONS.has(status),
   };
 
   function rewrite(): string {

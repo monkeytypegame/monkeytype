@@ -16,7 +16,7 @@ describe("describeSaveFailure", () => {
       canRetry: false,
       message:
         "Your test's event log failed validation, so this result couldn't be saved. If this keeps happening, please contact support.",
-      opensAnticheatHelp: false,
+      opensAnticheatHelp: true,
     });
   });
 
@@ -34,11 +34,14 @@ describe("describeSaveFailure", () => {
     });
   });
 
-  it("opens the anticheat help questionnaire only on a bot detection", () => {
-    for (const status of [460, 461, 463, 464, 466]) {
+  it("opens the anticheat help questionnaire on an anticheat rejection", () => {
+    for (const status of [460, 461, 464, 466]) {
       expect(describeSaveFailure(status, "x").opensAnticheatHelp).toBe(false);
     }
 
+    expect(
+      describeSaveFailure(463, "Result data invalid").opensAnticheatHelp,
+    ).toBe(true);
     expect(
       describeSaveFailure(465, "Possible bot detected").opensAnticheatHelp,
     ).toBe(true);

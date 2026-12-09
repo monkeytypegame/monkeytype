@@ -57,7 +57,7 @@ describe("components/modals/anticheat-help/AnticheatHelpModal.tsx", () => {
   }
 
   function exhausted(): boolean {
-    return shownText().includes("None of these are the problem");
+    return shownText().includes("You found a new problem");
   }
 
   it("asks the first question", () => {
@@ -127,7 +127,7 @@ describe("components/modals/anticheat-help/AnticheatHelpModal.tsx", () => {
     clickButton("no");
     clickButton("no");
 
-    expect(shownText()).toContain("None of these are the problem");
+    expect(shownText()).toContain("You found a new problem");
     expect(shownText()).not.toContain(question(2).title);
     expect(shownText()).not.toContain(question(3).title);
   });
@@ -154,7 +154,17 @@ describe("components/modals/anticheat-help/AnticheatHelpModal.tsx", () => {
       clickButton("no");
     }
 
-    expect(shownText()).toContain("None of these are the problem");
+    expect(shownText()).toContain("You found a new problem");
+
+    // ...and the ways to report it
+    expect(screen.getByText("email").closest("a")).toHaveAttribute(
+      "href",
+      "mailto:contact@monkeytype.com?subject=[AntiCheat]",
+    );
+    expect(screen.getByText("discord").closest("a")).toHaveAttribute(
+      "href",
+      "https://discord.com/channels/713194177403420752/713195115275091969",
+    );
 
     clickButton("start over");
 

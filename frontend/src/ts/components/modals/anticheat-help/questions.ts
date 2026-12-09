@@ -39,7 +39,7 @@ export const anticheatHelpQuestions: AnticheatHelpQuestion[] = [
     platform: "linux",
     title: "Are you using the KDE desktop?",
     instructions:
-      "KDE sends key presses with different timing than other desktops. Check your input settings: try the other session type (X11 or Wayland) at the login screen, and check whether an input method is running, then take a few tests in each.",
+      'KDE pops up alternate characters when a key is held, which changes how key presses reach the page. To disable them: open settings, go to keyboard, on-screen keyboard, and disable "show popup when holding a key".',
   },
   {
     id: "mobile",
