@@ -70,7 +70,7 @@ export function TribeLobby(): JSXElement {
           }}
         >
           <Show when={!hasAnyRaceParticipantFinished()}>
-            <TribeBars class="mb-[1em] text-base" showEliminated spectating />
+            <TribeBars class="mb-[1em] text-base" spectating />
           </Show>
           <Show when={showWords()}>
             {/* like the test page's words: past the inline padding */}

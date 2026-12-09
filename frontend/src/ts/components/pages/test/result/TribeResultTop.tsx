@@ -39,17 +39,18 @@ export function TribeResultTop(props: {
   hideTimer?: boolean;
   class?: string;
 }): JSXElement {
-  // finished users first, by position, then members eliminated earlier
+  // members still in the match by position, then the eliminated, the latest
+  // first (this race's with their results)
   const participants = createMemo((): RaceParticipant[] => {
-    const racing = [...getRaceParticipants()].sort(
-      (a, b) =>
-        (getRacePosition(a.id)?.position ?? Infinity) -
-        (getRacePosition(b.id)?.position ?? Infinity),
-    );
-    const eliminated = getEliminatedMembers().filter(
-      (member) => !racing.some((p) => p.id === member.id),
-    );
-    return [...racing, ...eliminated];
+    const eliminated = getEliminatedMembers();
+    const alive = getRaceParticipants()
+      .filter((p) => !eliminated.some((member) => member.id === p.id))
+      .sort(
+        (a, b) =>
+          (getRacePosition(a.id)?.position ?? Infinity) -
+          (getRacePosition(b.id)?.position ?? Infinity),
+      );
+    return [...alive, ...eliminated];
   });
 
   // mini charts follow the result chart's scale toggle

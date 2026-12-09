@@ -47,9 +47,13 @@ function emptyRace(): Race {
 const [store, setStore] = createStore<{
   room: TribeTypes.Room | undefined;
   race: Race;
+  // health mode: the last match's eliminated members, in elimination order.
+  // Kept after the match ends, until the next one starts
+  eliminated: string[];
 }>({
   room: undefined,
   race: emptyRace(),
+  eliminated: [],
 });
 
 export type TribeView = "preloader" | "menu" | "lobby";
@@ -147,7 +151,7 @@ const RESULT_LEAVING_STATES = new Set<TribeTypes.RoomState>([
 export function setRoom(room: TribeTypes.Room | undefined): void {
   if (room === undefined && store.room !== undefined) freezeResult();
   // root-level set replaces the room instead of merging into the previous one
-  setStore({ room, race: emptyRace() });
+  setStore({ room, race: emptyRace(), eliminated: [] });
 }
 
 function updateRoom(fn: (room: TribeTypes.Room) => void): void {
@@ -186,6 +190,7 @@ export function setRoomConfig(config: TribeTypes.RoomConfig): void {
 }
 
 export function setRoomTribeMode(tribeMode: TribeTypes.TribeMode): void {
+  setStore("eliminated", []);
   updateRoom((room) => {
     room.tribeMode = tribeMode;
     // the last match's wins and health don't carry over to a new mode
@@ -201,6 +206,7 @@ export function setRoomTribeMode(tribeMode: TribeTypes.TribeMode): void {
  * health mode, at the config's health.
  */
 export function startMatch(members: string[]): void {
+  setStore("eliminated", []);
   updateRoom((room) => {
     const startingHealth =
       room.tribeMode.mode === "health"
@@ -404,6 +410,18 @@ export function setFinalPositions(data: TribeTypes.FinalPositionsData): void {
       );
     }
   });
+  if (data.eliminated.length > 0) {
+    // eliminated together: the better placed counts as eliminated later
+    const byPosition = [...data.eliminated].sort(
+      (a, b) =>
+        (racePositions[b]?.position ?? Infinity) -
+        (racePositions[a]?.position ?? Infinity),
+    );
+    setStore("eliminated", (eliminated) => [
+      ...eliminated.filter((id) => !byPosition.includes(id)),
+      ...byPosition,
+    ]);
+  }
   setStore("race", {
     positions: racePositions,
     miniCrowns: data.miniCrowns,
@@ -451,19 +469,27 @@ export function getStartingHealth(): number | undefined {
 }
 
 /**
- * Members eliminated from the match in progress: still in the room, but no
- * longer racers.
+ * Members eliminated from the last match who are still in the room, the
+ * latest eliminated first. Shown until the next match starts.
  */
 export function getEliminatedMembers(): RaceParticipant[] {
+  const users = store.room?.users ?? {};
   const match = store.room?.match;
-  if (match?.health === undefined) return [];
-  return Object.values(store.room?.users ?? {})
-    .filter(
-      (user) =>
-        match.health?.[user.id] !== undefined &&
-        !match.members.includes(user.id),
-    )
-    .map((user) => ({ id: user.id, name: user.name }));
+  // joined mid-match: eliminations seen here, in order, then the ones before
+  const seen = [...store.eliminated].reverse();
+  const unseen =
+    match?.health === undefined
+      ? []
+      : Object.keys(users).filter(
+          (id) =>
+            match.health?.[id] !== undefined &&
+            !match.members.includes(id) &&
+            !seen.includes(id),
+        );
+  return [...seen, ...unseen].flatMap((id) => {
+    const user = users[id];
+    return user !== undefined ? [{ id, name: user.name }] : [];
+  });
 }
 
 // race getters

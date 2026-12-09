@@ -24,25 +24,21 @@ import { TribeWinsDots } from "./TribeWinsDots";
 
 /**
  * Live progress of every race participant - on the test page and for lobby
- * spectators. The lobby also lists the members eliminated from the match, who
- * aren't racing, with their empty health bars.
+ * spectators - then the members eliminated from the match, the latest first,
+ * with their empty health bars.
  */
 export function TribeBars(props: {
   class?: string;
-  showEliminated?: boolean;
   /** watching from the lobby: no own bar, the others' in text color */
   spectating?: boolean;
 }): JSXElement {
   // own bar goes last
   const participants = (): RaceParticipant[] => {
     const self = getSocketId();
-    const all = getRaceParticipants();
-    const eliminated =
-      props.showEliminated === true
-        ? getEliminatedMembers().filter(
-            (member) => !all.some((p) => p.id === member.id),
-          )
-        : [];
+    const eliminated = getEliminatedMembers();
+    const all = getRaceParticipants().filter(
+      (p) => !eliminated.some((member) => member.id === p.id),
+    );
     return [
       ...all.filter((p) => p.id !== self),
       ...all.filter((p) => p.id === self),

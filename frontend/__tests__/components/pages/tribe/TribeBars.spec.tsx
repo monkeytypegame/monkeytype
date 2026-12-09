@@ -116,7 +116,7 @@ describe("TribeBars health bars", () => {
     ).not.toBeNull();
   });
 
-  it("eliminated members race no more, the lobby lists them with an empty bar", () => {
+  it("eliminated members race no more, listed after the racers with an empty bar", () => {
     TribeState.startMatch(["a", "b", "c"]);
     startRace();
     finishRace({ health: { a: 0, b: 600, c: 1000 }, eliminated: ["a"] });
@@ -126,15 +126,23 @@ describe("TribeBars health bars", () => {
       "c",
     ]);
 
-    const test = render(() => <TribeBars />);
-    expect(rowHealth(test.container)).toHaveLength(2);
-    test.unmount();
-
-    const lobby = render(() => <TribeBars showEliminated />);
-    expect(rowHealth(lobby.container)).toEqual([
+    const bars = render(() => <TribeBars />);
+    expect(rowHealth(bars.container)).toEqual([
       { width: "60%", label: "600 / 1000", low: false },
       { width: "100%", label: "1000 / 1000", low: false },
       { width: "0%", label: "0 / 1000", low: true },
+    ]);
+  });
+
+  it("eliminated members are listed the latest eliminated first", () => {
+    TribeState.startMatch(["a", "b", "c"]);
+    startRace();
+    finishRace({ health: { a: 0, b: 600, c: 1000 }, eliminated: ["a"] });
+    startRace();
+    finishRace({ health: { b: 0, c: 1000 }, eliminated: ["b"] });
+    expect(TribeState.getEliminatedMembers().map((m) => m.id)).toEqual([
+      "b",
+      "a",
     ]);
   });
 });

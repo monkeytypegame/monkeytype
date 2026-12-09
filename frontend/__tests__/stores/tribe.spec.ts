@@ -330,6 +330,11 @@ describe("tribe store", () => {
       TribeState.endMatch();
       expect(TribeState.getRoom()?.users["a"]?.health).toBe(800);
       expect(TribeState.getStartingHealth()).toBe(1000);
+      // listed until the next match starts
+      expect(TribeState.getEliminatedMembers()).toEqual([
+        { id: "b", name: "b" },
+      ]);
+      TribeState.startMatch(["a", "b"]);
       expect(TribeState.getEliminatedMembers()).toEqual([]);
     });
 
