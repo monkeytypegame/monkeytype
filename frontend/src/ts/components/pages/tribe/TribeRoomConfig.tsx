@@ -29,6 +29,8 @@ type RoomDisplay = {
   subgroup: CommandsSubgroup | CommandlineSubgroupKey;
   icon: FaSolidIcon;
   label: string;
+  /** shown beside the value */
+  name: string;
   text: (room: Room) => string;
   showIf?: (room: Room) => boolean;
 };
@@ -37,6 +39,7 @@ type ConfigDisplay = {
   commandsKey: string;
   icon: FaSolidIcon;
   label: string;
+  name: string;
   text: (config: RoomConfig) => string;
   showIf?: (config: RoomConfig) => boolean;
 };
@@ -46,6 +49,7 @@ function fromConfigDisplay(item: ConfigDisplay): RoomDisplay {
     subgroup: item.commandsKey as CommandlineSubgroupKey,
     icon: item.icon,
     label: item.label,
+    name: item.name,
     text: (room) => item.text(room.config),
     showIf: (room) => item.showIf?.(room.config) ?? true,
   };
@@ -76,12 +80,14 @@ const tribeModeDisplay: RoomDisplay[] = [
     subgroup: tribeModeSubgroup,
     icon: "fa-users",
     label: "Tribe mode",
+    name: "mode",
     text: (r) => tribeModeNames[r.tribeMode.mode],
   },
   {
     subgroup: firstToSubgroup,
     icon: "fa-trophy",
     label: "First to",
+    name: "first to",
     text: (r) =>
       r.tribeMode.mode === "firstTo" ? `${r.tribeMode.config.firstTo}` : "",
     showIf: isFirstTo,
@@ -90,6 +96,7 @@ const tribeModeDisplay: RoomDisplay[] = [
     subgroup: healthSubgroup,
     icon: "fa-heart",
     label: "Health",
+    name: "health",
     text: (r) =>
       r.tribeMode.mode === "health" ? `${r.tribeMode.config.health}` : "",
     showIf: isHealth,
@@ -98,6 +105,7 @@ const tribeModeDisplay: RoomDisplay[] = [
     subgroup: healthMultiplierSubgroup,
     icon: "fa-times",
     label: "Damage multiplier",
+    name: "damage",
     text: (r) =>
       r.tribeMode.mode === "health" ? `${r.tribeMode.config.multiplier}x` : "",
     showIf: isHealth,
@@ -106,6 +114,7 @@ const tribeModeDisplay: RoomDisplay[] = [
     subgroup: healthRaceMultiplierSubgroup,
     icon: "fa-chart-line",
     label: "Race multiplier",
+    name: "race damage",
     text: (r) =>
       r.tribeMode.mode === "health"
         ? `${r.tribeMode.config.raceMultiplier}x`
@@ -116,6 +125,7 @@ const tribeModeDisplay: RoomDisplay[] = [
     subgroup: secondsBetweenRaceSubgroup,
     icon: "fa-hourglass-half",
     label: "Seconds between races",
+    name: "between races",
     text: (r) =>
       r.tribeMode.mode === "single"
         ? ""
@@ -134,17 +144,19 @@ function offOr(isOff: boolean, text: string): string {
   return isOff ? "off" : text;
 }
 
-const configDisplay: ConfigDisplay[] = [
+const testDisplay: ConfigDisplay[] = [
   {
     commandsKey: "mode",
     icon: "fa-bars",
     label: "Mode",
+    name: "mode",
     text: (c) => c.mode,
   },
   {
     commandsKey: "words",
     icon: "fa-font",
     label: "Words",
+    name: "words",
     text: (c) => String(c.words),
     showIf: (c) => c.mode === "words",
   },
@@ -152,6 +164,7 @@ const configDisplay: ConfigDisplay[] = [
     commandsKey: "time",
     icon: "fa-clock",
     label: "Time",
+    name: "time",
     text: (c) => `${c.time}s`,
     showIf: (c) => c.mode === "time",
   },
@@ -159,6 +172,7 @@ const configDisplay: ConfigDisplay[] = [
     commandsKey: "quoteLength",
     icon: "fa-quote-right",
     label: "Quote length",
+    name: "quote length",
     text: quoteLengthText,
     showIf: (c) => c.mode === "quote",
   },
@@ -166,6 +180,7 @@ const configDisplay: ConfigDisplay[] = [
     commandsKey: "customText",
     icon: "fa-tools",
     label: "Custom Text",
+    name: "text",
     text: () => "custom",
     showIf: (c) => c.mode === "custom",
   },
@@ -173,68 +188,46 @@ const configDisplay: ConfigDisplay[] = [
     commandsKey: "difficulty",
     icon: "fa-star",
     label: "Difficulty",
+    name: "difficulty",
     text: (c) => c.difficulty,
   },
   {
     commandsKey: "languages",
     icon: "fa-globe-americas",
     label: "Language",
+    name: "language",
     text: (c) => c.language,
   },
   {
     commandsKey: "punctuation",
     icon: "fa-at",
     label: "Punctuation",
+    name: "punctuation",
     text: (c) => (c.punctuation ? "on" : "off"),
   },
   {
     commandsKey: "numbers",
     icon: "fa-hashtag",
     label: "Numbers",
+    name: "numbers",
     text: (c) => (c.numbers ? "on" : "off"),
   },
+];
+
+const modifiersDisplay: ConfigDisplay[] = [
   {
     commandsKey: "funbox",
     icon: "fa-gamepad",
     label: "Funbox",
+    name: "funbox",
     text: (c) =>
       c.funbox.length > 0 ? c.funbox.join(", ").replace(/_/g, " ") : "none",
-  },
-  {
-    commandsKey: "lazyMode",
-    icon: "fa-couch",
-    label: "Lazy mode",
-    text: (c) => (c.lazyMode ? "on" : "off"),
-  },
-  {
-    commandsKey: "stopOnError",
-    icon: "fa-hand-paper",
-    label: "Stop on error",
-    text: (c) => offOr(c.stopOnError === "off", `stop on ${c.stopOnError}`),
-  },
-  {
-    commandsKey: "minWpm",
-    icon: "fa-bomb",
-    label: "Min Wpm",
-    text: (c) => offOr(c.minWpm === "off", `min ${c.minWpmCustomSpeed} wpm`),
-  },
-  {
-    commandsKey: "minAcc",
-    icon: "fa-bomb",
-    label: "Min Acc",
-    text: (c) => offOr(c.minAcc === "off", `min ${c.minAccCustom}%`),
-  },
-  {
-    commandsKey: "minBurst",
-    icon: "fa-bomb",
-    label: "Min Burst",
-    text: (c) =>
-      offOr(c.minBurst === "off", `min ${c.minBurstCustomSpeed} wpm`),
   },
   {
     commandsKey: "customLayoutfluid",
     icon: "fa-th-large",
     label: "Custom Layout Fluid",
+    name: "layouts",
     text: (c) => c.customLayoutfluid.join(","),
     showIf: (c) => c.funbox.includes("layoutfluid"),
   },
@@ -242,52 +235,134 @@ const configDisplay: ConfigDisplay[] = [
     commandsKey: "customPolyglot",
     icon: "fa-language",
     label: "Custom Polyglot",
+    name: "languages",
     text: (c) => c.customPolyglot.join(","),
     showIf: (c) => c.funbox.includes("polyglot"),
   },
+  {
+    commandsKey: "lazyMode",
+    icon: "fa-couch",
+    label: "Lazy mode",
+    name: "lazy mode",
+    text: (c) => (c.lazyMode ? "on" : "off"),
+  },
+  {
+    commandsKey: "stopOnError",
+    icon: "fa-hand-paper",
+    label: "Stop on error",
+    name: "stop on error",
+    text: (c) => c.stopOnError,
+  },
 ];
 
-const roomDisplay: RoomDisplay[] = [
-  ...tribeModeDisplay,
-  ...configDisplay.map(fromConfigDisplay),
+const failConditionsDisplay: ConfigDisplay[] = [
+  {
+    commandsKey: "minWpm",
+    icon: "fa-bomb",
+    label: "Min Wpm",
+    name: "min wpm",
+    text: (c) => offOr(c.minWpm === "off", `${c.minWpmCustomSpeed} wpm`),
+  },
+  {
+    commandsKey: "minAcc",
+    icon: "fa-bomb",
+    label: "Min Acc",
+    name: "min acc",
+    text: (c) => offOr(c.minAcc === "off", `${c.minAccCustom}%`),
+  },
+  {
+    commandsKey: "minBurst",
+    icon: "fa-bomb",
+    label: "Min Burst",
+    name: "min burst",
+    text: (c) => offOr(c.minBurst === "off", `${c.minBurstCustomSpeed} wpm`),
+  },
+];
+
+const sections: { title: string; items: RoomDisplay[] }[] = [
+  { title: "tribe", items: tribeModeDisplay },
+  { title: "test", items: testDisplay.map(fromConfigDisplay) },
+  { title: "modifiers", items: modifiersDisplay.map(fromConfigDisplay) },
+  {
+    title: "fail conditions",
+    items: failConditionsDisplay.map(fromConfigDisplay),
+  },
 ];
 
 /**
  * Current room config. The leader can click an item to change it.
  */
+/** values that mean the setting does nothing: dimmed */
+const inactiveValues = new Set(["off", "none"]);
+
+/**
+ * Current room config, in sections. The leader can click an item to change
+ * it.
+ */
 export function TribeRoomConfig(props: { class?: string }): JSXElement {
-  const items = (): RoomDisplay[] => {
+  const shown = (items: RoomDisplay[]): RoomDisplay[] => {
     const room = getRoom();
     if (room === undefined) return [];
-    return roomDisplay.filter((item) => item.showIf?.(room) ?? true);
+    return items.filter((item) => item.showIf?.(room) ?? true);
   };
 
   return (
-    <div class={cn("select-none", props.class)}>
-      <div class="text-sub">
-        current config
-        <Show when={isConfigSyncing()}>
-          <Fa icon="fa-circle-notch" spin fixedWidth class="ml-2 text-main" />
-        </Show>
-      </div>
-      <div class="grid grid-cols-4 justify-items-center">
-        <For each={items()}>
-          {(item) => (
-            <Button
-              variant="text"
-              class="w-full text-text [&_.fas]:text-main"
-              fa={{ icon: item.icon }}
-              text={getRoom() !== undefined ? item.text(getRoom() as Room) : ""}
-              balloon={{ text: item.label, position: "up" }}
-              disabled={!canEditRoom()}
-              onClick={() => {
-                if (!isLeader()) return;
-                showCommandline({ subgroupOverride: item.subgroup });
+    <div
+      class={cn(
+        "grid grid-cols-[repeat(auto-fit,minmax(13rem,1fr))] gap-x-12 gap-y-6 select-none",
+        props.class,
+      )}
+    >
+      <For each={sections}>
+        {(section, index) => (
+          <div class="grid max-w-72 min-w-0 content-start gap-1">
+            <div class="text-sub">
+              {section.title}
+              <Show when={index() === 1 && isConfigSyncing()}>
+                <Fa
+                  icon="fa-circle-notch"
+                  spin
+                  fixedWidth
+                  class="ml-2 text-main"
+                />
+              </Show>
+            </div>
+            <For each={shown(section.items)}>
+              {(item) => {
+                const value = (): string => {
+                  const room = getRoom();
+                  return room === undefined ? "" : item.text(room);
+                };
+                return (
+                  <Button
+                    variant="text"
+                    class="group w-full min-w-0 justify-start px-0 py-[0.2em] text-left"
+                    balloon={{ text: item.label, position: "up" }}
+                    disabled={!canEditRoom()}
+                    onClick={() => {
+                      if (!isLeader()) return;
+                      showCommandline({ subgroupOverride: item.subgroup });
+                    }}
+                  >
+                    <Fa icon={item.icon} fixedWidth class="text-main" />
+                    <span class="whitespace-nowrap text-sub transition-colors group-hover:text-text">
+                      {item.name}
+                    </span>
+                    <span
+                      class={cn(
+                        "ml-auto truncate pl-4",
+                        inactiveValues.has(value()) ? "text-sub" : "text-text",
+                      )}
+                    >
+                      {value()}
+                    </span>
+                  </Button>
+                );
               }}
-            />
-          )}
-        </For>
-      </div>
+            </For>
+          </div>
+        )}
+      </For>
     </div>
   );
 }
