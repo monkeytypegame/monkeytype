@@ -34,16 +34,28 @@ export function TribeResultHeader(props: { class?: string }): JSXElement {
         >
           <div class="grid">
             <div class={cn("text-3xl", status().over && "text-main")}>
-              {status().over ? "Match over" : `Race ${status().race}`}
+              <Show
+                when={!status().over}
+                fallback={
+                  status().winners.length > 0
+                    ? `${joinNames(status().winners)} ${wins(status().winners)} the match!`
+                    : "Match over"
+                }
+              >
+                Race {status().race}
+              </Show>
             </div>
             <div class="text-sub">
               {status().mode === "health"
                 ? "health"
                 : `first to ${status().firstTo}`}
-              <Show when={status().winners.length > 0}>
-                {" · "}
-                {joinNames(status().winners)} {wins(status().winners)} the{" "}
-                {status().over ? "match" : "race"}
+              {/* over: the race that ended it */}
+              <Show when={!status().over} fallback={` · race ${status().race}`}>
+                <Show when={status().winners.length > 0}>
+                  {" · "}
+                  {joinNames(status().winners)} {wins(status().winners)} the
+                  race
+                </Show>
               </Show>
               <Show when={status().matchPoint.length > 0}>
                 {" · "}

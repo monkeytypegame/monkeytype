@@ -75,8 +75,8 @@ describe("TribeResultHeader", () => {
       matchOver: true,
     });
     const { container } = render(() => <TribeResultHeader />);
-    expect(header(container)).toContain("Match over");
-    expect(header(container)).toContain("b wins the match");
+    expect(header(container)).toContain("b wins the match!");
+    expect(header(container)).toContain("first to 3 · race 1");
     expect(header(container)).not.toContain("Match point");
 
     // the last other member left between races: the server names the winner

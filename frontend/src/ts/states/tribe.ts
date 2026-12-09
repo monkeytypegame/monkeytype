@@ -558,7 +558,8 @@ export function getMatchStatus(): MatchStatus | undefined {
     mode: tribeMode.mode,
     firstTo,
     over,
-    race: store.matchRaces + (isRaceFinal ? 0 : 1),
+    // over: the race that ended it (none raced after it)
+    race: store.matchRaces + (isRaceFinal || over ? 0 : 1),
     winners:
       over && store.matchWinners !== undefined && store.matchWinners.length > 0
         ? store.matchWinners
