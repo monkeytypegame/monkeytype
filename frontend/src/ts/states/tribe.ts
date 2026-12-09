@@ -47,8 +47,9 @@ function emptyRace(): Race {
 const [store, setStore] = createStore<{
   room: TribeTypes.Room | undefined;
   race: Race;
-  // health mode: the last match's eliminated members, in elimination order.
-  // Kept after the match ends, until the next one starts
+  // health mode: the last match's eliminated members, the first eliminated
+  // first (the server's order). Kept after the match ends, until the next one
+  // starts
   eliminated: string[];
 }>({
   room: undefined,
@@ -151,7 +152,11 @@ const RESULT_LEAVING_STATES = new Set<TribeTypes.RoomState>([
 export function setRoom(room: TribeTypes.Room | undefined): void {
   if (room === undefined && store.room !== undefined) freezeResult();
   // root-level set replaces the room instead of merging into the previous one
-  setStore({ room, race: emptyRace(), eliminated: [] });
+  setStore({
+    room,
+    race: emptyRace(),
+    eliminated: [...(room?.match?.eliminated ?? [])],
+  });
 }
 
 function updateRoom(fn: (room: TribeTypes.Room) => void): void {
@@ -410,16 +415,11 @@ export function setFinalPositions(data: TribeTypes.FinalPositionsData): void {
       );
     }
   });
+  // the server orders those eliminated together: the better placed later
   if (data.eliminated.length > 0) {
-    // eliminated together: the better placed counts as eliminated later
-    const byPosition = [...data.eliminated].sort(
-      (a, b) =>
-        (racePositions[b]?.position ?? Infinity) -
-        (racePositions[a]?.position ?? Infinity),
-    );
     setStore("eliminated", (eliminated) => [
-      ...eliminated.filter((id) => !byPosition.includes(id)),
-      ...byPosition,
+      ...eliminated.filter((id) => !data.eliminated.includes(id)),
+      ...data.eliminated,
     ]);
   }
   setStore("race", {
@@ -474,19 +474,7 @@ export function getStartingHealth(): number | undefined {
  */
 export function getEliminatedMembers(): RaceParticipant[] {
   const users = store.room?.users ?? {};
-  const match = store.room?.match;
-  // joined mid-match: eliminations seen here, in order, then the ones before
-  const seen = [...store.eliminated].reverse();
-  const unseen =
-    match?.health === undefined
-      ? []
-      : Object.keys(users).filter(
-          (id) =>
-            match.health?.[id] !== undefined &&
-            !match.members.includes(id) &&
-            !seen.includes(id),
-        );
-  return [...seen, ...unseen].flatMap((id) => {
+  return [...store.eliminated].reverse().flatMap((id) => {
     const user = users[id];
     return user !== undefined ? [{ id, name: user.name }] : [];
   });

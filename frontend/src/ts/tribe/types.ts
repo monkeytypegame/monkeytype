@@ -132,6 +132,9 @@ export type RoomMatch = {
   wins: Record<string, number>;
   // health mode: every member who started the match, eliminated ones at 0
   health?: Record<string, number>;
+  // health mode: eliminated members, the first eliminated first (missing
+  // from older servers)
+  eliminated?: string[];
 };
 
 /** A race's final positions and what they did to the match. */

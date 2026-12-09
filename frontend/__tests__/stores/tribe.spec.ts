@@ -245,6 +245,23 @@ describe("tribe store", () => {
       return { ...makeRoom(users), tribeMode: health1000 };
     }
 
+    it("joining mid-match takes the elimination order from the server", () => {
+      TribeState.setRoom({
+        ...makeHealthRoom([makeUser("a"), makeUser("b"), makeUser("c")]),
+        match: {
+          members: ["c"],
+          wins: { a: 0, b: 0, c: 0 },
+          health: { a: 0, b: 0, c: 1000 },
+          eliminated: ["b", "a"],
+        },
+      });
+      // the latest eliminated first
+      expect(TribeState.getEliminatedMembers().map((m) => m.id)).toEqual([
+        "a",
+        "b",
+      ]);
+    });
+
     it("startMatch sets members to the config's health, others none", () => {
       TribeState.setRoom(
         makeHealthRoom([
