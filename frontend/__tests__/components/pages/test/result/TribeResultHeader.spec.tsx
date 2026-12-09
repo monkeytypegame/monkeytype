@@ -149,6 +149,7 @@ describe("TribeResultHeader", () => {
 
     TribeState.setRaceCountdown("5");
     expect(header(container)).toContain("Get ready!");
+    expect(header(container)).not.toContain("waiting");
     TribeState.setRaceCountdown(undefined);
   });
 

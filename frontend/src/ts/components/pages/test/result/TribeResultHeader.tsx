@@ -95,7 +95,8 @@ function MatchmakingWaitingHeader(props: { class?: string }): JSXElement {
         </div>
         <div class="text-sub">
           {getRoom()?.name} · {players()}{" "}
-          {players() === 1 ? "player" : "players"} · waiting {waited()}
+          {players() === 1 ? "player" : "players"}
+          <Show when={!isClosing()}> · waiting {waited()}</Show>
         </div>
       </div>
       {/* the countdown to the race: the server holds it until 2 players */}
