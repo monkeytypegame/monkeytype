@@ -120,6 +120,25 @@ function connect(callback: () => void): void {
   });
 }
 
+/** The server pushes the stats while subscribed (the menu is open). */
+function statsSubscribe(): void {
+  Socket.emit("system_stats_subscribe");
+}
+
+function statsUnsubscribe(): void {
+  Socket.emit("system_stats_unsubscribe");
+}
+
+/** Listens for pushed stats; returns the unlisten. */
+function statsUpdate(
+  callback: (data: Pick<TribeTypes.SystemStats, "stats">) => void,
+): () => void {
+  Socket.on("system_stats_update", callback);
+  return () => {
+    Socket.off("system_stats_update", callback);
+  };
+}
+
 function disconnect(
   callback: (reason: string, details?: unknown) => void,
 ): void {
@@ -161,10 +180,13 @@ export default {
     connectFailed,
     connectError,
     notification,
+    statsUpdate,
   },
   out: {
     versionCheck,
     stats,
+    statsSubscribe,
+    statsUnsubscribe,
     time,
   },
 };

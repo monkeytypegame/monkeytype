@@ -7,6 +7,8 @@ import {
   Show,
 } from "solid-js";
 
+import type { SystemStats } from "../../../tribe/types";
+
 import { showModal } from "../../../states/modals";
 import { getRoutePage } from "../../../states/router";
 import { getMatchmakingQueues } from "../../../states/tribe";
@@ -34,7 +36,8 @@ type MenuStats = {
   mmRooms: number[];
 };
 
-const statsRefreshMs = 15000;
+// the server pushes the stats; this request only measures the ping
+const pingRefreshMs = 30000;
 
 export function TribeMenu(): JSXElement {
   const [stats, setStats] = createSignal<MenuStats | undefined>();
@@ -42,28 +45,45 @@ export function TribeMenu(): JSXElement {
   // disabled until the room is joined - the menu unmounts then
   const [isCreatingRoom, setIsCreatingRoom] = createSignal(false);
 
+  const applyStats = (
+    data: Pick<SystemStats, "stats">,
+    ping: number | undefined,
+  ): void => {
+    // a push keeps the last measured ping
+    setStats((previous) => ({
+      online: data.stats[0],
+      racing: data.stats[4],
+      inRoom: data.stats[5],
+      version: data.stats[3],
+      ping: ping ?? previous?.ping ?? 0,
+      rooms: data.stats[1].custom,
+      mmRooms: data.stats[1].mm,
+    }));
+  };
+
   const refreshStats = async (): Promise<void> => {
     setIsLoadingStats(true);
     const start = performance.now();
     const data = await tribeSocket.out.system.stats();
     setIsLoadingStats(false);
-    setStats({
-      online: data.stats[0],
-      racing: data.stats[4],
-      inRoom: data.stats[5],
-      version: data.stats[3],
-      ping: Math.round(performance.now() - start),
-      rooms: data.stats[1].custom,
-      mmRooms: data.stats[1].mm,
-    });
+    applyStats(data, Math.round(performance.now() - start));
   };
 
   onMount(() => {
     void refreshStats();
+    // pushed by the server while the menu is open
+    const unlisten = tribeSocket.in.system.statsUpdate((data) =>
+      applyStats(data, undefined),
+    );
+    tribeSocket.out.system.statsSubscribe();
     const interval = setInterval(() => {
       if (getRoutePage() === "tribe") void refreshStats();
-    }, statsRefreshMs);
-    onCleanup(() => clearInterval(interval));
+    }, pingRefreshMs);
+    onCleanup(() => {
+      clearInterval(interval);
+      unlisten();
+      tribeSocket.out.system.statsUnsubscribe();
+    });
   });
 
   return (
