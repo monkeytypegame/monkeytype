@@ -151,4 +151,19 @@ describe("TribeResultHeader", () => {
     expect(header(container)).toContain("Get ready!");
     TribeState.setRaceCountdown(undefined);
   });
+
+  it("hides a matchmaking room's held countdown while alone", () => {
+    enterRoom([makeUser("a")], {
+      type: "mm",
+      name: "short quotes",
+      state: "RACE_COUNTDOWN",
+      tribeMode: firstTo3,
+    });
+    TribeState.setRaceCountdown("10");
+    const { container } = render(() => <TribeResultHeader noTimer />);
+
+    expect(header(container)).toContain("1 player");
+    expect(header(container)).not.toContain("10");
+    TribeState.setRaceCountdown(undefined);
+  });
 });
