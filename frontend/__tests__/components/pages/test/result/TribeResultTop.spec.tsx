@@ -129,7 +129,26 @@ describe("TribeResultTop wins column", () => {
     const winner = container.querySelector("tbody tr");
     expect(winner).not.toHaveClass("opacity-25");
     expect(winner?.textContent).toContain("80");
-    expect(winner?.textContent).not.toContain("left");
+    expect(
+      winner?.querySelector('[data-ui-element="tribeResultLeft"]'),
+    ).not.toBeNull();
+    // the other, still in the room
+    expect(
+      container
+        .querySelectorAll("tbody tr")[1]
+        ?.querySelector('[data-ui-element="tribeResultLeft"]'),
+    ).toBeNull();
+  });
+
+  it("marks a member who left mid-race", () => {
+    TribeState.startMatch(["a", "b"]);
+    startRace();
+    TribeState.removeUser("b");
+    const { container } = render(() => <TribeResultTop />);
+
+    expect(
+      container.querySelectorAll('[data-ui-element="tribeResultLeft"]'),
+    ).toHaveLength(1);
   });
 
   it("shows no dots for a member who left", () => {

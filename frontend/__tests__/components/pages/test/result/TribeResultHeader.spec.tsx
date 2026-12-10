@@ -95,6 +95,31 @@ describe("TribeResultHeader", () => {
     expect(header(container)).toContain("health");
   });
 
+  it("shows the race's damage multiplier in health mode, up to 2x", () => {
+    enterRoom([makeUser("a"), makeUser("b")], {
+      tribeMode: {
+        mode: "health",
+        config: { health: 500, raceMultiplier: 0.4, secondsBetweenRace: 5 },
+      },
+    });
+    TribeState.startMatch(["a", "b"]);
+    startRace();
+    const { container } = render(() => <TribeResultHeader />);
+    expect(header(container)).toContain("health · 1× damage");
+
+    for (const [race, shown] of [
+      [2, "1.4×"],
+      [3, "1.8×"],
+      [4, "2×"],
+      [5, "2×"],
+    ] as const) {
+      finishRace({ health: { a: 400, b: 400 } });
+      startRace();
+      expect(header(container)).toContain(`Race ${race}`);
+      expect(header(container)).toContain(`health · ${shown} damage`);
+    }
+  });
+
   it("starts counting from the server's races on joining mid-match", () => {
     enterRoom([makeUser("a"), makeUser("b")], {
       tribeMode: firstTo3,

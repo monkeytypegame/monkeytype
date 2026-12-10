@@ -178,6 +178,8 @@ function ResultRow(props: {
   const id = (): string => props.participant.id;
   const user = (): TribeUser | undefined => getRaceUser(id());
   const isMe = (): boolean => id() === getSocketId();
+  // no longer in the room (mid-race, or with their final results kept)
+  const hasLeft = (): boolean => getRoom()?.users[id()] === undefined;
   // a finished match places by the match, not the race
   const position = () => {
     const placement = getMatchPlacements()?.[id()];
@@ -230,7 +232,7 @@ function ResultRow(props: {
   const other = (): string => {
     const u = user();
     const config = getRoom()?.config;
-    if (u === undefined) return "left";
+    if (u === undefined) return "-";
     if (props.eliminated) return "eliminated";
     if (!u.isFinished || config === undefined) return "-";
     return getResultOtherText(u, config);
@@ -254,18 +256,25 @@ function ResultRow(props: {
       )}
     >
       <td>
-        {/* tribe sends no discord avatar or xp: the avatar is the fallback icon */}
-        <User
-          class="justify-start"
-          avatarFallback="user-circle"
-          user={{
-            uid: id(),
-            name: props.participant.name,
-            discordId: undefined,
-            discordAvatar: undefined,
-            xp: 0,
-          }}
-        />
+        <div class="flex items-center gap-2">
+          {/* tribe sends no discord avatar or xp: the avatar is the fallback icon */}
+          <User
+            class="justify-start"
+            avatarFallback="user-circle"
+            user={{
+              uid: id(),
+              name: props.participant.name,
+              discordId: undefined,
+              discordAvatar: undefined,
+              xp: 0,
+            }}
+          />
+          <Show when={hasLeft()}>
+            <span class="text-xs text-sub" data-ui-element="tribeResultLeft">
+              left
+            </span>
+          </Show>
+        </div>
       </td>
       <Show when={getWinsDotsCount()}>
         {(count) => (

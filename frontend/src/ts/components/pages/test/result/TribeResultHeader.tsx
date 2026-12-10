@@ -36,6 +36,23 @@ function cancelText(reason: string): string {
   return cancelReasons[reason] ?? reason.replaceAll("_", " ");
 }
 
+/**
+ * Health mode: how much this race's damage is multiplied. Race 1 is 1x, each
+ * race after it adds the room's raceMultiplier, up to 2x (the server's rule).
+ */
+function damageMultiplier(race: number): number | undefined {
+  const tribeMode = getRoom()?.tribeMode;
+  if (tribeMode?.mode !== "health") return undefined;
+  const multiplier = 1 + tribeMode.config.raceMultiplier * (race - 1);
+  return Math.round(Math.min(multiplier, 2) * 100) / 100;
+}
+
+/** " · 1.4× damage" in health mode, else nothing */
+function damageText(race: number): string {
+  const multiplier = damageMultiplier(race);
+  return multiplier === undefined ? "" : ` · ${multiplier}× damage`;
+}
+
 function overTitle(winners: string[], cancelReason?: string): string {
   if (cancelReason !== undefined) return "Match cancelled";
   if (winners.length === 0) return "Match over";
@@ -167,6 +184,7 @@ function MatchHeader(props: { class?: string; noTimer?: boolean }): JSXElement {
                   </>
                 }
               >
+                {damageText(status().race)}
                 <Show when={status().winners.length > 0}>
                   {" · "}
                   {joinNames(status().winners)} {wins(status().winners)} the
