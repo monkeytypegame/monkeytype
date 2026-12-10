@@ -81,3 +81,38 @@ export function isTribeDeltaBarVisible(): boolean {
     state !== ROOM_STATE.RACE_INIT
   );
 }
+
+type BarHalfStep = { width: number; duration: number; delay: number };
+
+/**
+ * How each half of the delta bar moves to the new delta, given what it shows.
+ * A lead change never shows both halves: the old side shrinks to 0 in the
+ * first half of `duration`, then the new side grows from 0 in the second.
+ * Otherwise each half moves over the whole `duration`.
+ */
+export function getDeltaBarSteps(
+  from: Pick<TribeDelta, "aheadPercent" | "behindPercent">,
+  to: Pick<TribeDelta, "aheadPercent" | "behindPercent">,
+  duration: number,
+): { ahead: BarHalfStep; behind: BarHalfStep } {
+  const half = duration / 2;
+  const step = (
+    fromWidth: number,
+    toWidth: number,
+    otherFrom: number,
+  ): BarHalfStep => {
+    // the other side still shows: wait for it to shrink away
+    if (fromWidth === 0 && toWidth > 0 && otherFrom > 0) {
+      return { width: toWidth, duration: half, delay: half };
+    }
+    // shrinking away for the other side
+    if (toWidth === 0 && fromWidth > 0) {
+      return { width: 0, duration: half, delay: 0 };
+    }
+    return { width: toWidth, duration, delay: 0 };
+  };
+  return {
+    ahead: step(from.aheadPercent, to.aheadPercent, from.behindPercent),
+    behind: step(from.behindPercent, to.behindPercent, from.aheadPercent),
+  };
+}
