@@ -8,10 +8,14 @@ import {
   getRoomState,
   getSocketId,
   hasAnyRaceParticipantFinished,
+  isMatchInProgress,
+  isMatchmakingRoom,
   isRaceParticipant,
 } from "../../../states/tribe";
 import { areSpectatorWordsReady } from "../../../tribe/spectator-words";
+import { joinMatchmaking, leaveRoom } from "../../../tribe/tribe";
 import { ROOM_STATE } from "../../../tribe/types";
+import { Button } from "../../common/Button";
 import { Fa } from "../../common/Fa";
 import { TribeResultHeader } from "../test/result/TribeResultHeader";
 import { TribeResultTop } from "../test/result/TribeResultTop";
@@ -28,18 +32,27 @@ function isFullWidth(): boolean {
   return getConfig.maxLineWidth === 0 || getConfig.tapeMode !== "off";
 }
 
-export function TribeLobby(): JSXElement {
-  // spectating a race that is in progress
-  const showBars = (): boolean =>
+// spectating a race that is in progress
+function isSpectatingRace(): boolean {
+  return (
     getRaceParticipants().length > 0 &&
     !isRaceParticipant(getSocketId()) &&
-    getRoomState() !== ROOM_STATE.LOBBY;
+    getRoomState() !== ROOM_STATE.LOBBY
+  );
+}
+
+/**
+ * Someone else's race, from the countdown on: the standings once someone
+ * finished, bars for those still typing and the race's words while someone
+ * still types.
+ */
+function SpectatedRace(): JSXElement {
   // the race's words, while someone is still typing: from the countdown on,
   // when the racers see them too
   const showWords = (): boolean => {
     const state = getRoomState();
     return (
-      showBars() &&
+      isSpectatingRace() &&
       areSpectatorWordsReady() &&
       (state === ROOM_STATE.RACE_COUNTDOWN ||
         state === ROOM_STATE.RACE_ONGOING ||
@@ -48,16 +61,16 @@ export function TribeLobby(): JSXElement {
   };
 
   return (
-    <div class="grid gap-8">
-      <Show when={showBars()}>
-        <TribeResultHeader />
-      </Show>
+    <>
       {/* once someone finished: the standings, bars for those still typing */}
-      <Show when={showBars() && hasAnyRaceParticipantFinished()}>
+      <Show when={isSpectatingRace() && hasAnyRaceParticipantFinished()}>
         <TribeResultTop hideTimer />
       </Show>
       <Show
-        when={showBars() && (!hasAnyRaceParticipantFinished() || showWords())}
+        when={
+          isSpectatingRace() &&
+          (!hasAnyRaceParticipantFinished() || showWords())
+        }
       >
         {/* sized like the test page's typing test (a content grid of its
             own: line width, then its inline padding), so bars and words
@@ -78,22 +91,70 @@ export function TribeLobby(): JSXElement {
           </Show>
         </div>
       </Show>
-      <Show when={showBars()}>
-        <div class="h-1 rounded bg-sub-alt"></div>
+    </>
+  );
+}
+
+export function TribeLobby(): JSXElement {
+  return (
+    <Show when={!isMatchmakingRoom()} fallback={<MatchmakingSpectate />}>
+      <div class="grid gap-8">
+        <Show when={isSpectatingRace()}>
+          <TribeResultHeader />
+        </Show>
+        <SpectatedRace />
+        <Show when={isSpectatingRace()}>
+          <div class="h-1 rounded bg-sub-alt"></div>
+        </Show>
+        <div class="grid grid-cols-[1fr_auto] items-center gap-8">
+          <RoomTitle />
+          <TribeRoomButtons
+            location="lobby"
+            class="grid-flow-col grid-cols-[14rem_auto_auto]"
+          />
+        </div>
+        <TribeRoomSettingsBar />
+        <div class="grid grid-cols-[3fr_1fr] gap-8">
+          <TribeChat isActive={getRoutePage() === "tribe"} />
+          <TribeUserPills />
+        </div>
+        <TribeInviteLink />
+      </div>
+    </Show>
+  );
+}
+
+/**
+ * A matchmaking room's tribe page: a member eliminated mid-match spectates
+ * its races here, then sees how it ended. No chat, settings or players.
+ */
+function MatchmakingSpectate(): JSXElement {
+  return (
+    <div class="grid gap-8" data-ui-element="tribeMatchmakingSpectate">
+      <TribeResultHeader />
+      <SpectatedRace />
+      {/* between races (bars and standings gone) and once it's over: the
+          match's standings */}
+      <Show when={!isSpectatingRace()}>
+        <TribeResultTop hideTimer />
       </Show>
-      <div class="grid grid-cols-[1fr_auto] items-center gap-8">
-        <RoomTitle />
-        <TribeRoomButtons
-          location="lobby"
-          class="grid-flow-col grid-cols-[14rem_auto_auto]"
+      {/* as large as the lobby's start button */}
+      <div class="grid grid-flow-col justify-center gap-4">
+        <Show when={!isMatchInProgress()}>
+          <Button
+            class="h-[4.5em] w-[14rem]"
+            text="Queue again"
+            fa={{ icon: "fa-bolt" }}
+            onClick={() => joinMatchmaking(getRoom()?.queue ?? 0)}
+          />
+        </Show>
+        <Button
+          class="h-[4.5em] w-[14rem]"
+          text="Leave room"
+          fa={{ icon: "fa-door-open" }}
+          onClick={leaveRoom}
         />
       </div>
-      <TribeRoomSettingsBar />
-      <div class="grid grid-cols-[3fr_1fr] gap-8">
-        <TribeChat isActive={getRoutePage() === "tribe"} />
-        <TribeUserPills />
-      </div>
-      <TribeInviteLink />
     </div>
   );
 }

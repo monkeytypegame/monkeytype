@@ -131,7 +131,7 @@ export function TribeMenu(): JSXElement {
                 <MenuButton
                   icon="fa-bolt"
                   text={queue.name}
-                  subtext={`${stats()?.mmPlayers[queue.id]?.waiting ?? 0} waiting · ${stats()?.mmPlayers[queue.id]?.racing ?? 0} racing`}
+                  subtext={`${stats()?.mmPlayers[queue.id]?.waiting ?? 0} waiting · ${stats()?.mmPlayers[queue.id]?.racing ?? 0} typing`}
                   disabled={isCreatingRoom() || isMatchmakingJoining()}
                   onClick={() => joinMatchmaking(queue.id)}
                 />

@@ -29,6 +29,7 @@ import {
   isInARoom,
   isMatchInProgress,
   isMatchmakingRoom,
+  isMatchmakingSpectating,
   isMatchmakingWaiting,
   isRaceParticipant,
   removeTribeCaret,
@@ -95,7 +96,7 @@ import * as TribeTypes from "./types";
 const defaultName = "Guest";
 let name = defaultName;
 
-export const expectedVersion = isDevEnvironment() ? "dev" : "26.12.11";
+export const expectedVersion = isDevEnvironment() ? "dev" : "26.12.12";
 
 const roomCodeRegex = /^[0-9a-fA-F]{6}$/;
 const roomCodeMessage =
@@ -922,17 +923,19 @@ window.addEventListener("beforeunload", () => {
   }
 });
 
-// a matchmaking room lasts while its race test (or result) is open: leaving
-// the test page leaves the room. The router lets that through only while the
-// room waits for players or once its match is over
+// a matchmaking room lasts while its race test (or result) is open, or, for
+// a member eliminated mid-match, the tribe page spectating it: leaving those
+// leaves the room. The router lets that through only while the room waits
+// for players or once its match is over
 createRoot(() => {
   createEffect(
     on(
       getRoutePage,
       (page, previous) => {
-        if (previous === "test" && page !== "test" && isMatchmakingRoom()) {
-          leaveRoom();
-        }
+        if (!isMatchmakingRoom() || page === "test") return;
+        if (previous !== "test" && previous !== "tribe") return;
+        if (page === "tribe" && isMatchmakingSpectating()) return;
+        leaveRoom();
       },
       { defer: true },
     ),

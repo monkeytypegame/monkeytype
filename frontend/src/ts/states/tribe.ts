@@ -160,6 +160,20 @@ export function isMatchmakingWaiting(): boolean {
   );
 }
 
+/**
+ * Eliminated from a matchmaking match that is still on: spectates its races
+ * on the tribe page until it ends.
+ */
+export function isMatchmakingSpectating(): boolean {
+  const id = getSocketId();
+  return (
+    isMatchmakingRoom() &&
+    store.room?.match !== undefined &&
+    id !== undefined &&
+    store.eliminated.some((group) => group.includes(id))
+  );
+}
+
 // a waiting matchmaking room locked at 5s: its race words are out, joins
 // closed. Unlocked again if it drops below 2 players
 export const [isMatchmakingLocked, setMatchmakingLocked] = createSignal(false);

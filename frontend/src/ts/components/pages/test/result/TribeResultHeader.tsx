@@ -6,6 +6,7 @@ import {
   getRaceCountdown,
   getRaceUser,
   getRoom,
+  isMatchmakingSpectating,
   isMatchmakingWaiting,
   isPracticeShown,
 } from "../../../../states/tribe";
@@ -166,7 +167,8 @@ function MatchHeader(props: { class?: string; noTimer?: boolean }): JSXElement {
                 when={!status().over}
                 fallback={overTitle(status().winners, status().cancelReason)}
               >
-                Race {status().race}
+                {isMatchmakingSpectating() ? "Spectating race" : "Race"}{" "}
+                {status().race}
               </Show>
             </div>
             <div class="text-sub">
