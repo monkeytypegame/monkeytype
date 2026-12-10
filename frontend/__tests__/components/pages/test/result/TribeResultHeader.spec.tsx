@@ -95,7 +95,7 @@ describe("TribeResultHeader", () => {
     expect(header(container)).toContain("health");
   });
 
-  it("shows the race's damage multiplier in health mode, up to 2x", () => {
+  it("shows the race's damage multiplier in health mode, growing uncapped", () => {
     enterRoom([makeUser("a"), makeUser("b")], {
       tribeMode: {
         mode: "health",
@@ -109,9 +109,9 @@ describe("TribeResultHeader", () => {
 
     for (const [race, shown, colour] of [
       [2, "1.4×", ""],
-      [3, "1.8×", "text-main"],
-      [4, "2×", "text-error"],
-      [5, "2×", "text-error"],
+      [3, "1.96×", "text-main"],
+      [4, "2.74×", "text-error"],
+      [5, "3.84×", "text-error"],
     ] as const) {
       finishRace({ health: { a: 400, b: 400 } });
       startRace();

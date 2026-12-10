@@ -37,17 +37,18 @@ function cancelText(reason: string): string {
 }
 
 /**
- * Health mode: how much this race's damage is multiplied. Race 1 is 1x, each
- * race after it adds the room's raceMultiplier, up to 2x (the server's rule).
+ * Health mode: how much this race's damage is multiplied, the server's rule:
+ * (1 + raceMultiplier)^(race - 1), uncapped. Race 1 is 1x.
  */
 function damageMultiplier(race: number): number | undefined {
   const tribeMode = getRoom()?.tribeMode;
   if (tribeMode?.mode !== "health") return undefined;
-  const multiplier = 1 + tribeMode.config.raceMultiplier * (race - 1);
-  return Math.round(Math.min(multiplier, 2) * 100) / 100;
+  const multiplier =
+    (1 + tribeMode.config.raceMultiplier) ** Math.max(0, race - 1);
+  return Math.round(multiplier * 100) / 100;
 }
 
-/** a race's damage multiplier stands out from 1.5x, warns at the 2x cap */
+/** a race's damage multiplier stands out from 1.5x, warns from 2x */
 function damageClass(multiplier: number | undefined): string | undefined {
   if (multiplier === undefined || multiplier < 1.5) return undefined;
   return multiplier >= 2 ? "text-error" : "text-main";
