@@ -362,6 +362,7 @@ export function AboutPage(): JSXElement {
         >
           {({ supportersData }) => (
             <ul
+              role="list"
               class="grid"
               style={{
                 "grid-template-columns": "repeat(auto-fill, minmax(13em, 1fr))",
@@ -385,6 +386,7 @@ export function AboutPage(): JSXElement {
         >
           {({ contributorsData }) => (
             <ul
+              role="list"
               class="grid"
               style={{
                 "grid-template-columns": "repeat(auto-fill, minmax(13em, 1fr))",
