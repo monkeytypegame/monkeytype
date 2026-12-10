@@ -124,6 +124,29 @@ describe("TribeResultHeader", () => {
     }
   });
 
+  it("titles a matchmaking race of one with its winner once over", () => {
+    enterRoom([makeUser("a"), makeUser("b")], { type: "mm", queue: 3 });
+    TribeState.startMatch(["a", "b"]);
+    startRace();
+    const { container } = render(() => <TribeResultHeader />);
+    expect(header(container)).toBeUndefined();
+
+    finishRace({ positions: { 1: [{ id: "b" }] }, matchOver: true });
+    expect(header(container)).toContain("b wins the race!");
+  });
+
+  it("says why a matchmaking race of one was cancelled", () => {
+    enterRoom([makeUser("a"), makeUser("b")], { type: "mm", queue: 3 });
+    TribeState.startMatch(["a", "b"]);
+    startRace();
+    finishRace({ matchOver: true });
+    TribeState.endMatch([], "nobody_typed");
+    const { container } = render(() => <TribeResultHeader />);
+
+    expect(header(container)).toContain("Race cancelled");
+    expect(header(container)).toContain("everyone was afk");
+  });
+
   it("starts counting from the server's races on joining mid-match", () => {
     enterRoom([makeUser("a"), makeUser("b")], {
       tribeMode: firstTo3,

@@ -21,6 +21,7 @@ import {
 import { getTribeConfig } from "../../../tribe/tribe-config";
 import tribeSocket from "../../../tribe/tribe-socket";
 import { FaSolidIcon } from "../../../types/font-awesome";
+import { cn } from "../../../utils/cn";
 import { isDevEnvironment } from "../../../utils/env";
 import { Button } from "../../common/Button";
 import { Fa } from "../../common/Fa";
@@ -125,10 +126,12 @@ export function TribeMenu(): JSXElement {
         {/* titles sit nearer their buttons than the section above */}
         <div class="col-span-2 grid grid-rows-[auto_8rem] gap-2">
           <div class="text-sub">matchmaking</div>
-          <div class="grid grid-cols-3 gap-4">
+          {/* as many queues as the server has, sharing the row */}
+          <div class="flex gap-4">
             <For each={getMatchmakingQueues()}>
               {(queue) => (
                 <MenuButton
+                  class="flex-1"
                   icon="fa-bolt"
                   text={queue.name}
                   subtext={`${stats()?.mmPlayers[queue.id]?.waiting ?? 0} waiting · ${stats()?.mmPlayers[queue.id]?.racing ?? 0} typing`}
@@ -197,10 +200,11 @@ function MenuButton(props: {
   subtext: string;
   disabled: boolean;
   onClick: () => void;
+  class?: string;
 }): JSXElement {
   return (
     <Button
-      class="grid h-full content-center gap-1 p-4"
+      class={cn("grid h-full content-center gap-1 p-4", props.class)}
       disabled={props.disabled}
       onClick={() => props.onClick()}
     >

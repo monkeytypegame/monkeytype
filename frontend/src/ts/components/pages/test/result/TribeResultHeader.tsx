@@ -2,6 +2,7 @@ import { createSignal, JSXElement, onCleanup, onMount, Show } from "solid-js";
 
 import {
   getMatchmakingJoinedAt,
+  getMatchmakingRaceOutcome,
   getMatchStatus,
   getRaceCountdown,
   getRaceUser,
@@ -53,6 +54,13 @@ function damageMultiplier(race: number): number | undefined {
 function damageClass(multiplier: number | undefined): string | undefined {
   if (multiplier === undefined || multiplier < 1.5) return undefined;
   return multiplier >= 2 ? "text-error" : "text-main";
+}
+
+/** a matchmaking match of one race, once it's over */
+function raceOutcomeTitle(winners: string[], cancelReason?: string): string {
+  if (cancelReason !== undefined) return "Race cancelled";
+  if (winners.length === 0) return "Race over";
+  return `${joinNames(winners)} ${wins(winners)} the race!`;
 }
 
 function overTitle(winners: string[], cancelReason?: string): string {
@@ -148,8 +156,37 @@ function MatchHeader(props: { class?: string; noTimer?: boolean }): JSXElement {
     <Show
       when={getMatchStatus()}
       fallback={
-        <Show when={props.noTimer !== true}>
-          <TribeTimer class={props.class} />
+        <Show
+          when={getMatchmakingRaceOutcome()}
+          fallback={
+            <Show when={props.noTimer !== true}>
+              <TribeTimer class={props.class} />
+            </Show>
+          }
+        >
+          {(outcome) => (
+            <div
+              class={cn(
+                "grid grid-cols-[1fr_auto] items-center gap-8",
+                props.class,
+              )}
+              data-ui-element="tribeResultHeader"
+            >
+              <div class="grid">
+                <div class="text-3xl text-text">
+                  {raceOutcomeTitle(outcome().winners, outcome().cancelReason)}
+                </div>
+                <Show when={outcome().cancelReason}>
+                  {(reason) => (
+                    <div class="text-sub">{cancelText(reason())}</div>
+                  )}
+                </Show>
+              </div>
+              <Show when={props.noTimer !== true}>
+                <TribeTimer />
+              </Show>
+            </div>
+          )}
         </Show>
       }
     >

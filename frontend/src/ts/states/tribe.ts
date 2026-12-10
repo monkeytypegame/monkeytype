@@ -665,6 +665,24 @@ export function getMatchStatus(): MatchStatus | undefined {
 }
 
 /**
+ * A matchmaking match of one race (single mode) once it's over: its winners,
+ * or why it was cancelled. Undefined before then, and outside matchmaking.
+ */
+export function getMatchmakingRaceOutcome():
+  | { winners: string[]; cancelReason: string | undefined }
+  | undefined {
+  if (!isMatchmakingRoom() || store.room?.tribeMode.mode !== "single") {
+    return undefined;
+  }
+  const cancelReason = store.matchCancelReason;
+  if (!store.race.matchOver && cancelReason === undefined) return undefined;
+  const winners = Object.entries(store.race.positions)
+    .filter(([, p]) => p.position === 1)
+    .map(([id]) => id);
+  return { winners, cancelReason };
+}
+
+/**
  * The number of wins dots: the room's first to, while a match is in progress
  * or its final wins are still shown. Undefined when there are no wins to show.
  */
