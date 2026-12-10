@@ -47,10 +47,10 @@ function damageMultiplier(race: number): number | undefined {
   return Math.round(Math.min(multiplier, 2) * 100) / 100;
 }
 
-/** " · 1.4× damage" in health mode, else nothing */
-function damageText(race: number): string {
-  const multiplier = damageMultiplier(race);
-  return multiplier === undefined ? "" : ` · ${multiplier}× damage`;
+/** a race's damage multiplier stands out from 1.5x, warns at the 2x cap */
+function damageClass(multiplier: number | undefined): string | undefined {
+  if (multiplier === undefined || multiplier < 1.5) return undefined;
+  return multiplier >= 2 ? "text-error" : "text-main";
 }
 
 function overTitle(winners: string[], cancelReason?: string): string {
@@ -184,7 +184,15 @@ function MatchHeader(props: { class?: string; noTimer?: boolean }): JSXElement {
                   </>
                 }
               >
-                {damageText(status().race)}
+                <Show when={damageMultiplier(status().race) !== undefined}>
+                  {" · "}
+                  <span
+                    class={damageClass(damageMultiplier(status().race))}
+                    data-ui-element="tribeDamageMultiplier"
+                  >
+                    {damageMultiplier(status().race)}× damage
+                  </span>
+                </Show>
                 <Show when={status().winners.length > 0}>
                   {" · "}
                   {joinNames(status().winners)} {wins(status().winners)} the

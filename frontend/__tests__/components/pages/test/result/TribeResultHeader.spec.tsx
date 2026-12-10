@@ -107,16 +107,20 @@ describe("TribeResultHeader", () => {
     const { container } = render(() => <TribeResultHeader />);
     expect(header(container)).toContain("health · 1× damage");
 
-    for (const [race, shown] of [
-      [2, "1.4×"],
-      [3, "1.8×"],
-      [4, "2×"],
-      [5, "2×"],
+    for (const [race, shown, colour] of [
+      [2, "1.4×", ""],
+      [3, "1.8×", "text-main"],
+      [4, "2×", "text-error"],
+      [5, "2×", "text-error"],
     ] as const) {
       finishRace({ health: { a: 400, b: 400 } });
       startRace();
       expect(header(container)).toContain(`Race ${race}`);
       expect(header(container)).toContain(`health · ${shown} damage`);
+      expect(
+        container.querySelector('[data-ui-element="tribeDamageMultiplier"]')
+          ?.className,
+      ).toBe(colour);
     }
   });
 
