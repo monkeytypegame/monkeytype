@@ -275,6 +275,72 @@ describe("TribeResultTop health column", () => {
     ]);
   });
 
+  it("keeps an eliminated member who left in the standings", () => {
+    enterRoom(
+      [makeUser("a", { isLeader: true }), makeUser("b"), makeUser("c")],
+      { tribeMode: health1000 },
+    );
+    TribeState.startMatch(["a", "b", "c"]);
+    startRace();
+    finishRace({
+      positions: { 1: [{ id: "a" }], 2: [{ id: "b" }], 3: [{ id: "c" }] },
+      health: { a: 1000, b: 500, c: 0 },
+      eliminated: ["c"],
+    });
+    TribeState.removeUser("c");
+    startRace();
+    finishRace({
+      positions: { 1: [{ id: "a" }], 2: [{ id: "b" }] },
+      health: { a: 1000, b: 0 },
+      eliminated: ["b"],
+      matchOver: true,
+    });
+    TribeState.endMatch(["a"]);
+    const { container } = render(() => <TribeResultTop />);
+
+    const rows = [...container.querySelectorAll("tbody tr")].map((row) => [
+      row.querySelector("td")?.textContent,
+      row.querySelector("td.w-16")?.textContent,
+    ]);
+    expect(rows).toEqual([
+      ["a", "1st"],
+      ["b", "2nd"],
+      ["c", "3rd"],
+    ]);
+  });
+
+  it("keeps the results of a member who left after this race eliminated them", () => {
+    enterRoom(
+      [makeUser("a", { isLeader: true }), makeUser("b"), makeUser("c")],
+      { tribeMode: health1000 },
+    );
+    TribeState.startMatch(["a", "b", "c"]);
+    startRace();
+    TribeState.updateUser("c", {
+      isFinished: true,
+      result: {
+        wpm: 61,
+        acc: 95,
+        raw: 63,
+        consistency: 70,
+        charStats: [1, 0, 0, 0],
+        resolve: { login: false, bailedOut: false },
+      } as User["result"],
+    });
+    finishRace({
+      positions: { 1: [{ id: "a" }], 2: [{ id: "b" }], 3: [{ id: "c" }] },
+      health: { a: 1000, b: 500, c: 0 },
+      eliminated: ["c"],
+    });
+    TribeState.removeUser("c");
+    const { container } = render(() => <TribeResultTop />);
+
+    const row = [...container.querySelectorAll("tbody tr")].find(
+      (r) => r.querySelector("td")?.textContent === "c",
+    );
+    expect(row?.textContent).toContain("61");
+  });
+
   it("shows no bar for a member who left", () => {
     TribeState.startMatch(["a", "b"]);
     startRace();

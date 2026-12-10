@@ -1,5 +1,5 @@
 import { Chart, ChartConfiguration, ChartDataset } from "chart.js";
-import { getRoom } from "../states/tribe";
+import { getRaceUser, getRoom } from "../states/tribe";
 import { createErrorMessage } from "../utils/error";
 import tribeSocket from "./tribe-socket";
 import { blendTwoHexColors } from "../utils/colors";
@@ -277,9 +277,8 @@ function getSettings(): ChartConfiguration {
 
 async function fillData(chart: Chart, userId: string): Promise<void> {
   const labels: number[] = [];
-  const room = getRoom();
-  if (!room) return;
-  const result = room.users[userId]?.result;
+  // also a racer who left once the results were final
+  const result = getRaceUser(userId)?.result;
   if (!result) return;
 
   for (let i = 1; i <= result.chartData.wpm.length; i++) {
@@ -429,7 +428,8 @@ export async function updateChartMaxValues(): Promise<void> {
   let maxWpm = 0;
   let maxBurst = 0;
   let minValue = Infinity;
-  for (const userId of Object.keys(room.users)) {
+  // every chart shown, also those of racers who left
+  for (const userId of Object.keys(charts)) {
     const wpmData = charts[userId]?.data.datasets[0]?.data as
       | number[]
       | undefined;
@@ -459,8 +459,7 @@ export async function updateChartMaxValues(): Promise<void> {
 
   console.log("Updating tribe mini chart max values to ", chartmaxval);
 
-  const list = Object.keys(room.users);
-  for (const userId of list) {
+  for (const userId of Object.keys(charts)) {
     if (charts[userId]) {
       const scales = charts[userId].options.scales;
       if (scales?.["wpm"]) {
@@ -472,7 +471,7 @@ export async function updateChartMaxValues(): Promise<void> {
         scales["burst"].min = chartminval;
       }
 
-      const result = room.users[userId]?.result;
+      const result = getRaceUser(userId)?.result;
       if (result && scales?.["errors"]) {
         scales["errors"].max = Math.max(...result.chartData.err) + 1;
         scales["errors"].min = 0;

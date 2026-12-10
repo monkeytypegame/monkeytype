@@ -60,6 +60,8 @@ const [store, setStore] = createStore<{
   // first (the server's order). Kept after the match ends, until the next one
   // starts
   eliminated: string[][];
+  // the eliminated members' names, kept for those who leave the room
+  eliminatedNames: Record<string, string>;
   // the current (or last) match's races with final positions
   matchRaces: number;
   // the last match's winners, from its end until the next match starts
@@ -70,6 +72,7 @@ const [store, setStore] = createStore<{
   room: undefined,
   race: emptyRace(),
   eliminated: [],
+  eliminatedNames: {},
   matchRaces: 0,
   matchWinners: undefined,
   matchCancelReason: undefined,
@@ -255,6 +258,12 @@ export function setRoom(
     room,
     race: emptyRace(),
     eliminated: (room?.match?.eliminated ?? []).map((id) => [id]),
+    eliminatedNames: Object.fromEntries(
+      (room?.match?.eliminated ?? []).flatMap((id) => {
+        const name = room?.users[id]?.name;
+        return name !== undefined ? [[id, name]] : [];
+      }),
+    ),
     matchRaces: room?.match?.races ?? 0,
     matchWinners: undefined,
     matchCancelReason: undefined,
@@ -299,6 +308,7 @@ export function setRoomConfig(config: TribeTypes.RoomConfig): void {
 export function setRoomTribeMode(tribeMode: TribeTypes.TribeMode): void {
   setStore({
     eliminated: [],
+    eliminatedNames: {},
     matchRaces: 0,
     matchWinners: undefined,
     matchCancelReason: undefined,
@@ -320,6 +330,7 @@ export function setRoomTribeMode(tribeMode: TribeTypes.TribeMode): void {
 export function startMatch(members: string[]): void {
   setStore({
     eliminated: [],
+    eliminatedNames: {},
     matchRaces: 0,
     matchWinners: undefined,
     matchCancelReason: undefined,
@@ -403,12 +414,14 @@ export function addUser(user: TribeTypes.User): void {
 }
 
 export function removeUser(userId: string): void {
-  // left after the final results: their row stays as it was
+  // left after the final results (of the match, or the race that eliminated
+  // them): their row stays as it was
   const user = store.room?.users[userId];
   if (
     user !== undefined &&
     store.race.positions[userId] !== undefined &&
-    !isMatchInProgress()
+    (!isMatchInProgress() ||
+      store.eliminated.some((group) => group.includes(userId)))
   ) {
     setStore("race", "departed", userId, structuredClone(unwrap(user)));
   }
@@ -577,6 +590,10 @@ export function setFinalPositions(data: TribeTypes.FinalPositionsData): void {
         .filter((group) => group.length > 0),
       [...data.eliminated],
     ]);
+    for (const id of data.eliminated) {
+      const name = store.room?.users[id]?.name;
+      if (name !== undefined) setStore("eliminatedNames", id, name);
+    }
   }
   setStore("race", {
     positions: racePositions,
@@ -679,17 +696,16 @@ export function getStartingHealth(): number | undefined {
 }
 
 /**
- * Members eliminated from the last match who are still in the room, the
- * latest eliminated first. Shown until the next match starts.
+ * Members eliminated from the last match, the latest eliminated first, also
+ * those who left the room since. Shown until the next match starts.
  */
 export function getEliminatedMembers(): RaceParticipant[] {
-  const users = store.room?.users ?? {};
   return store.eliminated
     .flat()
     .reverse()
     .flatMap((id) => {
-      const user = users[id];
-      return user !== undefined ? [{ id, name: user.name }] : [];
+      const name = store.eliminatedNames[id] ?? store.room?.users[id]?.name;
+      return name !== undefined ? [{ id, name }] : [];
     });
 }
 
