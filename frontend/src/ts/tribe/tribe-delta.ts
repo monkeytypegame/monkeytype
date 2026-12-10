@@ -7,8 +7,8 @@ import {
   getRoom,
   getRoomState,
   getSelf,
-  isInARoom,
   isRaceParticipant,
+  isTribeTest,
 } from "../states/tribe";
 import { ROOM_STATE } from "./types";
 
@@ -61,7 +61,7 @@ export const getTribeDelta = createMemo((): TribeDelta | undefined => {
 
 export function isTribeDeltaTextVisible(): boolean {
   return (
-    isInARoom() &&
+    isTribeTest() &&
     getConfig.tribeDelta === "text" &&
     (isTestActive() || isTestFinished())
   );
@@ -70,7 +70,7 @@ export function isTribeDeltaTextVisible(): boolean {
 export function isTribeDeltaBarVisible(): boolean {
   const state = getRoomState();
   return (
-    isInARoom() &&
+    isTribeTest() &&
     getConfig.tribeDelta === "bar" &&
     isRaceParticipant(getSelf()?.id) &&
     state !== undefined &&

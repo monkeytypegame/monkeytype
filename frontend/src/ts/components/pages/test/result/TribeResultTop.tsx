@@ -15,6 +15,7 @@ import {
   getStartingHealth,
   getWinsDotsCount,
   isInARoom,
+  isMatchmakingPractice,
   RaceParticipant,
 } from "../../../../states/tribe";
 import { isSlowTimer } from "../../../../test/engine/test-timer";
@@ -71,7 +72,17 @@ export function TribeResultTop(props: {
   );
 
   return (
-    <Show when={isInARoom() && participants().length > 0}>
+    <Show
+      when={
+        isInARoom() && !isMatchmakingPractice() && participants().length > 0
+      }
+      fallback={
+        // a practice while waiting: only the wait, above the practice's result
+        <Show when={isMatchmakingPractice() && props.hideTimer !== true}>
+          <TribeResultHeader class={props.class} />
+        </Show>
+      }
+    >
       <div class={cn("grid", props.class)}>
         <Show when={props.hideTimer !== true}>
           <TribeResultHeader class="mb-8" />

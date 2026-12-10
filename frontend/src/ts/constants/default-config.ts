@@ -107,6 +107,7 @@ const obj: Config = {
   maxLineWidth: 0,
   tribeDelta: "bar",
   tribeCarets: "on",
+  tribeSavePractice: false,
   playTimeWarning: "off",
 };
 

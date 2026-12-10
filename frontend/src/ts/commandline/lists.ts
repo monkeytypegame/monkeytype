@@ -130,7 +130,7 @@ export const commands: CommandsSubgroup = {
     ),
 
     //tribe
-    ...buildCommands("tribeDelta", "tribeCarets"),
+    ...buildCommands("tribeDelta", "tribeCarets", "tribeSavePractice"),
 
     //sound
     ...buildCommands(

@@ -28,7 +28,7 @@ import {
   triggerScrollWindowToActiveWord,
   wordsInputPosition,
 } from "../../../states/test";
-import { isInARoom, isRaceActive } from "../../../states/tribe";
+import { isRaceActive, isTribeTest } from "../../../states/tribe";
 import {
   getTestId,
   isTestActive,
@@ -168,7 +168,7 @@ function autofocusWords(e: KeyboardEvent): void {
   }
   focusWordsEvent.dispatch({ force: false });
   // in a tribe room the key doesn't start a test before the race
-  if (getConfig.showOutOfFocusWarning || (isInARoom() && !isRaceActive())) {
+  if (getConfig.showOutOfFocusWarning || (isTribeTest() && !isRaceActive())) {
     e.preventDefault();
   }
 }

@@ -130,7 +130,7 @@ import { resetModifierState } from "../states/modifiers";
 import { nthElementFromArray } from "../utils/arrays";
 import { appendRenderedWord } from "../states/words-render";
 import * as Random from "../utils/random";
-import { getRoom, isInARoom } from "../states/tribe";
+import { getRoom, isMatchmakingPractice, isTribeTest } from "../states/tribe";
 import TribeSocket from "../tribe/tribe-socket";
 import { sendFinalPosition } from "../tribe/progress-sender";
 import * as TribeTypes from "../tribe/types";
@@ -281,7 +281,8 @@ function requestRestart(options: RestartRequestOptions): void {
   }
 
   // in a tribe room only the race restarts the test: giving up fails it
-  if (isInARoom() && !(options.tribeOverride ?? false)) {
+  // (a matchmaking practice restarts as usual)
+  if (isTribeTest() && !(options.tribeOverride ?? false)) {
     options.event?.preventDefault();
     if (isTestActive()) {
       fail("give up");
@@ -436,7 +437,7 @@ async function init(token: number): Promise<"ok" | "failed" | "superseded"> {
   console.debug("Initializing test");
   // tribe: every player in the room generates the same words
   const room = getRoom();
-  if (isInARoom() && room) {
+  if (isTribeTest() && room) {
     Random.setSeed(room.seed.toString());
   }
 
@@ -813,7 +814,11 @@ function onResult({
   } else if (check !== "ok") {
     showNoticeNotification(`Test invalid - ${invalidMessages[check]}`);
   }
-  let dontSave = malformed || check !== "ok";
+  let dontSave =
+    malformed ||
+    check !== "ok" ||
+    // a matchmaking practice is saved only if the user wants it
+    (isMatchmakingPractice() && !getConfig.tribeSavePractice);
   const invalid = check !== "ok" && check !== "failed";
 
   const completedEvent = structuredClone(ce) as CompletedEvent;
@@ -1016,7 +1021,7 @@ function sendTribeResult(
   completedEvent: CompletedEvent,
   resolve: TribeTypes.ResultResolve,
 ): void {
-  if (!isInARoom()) return;
+  if (!isTribeTest()) return;
   sendFinalPosition();
   // built from the test: only the saved copy can be "toolong"
   const chartData = completedEvent.chartData as ChartData;
@@ -1086,7 +1091,7 @@ async function saveResult(
       customTitle: "Notice",
       important: true,
     });
-    return { saved: false, canRetry: !isInARoom(), message: "Offline" };
+    return { saved: false, canRetry: !isTribeTest(), message: "Offline" };
   }
   if (isRetrying) showNoticeNotification("Retrying to save...");
 
@@ -1116,7 +1121,7 @@ async function saveResult(
     return {
       saved: false,
       // tribe moves on to the next race: no retrying
-      canRetry: failure.canRetry && !isInARoom(),
+      canRetry: failure.canRetry && !isTribeTest(),
       message: failure.message,
     };
   }

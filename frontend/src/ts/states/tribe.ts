@@ -155,6 +155,23 @@ export function isMatchmakingWaiting(): boolean {
   );
 }
 
+// a waiting matchmaking room locked at 5s: its race words are out, joins
+// closed. Unlocked again if it drops below 2 players
+export const [isMatchmakingLocked, setMatchmakingLocked] = createSignal(false);
+
+/**
+ * A waiting matchmaking room before it locks: the race has no words yet,
+ * the test page runs practice tests of the queue's settings.
+ */
+export function isMatchmakingPractice(): boolean {
+  return isMatchmakingWaiting() && !isMatchmakingLocked();
+}
+
+/** The test page's test is the room's race (not a matchmaking practice). */
+export function isTribeTest(): boolean {
+  return isInARoom() && !isMatchmakingPractice();
+}
+
 // when the user joined the current matchmaking room (performance.now())
 export const [getMatchmakingJoinedAt, setMatchmakingJoinedAt] = createSignal<
   number | undefined
@@ -205,6 +222,7 @@ export function setRoom(
   ) {
     freezeResult();
   }
+  setMatchmakingLocked(false);
   // root-level set replaces the room instead of merging into the previous one
   setStore({
     room,

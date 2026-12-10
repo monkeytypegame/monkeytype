@@ -32,8 +32,8 @@ type MenuStats = {
   version: string;
   ping: number;
   rooms: [number, number];
-  // matchmaking rooms, by queue id
-  mmRooms: number[];
+  // matchmaking players, by queue id
+  mmPlayers: { waiting: number; racing: number }[];
 };
 
 // the server pushes the stats; this request only measures the ping
@@ -57,7 +57,7 @@ export function TribeMenu(): JSXElement {
       version: data.stats[3],
       ping: ping ?? previous?.ping ?? 0,
       rooms: data.stats[1].custom,
-      mmRooms: data.stats[1].mm,
+      mmPlayers: data.stats[1].mmPlayers ?? [],
     }));
   };
 
@@ -131,7 +131,7 @@ export function TribeMenu(): JSXElement {
                 <MenuButton
                   icon="fa-bolt"
                   text={queue.name}
-                  subtext={`Rooms: ${stats()?.mmRooms[queue.id] ?? 0}`}
+                  subtext={`${stats()?.mmPlayers[queue.id]?.waiting ?? 0} waiting · ${stats()?.mmPlayers[queue.id]?.racing ?? 0} racing`}
                   disabled={isCreatingRoom() || isMatchmakingJoining()}
                   onClick={() => joinMatchmaking(queue.id)}
                 />

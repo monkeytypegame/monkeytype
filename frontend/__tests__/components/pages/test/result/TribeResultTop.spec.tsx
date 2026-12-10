@@ -368,3 +368,17 @@ describe("TribeResultTop time column", () => {
     expect(rowTimes(container)).toEqual([undefined]);
   });
 });
+
+describe("TribeResultTop matchmaking practice", () => {
+  it("shows only the wait above a practice's result", () => {
+    enterRoom([makeUser("a"), makeUser("b")], {
+      type: "mm",
+      state: "RACE_COUNTDOWN",
+    });
+    TribeState.resetUsersForRace();
+    const { container } = render(() => <TribeResultTop />);
+
+    expect(container.querySelector("table")).toBeNull();
+    expect(container).toHaveTextContent("Waiting for players");
+  });
+});

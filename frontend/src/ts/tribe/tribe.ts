@@ -13,7 +13,11 @@ import {
 } from "../states/notifications";
 import { hideSimpleModal, showSimpleModal } from "../states/simple-modal";
 import { tryCatch } from "@monkeytype/util/trycatch";
-import { getActiveWordIndex, isTestActive } from "../test/engine/state";
+import {
+  getActiveWordIndex,
+  isTestActive,
+  isTestFinished,
+} from "../test/engine/state";
 import {
   addUser,
   clearChatMessages,
@@ -28,7 +32,9 @@ import {
   initTribeCarets,
   isInARoom,
   isMatchInProgress,
+  isMatchmakingPractice,
   isMatchmakingRoom,
+  isMatchmakingWaiting,
   isRaceParticipant,
   removeTribeCaret,
   removeUser,
@@ -40,6 +46,7 @@ import {
   setIsJoiningRoom,
   setLeader,
   setMatchmakingJoinedAt,
+  setMatchmakingLocked,
   setMatchmakingQueues,
   setNextRaceCountdown,
   setPreloader,
@@ -248,14 +255,14 @@ export { isMatchmakingJoining };
  * Joins a matchmaking room of the queue (the server picks or creates it),
  * from the menu or the last result of a matchmaking match (queue again: the
  * server takes the user out of that room first). The room is in its race
- * countdown: straight to the race's test.
+ * countdown: straight to the test page, practicing until the room locks.
  */
 export function joinMatchmaking(queue: number): void {
   if (isMatchmakingJoining()) return;
   setIsMatchmakingJoining(true);
   void TribeSocket.out.matchmaking.join(queue).then(async (response) => {
     const { room, seed, countdown } = response;
-    if (room === undefined || seed === undefined) {
+    if (room === undefined) {
       setIsMatchmakingJoining(false);
       return;
     }
@@ -266,8 +273,40 @@ export function joinMatchmaking(queue: number): void {
     if (countdown !== undefined) showCountdown(countdown);
     await applyTribeConfig(room.config);
     setIsMatchmakingJoining(false);
-    beginRace(seed);
+    if (seed === undefined) {
+      startPractice();
+    } else {
+      // joined a room that already has its race words
+      setMatchmakingLocked(true);
+      beginRace(seed);
+    }
   });
+}
+
+/**
+ * A waiting matchmaking room's practice: the test page runs tests of the
+ * queue's settings, not raced, until the room locks.
+ */
+function startPractice(): void {
+  stopSending();
+  clearPositions();
+  clearTribeCarets();
+  void openRaceTest();
+  schedulePracticeNudge();
+}
+
+let practiceNudge: ReturnType<typeof setTimeout> | undefined;
+
+/** Not typing a few seconds into the wait: tells the user they can. */
+function schedulePracticeNudge(): void {
+  clearTimeout(practiceNudge);
+  practiceNudge = setTimeout(() => {
+    if (!isMatchmakingPractice() || isTestActive() || isTestFinished()) return;
+    showNoticeNotification(
+      "You can practice while you wait - just start typing",
+      { customTitle: "Tribe" },
+    );
+  }, 3000);
 }
 
 /** Joins the room whose code is on the clipboard. */
@@ -702,8 +741,22 @@ TribeSocket.in.room.stateChanged((data) => {
 // race
 
 TribeSocket.in.room.initRace((data) => {
-  enterRoomState(TribeTypes.ROOM_STATE.RACE_INIT);
+  // a waiting matchmaking room locked: its race replaces the practice, the
+  // countdown carries on
+  if (isMatchmakingWaiting()) {
+    setMatchmakingLocked(true);
+  } else {
+    enterRoomState(TribeTypes.ROOM_STATE.RACE_INIT);
+  }
   beginRace(data.seed);
+});
+
+// a locked matchmaking room dropped below 2 players: back to practice
+TribeSocket.in.room.matchmakingUnlocked((data) => {
+  if (!isMatchmakingRoom()) return;
+  setMatchmakingLocked(false);
+  showCountdown(data.time);
+  startPractice();
 });
 
 /** The race is initialised: its test opens, or spectating starts. */

@@ -38,6 +38,7 @@ import {
   getSocketId,
   isInARoom,
   isRaceParticipant,
+  isMatchmakingPractice,
   isMatchmakingWaiting,
 } from "../../../states/tribe";
 import { replaceWords, resetWordsRender } from "../../../states/words-render";
@@ -425,15 +426,18 @@ export function TestPage(): JSXElement {
       >
         <Show when={isInARoom() && isRaceParticipant(getSocketId())}>
           {/* the match's race, out of the way while typing */}
+          {/* a matchmaking wait stays in sight: its countdown ends practice */}
           <TribeResultHeader
             noTimer
             class={cn(
               "full-width mb-[1em] text-base transition-opacity",
-              isFocusMode() && "opacity-0",
+              isFocusMode() && !isMatchmakingWaiting() && "opacity-0",
             )}
           />
-          {/* as wide as the words */}
-          <TribeBars class="full-width mb-[1em] text-base" />
+          {/* as wide as the words; nobody races a practice */}
+          <Show when={!isMatchmakingPractice()}>
+            <TribeBars class="full-width mb-[1em] text-base" />
+          </Show>
         </Show>
         <div>
           <CapsWarning />

@@ -469,6 +469,29 @@ const configMetadataEntries = {
       },
     },
   },
+  tribeSavePractice: {
+    key: "tribeSavePractice",
+    fa: { icon: "fa-save" },
+    displayString: "tribe save practice",
+    changeRequiresRestart: false,
+    group: "tribe",
+    description:
+      "Save the practice tests you type while waiting for players in matchmaking.",
+    optionsMetadata: {
+      true: { displayString: "save" },
+      false: { displayString: "don't save" },
+    },
+    isBlocked: () => {
+      return getTribeMode() === "disabled";
+    },
+    commandline: {
+      minimumSearchQuery: "tribe",
+      available: (): boolean => getTribeMode() !== "disabled",
+      subgroup: {
+        options: "fromSchema",
+      },
+    },
+  },
 
   // behavior
   difficulty: {

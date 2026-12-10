@@ -18,7 +18,7 @@ import { getActiveFunboxesWithFunction } from "../../test/engine/funbox/list";
 import type { Keycode } from "@monkeytype/schemas/keys";
 import { loadKeymapLayout } from "../../states/test";
 import { wordsHaveTab } from "../../test/engine/state";
-import { isInARoom, isRaceActive } from "../../states/tribe";
+import { isRaceActive, isTribeTest } from "../../states/tribe";
 
 import {
   getCurrentInput,
@@ -116,7 +116,7 @@ export async function onKeydown(event: KeyboardEvent): Promise<void> {
     return;
   }
 
-  if (isInARoom() && !isRaceActive()) {
+  if (isTribeTest() && !isRaceActive()) {
     event.preventDefault();
     return;
   }

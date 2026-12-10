@@ -140,4 +140,37 @@ describe("ResultButtons", () => {
       expect(leaveRoom).toHaveBeenCalled();
     });
   });
+
+  describe("matchmaking practice", () => {
+    beforeEach(() => {
+      enterRoom([makeUser("a")], {
+        type: "mm",
+        queue: 1,
+        state: "RACE_COUNTDOWN",
+      });
+    });
+
+    afterEach(() => {
+      TribeState.setRoom(undefined);
+    });
+
+    it("is a practice until the room locks, then the race", () => {
+      expect(TribeState.isMatchmakingPractice()).toBe(true);
+      expect(TribeState.isTribeTest()).toBe(false);
+
+      TribeState.setMatchmakingLocked(true);
+      expect(TribeState.isMatchmakingPractice()).toBe(false);
+      expect(TribeState.isTribeTest()).toBe(true);
+    });
+
+    it("starts the next practice or leaves", () => {
+      render(() => <ResultButtons glarses={false} />);
+
+      expect(screen.queryByLabelText("Queue again")).toBeNull();
+      fireEvent.click(screen.getByLabelText("Next test"));
+      expect(restartMock).toHaveBeenCalledWith();
+      fireEvent.click(screen.getByLabelText("Leave room"));
+      expect(leaveRoom).toHaveBeenCalled();
+    });
+  });
 });

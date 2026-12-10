@@ -9,7 +9,7 @@ import { createHotkey } from "./utils";
 import { getConfig } from "../../config/store";
 import { isLongTest } from "../../test/engine/test-settings";
 import { wordsHaveNewline, wordsHaveTab } from "../../test/engine/state";
-import { isInARoom, isLeader, isRaceActive } from "../../states/tribe";
+import { isLeader, isRaceActive, isTribeTest } from "../../states/tribe";
 import { initRace, readyUp } from "../../tribe/tribe";
 import { isAnyChatSuggestionVisible } from "../../tribe/tribe-chat";
 
@@ -20,7 +20,7 @@ function quickRestart(e: KeyboardEvent): void {
 
   e.preventDefault();
 
-  if (isInARoom()) {
+  if (isTribeTest()) {
     const page = getRoutePage();
     if (page === "tribe" || page === "test") {
       if (isRaceActive()) return;

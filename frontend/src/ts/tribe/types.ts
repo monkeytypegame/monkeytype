@@ -8,6 +8,8 @@ export type SystemStats = {
     number, // online users
     rooms: {
       mm: [number, number, number, number];
+      // players by queue id: in rooms still taking joins, and racing
+      mmPlayers?: { waiting: number; racing: number }[];
       custom: [number, number];
     },
     queueLengths: [number, number, number, number],

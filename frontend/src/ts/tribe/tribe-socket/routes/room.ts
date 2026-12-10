@@ -218,6 +218,11 @@ function initRace(callback: (data: { seed: number }) => void): void {
   Socket.on("room_init_race", callback);
 }
 
+/** A locked matchmaking room dropped below 2 players: back to waiting. */
+function matchmakingUnlocked(callback: (data: { time: number }) => void): void {
+  Socket.on("room_matchmaking_unlocked", callback);
+}
+
 function stateChanged(
   callback: (data: { state: TribeTypes.RoomState }) => void,
 ): void {
@@ -312,6 +317,7 @@ export default {
     matchStarted,
     matchEnded,
     initRace,
+    matchmakingUnlocked,
     stateChanged,
     countdown,
     finishTest,

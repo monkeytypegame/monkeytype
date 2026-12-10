@@ -13,6 +13,7 @@ import { showSimpleModal } from "../../../states/simple-modal";
 import { cn } from "../../../utils/cn";
 import fileStorage from "../../../utils/file-storage";
 import { wordsToCamelCase } from "../../../utils/strings";
+import { getTribeMode } from "../../../utils/tribe";
 import { Advertisement } from "../../common/Advertisement";
 import { Anime, AnimeShow } from "../../common/anime";
 import { Button } from "../../common/Button";
@@ -185,6 +186,13 @@ export function SettingsPage(): JSXElement {
           <SearchableAutoSetting key="showAverage" />
           <SearchableAutoSetting key="ads" />
         </Section>
+        <Show when={getTribeMode() !== "disabled"}>
+          <Section title="tribe">
+            <SearchableAutoSetting key="tribeDelta" />
+            <SearchableAutoSetting key="tribeCarets" />
+            <SearchableAutoSetting key="tribeSavePractice" />
+          </Section>
+        </Show>
         <Section title="danger zone">
           <ImportExport />
           <SearchableSetting
