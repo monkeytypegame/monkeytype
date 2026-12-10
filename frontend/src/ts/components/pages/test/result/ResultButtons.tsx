@@ -12,7 +12,7 @@ import {
   isInARoom,
   isLeader,
   isMatchInProgress,
-  isMatchmakingPractice,
+  isPracticeShown,
   isMatchmakingRoom,
 } from "../../../../states/tribe";
 import { getResultData } from "../../../../test/engine/state";
@@ -94,7 +94,7 @@ export function ResultButtons(props: { glarses: boolean }): JSXElement {
               }
             >
               {/* a practice while waiting: the next practice, or leave */}
-              <Show when={isMatchmakingPractice()}>
+              <Show when={isPracticeShown()}>
                 <ResultButton
                   data-ui-element="restartTestButton"
                   text="Next test"
@@ -109,7 +109,7 @@ export function ResultButtons(props: { glarses: boolean }): JSXElement {
               </Show>
               {/* the server runs the races: once the match is over, queue
                   again or leave */}
-              <Show when={!isMatchInProgress() && !isMatchmakingPractice()}>
+              <Show when={!isMatchInProgress() && !isPracticeShown()}>
                 <ResultButton
                   text="Queue again"
                   fa={{ icon: "fa-bolt" }}

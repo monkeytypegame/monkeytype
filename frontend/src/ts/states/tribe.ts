@@ -32,6 +32,8 @@ type Race = {
   matchOver: boolean;
   // health mode: the health each racer lost in this race
   damage: Record<string, number>;
+  // first to mode: the racers this race gave a win
+  gainedWin: string[];
   // racers who left once the race's (and match's) results were final: their
   // results stay shown as they were
   departed: Record<string, TribeTypes.User>;
@@ -44,6 +46,7 @@ function emptyRace(): Race {
     miniCrowns: undefined,
     matchOver: false,
     damage: {},
+    gainedWin: [],
     departed: {},
   };
 }
@@ -51,10 +54,12 @@ function emptyRace(): Race {
 const [store, setStore] = createStore<{
   room: TribeTypes.Room | undefined;
   race: Race;
-  // health mode: the last match's eliminated members, the first eliminated
+  // health mode: the last match's eliminated members by the race that
+  // eliminated them, the first eliminated first (each member its own group
+  // when joined mid-match: the server's list has no races)
   // first (the server's order). Kept after the match ends, until the next one
   // starts
-  eliminated: string[];
+  eliminated: string[][];
   // the current (or last) match's races with final positions
   matchRaces: number;
   // the last match's winners, from its end until the next match starts
@@ -167,6 +172,13 @@ export function isMatchmakingPractice(): boolean {
   return isMatchmakingWaiting() && !isMatchmakingLocked();
 }
 
+/**
+ * The test page shows a matchmaking practice (its test or result), not a
+ * race. Set as the test page swaps a new test in while faded out, so the
+ * race's parts appear and go with the test, not as the room locks or unlocks.
+ */
+export const [isPracticeShown, setPracticeShown] = createSignal(false);
+
 /** The test page's test is the room's race (not a matchmaking practice). */
 export function isTribeTest(): boolean {
   return isInARoom() && !isMatchmakingPractice();
@@ -223,11 +235,12 @@ export function setRoom(
     freezeResult();
   }
   setMatchmakingLocked(false);
+  setPracticeShown(false);
   // root-level set replaces the room instead of merging into the previous one
   setStore({
     room,
     race: emptyRace(),
-    eliminated: [...(room?.match?.eliminated ?? [])],
+    eliminated: (room?.match?.eliminated ?? []).map((id) => [id]),
     matchRaces: room?.match?.races ?? 0,
     matchWinners: undefined,
     matchCancelReason: undefined,
@@ -470,6 +483,7 @@ export function resetUsersForRace(): void {
     miniCrowns: undefined,
     matchOver: false,
     damage: {},
+    gainedWin: [],
     departed: {},
   });
 }
@@ -517,6 +531,13 @@ export function setFinalPositions(data: TribeTypes.FinalPositionsData): void {
       racePositions[user.id] = { position: parseInt(position) };
     }
   }
+  const gainedWin = Object.entries(data.wins)
+    .filter(([id, userWins]) => {
+      const previous =
+        store.room?.match?.wins[id] ?? store.room?.users[id]?.wins ?? 0;
+      return userWins > previous;
+    })
+    .map(([id]) => id);
   updateRoom((room) => {
     for (const [id, userWins] of Object.entries(data.wins)) {
       const user = room.users[id];
@@ -534,11 +555,13 @@ export function setFinalPositions(data: TribeTypes.FinalPositionsData): void {
       );
     }
   });
-  // the server orders those eliminated together: the better placed later
+  // those eliminated together share their place in the match
   if (data.eliminated.length > 0) {
     setStore("eliminated", (eliminated) => [
-      ...eliminated.filter((id) => !data.eliminated.includes(id)),
-      ...data.eliminated,
+      ...eliminated
+        .map((group) => group.filter((id) => !data.eliminated.includes(id)))
+        .filter((group) => group.length > 0),
+      [...data.eliminated],
     ]);
   }
   setStore("race", {
@@ -546,6 +569,7 @@ export function setFinalPositions(data: TribeTypes.FinalPositionsData): void {
     miniCrowns: data.miniCrowns,
     matchOver: data.matchOver,
     damage: data.damage,
+    gainedWin,
   });
   if (store.room?.match !== undefined) {
     setStore("matchRaces", (races) => races + 1);
@@ -646,10 +670,13 @@ export function getStartingHealth(): number | undefined {
  */
 export function getEliminatedMembers(): RaceParticipant[] {
   const users = store.room?.users ?? {};
-  return [...store.eliminated].reverse().flatMap((id) => {
-    const user = users[id];
-    return user !== undefined ? [{ id, name: user.name }] : [];
-  });
+  return store.eliminated
+    .flat()
+    .reverse()
+    .flatMap((id) => {
+      const user = users[id];
+      return user !== undefined ? [{ id, name: user.name }] : [];
+    });
 }
 
 // race getters
@@ -686,6 +713,52 @@ export function getRacePosition(userId: string): RacePosition | undefined {
 
 export function getMiniCrowns(): TribeTypes.MiniCrowns | undefined {
   return store.race.miniCrowns;
+}
+
+/** First to mode: the race gave the user a win. */
+export function hasGainedWin(userId: string): boolean {
+  return store.race.gainedWin.includes(userId);
+}
+
+/**
+ * The race ended a match of several races: each racer's place in the match,
+ * equal places shared (1st, 2nd, 2nd, 4th). By wins, or in health mode by
+ * when each was eliminated (the last one standing 1st, those eliminated by
+ * the same race together). Undefined otherwise: places are the race's.
+ */
+export function getMatchPlacements(): Record<string, number> | undefined {
+  if (!store.race.matchOver) return undefined;
+  const ids = [
+    ...new Set([
+      ...store.race.participants.map((p) => p.id),
+      ...store.eliminated.flat(),
+    ]),
+  ];
+  // groups of equal place, the best first
+  let groups: string[][];
+  if (getWinsDotsCount() !== undefined) {
+    const wins = (id: string): number => getRaceUser(id)?.wins ?? 0;
+    const byWins = new Map<number, string[]>();
+    for (const id of ids) {
+      byWins.set(wins(id), [...(byWins.get(wins(id)) ?? []), id]);
+    }
+    groups = [...byWins.entries()]
+      .sort(([a], [b]) => b - a)
+      .map(([, group]) => group);
+  } else if (store.eliminated.length > 0) {
+    const eliminated = new Set(store.eliminated.flat());
+    const standing = ids.filter((id) => !eliminated.has(id));
+    groups = [standing, ...[...store.eliminated].reverse()];
+  } else {
+    return undefined;
+  }
+  const placements: Record<string, number> = {};
+  let placed = 0;
+  for (const group of groups) {
+    for (const id of group) placements[id] = placed + 1;
+    placed += group.length;
+  }
+  return placements;
 }
 
 /** The health the user lost in the race. 0 when they lost none. */

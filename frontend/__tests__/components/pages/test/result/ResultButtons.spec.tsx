@@ -148,6 +148,8 @@ describe("ResultButtons", () => {
         queue: 1,
         state: "RACE_COUNTDOWN",
       });
+      // the test page swapped a practice in
+      TribeState.setPracticeShown(true);
     });
 
     afterEach(() => {

@@ -133,7 +133,7 @@ describe("TribeResultHeader", () => {
     );
   });
 
-  it("says a matchmaking room is waiting for players, then to get ready", () => {
+  it("says a matchmaking room found a match, then to get ready", () => {
     enterRoom([makeUser("a"), makeUser("b")], {
       type: "mm",
       name: "short quotes",
@@ -142,7 +142,7 @@ describe("TribeResultHeader", () => {
     });
     TribeState.setRaceCountdown("9");
     const { container } = render(() => <TribeResultHeader noTimer />);
-    expect(header(container)).toContain("Waiting for players");
+    expect(header(container)).toContain("Match found");
     expect(header(container)).toContain(
       "short quotes · 2 players · waiting 0:00",
     );
@@ -150,6 +150,40 @@ describe("TribeResultHeader", () => {
     TribeState.setRaceCountdown("5");
     expect(header(container)).toContain("Get ready!");
     expect(header(container)).not.toContain("waiting");
+    TribeState.setRaceCountdown(undefined);
+  });
+
+  it("says to type while a practice is ready", () => {
+    enterRoom([makeUser("a")], {
+      type: "mm",
+      name: "short quotes",
+      state: "RACE_COUNTDOWN",
+      tribeMode: firstTo3,
+    });
+    TribeState.setPracticeShown(true);
+    const { container } = render(() => <TribeResultHeader noTimer />);
+    expect(header(container)).toContain(
+      "short quotes · 1 player · waiting 0:00 · type to practice",
+    );
+
+    TribeState.setPracticeShown(false);
+    expect(header(container)).not.toContain("type to practice");
+  });
+
+  it("says get ready only once the race's test replaced the practice", () => {
+    enterRoom([makeUser("a"), makeUser("b")], {
+      type: "mm",
+      name: "short quotes",
+      state: "RACE_COUNTDOWN",
+      tribeMode: firstTo3,
+    });
+    TribeState.setPracticeShown(true);
+    TribeState.setRaceCountdown("5");
+    const { container } = render(() => <TribeResultHeader noTimer />);
+    expect(header(container)).toContain("Match found");
+
+    TribeState.setPracticeShown(false);
+    expect(header(container)).toContain("Get ready!");
     TribeState.setRaceCountdown(undefined);
   });
 
@@ -163,6 +197,7 @@ describe("TribeResultHeader", () => {
     TribeState.setRaceCountdown("10");
     const { container } = render(() => <TribeResultHeader noTimer />);
 
+    expect(header(container)).toContain("Looking for players");
     expect(header(container)).toContain("1 player");
     expect(header(container)).not.toContain("10");
     TribeState.setRaceCountdown(undefined);

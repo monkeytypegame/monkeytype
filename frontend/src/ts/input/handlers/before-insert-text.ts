@@ -8,6 +8,7 @@ import { isFunboxActiveWithProperty } from "../../test/engine/funbox/list";
 import { getInputElementValue } from "../input-element";
 import { isAwaitingNextWord } from "../state";
 import { isRestartAnimating } from "../../states/test";
+import { isRaceActive, isTribeTest } from "../../states/tribe";
 import {
   isTestRestarting,
   isTestFinished,
@@ -34,6 +35,12 @@ export function onBeforeInsertText(data: string): boolean {
   }
 
   if (isTestFinished()) {
+    return true;
+  }
+
+  // a tribe race takes no text before go. Keydown blocks keyboards, but not
+  // what arrives without a keydown (virtual keyboards, IME, paste)
+  if (isTribeTest() && !isRaceActive()) {
     return true;
   }
 

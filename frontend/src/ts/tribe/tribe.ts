@@ -13,11 +13,7 @@ import {
 } from "../states/notifications";
 import { hideSimpleModal, showSimpleModal } from "../states/simple-modal";
 import { tryCatch } from "@monkeytype/util/trycatch";
-import {
-  getActiveWordIndex,
-  isTestActive,
-  isTestFinished,
-} from "../test/engine/state";
+import { getActiveWordIndex, isTestActive } from "../test/engine/state";
 import {
   addUser,
   clearChatMessages,
@@ -32,7 +28,6 @@ import {
   initTribeCarets,
   isInARoom,
   isMatchInProgress,
-  isMatchmakingPractice,
   isMatchmakingRoom,
   isMatchmakingWaiting,
   isRaceParticipant,
@@ -292,21 +287,6 @@ function startPractice(): void {
   clearPositions();
   clearTribeCarets();
   void openRaceTest();
-  schedulePracticeNudge();
-}
-
-let practiceNudge: ReturnType<typeof setTimeout> | undefined;
-
-/** Not typing a few seconds into the wait: tells the user they can. */
-function schedulePracticeNudge(): void {
-  clearTimeout(practiceNudge);
-  practiceNudge = setTimeout(() => {
-    if (!isMatchmakingPractice() || isTestActive() || isTestFinished()) return;
-    showNoticeNotification(
-      "You can practice while you wait - just start typing",
-      { customTitle: "Tribe" },
-    );
-  }, 3000);
 }
 
 /** Joins the room whose code is on the clipboard. */

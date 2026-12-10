@@ -19,7 +19,11 @@ import {
   isReadAheadDisabled,
   isWordsHidden,
 } from "../../../states/test";
-import { getTribeCarets, type TribeCaret } from "../../../states/tribe";
+import {
+  getTribeCarets,
+  isPracticeShown,
+  type TribeCaret,
+} from "../../../states/tribe";
 import { paceCaretTarget } from "../../../test/engine/pace-caret";
 import { cn } from "../../../utils/cn";
 import { isCaretDebug } from "./caret";
@@ -97,10 +101,11 @@ export function Words(props: WordsProps): JSXElement {
     paceCaret: () => paceCaretRef,
     tribeCarets: tribeCaretRefs,
   });
-  // by id: an error update keeps the element (and its position)
+  // by id: an error update keeps the element (and its position). None on a
+  // matchmaking practice: they come with the race's test
   const tribeCaretIds = createMemo(
     () =>
-      getConfig.tribeCarets === "off"
+      getConfig.tribeCarets === "off" || isPracticeShown()
         ? []
         : getTribeCarets().map((caret) => caret.id),
     undefined,

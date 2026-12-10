@@ -40,6 +40,8 @@ import {
   isRaceParticipant,
   isMatchmakingPractice,
   isMatchmakingWaiting,
+  isPracticeShown,
+  setPracticeShown,
 } from "../../../states/tribe";
 import { replaceWords, resetWordsRender } from "../../../states/words-render";
 import * as Funbox from "../../../test/engine/funbox/funbox";
@@ -267,6 +269,7 @@ export function TestPage(): JSXElement {
    */
   const showNewTest = (): void => {
     showDisplay("test");
+    setPracticeShown(isMatchmakingPractice());
     setWordsInputPosition((position) => ({ ...position, left: 0 }));
     setFocusMode(false);
     setLayoutfluidTimerVisible(false);
@@ -435,7 +438,7 @@ export function TestPage(): JSXElement {
             )}
           />
           {/* as wide as the words; nobody races a practice */}
-          <Show when={!isMatchmakingPractice()}>
+          <Show when={!isPracticeShown()}>
             <TribeBars class="full-width mb-[1em] text-base" />
           </Show>
         </Show>

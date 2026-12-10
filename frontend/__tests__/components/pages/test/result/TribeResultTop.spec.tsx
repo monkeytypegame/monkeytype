@@ -376,9 +376,139 @@ describe("TribeResultTop matchmaking practice", () => {
       state: "RACE_COUNTDOWN",
     });
     TribeState.resetUsersForRace();
+    TribeState.setPracticeShown(true);
     const { container } = render(() => <TribeResultTop />);
 
     expect(container.querySelector("table")).toBeNull();
-    expect(container).toHaveTextContent("Waiting for players");
+    expect(container).toHaveTextContent("Match found");
+  });
+
+  it("keeps the practice's view as the room locks, until the race swaps in", () => {
+    enterRoom([makeUser("a"), makeUser("b")], {
+      type: "mm",
+      state: "RACE_COUNTDOWN",
+    });
+    TribeState.resetUsersForRace();
+    TribeState.setPracticeShown(true);
+    const { container } = render(() => <TribeResultTop />);
+
+    TribeState.setMatchmakingLocked(true);
+    expect(container.querySelector("table")).toBeNull();
+
+    TribeState.setPracticeShown(false);
+    expect(container.querySelector("table")).not.toBeNull();
+  });
+});
+
+describe("TribeResultTop match standings", () => {
+  /** Each row's name, position and +1. */
+  function rows(container: HTMLElement): (string | undefined)[][] {
+    return [...container.querySelectorAll("tbody tr")].map((row) => [
+      row.querySelector("td")?.textContent,
+      row.querySelector("td.w-16")?.textContent,
+      (row.textContent ?? "").includes("+1") ? "+1" : "",
+    ]);
+  }
+
+  const four = (): User[] => [
+    makeUser("a", { isLeader: true }),
+    makeUser("b"),
+    makeUser("c"),
+    makeUser("d"),
+  ];
+
+  it("hides positions mid-match: wins order, +1 for the race's win", () => {
+    enterRoom(four(), { tribeMode: firstTo3 });
+    TribeState.startMatch(["a", "b", "c", "d"]);
+    startRace();
+    finishRace({
+      positions: {
+        1: [{ id: "c" }],
+        2: [{ id: "a" }],
+        3: [{ id: "b" }],
+        4: [{ id: "d" }],
+      },
+      wins: { a: 0, b: 0, c: 1, d: 0 },
+    });
+    startRace();
+    finishRace({
+      positions: {
+        1: [{ id: "b" }],
+        2: [{ id: "d" }],
+        3: [{ id: "a" }],
+        4: [{ id: "c" }],
+      },
+      wins: { a: 0, b: 1, c: 1, d: 0 },
+    });
+    const { container } = render(() => <TribeResultTop />);
+
+    expect(hasHeader(container, "position")).toBe(false);
+    expect(container.querySelector("tbody .fa-crown.relative")).toBeNull();
+    // by wins, then this race's position
+    expect(rows(container)).toEqual([
+      ["b", undefined, "+1"],
+      ["c", undefined, ""],
+      ["d", undefined, ""],
+      ["a", undefined, ""],
+    ]);
+  });
+
+  it("places a finished match by wins, ties sharing a place", () => {
+    enterRoom(four(), { tribeMode: firstTo3 });
+    TribeState.startMatch(["a", "b", "c", "d"]);
+    startRace();
+    finishRace({ wins: { a: 2, b: 1, c: 1, d: 0 } });
+    startRace();
+    finishRace({
+      positions: {
+        1: [{ id: "a" }],
+        2: [{ id: "d" }],
+        3: [{ id: "b" }],
+        4: [{ id: "c" }],
+      },
+      wins: { a: 3, b: 1, c: 1, d: 0 },
+      matchOver: true,
+    });
+    TribeState.endMatch(["a"]);
+    const { container } = render(() => <TribeResultTop />);
+
+    expect(hasHeader(container, "position")).toBe(true);
+    expect(rows(container)).toEqual([
+      ["a", "1st", "+1"],
+      ["b", "2nd", ""],
+      ["c", "2nd", ""],
+      ["d", "4th", ""],
+    ]);
+  });
+
+  it("places those eliminated by the same race together", () => {
+    enterRoom(four(), { tribeMode: health1000 });
+    TribeState.startMatch(["a", "b", "c", "d"]);
+    startRace();
+    finishRace({
+      positions: {
+        1: [{ id: "a" }],
+        2: [{ id: "b" }],
+        3: [{ id: "c" }],
+        4: [{ id: "d" }],
+      },
+      health: { a: 1000, b: 500, c: 0, d: 0 },
+      eliminated: ["d", "c"],
+    });
+    startRace();
+    finishRace({
+      positions: { 1: [{ id: "a" }], 2: [{ id: "b" }] },
+      health: { a: 1000, b: 0 },
+      eliminated: ["b"],
+      matchOver: true,
+    });
+    const { container } = render(() => <TribeResultTop />);
+
+    expect(rows(container)).toEqual([
+      ["a", "1st", ""],
+      ["b", "2nd", ""],
+      ["c", "3rd", ""],
+      ["d", "3rd", ""],
+    ]);
   });
 });

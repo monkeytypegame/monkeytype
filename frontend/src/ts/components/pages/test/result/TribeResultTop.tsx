@@ -4,6 +4,7 @@ import { createEffect, createMemo, For, JSXElement, on, Show } from "solid-js";
 import { getConfig } from "../../../../config/store";
 import {
   getEliminatedMembers,
+  getMatchPlacements,
   getMiniCrowns,
   getRaceDamage,
   getRaceParticipants,
@@ -14,8 +15,10 @@ import {
   getSocketId,
   getStartingHealth,
   getWinsDotsCount,
+  hasGainedWin,
   isInARoom,
-  isMatchmakingPractice,
+  isMatchInProgress,
+  isPracticeShown,
   RaceParticipant,
 } from "../../../../states/tribe";
 import { isSlowTimer } from "../../../../test/engine/test-timer";
@@ -49,16 +52,29 @@ export function TribeResultTop(props: {
   class?: string;
 }): JSXElement {
   // members still in the match by position, then the eliminated, the latest
-  // first (this race's with their results)
+  // first (this race's with their results). Mid-match by wins first; once a
+  // match is over by its places
   const participants = createMemo((): RaceParticipant[] => {
     const eliminated = getEliminatedMembers();
+    const placements = getMatchPlacements();
+    const inMatch = isMatchInProgress() && getWinsDotsCount() !== undefined;
+    const rank = (id: string): number[] => [
+      placements?.[id] ?? 0,
+      inMatch ? -(getRaceUser(id)?.wins ?? 0) : 0,
+      getRacePosition(id)?.position ?? Infinity,
+    ];
+    const byRank = (a: RaceParticipant, b: RaceParticipant): number => {
+      const ra = rank(a.id);
+      const rb = rank(b.id);
+      const i = ra.findIndex((value, index) => value !== rb[index]);
+      return i === -1 ? 0 : (ra[i] ?? 0) - (rb[i] ?? 0);
+    };
     const alive = getRaceParticipants()
       .filter((p) => !eliminated.some((member) => member.id === p.id))
-      .sort(
-        (a, b) =>
-          (getRacePosition(a.id)?.position ?? Infinity) -
-          (getRacePosition(b.id)?.position ?? Infinity),
-      );
+      .sort(byRank);
+    if (placements !== undefined) {
+      return [...alive, ...eliminated].sort(byRank);
+    }
     return [...alive, ...eliminated];
   });
 
@@ -73,12 +89,12 @@ export function TribeResultTop(props: {
 
   return (
     <Show
-      when={
-        isInARoom() && !isMatchmakingPractice() && participants().length > 0
-      }
+      when={isInARoom() && !isPracticeShown() && participants().length > 0}
       fallback={
         // a practice while waiting: only the wait, above the practice's result
-        <Show when={isMatchmakingPractice() && props.hideTimer !== true}>
+        <Show
+          when={isInARoom() && isPracticeShown() && props.hideTimer !== true}
+        >
           <TribeResultHeader class={props.class} />
         </Show>
       }
@@ -92,13 +108,16 @@ export function TribeResultTop(props: {
             <tr class="[&_span]:opacity-50 [&>td]:px-2 [&>td]:text-right [&>td:first-child]:pl-0 [&>td:first-child]:text-left">
               <td></td>
               <Show when={getWinsDotsCount() !== undefined}>
-                <td>wins</td>
+                <td class="text-left!">wins</td>
               </Show>
               <Show when={getStartingHealth() !== undefined}>
-                <td>health</td>
+                <td class="text-left!">health</td>
               </Show>
-              <td>position</td>
-              <td></td>
+              {/* mid-match the wins (or health) are the standings */}
+              <Show when={!isMatchInProgress()}>
+                <td>position</td>
+                <td></td>
+              </Show>
               <Show when={isInfinite()}>
                 <td>time</td>
               </Show>
@@ -122,17 +141,11 @@ export function TribeResultTop(props: {
           </thead>
           <tbody>
             <For each={participants()}>
-              {(participant, index) => (
+              {(participant) => (
                 <ResultRow
                   participant={participant}
                   eliminated={
                     !getRaceParticipants().some((p) => p.id === participant.id)
-                  }
-                  // the eliminated place by elimination: the first one last
-                  matchPosition={
-                    getEliminatedMembers().some((m) => m.id === participant.id)
-                      ? index() + 1
-                      : undefined
                   }
                 />
               )}
@@ -161,16 +174,17 @@ function ResultRow(props: {
   participant: RaceParticipant;
   /** out of the match before this race: no stats, only the health */
   eliminated: boolean;
-  /** eliminated from the match: their place in it, not in the race */
-  matchPosition?: number;
 }): JSXElement {
   const id = (): string => props.participant.id;
   const user = (): TribeUser | undefined => getRaceUser(id());
   const isMe = (): boolean => id() === getSocketId();
-  const position = () =>
-    props.matchPosition !== undefined
-      ? { position: props.matchPosition }
+  // a finished match places by the match, not the race
+  const position = () => {
+    const placement = getMatchPlacements()?.[id()];
+    return placement !== undefined
+      ? { position: placement }
       : getRacePosition(id());
+  };
   const result = () => user()?.result;
   const hasResult = (): boolean =>
     !props.eliminated && user()?.isFinished === true && result() !== undefined;
@@ -258,11 +272,17 @@ function ResultRow(props: {
           <td>
             {/* members who left lost their wins */}
             <Show when={user()?.wins !== undefined}>
-              <TribeWinsDots
-                class="justify-end"
-                wins={user()?.wins ?? 0}
-                count={count()}
-              />
+              <div class="flex items-center gap-2">
+                <TribeWinsDots
+                  class="justify-start"
+                  wins={user()?.wins ?? 0}
+                  count={count()}
+                />
+                {/* this race's win, fixed width so the dots line up */}
+                <div class="w-[2ch] text-left text-xs">
+                  {hasGainedWin(id()) ? "+1" : ""}
+                </div>
+              </div>
             </Show>
           </td>
         )}
@@ -272,7 +292,7 @@ function ResultRow(props: {
           <td>
             {/* members who left lost their health */}
             <Show when={user()?.health !== undefined}>
-              <div class="flex items-center justify-end gap-2">
+              <div class="flex items-center gap-2">
                 <TribeHealthBar
                   class="w-24"
                   health={user()?.health ?? 0}
@@ -287,32 +307,34 @@ function ResultRow(props: {
           </td>
         )}
       </Show>
-      <td class="w-16">
-        <div class="block text-[1.4rem] leading-[1.4rem]">
-          {position() !== undefined
-            ? getOrdinalNumberString(position()?.position ?? 0)
-            : "-"}
-        </div>
-      </td>
-      <td>
-        <div
-          class={cn("relative w-5", !isWinner() && "invisible")}
-          {...(isDominating()
-            ? { "aria-label": "Dominated", "data-balloon-pos": "up" }
-            : {})}
-        >
-          <Show when={isDominating()}>
-            <div
-              class={cn(
-                "absolute top-1/2 left-1/2 size-[5px] -translate-1/2 shadow-[0_0_1rem_0.2rem_var(--text-color)]",
-                isMe() && "shadow-[0_0_1rem_0.2rem_var(--main-color)]",
-              )}
-            ></div>
-          </Show>
-          {/* positioned, so it paints over the glow */}
-          <Fa icon="fa-crown" fixedWidth class="relative" />
-        </div>
-      </td>
+      <Show when={!isMatchInProgress()}>
+        <td class="w-16">
+          <div class="block text-[1.4rem] leading-[1.4rem]">
+            {position() !== undefined
+              ? getOrdinalNumberString(position()?.position ?? 0)
+              : "-"}
+          </div>
+        </td>
+        <td>
+          <div
+            class={cn("relative w-5", !isWinner() && "invisible")}
+            {...(isDominating()
+              ? { "aria-label": "Dominated", "data-balloon-pos": "up" }
+              : {})}
+          >
+            <Show when={isDominating()}>
+              <div
+                class={cn(
+                  "absolute top-1/2 left-1/2 size-[5px] -translate-1/2 shadow-[0_0_1rem_0.2rem_var(--text-color)]",
+                  isMe() && "shadow-[0_0_1rem_0.2rem_var(--main-color)]",
+                )}
+              ></div>
+            </Show>
+            {/* positioned, so it paints over the glow */}
+            <Fa icon="fa-crown" fixedWidth class="relative" />
+          </div>
+        </td>
+      </Show>
       {/* infinite races are placed by how long each racer lasted */}
       <Show when={isInfinite()}>
         <td>{duration()}</td>

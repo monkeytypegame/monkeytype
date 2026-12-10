@@ -7,7 +7,9 @@ import {
   getRaceUser,
   getRoom,
   isMatchmakingWaiting,
+  isPracticeShown,
 } from "../../../../states/tribe";
+import { isTestActive, isTestFinished } from "../../../../test/engine/state";
 import { cn } from "../../../../utils/cn";
 import { TribeTimer } from "../../tribe/TribeTimer";
 
@@ -77,11 +79,15 @@ function MatchmakingWaitingHeader(props: { class?: string }): JSXElement {
       joinedAt === undefined ? 0 : Math.floor((now() - joinedAt) / 1000);
     return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
   };
-  // joins close at 5s left
+  // joins close at 5s left. Says so once the race's test is shown: it
+  // changes with the test, not while the practice fades out
   const isClosing = (): boolean => {
     const countdown = getRaceCountdown();
     return (
-      countdown !== undefined && countdown !== "" && Number(countdown) <= 5
+      !isPracticeShown() &&
+      countdown !== undefined &&
+      countdown !== "" &&
+      Number(countdown) <= 5
     );
   };
   return (
@@ -91,12 +97,23 @@ function MatchmakingWaitingHeader(props: { class?: string }): JSXElement {
     >
       <div class="grid">
         <div class="text-3xl text-text">
-          {isClosing() ? "Get ready!" : "Waiting for players"}
+          {isClosing()
+            ? "Get ready!"
+            : players() >= 2
+              ? "Match found"
+              : "Looking for players"}
         </div>
         <div class="text-sub">
           {getRoom()?.name} · {players()}{" "}
           {players() === 1 ? "player" : "players"}
           <Show when={!isClosing()}> · waiting {waited()}</Show>
+          {/* a practice ready to start */}
+          <Show
+            when={isPracticeShown() && !isTestActive() && !isTestFinished()}
+          >
+            {" "}
+            · type to practice
+          </Show>
         </div>
       </div>
       {/* the countdown to the race: the server holds it until 2 players */}
