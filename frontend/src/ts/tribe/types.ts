@@ -131,7 +131,6 @@ export type TribeModeConfig = { firstTo: number; secondsBetweenRace: number };
 
 export type TribeHealthConfig = {
   health: number;
-  multiplier: number;
   raceMultiplier: number;
   secondsBetweenRace: number;
 };

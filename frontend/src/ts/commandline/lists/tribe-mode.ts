@@ -19,14 +19,12 @@ const defaultFirstToConfig: TribeModeConfig = {
 
 const defaultHealthConfig: TribeHealthConfig = {
   health: 500,
-  multiplier: 1,
   raceMultiplier: 0.1,
   secondsBetweenRace: 5,
 };
 
 const secondsBetweenRacePresets = [3, 5, 10, 15, 30, 60];
 const healthPresets = [250, 500, 1000, 2000];
-const multiplierPresets = [0.5, 1, 2];
 const raceMultiplierPresets = [0, 0.1, 0.25, 0.5];
 
 type MatchTribeMode = Exclude<TribeMode, { mode: "single" }>;
@@ -185,15 +183,6 @@ export const healthSubgroup = presetsSubgroup({
   get: () => getHealthConfig()?.health,
   set: (health) => updateHealthConfig({ health }),
   schema: z.number().int().min(100).max(5000),
-});
-
-export const healthMultiplierSubgroup = presetsSubgroup({
-  title: "Damage multiplier...",
-  idPrefix: "setTribeHealthMultiplier",
-  presets: multiplierPresets,
-  get: () => getHealthConfig()?.multiplier,
-  set: (multiplier) => updateHealthConfig({ multiplier }),
-  schema: z.number().min(0.1).max(10),
 });
 
 export const healthRaceMultiplierSubgroup = presetsSubgroup({

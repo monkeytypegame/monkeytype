@@ -2,7 +2,6 @@ import { For, JSXElement, Show } from "solid-js";
 
 import {
   firstToSubgroup,
-  healthMultiplierSubgroup,
   healthRaceMultiplierSubgroup,
   healthSubgroup,
   secondsBetweenRaceSubgroup,
@@ -99,15 +98,6 @@ const tribeModeDisplay: RoomDisplay[] = [
     name: "health",
     text: (r) =>
       r.tribeMode.mode === "health" ? `${r.tribeMode.config.health}` : "",
-    showIf: isHealth,
-  },
-  {
-    subgroup: healthMultiplierSubgroup,
-    icon: "fa-times",
-    label: "Damage multiplier",
-    name: "damage",
-    text: (r) =>
-      r.tribeMode.mode === "health" ? `${r.tribeMode.config.multiplier}x` : "",
     showIf: isHealth,
   },
   {

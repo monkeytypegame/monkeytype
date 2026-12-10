@@ -15,7 +15,6 @@ export const health1000: TribeMode = {
   mode: "health",
   config: {
     health: 1000,
-    multiplier: 1,
     raceMultiplier: 0.1,
     secondsBetweenRace: 10,
   },

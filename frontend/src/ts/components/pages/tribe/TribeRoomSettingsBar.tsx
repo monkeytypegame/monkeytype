@@ -1,7 +1,6 @@
 import { For, JSXElement, Show } from "solid-js";
 
 import {
-  healthMultiplierSubgroup,
   healthRaceMultiplierSubgroup,
   secondsBetweenRaceSubgroup,
 } from "../../../commandline/lists/tribe-mode";
@@ -24,7 +23,6 @@ const stopOnError: RoomDisplay["subgroup"] = "stopOnError";
 
 /** tribe and test settings left to the modal */
 const modalOnly = new Set<RoomDisplay["subgroup"]>([
-  healthMultiplierSubgroup,
   healthRaceMultiplierSubgroup,
   secondsBetweenRaceSubgroup,
   "difficulty",

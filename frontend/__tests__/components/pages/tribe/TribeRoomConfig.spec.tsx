@@ -15,7 +15,6 @@ vi.mock("../../../../src/ts/tribe/tribe-socket", () => ({
 
 import {
   firstToSubgroup,
-  healthMultiplierSubgroup,
   healthRaceMultiplierSubgroup,
   healthSubgroup,
   secondsBetweenRaceSubgroup,
@@ -88,7 +87,6 @@ describe("TribeRoomConfig tribe mode items", () => {
 
     expect(item("Tribe mode")).toHaveTextContent("health");
     expect(item("Health")).toHaveTextContent("1000");
-    expect(item("Damage multiplier")).toHaveTextContent("1x");
     expect(item("Race multiplier")).toHaveTextContent("0.1x");
     expect(item("Seconds between races")).toHaveTextContent("10s");
     expect(item("First to")).toBeNull();
@@ -100,7 +98,6 @@ describe("TribeRoomConfig tribe mode items", () => {
 
     for (const [label, subgroup] of [
       ["Health", healthSubgroup],
-      ["Damage multiplier", healthMultiplierSubgroup],
       ["Race multiplier", healthRaceMultiplierSubgroup],
       ["Seconds between races", secondsBetweenRaceSubgroup],
     ] as const) {
@@ -189,7 +186,6 @@ describe("tribe mode commands", () => {
       mode: "health",
       config: {
         health: 500,
-        multiplier: 1,
         raceMultiplier: 0.1,
         secondsBetweenRace: 5,
       },
@@ -205,12 +201,6 @@ describe("tribe mode commands", () => {
       "2000",
       "custom...",
     ]);
-    expect(healthMultiplierSubgroup.list.map((c) => c.display)).toEqual([
-      "0.5",
-      "1",
-      "2",
-      "custom...",
-    ]);
     expect(healthRaceMultiplierSubgroup.list.map((c) => c.display)).toEqual([
       "0",
       "0.1",
@@ -220,7 +210,6 @@ describe("tribe mode commands", () => {
     ]);
     const rest = {
       health: 1000,
-      multiplier: 1,
       raceMultiplier: 0.1,
       secondsBetweenRace: 10,
     };
@@ -229,18 +218,18 @@ describe("tribe mode commands", () => {
       mode: "health",
       config: { ...rest, health: 2000 },
     });
-    // exec gets the input after validation, converted to a number
-    command(healthMultiplierSubgroup, "custom...").exec?.({
-      input: 3.5 as never,
-    });
-    expect(updateTribeModeMock).toHaveBeenLastCalledWith({
-      mode: "health",
-      config: { ...rest, multiplier: 3.5 },
-    });
     command(healthRaceMultiplierSubgroup, "0.25").exec?.({});
     expect(updateTribeModeMock).toHaveBeenLastCalledWith({
       mode: "health",
       config: { ...rest, raceMultiplier: 0.25 },
+    });
+    // exec gets the input after validation, converted to a number
+    command(healthRaceMultiplierSubgroup, "custom...").exec?.({
+      input: 0.75 as never,
+    });
+    expect(updateTribeModeMock).toHaveBeenLastCalledWith({
+      mode: "health",
+      config: { ...rest, raceMultiplier: 0.75 },
     });
     command(secondsBetweenRaceSubgroup, "30").exec?.({});
     expect(updateTribeModeMock).toHaveBeenLastCalledWith({
