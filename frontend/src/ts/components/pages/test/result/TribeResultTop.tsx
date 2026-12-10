@@ -270,8 +270,13 @@ function ResultRow(props: {
             }}
           />
           <Show when={hasLeft()}>
-            <span class="text-xs text-sub" data-ui-element="tribeResultLeft">
-              left
+            <span
+              class="text-sub"
+              data-ui-element="tribeResultLeft"
+              aria-label="Left the room"
+              data-balloon-pos="up"
+            >
+              <Fa icon="fa-plug" />
             </span>
           </Show>
         </div>
