@@ -26,6 +26,10 @@ import {
 import * as CustomText from "./engine/custom-text";
 import * as PractiseWords from "./engine/practise-words";
 import * as MissedWordsHistory from "./engine/missed-words-history";
+import * as MissedMode from "./engine/missed-mode";
+import * as LocalResults from "./engine/local-results";
+import * as LetterStats from "./engine/letter-stats";
+import * as Achievements from "./engine/achievements";
 import * as Funbox from "./engine/funbox/funbox";
 import * as PaceCaret from "./engine/pace-caret";
 import * as TestTimer from "./engine/test-timer";
@@ -354,6 +358,9 @@ function requestRestart(options: RestartRequestOptions): void {
   }
 
   resetTestState();
+
+  // missed mode stays on across restarts, with words missed in the last test
+  if (!withSameWordset) MissedMode.refresh();
 
   void prepareRestart(
     Engine.requestRestart({
@@ -762,6 +769,30 @@ const sarcasticMessages = [
  * tests, long custom text progress, today's time, the crown and tag pbs,
  * starting the save.
  */
+function storeTypoTypeResult(ce: ResultData["completedEvent"]): void {
+  const all = LocalResults.add({
+    timestamp: ce.timestamp,
+    mode: ce.mode,
+    mode2: ce.mode2,
+    language: ce.language ?? getConfig.language,
+    punctuation: ce.punctuation ?? false,
+    numbers: ce.numbers ?? false,
+    difficulty: ce.difficulty ?? "normal",
+    wpm: ce.wpm,
+    rawWpm: ce.rawWpm,
+    acc: ce.acc,
+    consistency: ce.consistency,
+    testDuration: ce.testDuration,
+    charStats: [...ce.charStats],
+    missedMode: MissedMode.isActive(),
+  });
+  for (const a of Achievements.check(all)) {
+    showSuccessNotification(`Achievement unlocked: ${a.name}`, {
+      durationMs: 4000,
+    });
+  }
+}
+
 function onResult({
   completedEvent: ce,
   malformed,
@@ -795,6 +826,10 @@ function onResult({
 
   if (!invalid && !bailedOut && getConfig.mode !== "zen") {
     MissedWordsHistory.add(getMissedWords(eventLog));
+    LetterStats.add(eventLog);
+  }
+  if (check === "ok" && !malformed && !bailedOut) {
+    storeTypoTypeResult(ce);
   }
 
   const completedEvent = structuredClone(ce) as CompletedEvent;

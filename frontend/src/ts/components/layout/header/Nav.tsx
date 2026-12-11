@@ -17,7 +17,6 @@ import {
   getAnimatedLevel,
   setAnimatedLevel,
 } from "../../../states/header";
-import { showModal } from "../../../states/modals";
 import { getRoutePage } from "../../../states/router";
 import { isFocusMode } from "../../../states/test";
 import { restartTest } from "../../../test/test-logic";
@@ -26,7 +25,6 @@ import { getLevelFromTotalXp } from "../../../utils/levels";
 import { Anime } from "../../common/anime";
 import { AnimePresence } from "../../common/anime/AnimePresence";
 import { Button } from "../../common/Button";
-import { NotificationBubble } from "../../common/NotificationBubble";
 import { User } from "../../common/User";
 import { AccountMenu } from "./AccountMenu";
 import { AccountXpBar } from "./AccountXpBar";
@@ -68,13 +66,6 @@ export function Nav(): JSXElement {
     return pendingConnections().length > 0;
   });
 
-  const showAlertsNotificationBubble = createMemo((): boolean => {
-    const userData = getUserData();
-    if (userData === undefined) return false;
-
-    return userData.inboxUnreadSize > 0;
-  });
-
   const serverConfig = useQuery(() => getServerConfigurationQueryOptions());
   const showLoginButton = (): boolean =>
     serverConfig.data?.users.signUp ?? true;
@@ -99,14 +90,14 @@ export function Nav(): JSXElement {
       <Button
         variant="text"
         fa={{
-          icon: "fa-crown",
+          icon: "fa-chart-line",
           fixedWidth: true,
         }}
         dataset={{
-          "data-nav-item": "leaderboards",
+          "data-nav-item": "history",
         }}
         class={buttonClass()}
-        to="/leaderboards"
+        to="/history"
       />
       <Button
         variant="text"
@@ -133,25 +124,6 @@ export function Nav(): JSXElement {
         }}
       />
       <div class="grow"></div>
-      <Button
-        variant="text"
-        fa={{
-          icon: "fa-bell",
-          fixedWidth: true,
-        }}
-        dataset={{
-          "data-nav-item": "alerts",
-        }}
-        onClick={() => {
-          showModal("Alerts");
-        }}
-        class={cn(buttonClass(), "relative")}
-      >
-        <NotificationBubble
-          variant="fromCorner"
-          show={showAlertsNotificationBubble()}
-        />
-      </Button>
       <AnimePresence exitBeforeEnter>
         <Show
           when={getUserData()}

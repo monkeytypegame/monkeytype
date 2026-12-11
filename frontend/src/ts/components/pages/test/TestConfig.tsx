@@ -7,10 +7,9 @@ import { setConfig, setQuoteLengthAll } from "../../../config/setters";
 import { getConfig } from "../../../config/store";
 import { createEffectOn } from "../../../hooks/effects";
 import { useRefWithUtils } from "../../../hooks/useRefWithUtils";
-import { getCustomTextIndicator } from "../../../states/core";
 import { showModal } from "../../../states/modals";
 import { isFocusMode } from "../../../states/test";
-import * as PractiseWords from "../../../test/engine/practise-words";
+import * as MissedMode from "../../../test/engine/missed-mode";
 import { isTestRestarting, isTestFinished } from "../../../test/engine/state";
 import { restartTest } from "../../../test/test-logic";
 import { FaObject } from "../../../types/font-awesome";
@@ -121,9 +120,7 @@ function PuncAndNum(): JSXElement {
 }
 
 function Mode(): JSXElement {
-  const isMissedPractice = (): boolean =>
-    getConfig.mode === "custom" &&
-    getCustomTextIndicator()?.name === "missed words";
+  const isMissedPractice = (): boolean => MissedMode.kind() === "missed";
 
   const modeButton = (
     modeOption: "time" | "words" | "quote" | "zen" | "custom",
@@ -137,8 +134,9 @@ function Mode(): JSXElement {
         configMetadata.mode.optionsMetadata?.[modeOption]?.displayString ??
         modeOption
       }
-      active={getConfig.mode === modeOption && !isMissedPractice()}
+      active={getConfig.mode === modeOption && !MissedMode.isActive()}
       onClick={() => {
+        MissedMode.stop();
         setConfig("mode", modeOption);
         void restartTest();
       }}
@@ -155,8 +153,8 @@ function Mode(): JSXElement {
         text="missed"
         active={isMissedPractice()}
         onClick={() => {
-          if (!PractiseWords.init("history", false)) return;
-          void restartTest({ practiseMissed: true });
+          if (!MissedMode.start()) return;
+          void restartTest();
         }}
       />
       {modeButton("custom")}
@@ -378,12 +376,30 @@ function Mode2Quote(props: ComponentProps<"div">): JSXElement {
 function Mode2Custom(props: ComponentProps<"div">): JSXElement {
   return (
     <div {...props}>
-      <TCButton
-        text="change"
-        onClick={() => {
-          showModal("CustomText");
-        }}
-      />
+      <Show
+        when={MissedMode.isActive()}
+        fallback={
+          <TCButton
+            text="change"
+            onClick={() => {
+              showModal("CustomText");
+            }}
+          />
+        }
+      >
+        <For each={MissedMode.LENGTHS}>
+          {(count) => (
+            <TCButton
+              text={`${count}`}
+              active={MissedMode.length() === count}
+              onClick={() => {
+                MissedMode.setLength(count);
+                void restartTest();
+              }}
+            />
+          )}
+        </For>
+      </Show>
     </div>
   );
 }

@@ -298,6 +298,7 @@ function stubPage(
 }
 vi.mock("../../src/ts/components/pages/404Page", stubPage("NotFoundPage"));
 vi.mock("../../src/ts/components/pages/AboutPage", stubPage("AboutPage"));
+vi.mock("../../src/ts/components/pages/HistoryPage", stubPage("HistoryPage"));
 vi.mock(
   "../../src/ts/components/pages/account-settings/AccountSettingsPage",
   stubPage("AccountSettingsPage"),

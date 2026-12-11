@@ -10,9 +10,8 @@ import { For, JSXElement, Show } from "solid-js";
 import { isAuthenticated } from "../../auth/state";
 import { setConfig, setQuoteLengthAll } from "../../config/setters";
 import { getConfig } from "../../config/store";
-import { getCustomTextIndicator } from "../../states/core";
 import { hideModalAndClearChain, showModal } from "../../states/modals";
-import * as PractiseWords from "../../test/engine/practise-words";
+import * as MissedMode from "../../test/engine/missed-mode";
 import { restartTest } from "../../test/test-logic";
 import { AnimatedModal } from "../common/AnimatedModal";
 import { Button } from "../common/Button";
@@ -20,9 +19,7 @@ import { Separator } from "../common/Separator";
 
 const modes: Mode[] = ["time", "words", "quote", "zen"];
 
-const isMissedPractice = (): boolean =>
-  getConfig.mode === "custom" &&
-  getCustomTextIndicator()?.name === "missed words";
+const isMissedPractice = (): boolean => MissedMode.kind() === "missed";
 const times = [15, 30, 60, 120];
 const wordCounts = [10, 25, 50, 100];
 
@@ -62,7 +59,8 @@ const isPunctuationDisabled = () =>
 
 export function MobileTestConfigModal(): JSXElement {
   const handleModeClick = (mode: Mode) => {
-    if (mode === getConfig.mode) return;
+    if (mode === getConfig.mode && !MissedMode.isActive()) return;
+    MissedMode.stop();
     setConfig("mode", mode);
     void restartTest();
   };
@@ -160,14 +158,14 @@ export function MobileTestConfigModal(): JSXElement {
           text="missed"
           active={isMissedPractice()}
           onClick={() => {
-            if (!PractiseWords.init("history", false)) return;
+            if (!MissedMode.start()) return;
             hideModalAndClearChain("MobileTestConfig");
-            void restartTest({ practiseMissed: true });
+            void restartTest();
           }}
         />
         <MCButton
           text="custom"
-          active={getConfig.mode === "custom" && !isMissedPractice()}
+          active={getConfig.mode === "custom" && !MissedMode.isActive()}
           onClick={() => handleModeClick("custom")}
         />
       </div>

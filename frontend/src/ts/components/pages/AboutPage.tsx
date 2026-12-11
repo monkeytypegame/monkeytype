@@ -179,9 +179,12 @@ export function AboutPage(): JSXElement {
             Monkeytype
           </a>{" "}
           by Miodec and its contributors, released under the GPL-3.0 license. It
-          adds a missed mode next to zen: TypoType remembers every word you
-          mistype across all your tests (saved only in your browser) and builds
-          a practice test from your most-missed words. The source code is on{" "}
+          adds what Monkeytype users asked for over the years: a missed mode
+          next to zen that builds tests from the words you mistype most, a
+          history page with every result, charts, personal bests and detailed
+          stats, a weak letters keyboard heatmap with its own practice,
+          achievements, a daily streak and extra themes. Everything is saved
+          only in your browser. The source code is on{" "}
           <a
             href="https://github.com/atuuuuuuu/monkeytype"
             target="_blank"

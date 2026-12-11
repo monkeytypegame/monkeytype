@@ -18,6 +18,7 @@ import { isResultsReady, waitForResultsReady } from "../collections/results";
 import { UserDataLoadError } from "../utils/user-data-load-error";
 import { PageSwitcher } from "../components/core/PageSwitcher";
 import { AboutPage } from "../components/pages/AboutPage";
+import { HistoryPage } from "../components/pages/HistoryPage";
 import { AccountSettingsPage } from "../components/pages/account-settings/AccountSettingsPage";
 import { AccountPage } from "../components/pages/account/AccountPage";
 import { FriendsPage } from "../components/pages/connections/FriendsPage";
@@ -64,6 +65,7 @@ export type PageName =
   | "loading"
   | "test"
   | "about"
+  | "history"
   | "settings"
   | "account"
   | "login"
@@ -232,6 +234,13 @@ const test = createRoute({
       throw: true,
     });
   },
+});
+
+const history = createRoute({
+  getParentRoute: () => userDataRoute,
+  path: "/history",
+  staticData: { page: "history" },
+  component: createRouterPage(HistoryPage),
 });
 
 const leaderboards = createRoute({
@@ -435,6 +444,7 @@ export const routeTree = root.addChildren([
   userDataRoute.addChildren([
     test,
     leaderboards,
+    history,
     about,
     settings,
     login,
