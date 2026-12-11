@@ -582,6 +582,7 @@ export async function getUser(req: MonkeyRequest): Promise<GetUserResponse> {
   return new MonkeyResponse("User data retrieved", {
     ...userData,
     inboxUnreadSize: inboxUnreadSize,
+    tribeTicket: await signTribeTicket(uid, userInfo),
   });
 }
 

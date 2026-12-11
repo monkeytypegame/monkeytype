@@ -40,6 +40,7 @@ import { CustomThemeColorsSchema } from "@monkeytype/schemas/configs";
 export const GetUserResponseSchema = responseWithData(
   UserSchema.extend({
     inboxUnreadSize: z.number().int().nonnegative(),
+    tribeTicket: z.string().optional(),
   }),
 );
 export type GetUserResponse = z.infer<typeof GetUserResponseSchema>;
@@ -688,7 +689,7 @@ export const usersContract = c.router(
     getTribeTicket: {
       summary: "get tribe ticket",
       description:
-        "Signed identity for the tribe server, valid for 24 hours. No ticket when tribe tickets are not configured.",
+        "Fresh signed identity for the tribe server, valid for 24 hours (GET /users also returns one). No ticket when tribe tickets are not configured.",
       method: "GET",
       path: "/tribeTicket",
       responses: {
