@@ -177,17 +177,23 @@ describe("TribeRaceHeader", () => {
     expect(header(container)).toContain("Race 3");
   });
 
-  it("counts the race start, then the time left to finish", () => {
+  it("counts the race start as a large number, then the time left to finish", () => {
     const timer = (container: HTMLElement): HTMLElement | null =>
       container.querySelector('[data-ui-element="tribeResultsTimer"]');
+    const raceStart = (container: HTMLElement): HTMLElement | null =>
+      container.querySelector('[data-ui-element="tribeRaceStartCountdown"]');
     enterRoom([makeUser("a"), makeUser("b")]);
     const { container } = render(() => <TribeRaceHeader />);
     expect(timer(container)).toHaveClass("opacity-0");
+    expect(raceStart(container)).toHaveClass("opacity-0");
 
+    // the race start as a large number, not the pill
     TribeState.setRaceCountdown("3");
-    expect(timer(container)).not.toHaveClass("opacity-0");
-    expect(timer(container)).toHaveTextContent("Race starts in: 3s");
+    expect(raceStart(container)).not.toHaveClass("opacity-0");
+    expect(raceStart(container)).toHaveTextContent(/^3$/);
+    expect(timer(container)).toHaveClass("opacity-0");
     TribeState.setRaceCountdown(undefined);
+    expect(raceStart(container)).toHaveClass("opacity-0");
 
     TribeState.setResultsTimer({
       label: "Time left for everyone to finish",

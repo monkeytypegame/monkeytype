@@ -7,23 +7,28 @@ import {
 } from "../../../states/tribe";
 import { cn } from "../../../utils/cn";
 
+/** the race start's countdown, unless the next race of a match counts */
+function raceStart(): string | undefined {
+  if (getNextRaceCountdown() !== undefined) return undefined;
+  const countdown = getRaceCountdown();
+  return countdown === "" ? undefined : countdown;
+}
+
 /**
- * the countdown that matters now: to the next race of a match, to the race
- * start, else the results timer (finish, get ready)
+ * the pill's countdown: to the next race of a match, else the results timer
+ * (finish, get ready). None while the race start counts
  */
 function currentTimer(): { label: string; value: string | undefined } {
   const nextRace = getNextRaceCountdown();
   if (nextRace !== undefined) return { label: "Next race in", value: nextRace };
-  const raceStart = getRaceCountdown();
-  if (raceStart !== undefined && raceStart !== "") {
-    return { label: "Race starts in", value: raceStart };
-  }
+  if (raceStart() !== undefined) return { label: "", value: undefined };
   return getResultsTimer();
 }
 
 /**
- * room countdowns as a pill, faded out while nothing counts down. `muted`:
- * sub colored, while typing in focus mode
+ * room countdowns, faded out while nothing counts down: the race start as a
+ * large number, the others as a pill, in the same spot. `muted`: sub colored,
+ * while typing in focus mode
  */
 export function TribeTimer(props: {
   class?: string;
@@ -40,18 +45,33 @@ export function TribeTimer(props: {
     { label: "", value: undefined },
   );
   const isCounting = (): boolean => currentTimer().value !== undefined;
+  // the last number stays while fading out
+  const shownRaceStart = createMemo<string | undefined>(
+    (previous) => raceStart() ?? previous,
+  );
 
   return (
-    <div
-      class={cn(
-        "justify-self-center rounded bg-main px-4 py-2 text-bg transition-[opacity,background-color] duration-125",
-        props.muted && "bg-sub",
-        !isCounting() && "opacity-0",
-        props.class,
-      )}
-      data-ui-element="tribeResultsTimer"
-    >
-      {shown().label}: {shown().value ?? "-"}s
+    <div class={cn("grid items-center justify-items-center", props.class)}>
+      <div
+        class={cn(
+          "rounded bg-main px-4 py-2 text-bg transition-[opacity,background-color] duration-125 [grid-area:1/1]",
+          props.muted && "bg-sub",
+          !isCounting() && "opacity-0",
+        )}
+        data-ui-element="tribeResultsTimer"
+      >
+        {shown().label}: {shown().value ?? "-"}s
+      </div>
+      <div
+        class={cn(
+          "text-5xl text-main transition-[opacity,color] duration-125 [grid-area:1/1]",
+          props.muted && "text-sub",
+          raceStart() === undefined && "opacity-0",
+        )}
+        data-ui-element="tribeRaceStartCountdown"
+      >
+        {shownRaceStart()}
+      </div>
     </div>
   );
 }
