@@ -288,7 +288,7 @@ export const limits = {
 
   userTribeTicket: {
     window: "hour",
-    max: 120,
+    max: 10,
   },
 
   userDiscordUnlink: {
