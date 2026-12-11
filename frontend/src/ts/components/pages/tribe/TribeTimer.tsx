@@ -39,8 +39,9 @@ export function TribeTimer(props: {
   const shown = createMemo<{ label: string; value: string | undefined }>(
     (previous) => {
       const timer = currentTimer();
-      if (timer.value !== undefined) return timer;
-      return previous.value === undefined ? timer : previous;
+      // a label without a count (the finish timer's, set before anyone
+      // finishes) would widen the hidden pill and shift the header's right side
+      return timer.value !== undefined ? timer : previous;
     },
     { label: "", value: undefined },
   );
@@ -51,7 +52,7 @@ export function TribeTimer(props: {
   );
 
   return (
-    <div class={cn("grid items-center justify-items-center", props.class)}>
+    <div class={cn("grid items-center justify-items-end", props.class)}>
       <div
         class={cn(
           "rounded bg-main px-4 py-2 text-bg transition-[opacity,background-color] duration-125 [grid-area:1/1]",

@@ -195,6 +195,14 @@ describe("TribeRaceHeader", () => {
     TribeState.setRaceCountdown(undefined);
     expect(raceStart(container)).toHaveClass("opacity-0");
 
+    // the finish timer's label before anyone finishes: the hidden pill keeps
+    // its text, so it doesn't widen and shift the fading number
+    TribeState.setResultsTimer({
+      label: "Time left for everyone to finish",
+      value: undefined,
+    });
+    expect(timer(container)).not.toHaveTextContent("Time left");
+
     TribeState.setResultsTimer({
       label: "Time left for everyone to finish",
       value: "12",
