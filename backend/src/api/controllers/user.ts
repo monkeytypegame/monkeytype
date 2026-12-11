@@ -19,6 +19,7 @@ import { deleteAllPresets } from "../../dal/preset";
 import { deleteAll as deleteAllResults } from "../../dal/result";
 import { deleteConfig } from "../../dal/config";
 import { verify } from "../../utils/captcha";
+import { signTribeTicket } from "../../utils/tribe-ticket";
 import * as LeaderboardsDAL from "../../dal/leaderboards";
 import { purgeUserFromDailyLeaderboards } from "../../utils/daily-leaderboards";
 import { purgeUserFromXpLeaderboards } from "../../services/weekly-xp-leaderboard";
@@ -61,6 +62,7 @@ import {
   GetCurrentTestActivityResponse,
   GetCustomThemesResponse,
   GetDiscordOauthLinkResponse,
+  GetTribeTicketResponse,
   GetFavoriteQuotesResponse,
   GetFriendsResponse,
   GetPersonalBestsQuery,
@@ -580,6 +582,23 @@ export async function getUser(req: MonkeyRequest): Promise<GetUserResponse> {
   return new MonkeyResponse("User data retrieved", {
     ...userData,
     inboxUnreadSize: inboxUnreadSize,
+    tribeTicket: await signTribeTicket(uid, userInfo),
+  });
+}
+
+export async function getTribeTicket(
+  req: MonkeyRequest,
+): Promise<GetTribeTicketResponse> {
+  const { uid } = req.ctx.decodedToken;
+
+  const user = await UserDAL.getPartialUser(uid, "get tribe ticket", [
+    "name",
+    "discordId",
+    "discordAvatar",
+  ]);
+
+  return new MonkeyResponse("Tribe ticket generated", {
+    ticket: await signTribeTicket(uid, user),
   });
 }
 

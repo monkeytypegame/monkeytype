@@ -2458,6 +2458,16 @@ function DistributionChart(props: {
                 balloon={statBalloon("spreadHigh", props.kind)}
               />
               <Stat
+                label="tail lo"
+                value={s().tailLow?.toFixed(2) ?? "-"}
+                balloon="(p10-p1)/p50 - how far the fastest tenth trails below the body, relative to the median. Hands tail off gradually; a generator drawing from a fixed range stops at a hard floor and reads near 0. p1 rather than the minimum, so one stray key can't set the edge. Labelled logs: humans 0.23 to 0.39 (spacing and holds alike), two release-on-press generators 0.02 and 0.03 on spacing. Not flagged yet - gathering numbers."
+              />
+              <Stat
+                label="tail hi"
+                value={s().tailHigh?.toFixed(2) ?? "-"}
+                balloon="(p99-p90)/p50 - the same for the slowest tenth: how far it trails above the body. A generator with a hard ceiling reads near 0; hands hesitate, so the slow tail is usually long. p99 rather than the maximum, so one long pause can't hide a ceiling. Labelled logs: humans 0.31 to 1.67, no generator with a ceiling yet. Not flagged."
+              />
+              <Stat
                 label="acf1"
                 value={
                   s().autocorrelation === null
