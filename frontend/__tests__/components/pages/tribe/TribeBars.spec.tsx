@@ -116,25 +116,18 @@ describe("TribeBars health bars", () => {
     ).not.toBeNull();
   });
 
-  it("show at the starting health in a locked matchmaking room, before its match", () => {
-    enterRoom([makeUser("a"), makeUser("b")], {
-      tribeMode: health1000,
-      type: "mm",
-      state: "RACE_COUNTDOWN",
-    });
+  it("show the health the server gives matchmaking players on join, before the match", () => {
+    enterRoom(
+      [makeUser("a", { health: 1000 }), makeUser("b", { health: 1000 })],
+      { tribeMode: health1000, type: "mm", state: "RACE_COUNTDOWN" },
+    );
     startRace();
     const { container } = render(() => <TribeBars />);
-
-    // practicing: no match yet
-    expect(rowHealth(container)).toEqual([undefined, undefined]);
-
-    TribeState.setMatchmakingLocked(true);
 
     expect(rowHealth(container)).toEqual([
       { width: "100%", label: "1000 / 1000", low: false },
       { width: "100%", label: "1000 / 1000", low: false },
     ]);
-    TribeState.setMatchmakingLocked(false);
   });
 
   it("eliminated members race no more, listed after the racers with an empty bar", () => {

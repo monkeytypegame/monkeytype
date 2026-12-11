@@ -96,7 +96,7 @@ import * as TribeTypes from "./types";
 const defaultName = "Guest";
 let name = defaultName;
 
-export const expectedVersion = isDevEnvironment() ? "dev" : "26.12.13";
+export const expectedVersion = isDevEnvironment() ? "dev" : "26.12.14";
 
 const roomCodeRegex = /^[0-9a-fA-F]{6}$/;
 const roomCodeMessage =
