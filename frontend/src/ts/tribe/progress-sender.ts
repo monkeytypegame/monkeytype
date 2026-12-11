@@ -3,44 +3,64 @@ import { getActiveWordIndex, isTestActive } from "../test/engine/state";
 import { isRaceActive } from "../states/tribe";
 import TribeSocket from "./tribe-socket";
 import { getRaceTime } from "./tribe-positions";
-import type { RaceTiming, UserProgressOut } from "./types";
+import type {
+  PositionOut,
+  RaceTiming,
+  RaceTickOut,
+  UserProgressOut,
+} from "./types";
 
 let timers: ReturnType<typeof setInterval>[] = [];
 let lastSent: [number, number] | undefined;
+// stats computed since the last tick, sent with the next one
+let pendingStats: UserProgressOut | undefined;
 
-/** Sends the local position when it changed, unless already sent. */
-function sendPosition(): void {
+/** The local position when it changed since the last send. */
+function takePosition(): PositionOut | undefined {
   const ms = getRaceTime();
-  if (ms === undefined) return;
+  if (ms === undefined) return undefined;
   const wordIndex = getActiveWordIndex();
   const letterIndex = getCurrentInput().length;
-  if (lastSent?.[0] === wordIndex && lastSent[1] === letterIndex) return;
+  if (lastSent?.[0] === wordIndex && lastSent[1] === letterIndex) {
+    return undefined;
+  }
   lastSent = [wordIndex, letterIndex];
-  TribeSocket.out.room.positionUpdate([wordIndex, letterIndex, Math.round(ms)]);
+  return [wordIndex, letterIndex, Math.round(ms)];
+}
+
+/** Sends what changed since the last tick: the position, fresh stats. */
+function sendTick(): void {
+  const tick: RaceTickOut = {};
+  const position = takePosition();
+  if (position !== undefined) tick.p = position;
+  if (pendingStats !== undefined) tick.s = pendingStats;
+  pendingStats = undefined;
+  if (tick.p === undefined && tick.s === undefined) return;
+  TribeSocket.out.room.raceTick(tick);
 }
 
 /**
- * While racing, sends the position when it changes (at most every
- * updateRate) and the stats every statsRate. Stops once the race is over.
+ * While racing, sends a race tick every updateRate: the position when it
+ * changed, the stats when computed since the last tick (every statsRate).
+ * Stops once the race is over.
  */
 export function startSending(
   timing: RaceTiming,
   buildStats: () => UserProgressOut | undefined,
 ): void {
   stopSending();
-  const tick = (send: () => void) => (): void => {
+  const tick = (run: () => void) => (): void => {
     if (!isRaceActive()) {
       stopSending();
       return;
     }
-    if (isTestActive()) send();
+    if (isTestActive()) run();
   };
   timers = [
-    setInterval(tick(sendPosition), timing.updateRate),
+    setInterval(tick(sendTick), timing.updateRate),
     setInterval(
       tick(() => {
-        const stats = buildStats();
-        if (stats !== undefined) TribeSocket.out.room.progressUpdate(stats);
+        pendingStats = buildStats() ?? pendingStats;
       }),
       timing.statsRate,
     ),
@@ -51,10 +71,11 @@ export function stopSending(): void {
   for (const timer of timers) clearInterval(timer);
   timers = [];
   lastSent = undefined;
+  pendingStats = undefined;
 }
 
 /** The finished test's last position: spectators snap carets to it. */
 export function sendFinalPosition(): void {
   if (timers.length === 0) return;
-  sendPosition();
+  sendTick();
 }

@@ -96,7 +96,7 @@ import * as TribeTypes from "./types";
 const defaultName = "Guest";
 let name = defaultName;
 
-export const expectedVersion = isDevEnvironment() ? "dev" : "26.12.14";
+export const expectedVersion = isDevEnvironment() ? "dev" : "26.12.15";
 
 const roomCodeRegex = /^[0-9a-fA-F]{6}$/;
 const roomCodeMessage =
@@ -805,29 +805,23 @@ TribeSocket.in.room.raceStarted((timing) => {
   }, 500);
 });
 
-TribeSocket.in.room.progressUpdate((data) => {
+TribeSocket.in.room.raceTick((data) => {
   const room = getRoom();
   if (!room) return;
 
-  setRoomMinMax({
-    maxWpm: data.roomMaxWpm,
-    maxRaw: data.roomMaxRaw,
-    minWpm: data.roomMinWpm,
-    minRaw: data.roomMinRaw,
-  });
-
+  const positions: TribeTypes.PlayerPosition[] = [];
   // the bars follow the stats
   batch(() => {
-    for (const [userId, userProgress] of Object.entries(data.users)) {
+    if (data.room !== undefined) setRoomMinMax(data.room);
+    for (const [userId, update] of Object.entries(data.users)) {
+      if (update.p !== undefined) positions.push([userId, ...update.p]);
+      if (update.s === undefined) continue;
       if (room.users[userId]?.isFinished !== false) continue;
-      setUserProgress(userId, userProgress);
+      setUserProgress(userId, update.s);
     }
   });
-});
-
-TribeSocket.in.room.positionUpdate((data) => {
   // the carets follow the positions (Words)
-  addPositions(data.p);
+  if (positions.length > 0) addPositions(positions);
 });
 
 TribeSocket.in.room.userResult((data) => {

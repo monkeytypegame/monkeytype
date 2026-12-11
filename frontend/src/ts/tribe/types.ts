@@ -231,6 +231,29 @@ export type PositionOut = [number, number, number];
 /** a player's position: [socket id, wordIndex, letterIndex, ms] */
 export type PlayerPosition = [string, number, number, number];
 
+/**
+ * room_race_tick sent: what changed since the last tick, the position when
+ * it moved, the stats when they were just computed.
+ */
+export type RaceTickOut = { p?: PositionOut; s?: UserProgressOut };
+
+/** The room's wpm and raw range, for the bars of time based races. */
+export type RoomWpmRange = {
+  maxWpm: number;
+  minWpm: number;
+  maxRaw: number;
+  minRaw: number;
+};
+
+/**
+ * room_race_tick received: the players whose position or stats changed
+ * since the server's last tick, and the room's range when it changed.
+ */
+export type RaceTickIn = {
+  users: Record<string, { p?: PositionOut; s?: UserProgress }>;
+  room?: RoomWpmRange;
+};
+
 /** sent when the race starts: the shared clock and the update rates */
 export type RaceTiming = {
   /** server Date.now() when the race started */

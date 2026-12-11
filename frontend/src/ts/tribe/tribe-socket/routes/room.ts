@@ -67,12 +67,8 @@ function giveLeader(userId: string): void {
   });
 }
 
-function progressUpdateOut(userProgress: TribeTypes.UserProgressOut): void {
-  Socket.emit("room_progress_update", userProgress);
-}
-
-function positionUpdateOut(position: TribeTypes.PositionOut): void {
-  Socket.emit("room_position_update", position);
+function raceTickOut(tick: TribeTypes.RaceTickOut): void {
+  Socket.emit("room_race_tick", tick);
 }
 
 function spectatingUpdate(isSpectating: boolean): void {
@@ -248,22 +244,8 @@ function raceStarted(callback: (data: TribeTypes.RaceTiming) => void): void {
   Socket.on("room_race_started", callback);
 }
 
-function progressUpdate(
-  callback: (data: {
-    users: Record<string, TribeTypes.UserProgress>;
-    roomMaxRaw: number;
-    roomMaxWpm: number;
-    roomMinRaw: number;
-    roomMinWpm: number;
-  }) => void,
-): void {
-  Socket.on("room_progress_update", callback);
-}
-
-function positionUpdate(
-  callback: (data: { p: TribeTypes.PlayerPosition[] }) => void,
-): void {
-  Socket.on("room_position_update", callback);
+function raceTick(callback: (data: TribeTypes.RaceTickIn) => void): void {
+  Socket.on("room_race_tick", callback);
 }
 
 function userResult(
@@ -323,8 +305,7 @@ export default {
     finishTest,
     usersUpdate,
     raceStarted,
-    progressUpdate,
-    positionUpdate,
+    raceTick,
     userResult,
     finishTimerCountdown,
     readyTimerCountdown,
@@ -341,8 +322,7 @@ export default {
     initRace: initRaceOut,
     banUser,
     giveLeader,
-    progressUpdate: progressUpdateOut,
-    positionUpdate: positionUpdateOut,
+    raceTick: raceTickOut,
     spectatingUpdate,
     leave,
     backToLobby: backToLobbyOut,

@@ -16,7 +16,6 @@ import {
   hasFailedResult,
   isResultOutOfRunning,
 } from "../../../tribe/race-status";
-import { getRaceTiming } from "../../../tribe/tribe-positions";
 import { cn } from "../../../utils/cn";
 import { Anime } from "../../common/anime";
 import { DiscordAvatar } from "../../common/DiscordAvatar";
@@ -63,6 +62,9 @@ export function TribeBars(props: {
   );
 }
 
+// stats come in fresh on the next race tick: each change animates briefly
+const BAR_ANIMATION_MS = 125;
+
 function BarRow(props: {
   participant: RaceParticipant;
   spectating: boolean;
@@ -87,8 +89,7 @@ function BarRow(props: {
     const u = user();
     return u !== undefined && hasFailedResult(u);
   };
-  const duration = (): number =>
-    isSlowTimer() ? 0 : (getRaceTiming()?.statsRate ?? 500);
+  const duration = (): number => (isSlowTimer() ? 0 : BAR_ANIMATION_MS);
 
   return (
     <tr

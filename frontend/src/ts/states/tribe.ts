@@ -382,12 +382,7 @@ export function setRoomSeed(seed: number): void {
   });
 }
 
-export function setRoomMinMax(data: {
-  maxWpm: number;
-  maxRaw: number;
-  minWpm: number;
-  minRaw: number;
-}): void {
+export function setRoomMinMax(data: TribeTypes.RoomWpmRange): void {
   updateRoom((room) => {
     room.maxWpm = data.maxWpm;
     room.maxRaw = data.maxRaw;
