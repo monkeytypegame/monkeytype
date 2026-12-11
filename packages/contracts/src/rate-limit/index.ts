@@ -286,6 +286,11 @@ export const limits = {
     max: 15,
   },
 
+  userTribeTicket: {
+    window: "hour",
+    max: 120,
+  },
+
   userDiscordUnlink: {
     window: "hour",
     max: 15,
