@@ -39,6 +39,7 @@ import {
   isInARoom,
   isRaceParticipant,
   isMatchmakingPractice,
+  getResultsTimer,
   isMatchmakingWaiting,
   isPracticeShown,
   setPracticeShown,
@@ -97,7 +98,6 @@ import { TestInitFailed } from "./TestInitFailed";
 import { TestKeymap } from "./TestKeymap";
 import { TestPageWords } from "./TestPageWords";
 import { TribeDeltaBar } from "./tribe/TribeDeltaBar";
-import { TribeTestCountdown } from "./tribe/TribeTestCountdown";
 import { WordsInput } from "./WordsInput";
 
 /**
@@ -429,12 +429,16 @@ export function TestPage(): JSXElement {
       >
         <Show when={isInARoom() && isRaceParticipant(getSocketId())}>
           {/* the match's race, out of the way while typing */}
-          {/* a matchmaking wait stays in sight: its countdown ends practice */}
+          {/* a matchmaking wait stays in sight: its countdown ends practice, */}
+          {/* and so does the time left to finish */}
           <TribeResultHeader
-            noTimer
+            race
             class={cn(
               "full-width mb-[1em] text-base transition-opacity",
-              isFocusMode() && !isMatchmakingWaiting() && "opacity-0",
+              isFocusMode() &&
+                !isMatchmakingWaiting() &&
+                getResultsTimer().value === undefined &&
+                "opacity-0",
             )}
           />
           {/* as wide as the words; nobody races a practice */}
@@ -461,7 +465,6 @@ export function TestPage(): JSXElement {
         <div class="full-width">
           <LiveStatsMini />
         </div>
-        <TribeTestCountdown />
         <TestPageWords>
           <WordsInput />
           <div class="contents">

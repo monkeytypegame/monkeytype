@@ -73,20 +73,20 @@ function overTitle(winners: string[], cancelReason?: string): string {
  * Above the results table: during a match, the race (or the match's end) as
  * a title like the lobby's room title, with its winners and who is on match
  * point. The room's timer on the right. Outside a match, only the timer.
- * Also the lobby's, spectating a race, and the race's test's (without the
- * timer: nothing outside a match). A matchmaking room waiting for players
- * says so.
+ * Also the lobby's, spectating a race, and the race's test's (`race`: its
+ * timer only counts the time left to finish; outside a match only that
+ * timer). A matchmaking room waiting for players says so.
  */
 export function TribeResultHeader(props: {
   class?: string;
-  noTimer?: boolean;
+  race?: boolean;
 }): JSXElement {
   return (
     <Show
       when={!isMatchmakingWaiting()}
       fallback={<MatchmakingWaitingHeader class={props.class} />}
     >
-      <MatchHeader class={props.class} noTimer={props.noTimer} />
+      <MatchHeader class={props.class} race={props.race} />
     </Show>
   );
 }
@@ -151,18 +151,14 @@ function MatchmakingWaitingHeader(props: { class?: string }): JSXElement {
   );
 }
 
-function MatchHeader(props: { class?: string; noTimer?: boolean }): JSXElement {
+function MatchHeader(props: { class?: string; race?: boolean }): JSXElement {
   return (
     <Show
       when={getMatchStatus()}
       fallback={
         <Show
           when={getMatchmakingRaceOutcome()}
-          fallback={
-            <Show when={props.noTimer !== true}>
-              <TribeTimer class={props.class} />
-            </Show>
-          }
+          fallback={<TribeTimer class={props.class} race={props.race} />}
         >
           {(outcome) => (
             <div
@@ -182,9 +178,7 @@ function MatchHeader(props: { class?: string; noTimer?: boolean }): JSXElement {
                   )}
                 </Show>
               </div>
-              <Show when={props.noTimer !== true}>
-                <TribeTimer />
-              </Show>
+              <TribeTimer race={props.race} />
             </div>
           )}
         </Show>
@@ -247,9 +241,7 @@ function MatchHeader(props: { class?: string; noTimer?: boolean }): JSXElement {
               </Show>
             </div>
           </div>
-          <Show when={props.noTimer !== true}>
-            <TribeTimer />
-          </Show>
+          <TribeTimer race={props.race} />
         </div>
       )}
     </Show>

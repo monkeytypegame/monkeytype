@@ -58,7 +58,6 @@ import {
   setIsReadyRequested,
   setRoomTribeMode,
   setSocketId,
-  setTestCountdown,
   setTribeCaretError,
   setUserProgress,
   setUserResult,
@@ -134,15 +133,11 @@ function updateRoomState(state: TribeTypes.RoomState): void {
   } else if (state === TribeTypes.ROOM_STATE.RACE_ONGOING) {
     clearReadyFlags();
   } else if (state === TribeTypes.ROOM_STATE.RACE_ONE_FINISHED) {
-    if (isTestActive()) {
-      setTestCountdown({ text: "", faded: true });
-    }
     setResultsTimer({
       label: "Time left for everyone to finish",
       value: undefined,
     });
   } else if (state === TribeTypes.ROOM_STATE.SHOWING_RESULTS) {
-    setTestCountdown(undefined);
     setResultsTimer({
       label: "Time left for everyone to get ready",
       value: undefined,
@@ -189,7 +184,6 @@ function reset(): void {
   clearPositions();
   clearChatMessages();
   setChatInput("");
-  setTestCountdown(undefined);
   setRaceCountdown(undefined);
   setResultsTimer({ ...getResultsTimer(), value: undefined });
   setNextRaceCountdown(undefined);
@@ -859,13 +853,7 @@ TribeSocket.in.room.readyTimerCountdown((data) => {
 });
 
 function updateTimer(value: string): void {
-  if (isTestActive()) {
-    setTestCountdown((countdown) =>
-      countdown === undefined ? undefined : { ...countdown, text: value },
-    );
-  } else {
-    setResultsTimer({ ...getResultsTimer(), value });
-  }
+  setResultsTimer({ ...getResultsTimer(), value });
 }
 
 TribeSocket.in.room.raceForceFinish((data) => {
@@ -879,7 +867,6 @@ TribeSocket.in.room.raceForceFinish((data) => {
 });
 
 TribeSocket.in.room.readyTimerOver(() => {
-  setTestCountdown(undefined);
   setResultsTimer({ ...getResultsTimer(), value: undefined });
   setNextRaceCountdown(undefined);
 });

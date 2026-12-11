@@ -909,13 +909,6 @@ export const [getChatInput, setChatInput] = createSignal("");
 
 // countdowns
 
-// big countdown over the words, used by the finish and ready timers
-export type TestCountdown = { text: string; faded: boolean };
-
-export const [getTestCountdown, setTestCountdown] = createSignal<
-  TestCountdown | undefined
->(undefined);
-
 // small countdown next to the live stats, before the race starts
 export const [getRaceCountdown, setRaceCountdown] = createSignal<
   string | undefined
