@@ -1,4 +1,14 @@
-import { createSignal, JSXElement, onCleanup, onMount, Show } from "solid-js";
+import {
+  createSignal,
+  JSXElement,
+  Match,
+  onCleanup,
+  onMount,
+  Show,
+  Switch,
+} from "solid-js";
+
+import type { MatchStatus } from "../../../states/tribe";
 
 import {
   getMatchmakingJoinedAt,
@@ -81,12 +91,36 @@ export function TribeRaceHeader(props: {
   mutesInFocus?: boolean;
 }): JSXElement {
   return (
-    <Show
-      when={!isMatchmakingWaiting()}
-      fallback={<MatchmakingWaitingHeader class={props.class} />}
+    <Switch
+      fallback={
+        <SingleRaceHeader
+          class={props.class}
+          mutesInFocus={props.mutesInFocus}
+        />
+      }
     >
-      <MatchHeader class={props.class} mutesInFocus={props.mutesInFocus} />
-    </Show>
+      <Match when={isMatchmakingWaiting()}>
+        <MatchmakingWaitingHeader class={props.class} />
+      </Match>
+      <Match when={getMatchStatus()}>
+        {(status) => (
+          <MatchHeader
+            class={props.class}
+            mutesInFocus={props.mutesInFocus}
+            status={status()}
+          />
+        )}
+      </Match>
+      <Match when={getMatchmakingRaceOutcome()}>
+        {(outcome) => (
+          <RaceOutcomeHeader
+            class={props.class}
+            mutesInFocus={props.mutesInFocus}
+            outcome={outcome()}
+          />
+        )}
+      </Match>
+    </Switch>
   );
 }
 
@@ -174,100 +208,94 @@ function SingleRaceHeader(props: {
   );
 }
 
+type RaceOutcome = NonNullable<ReturnType<typeof getMatchmakingRaceOutcome>>;
+
+/** A matchmaking match of one race, once it's over: who won it. */
+function RaceOutcomeHeader(props: {
+  class?: string;
+  mutesInFocus?: boolean;
+  outcome: RaceOutcome;
+}): JSXElement {
+  return (
+    <TribeHeader
+      class={props.class}
+      data-ui-element="tribeRaceHeader"
+      mutesInFocus={props.mutesInFocus}
+      title={raceOutcomeTitle(
+        props.outcome.winners,
+        props.outcome.cancelReason,
+      )}
+      subtitle={
+        <Show when={props.outcome.cancelReason}>
+          {(reason) => cancelText(reason())}
+        </Show>
+      }
+      right={(muted) => <TribeTimer muted={muted()} />}
+    />
+  );
+}
+
+/** A race of a match, or the match's end: its winners, who is on match point. */
 function MatchHeader(props: {
   class?: string;
   mutesInFocus?: boolean;
+  status: MatchStatus;
 }): JSXElement {
+  const status = (): MatchStatus => props.status;
   return (
-    <Show
-      when={getMatchStatus()}
-      fallback={
+    <TribeHeader
+      class={props.class}
+      data-ui-element="tribeRaceHeader"
+      mutesInFocus={props.mutesInFocus}
+      title={
         <Show
-          when={getMatchmakingRaceOutcome()}
-          fallback={
-            <SingleRaceHeader
-              class={props.class}
-              mutesInFocus={props.mutesInFocus}
-            />
-          }
+          when={!status().over}
+          fallback={overTitle(status().winners, status().cancelReason)}
         >
-          {(outcome) => (
-            <TribeHeader
-              class={props.class}
-              data-ui-element="tribeRaceHeader"
-              mutesInFocus={props.mutesInFocus}
-              title={raceOutcomeTitle(
-                outcome().winners,
-                outcome().cancelReason,
-              )}
-              subtitle={
-                <Show when={outcome().cancelReason}>
-                  {(reason) => cancelText(reason())}
-                </Show>
-              }
-              right={(muted) => <TribeTimer muted={muted()} />}
-            />
-          )}
+          {isMatchmakingSpectating() ? "Spectating race" : "Race"}{" "}
+          {status().race}
         </Show>
       }
-    >
-      {(status) => (
-        <TribeHeader
-          class={props.class}
-          data-ui-element="tribeRaceHeader"
-          mutesInFocus={props.mutesInFocus}
-          title={
-            <Show
-              when={!status().over}
-              fallback={overTitle(status().winners, status().cancelReason)}
-            >
-              {isMatchmakingSpectating() ? "Spectating race" : "Race"}{" "}
-              {status().race}
-            </Show>
-          }
-          subtitle={
-            <>
-              {status().mode === "health"
-                ? "health"
-                : `first to ${status().firstTo}`}
-              {/* over: the race that ended it */}
-              <Show
-                when={!status().over}
-                fallback={
-                  <>
-                    {` · race ${status().race}`}
-                    <Show when={status().cancelReason}>
-                      {(reason) => ` · ${cancelText(reason())}`}
-                    </Show>
-                  </>
-                }
+      subtitle={
+        <>
+          {status().mode === "health"
+            ? "health"
+            : `first to ${status().firstTo}`}
+          {/* over: the race that ended it */}
+          <Show
+            when={!status().over}
+            fallback={
+              <>
+                {` · race ${status().race}`}
+                <Show when={status().cancelReason}>
+                  {(reason) => ` · ${cancelText(reason())}`}
+                </Show>
+              </>
+            }
+          >
+            <Show when={damageMultiplier(status().race) !== undefined}>
+              {" · "}
+              <span
+                class={damageClass(damageMultiplier(status().race))}
+                data-ui-element="tribeDamageMultiplier"
               >
-                <Show when={damageMultiplier(status().race) !== undefined}>
-                  {" · "}
-                  <span
-                    class={damageClass(damageMultiplier(status().race))}
-                    data-ui-element="tribeDamageMultiplier"
-                  >
-                    {damageMultiplier(status().race)}× damage
-                  </span>
-                </Show>
-                <Show when={status().winners.length > 0}>
-                  {" · "}
-                  {joinNames(status().winners)} {wins(status().winners)} the
-                  race
-                </Show>
-              </Show>
-              <Show when={status().matchPoint.length > 0}>
-                {" · "}
-                <span class="text-main">
-                  Match point for {joinNames(status().matchPoint)}!
-                </span>
-              </Show>
-            </>
-          }
-          right={(muted) => <TribeTimer muted={muted()} />}
-        />
-      )}
-    </Show>
+                {damageMultiplier(status().race)}× damage
+              </span>
+            </Show>
+            <Show when={status().winners.length > 0}>
+              {" · "}
+              {joinNames(status().winners)} {wins(status().winners)} the race
+            </Show>
+          </Show>
+          <Show when={status().matchPoint.length > 0}>
+            {" · "}
+            <span class="text-main">
+              Match point for {joinNames(status().matchPoint)}!
+            </span>
+          </Show>
+        </>
+      }
+      right={(muted) => <TribeTimer muted={muted()} />}
+    />
   );
 }
