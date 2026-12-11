@@ -257,15 +257,15 @@ function ResultRow(props: {
     >
       <td>
         <div class="flex items-center gap-2">
-          {/* tribe sends no discord avatar or xp: the avatar is the fallback icon */}
+          {/* tribe sends no xp; a guest has no discord avatar: the fallback icon */}
           <User
             class="justify-start"
             avatarFallback="user-circle"
             user={{
               uid: id(),
               name: props.participant.name,
-              discordId: undefined,
-              discordAvatar: undefined,
+              discordId: user()?.discordId,
+              discordAvatar: user()?.discordAvatar,
               xp: 0,
             }}
           />

@@ -6,10 +6,21 @@ import DevRoutes from "./routes/dev";
 import MatchmakingRoutes from "./routes/matchmaking";
 import Socket from "./socket";
 
-function updateName(newName: string): void {
-  if (Socket.io.opts.query) {
-    Socket.io.opts.query["name"] = newName;
+/** Who connects next: a name, and a signed-in player's discord avatar. */
+function setIdentity(identity: {
+  name: string;
+  discordId?: string;
+  discordAvatar?: string;
+}): void {
+  const query: Record<string, string> = { name: identity.name };
+  if (
+    identity.discordId !== undefined &&
+    identity.discordAvatar !== undefined
+  ) {
+    query["discordId"] = identity.discordId;
+    query["discordAvatar"] = identity.discordAvatar;
   }
+  Socket.io.opts.query = query;
 }
 
 function connect(): void {
@@ -41,7 +52,7 @@ export default {
         }
       : {}),
   },
-  updateName,
+  setIdentity,
   connect,
   getId,
   disconnect,

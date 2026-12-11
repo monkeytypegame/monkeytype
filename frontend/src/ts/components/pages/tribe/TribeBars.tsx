@@ -4,6 +4,7 @@ import {
   getEliminatedMembers,
   getRaceParticipants,
   getRacers,
+  getRaceUser,
   getRoom,
   getSocketId,
   getStartingHealth,
@@ -102,8 +103,8 @@ function BarRow(props: {
       <td class="pr-2">
         <div class="flex items-center gap-1">
           <DiscordAvatar
-            discordId={undefined}
-            discordAvatar={undefined}
+            discordId={getRaceUser(props.participant.id)?.discordId}
+            discordAvatar={getRaceUser(props.participant.id)?.discordAvatar}
             fallbackIcon="user-circle"
             class="h-[0.91em] w-[0.91em]"
           />

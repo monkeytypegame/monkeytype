@@ -164,3 +164,23 @@ describe("TribeBars health bars", () => {
     ]);
   });
 });
+
+describe("TribeBars avatars", () => {
+  it("shows a signed-in player's discord avatar, a guest the icon", () => {
+    enterRoom([
+      makeUser("a", {
+        discordId: "123456789012345678",
+        discordAvatar: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      }),
+      makeUser("b"),
+    ]);
+    startRace();
+    const { container } = render(() => <TribeBars />);
+    const images = [...container.querySelectorAll("img")];
+
+    expect(images).toHaveLength(1);
+    expect(images[0]?.getAttribute("src")).toContain(
+      "avatars/123456789012345678/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png",
+    );
+  });
+});

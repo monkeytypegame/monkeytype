@@ -12,6 +12,7 @@ import { User } from "../../../tribe/types";
 import { FaSolidIcon } from "../../../types/font-awesome";
 import { cn } from "../../../utils/cn";
 import { Button } from "../../common/Button";
+import { DiscordAvatar } from "../../common/DiscordAvatar";
 import { Fa } from "../../common/Fa";
 
 type Status = { text: string; icon: FaSolidIcon };
@@ -57,7 +58,12 @@ function UserPill(props: { user: User }): JSXElement {
         isMe() && "text-main",
       )}
     >
-      <Fa icon="fa-user-circle" class="row-span-2 text-2xl" />
+      <DiscordAvatar
+        discordId={props.user.discordId}
+        discordAvatar={props.user.discordAvatar}
+        fallbackIcon="user-circle"
+        class="row-span-2 h-[1em] w-[1em] text-2xl"
+      />
       <div class="truncate">
         {props.user.name}
         <Show when={props.user.isLeader}>

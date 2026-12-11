@@ -270,6 +270,9 @@ export type User = {
   id: string;
   isLeader?: boolean;
   name: string;
+  // a signed-in player's discord avatar (both or neither)
+  discordId?: string;
+  discordAvatar?: string;
   isReady?: boolean;
   result?: Result;
   progress?: UserProgress;

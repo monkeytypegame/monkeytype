@@ -157,18 +157,16 @@ export async function init(): Promise<void> {
     showReconnectButton: false,
   });
 
-  const snapName = getUserData()?.name;
-  if (snapName !== undefined) {
-    name = snapName;
-    TribeSocket.updateName(name);
-  }
-
-  //todo remove, only for dev
-  const lstribename = window.localStorage.getItem("tribeName");
-  if (lstribename !== undefined && lstribename !== null) {
-    name = lstribename;
-    TribeSocket.updateName(lstribename);
-  }
+  // signed in: the account's name and avatar. A guest: the name it picked
+  // (todo remove, only for dev), else Guest
+  const userData = getUserData();
+  name =
+    userData?.name ?? window.localStorage.getItem("tribeName") ?? defaultName;
+  TribeSocket.setIdentity({
+    name,
+    discordId: userData?.discordId,
+    discordAvatar: userData?.discordAvatar,
+  });
 
   setTimeout(() => {
     TribeSocket.connect();
