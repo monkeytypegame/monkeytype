@@ -28,11 +28,13 @@ function currentTimer(resultsOnly: boolean): {
 /**
  * room countdowns as a pill, faded out while nothing counts down. `race`:
  * only the results timer, the time left to finish (the race start has its
- * own countdown by the live stats)
+ * own countdown by the live stats). `muted`: sub colored, while typing in
+ * focus mode
  */
 export function TribeTimer(props: {
   class?: string;
   race?: boolean;
+  muted?: boolean;
 }): JSXElement {
   // while fading out, keep the last countdown's text instead of whatever
   // timer label falls through
@@ -50,7 +52,8 @@ export function TribeTimer(props: {
   return (
     <div
       class={cn(
-        "justify-self-center rounded bg-main px-4 py-2 text-bg transition-opacity duration-125",
+        "justify-self-center rounded bg-main px-4 py-2 text-bg transition-[opacity,background-color] duration-125",
+        props.muted && "bg-sub",
         !isCounting() && "opacity-0",
         props.class,
       )}

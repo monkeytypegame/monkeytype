@@ -186,6 +186,23 @@ describe("TribeResultHeader", () => {
     TribeState.setResultsTimer({ label: "", value: undefined });
   });
 
+  it("muted: the title and timer in sub, the subtitle hidden", () => {
+    enterRoom([makeUser("a"), makeUser("b")], { tribeMode: firstTo3 });
+    TribeState.startMatch(["a", "b"]);
+    startRace();
+    const { container } = render(() => <TribeResultHeader race muted />);
+    const root = container.querySelector(
+      '[data-ui-element="tribeResultHeader"]',
+    );
+    const [title, subtitle] = [...(root?.firstElementChild?.children ?? [])];
+
+    expect(title).toHaveClass("text-sub");
+    expect(subtitle).toHaveClass("opacity-0");
+    expect(
+      container.querySelector('[data-ui-element="tribeResultsTimer"]'),
+    ).toHaveClass("bg-sub");
+  });
+
   it("says why a match was cancelled", () => {
     TribeState.startMatch(["a", "b"]);
     startRace();

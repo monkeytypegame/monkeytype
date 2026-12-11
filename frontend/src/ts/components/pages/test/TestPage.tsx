@@ -39,7 +39,6 @@ import {
   isInARoom,
   isRaceParticipant,
   isMatchmakingPractice,
-  getResultsTimer,
   isMatchmakingWaiting,
   isPracticeShown,
   setPracticeShown,
@@ -428,18 +427,12 @@ export function TestPage(): JSXElement {
         }}
       >
         <Show when={isInARoom() && isRaceParticipant(getSocketId())}>
-          {/* the match's race, out of the way while typing */}
-          {/* a matchmaking wait stays in sight: its countdown ends practice, */}
-          {/* and so does the time left to finish */}
+          {/* the match's race, muted while typing */}
+          {/* a matchmaking wait stays in full: its countdown ends practice */}
           <TribeResultHeader
             race
-            class={cn(
-              "full-width mb-[1em] text-base transition-opacity",
-              isFocusMode() &&
-                !isMatchmakingWaiting() &&
-                getResultsTimer().value === undefined &&
-                "opacity-0",
-            )}
+            muted={isFocusMode() && !isMatchmakingWaiting()}
+            class="full-width mb-[1em] text-base"
           />
           {/* as wide as the words; nobody races a practice */}
           <Show when={!isPracticeShown()}>
