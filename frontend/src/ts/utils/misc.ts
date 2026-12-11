@@ -634,11 +634,60 @@ export function scrollToCenterOrTop(el: HTMLElement | null): void {
     block: elementHeight < windowHeight ? "center" : "start",
   });
 }
-export function scrollToTop(): void {
-  window.scrollTo({
-    top: 0,
-    behavior: "smooth",
-  });
+const scrollToTopDurationMs = 350;
+
+/**
+ * Animates the page to the top and returns a function that stops the
+ * animation. Drives the scroll frame by frame instead of using the browser's
+ * native smooth scrolling, which Firefox aborts mid-flight (eg. when the
+ * button that started it is hidden while it is held).
+ */
+export function scrollToTop(
+  durationMs = applyReducedMotion(scrollToTopDurationMs),
+): () => void {
+  const start = window.scrollY;
+  const duration = Math.max(1, durationMs);
+
+  if (start <= 0) {
+    return () => undefined;
+  }
+
+  let frame = 0;
+  let stopped = false;
+
+  const stop = (): void => {
+    if (stopped) return;
+    stopped = true;
+    cancelAnimationFrame(frame);
+    window.removeEventListener("wheel", stop);
+    window.removeEventListener("touchstart", stop);
+    window.removeEventListener("keydown", stop);
+  };
+
+  // let the user take over mid animation, like the native smooth scroll allows
+  window.addEventListener("wheel", stop, { passive: true });
+  window.addEventListener("touchstart", stop, { passive: true });
+  window.addEventListener("keydown", stop);
+
+  const startTime = performance.now();
+
+  const step = (now: number): void => {
+    if (stopped) return;
+
+    const progress = Math.min(1, (now - startTime) / duration);
+    const eased = 1 - Math.pow(1 - progress, 3);
+    window.scrollTo(0, Math.round(start * (1 - eased)));
+
+    if (progress < 1) {
+      frame = requestAnimationFrame(step);
+    } else {
+      stop();
+    }
+  };
+
+  frame = requestAnimationFrame(step);
+
+  return stop;
 }
 
 export function formatTopPercentage(lbRank?: RankAndCount): string {
