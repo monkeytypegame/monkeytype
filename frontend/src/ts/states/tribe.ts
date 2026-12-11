@@ -707,10 +707,32 @@ export function getStartingHealth(): number | undefined {
   if (tribeMode?.mode !== "health") return undefined;
   const hasHealth =
     store.room?.match !== undefined ||
+    isHealthPreview() ||
     Object.values(store.room?.users ?? {}).some(
       (user) => user.health !== undefined,
     );
   return hasHealth ? tribeMode.config.health : undefined;
+}
+
+// a locked matchmaking room before its match: everyone in it races the
+// first race, so they show at the starting health the match will give them
+function isHealthPreview(): boolean {
+  return isMatchmakingWaiting() && isMatchmakingLocked();
+}
+
+/**
+ * The health shown for a user: theirs in a match (or its final health), the
+ * starting health in a locked matchmaking room before its match. Undefined
+ * outside health mode and for non-members.
+ */
+export function getUserHealth(userId: string): number | undefined {
+  const health = store.room?.users[userId]?.health;
+  if (health !== undefined) return health;
+  if (!isHealthPreview() || store.room?.users[userId] === undefined) {
+    return undefined;
+  }
+  const tribeMode = store.room.tribeMode;
+  return tribeMode.mode === "health" ? tribeMode.config.health : undefined;
 }
 
 /**

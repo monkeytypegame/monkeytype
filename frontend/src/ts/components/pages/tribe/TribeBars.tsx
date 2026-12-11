@@ -7,6 +7,7 @@ import {
   getRoom,
   getSocketId,
   getStartingHealth,
+  getUserHealth,
   getWinsDotsCount,
   RaceParticipant,
 } from "../../../states/tribe";
@@ -129,10 +130,10 @@ function BarRow(props: {
         {(startingHealth) => (
           <td class="px-2">
             {/* members who left lost their health */}
-            <Show when={user()?.health !== undefined}>
+            <Show when={getUserHealth(props.participant.id) !== undefined}>
               <TribeHealthBar
                 class={cn("w-16", isMe() ? "text-main" : "text-text")}
-                health={user()?.health ?? 0}
+                health={getUserHealth(props.participant.id) ?? 0}
                 startingHealth={startingHealth()}
               />
             </Show>
