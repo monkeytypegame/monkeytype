@@ -1,24 +1,47 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { jwtVerify, type JWTPayload, type JWTHeaderParameters } from "jose";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+import {
+  exportPKCS8,
+  generateKeyPair,
+  jwtVerify,
+  type CryptoKey,
+  type JWTHeaderParameters,
+  type JWTPayload,
+} from "jose";
 import { signTribeTicket } from "../../src/utils/tribe-ticket";
 
-const key = "test-tribe-key";
+let privatePem: string;
+let publicKey: CryptoKey;
+let otherPublicKey: CryptoKey;
 
 async function verify(
   ticket: string | undefined,
+  key: CryptoKey = publicKey,
 ): Promise<{ payload: JWTPayload; protectedHeader: JWTHeaderParameters }> {
   if (ticket === undefined) throw new Error("no ticket");
-  const { payload, protectedHeader } = await jwtVerify(
-    ticket,
-    new TextEncoder().encode(key),
-    { audience: "tribe", algorithms: ["HS256"] },
-  );
+  const { payload, protectedHeader } = await jwtVerify(ticket, key, {
+    audience: "tribe",
+    algorithms: ["Ed25519"],
+  });
   return { payload, protectedHeader };
 }
 
 describe("signTribeTicket", () => {
+  beforeAll(async () => {
+    const pair = await generateKeyPair("Ed25519", { extractable: true });
+    privatePem = await exportPKCS8(pair.privateKey);
+    publicKey = pair.publicKey;
+    otherPublicKey = (await generateKeyPair("Ed25519")).publicKey;
+  });
   beforeEach(() => {
-    vi.stubEnv("TRIBE_TICKET_KEY", key);
+    vi.stubEnv("TRIBE_TICKET_PRIVATE_KEY", privatePem);
   });
   afterEach(() => {
     vi.unstubAllEnvs();
@@ -32,7 +55,7 @@ describe("signTribeTicket", () => {
     });
 
     const { payload, protectedHeader } = await verify(ticket);
-    expect(protectedHeader.alg).toBe("HS256");
+    expect(protectedHeader.alg).toBe("Ed25519");
     expect(payload).toMatchObject({
       sub: "uid1",
       aud: "tribe",
@@ -54,21 +77,27 @@ describe("signTribeTicket", () => {
     expect(payload).not.toHaveProperty("discordAvatar");
   });
 
+  it("accepts the key on one line with \\n escapes", async () => {
+    vi.stubEnv("TRIBE_TICKET_PRIVATE_KEY", privatePem.replace(/\n/g, "\\n"));
+
+    const ticket = await signTribeTicket("uid1", { name: "Bob" });
+
+    await expect(verify(ticket)).resolves.toBeDefined();
+  });
+
   it("returns undefined without a key", async () => {
-    vi.stubEnv("TRIBE_TICKET_KEY", "");
+    vi.stubEnv("TRIBE_TICKET_PRIVATE_KEY", "");
     await expect(signTribeTicket("uid1", { name: "Bob" })).resolves.toBe(
       undefined,
     );
   });
 
-  it("does not verify with another key", async () => {
+  it("does not verify with another public key", async () => {
     const ticket = await signTribeTicket("uid1", { name: "Bob" });
     expect(ticket).toEqual(expect.any(String));
-    await expect(
-      jwtVerify(ticket as string, new TextEncoder().encode("other"), {
-        audience: "tribe",
-        algorithms: ["HS256"],
-      }),
-    ).rejects.toThrow("signature verification failed");
+
+    await expect(verify(ticket, otherPublicKey)).rejects.toThrow(
+      "signature verification failed",
+    );
   });
 });
