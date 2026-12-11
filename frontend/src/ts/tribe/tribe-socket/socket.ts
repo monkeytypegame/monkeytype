@@ -10,8 +10,5 @@ export default io(
     secure: true,
     reconnectionAttempts: 0,
     reconnection: false,
-    query: {
-      name: "Guest",
-    },
   },
 );

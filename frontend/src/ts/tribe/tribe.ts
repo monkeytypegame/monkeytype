@@ -4,7 +4,6 @@ import { batch, createEffect, createRoot, createSignal, on } from "solid-js";
 
 import { setConfig } from "../config/setters";
 import { getTestSettings } from "../test/engine/test-settings";
-import { getUserData } from "../queries/user";
 import { getTribeTicket } from "./tribe-ticket";
 import { getRoutePage } from "../states/router";
 import {
@@ -93,9 +92,6 @@ import { playFartReverb } from "../audio/other";
 import * as TribeSound from "./tribe-sound";
 import * as TribeTypes from "./types";
 
-const defaultName = "Guest";
-let name = defaultName;
-
 export const expectedVersion = isDevEnvironment() ? "dev" : "26.12.15";
 
 const roomCodeRegex = /^[0-9a-fA-F]{6}$/;
@@ -158,9 +154,9 @@ export async function init(): Promise<void> {
     showReconnectButton: false,
   });
 
-  // signed in: the ticket carries the account's name and avatar, else Guest
-  name = getUserData()?.name ?? defaultName;
-  TribeSocket.setIdentity({ name, getTicket: getTribeTicket });
+  // signed in: the ticket carries the account's name and avatar, else the
+  // server names the player a guest
+  TribeSocket.setTicket(getTribeTicket);
 
   setTimeout(() => {
     TribeSocket.connect();
@@ -474,10 +470,6 @@ TribeSocket.in.system.connect(() => {
   void connect();
 });
 
-TribeSocket.in.user.updateName((e) => {
-  name = e.name;
-});
-
 TribeSocket.in.system.disconnect((reason, details) => {
   const roomId = getRoom()?.id;
   if (roomId !== undefined) {
@@ -589,7 +581,6 @@ TribeSocket.in.room.left(() => {
     TribeSound.play("leave");
   }
   reset();
-  name = defaultName;
 });
 
 TribeSocket.in.room.visibilityChanged((data) => {
@@ -619,15 +610,19 @@ TribeSocket.in.room.chattingChanged((data) => {
 TribeSocket.in.room.chatMessage((data) => {
   let message = data.message.trim();
   // the message is escaped by the server
-  const mentionRegex = new RegExp(
-    `&#64;${escapeRegExp(escapeHTML(name))}${
-      data.from?.isLeader ? "|ready|&#64;everyone" : ""
-    }`,
-    "i",
-  );
+  // mentions of the name the server gave this player in the room
+  const selfName = getSelf()?.name;
+  const mentions = [
+    ...(selfName !== undefined && selfName !== ""
+      ? [`&#64;${escapeRegExp(escapeHTML(selfName))}`]
+      : []),
+    ...(data.from?.isLeader ? ["ready", "&#64;everyone"] : []),
+  ];
+  const mentionRegex =
+    mentions.length > 0 ? new RegExp(mentions.join("|"), "i") : undefined;
   if (!data.isSystem && data.from?.id !== TribeSocket.getId()) {
     if (/\bready\b/i.test(message)) setIsReadyRequested(true);
-    if (mentionRegex.test(message)) {
+    if (mentionRegex?.test(message) === true) {
       if (getRoutePage() !== "tribe" && getRoutePage() !== "test") {
         showNoticeNotification(message, {
           durationMs: 3000,

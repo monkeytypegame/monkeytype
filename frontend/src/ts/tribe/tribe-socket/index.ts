@@ -19,16 +19,13 @@ async function authFor(
 }
 
 /**
- * Who connects next: a guest's name, and the signed-in player's ticket,
- * asked for on every connect (in the handshake auth, out of the url).
+ * The signed-in player's ticket, asked for on every connect (in the
+ * handshake auth, out of the url). The server names the player from it, or
+ * as a guest without one.
  */
-function setIdentity(identity: {
-  name: string;
-  getTicket: () => Promise<string | undefined>;
-}): void {
-  Socket.io.opts.query = { name: identity.name };
+function setTicket(getTicket: () => Promise<string | undefined>): void {
   Socket.auth = async (callback) => {
-    callback(await authFor(identity.getTicket));
+    callback(await authFor(getTicket));
   };
 }
 
@@ -61,7 +58,7 @@ export default {
         }
       : {}),
   },
-  setIdentity,
+  setTicket,
   connect,
   getId,
   disconnect,
