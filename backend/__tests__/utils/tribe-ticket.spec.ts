@@ -28,17 +28,17 @@ async function verify(
   if (ticket === undefined) throw new Error("no ticket");
   const { payload, protectedHeader } = await jwtVerify(ticket, key, {
     audience: "tribe",
-    algorithms: ["Ed25519"],
+    algorithms: ["ES384"],
   });
   return { payload, protectedHeader };
 }
 
 describe("signTribeTicket", () => {
   beforeAll(async () => {
-    const pair = await generateKeyPair("Ed25519", { extractable: true });
+    const pair = await generateKeyPair("ES384", { extractable: true });
     privatePem = await exportPKCS8(pair.privateKey);
     publicKey = pair.publicKey;
-    otherPublicKey = (await generateKeyPair("Ed25519")).publicKey;
+    otherPublicKey = (await generateKeyPair("ES384")).publicKey;
   });
   beforeEach(() => {
     vi.stubEnv("TRIBE_TICKET_PRIVATE_KEY", privatePem);
@@ -55,7 +55,7 @@ describe("signTribeTicket", () => {
     });
 
     const { payload, protectedHeader } = await verify(ticket);
-    expect(protectedHeader.alg).toBe("Ed25519");
+    expect(protectedHeader.alg).toBe("ES384");
     expect(payload).toMatchObject({
       sub: "uid1",
       aud: "tribe",
@@ -83,6 +83,23 @@ describe("signTribeTicket", () => {
     const ticket = await signTribeTicket("uid1", { name: "Bob" });
 
     await expect(verify(ticket)).resolves.toBeDefined();
+  });
+
+  it("returns undefined with a key on another curve", async () => {
+    const ed = await generateKeyPair("Ed25519", { extractable: true });
+    vi.stubEnv("TRIBE_TICKET_PRIVATE_KEY", await exportPKCS8(ed.privateKey));
+
+    await expect(signTribeTicket("uid1", { name: "Bob" })).resolves.toBe(
+      undefined,
+    );
+  });
+
+  it("returns undefined with a malformed key", async () => {
+    vi.stubEnv("TRIBE_TICKET_PRIVATE_KEY", "not a key");
+
+    await expect(signTribeTicket("uid1", { name: "Bob" })).resolves.toBe(
+      undefined,
+    );
   });
 
   it("returns undefined without a key", async () => {
