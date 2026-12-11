@@ -5,6 +5,7 @@ import {
   getPrefersArabicLazyMode,
 } from "../states/lazy-mode";
 import Ape from "../ape";
+import { envConfig } from "virtual:env-config";
 import * as ServerConfiguration from "../ape/server-configuration";
 import {
   getSavedEventLogSlot,
@@ -1083,6 +1084,19 @@ async function saveResult(
       important: true,
     });
     return { saved: false, canRetry: false, message: "Disabled by user" };
+  }
+
+  if (!envConfig.resultSaving) {
+    showErrorNotification("Result not saved: disabled on this server", {
+      durationMs: 3000,
+      customTitle: "Notice",
+      important: true,
+    });
+    return {
+      saved: false,
+      canRetry: false,
+      message: "Disabled on this server",
+    };
   }
 
   if (!isOnline()) {

@@ -2,6 +2,7 @@ import { CompletedEvent } from "@monkeytype/schemas/results";
 import { Mode } from "@monkeytype/schemas/shared";
 import objectHash from "object-hash";
 import { createRoot, JSX } from "solid-js";
+import { envConfig } from "virtual:env-config";
 
 import type { NormalizedLocalResult } from "../../collections/results";
 
@@ -148,6 +149,13 @@ async function syncLastSignedOutResult(): Promise<void> {
   }
   if (lastResult === null) {
     showNoticeNotification("Failed to save last test result: no last result");
+    hideModal(modalId);
+    return;
+  }
+  if (!envConfig.resultSaving) {
+    showNoticeNotification(
+      "Failed to save last test result: disabled on this server",
+    );
     hideModal(modalId);
     return;
   }

@@ -90,15 +90,17 @@ function getPlugins({
   isDevelopment,
   env,
   useSentry,
+  resultSaving,
 }: {
   isDevelopment: boolean;
   env: Record<string, string>;
   useSentry: boolean;
+  resultSaving: boolean;
 }): PluginOption[] {
   const clientVersion = getClientVersion(isDevelopment);
 
   const plugins: PluginOption[] = [
-    envConfig({ isDevelopment, clientVersion, env }),
+    envConfig({ isDevelopment, clientVersion, env, resultSaving }),
     languageHashes({ skip: isDevelopment }),
     injectHTML() as PluginOption,
     tailwindcss(),
@@ -343,7 +345,14 @@ export default defineConfig(({ mode }): UserConfig => {
   }
 
   return {
-    plugins: getPlugins({ isDevelopment, useSentry: useSentry, env }),
+    plugins: getPlugins({
+      isDevelopment,
+      useSentry: useSentry,
+      env,
+      // tribedev is a production build with the live firebase config and
+      // api: its results must not reach live accounts
+      resultSaving: mode !== "tribedev",
+    }),
     build: getBuildOptions({ enableSourceMaps: useSentry }),
     css: getCssOptions({ isDevelopment }),
     server: {
