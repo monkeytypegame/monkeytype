@@ -5,6 +5,7 @@ import { batch, createEffect, createRoot, createSignal, on } from "solid-js";
 import { setConfig } from "../config/setters";
 import { getTestSettings } from "../test/engine/test-settings";
 import { getUserData } from "../queries/user";
+import { getTribeTicket } from "./tribe-ticket";
 import { getRoutePage } from "../states/router";
 import {
   showErrorNotification,
@@ -157,14 +158,9 @@ export async function init(): Promise<void> {
     showReconnectButton: false,
   });
 
-  // signed in: the account's name and avatar, else Guest
-  const userData = getUserData();
-  name = userData?.name ?? defaultName;
-  TribeSocket.setIdentity({
-    name,
-    discordId: userData?.discordId,
-    discordAvatar: userData?.discordAvatar,
-  });
+  // signed in: the ticket carries the account's name and avatar, else Guest
+  name = getUserData()?.name ?? defaultName;
+  TribeSocket.setIdentity({ name, getTicket: getTribeTicket });
 
   setTimeout(() => {
     TribeSocket.connect();

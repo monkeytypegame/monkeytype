@@ -25,6 +25,8 @@ export type UserData = Omit<
   };
   details?: UserProfileDetails;
   inboxUnreadSize: number;
+  /** Signed identity for the tribe server, when the backend issues one. */
+  tribeTicket?: string;
   streak: number;
   maxStreak: number;
   isPremium: boolean;

@@ -6,21 +6,30 @@ import DevRoutes from "./routes/dev";
 import MatchmakingRoutes from "./routes/matchmaking";
 import Socket from "./socket";
 
-/** Who connects next: a name, and a signed-in player's discord avatar. */
+/** The handshake auth: the ticket, or nothing (a guest) when it fails. */
+async function authFor(
+  getTicket: () => Promise<string | undefined>,
+): Promise<{ ticket?: string }> {
+  try {
+    const ticket = await getTicket();
+    return ticket === undefined ? {} : { ticket };
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Who connects next: a guest's name, and the signed-in player's ticket,
+ * asked for on every connect (in the handshake auth, out of the url).
+ */
 function setIdentity(identity: {
   name: string;
-  discordId?: string;
-  discordAvatar?: string;
+  getTicket: () => Promise<string | undefined>;
 }): void {
-  const query: Record<string, string> = { name: identity.name };
-  if (
-    identity.discordId !== undefined &&
-    identity.discordAvatar !== undefined
-  ) {
-    query["discordId"] = identity.discordId;
-    query["discordAvatar"] = identity.discordAvatar;
-  }
-  Socket.io.opts.query = query;
+  Socket.io.opts.query = { name: identity.name };
+  Socket.auth = async (callback) => {
+    callback(await authFor(identity.getTicket));
+  };
 }
 
 function connect(): void {

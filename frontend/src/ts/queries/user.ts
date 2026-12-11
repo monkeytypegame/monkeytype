@@ -87,6 +87,7 @@ async function fetchUser(): Promise<UserData> {
     inventory: userData.inventory,
     xp: userData.xp ?? 0,
     inboxUnreadSize: userData.inboxUnreadSize ?? 0,
+    tribeTicket: userData.tribeTicket,
     streak: userData.streak?.length ?? 0,
     maxStreak: userData.streak?.maxLength ?? 0,
     streakHourOffset: userData.streak?.hourOffset ?? undefined,
