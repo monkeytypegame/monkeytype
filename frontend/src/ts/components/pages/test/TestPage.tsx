@@ -430,7 +430,7 @@ export function TestPage(): JSXElement {
           {/* the match's race, muted while typing */}
           {/* a matchmaking wait stays in full: its countdown ends practice */}
           <TribeResultHeader
-            muted={isFocusMode() && !isMatchmakingWaiting()}
+            mutesInFocus
             class="full-width mb-[1em] text-base"
           />
           {/* as wide as the words; nobody races a practice */}

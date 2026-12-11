@@ -12,7 +12,7 @@ import {
   isPracticeShown,
 } from "../../../../states/tribe";
 import { isTestActive, isTestFinished } from "../../../../test/engine/state";
-import { cn } from "../../../../utils/cn";
+import { TribeHeader } from "../../tribe/TribeHeader";
 import { TribeTimer } from "../../tribe/TribeTimer";
 
 /** "a", "a and b", "a, b and c" */
@@ -70,24 +70,22 @@ function overTitle(winners: string[], cancelReason?: string): string {
 }
 
 /**
- * The tribe header, the sign of racing online: during a match, the race (or
- * the match's end) as a title like the lobby's room title, with its winners
- * and who is on match point; outside a match, a single race. The room's
- * countdowns on the right. Above the results table, the lobby's spectated
- * race and the race's test (`muted` while typing in focus mode: title and
- * timer in sub, the subtitle faded). A matchmaking room waiting for players
- * says so.
+ * The tribe header of a room: during a match, the race (or the match's end)
+ * with its winners and who is on match point; outside a match, a single race.
+ * The room's countdowns on the right. Above the results table, the lobby's
+ * spectated race and the race's test (`mutesInFocus` there). A matchmaking
+ * room waiting for players says so, and never mutes.
  */
 export function TribeResultHeader(props: {
   class?: string;
-  muted?: boolean;
+  mutesInFocus?: boolean;
 }): JSXElement {
   return (
     <Show
       when={!isMatchmakingWaiting()}
       fallback={<MatchmakingWaitingHeader class={props.class} />}
     >
-      <MatchHeader class={props.class} muted={props.muted} />
+      <MatchHeader class={props.class} mutesInFocus={props.mutesInFocus} />
     </Show>
   );
 }
@@ -119,19 +117,18 @@ function MatchmakingWaitingHeader(props: { class?: string }): JSXElement {
     );
   };
   return (
-    <div
-      class={cn("grid grid-cols-[1fr_auto] items-center gap-8", props.class)}
+    <TribeHeader
+      class={props.class}
       data-ui-element="tribeResultHeader"
-    >
-      <div class="grid">
-        <div class="text-3xl text-text">
-          {isClosing()
-            ? "Get ready!"
-            : players() >= 2
-              ? "Match found"
-              : "Looking for players"}
-        </div>
-        <div class="text-sub">
+      title={
+        isClosing()
+          ? "Get ready!"
+          : players() >= 2
+            ? "Match found"
+            : "Looking for players"
+      }
+      subtitle={
+        <>
           {getRoom()?.name} · {players()}{" "}
           {players() === 1 ? "player" : "players"}
           <Show when={!isClosing()}> · waiting {waited()}</Show>
@@ -142,54 +139,45 @@ function MatchmakingWaitingHeader(props: { class?: string }): JSXElement {
             {" "}
             · type to practice
           </Show>
-        </div>
-      </div>
-      {/* the countdown to the race: the server holds it until 2 players */}
-      <Show when={players() >= 2}>
-        <div class="text-5xl text-main">{getRaceCountdown()}</div>
-      </Show>
-    </div>
+        </>
+      }
+      // the countdown to the race: the server holds it until 2 players
+      right={() => (
+        <Show when={players() >= 2}>
+          <div class="text-5xl text-main">{getRaceCountdown()}</div>
+        </Show>
+      )}
+    />
   );
 }
 
 /** A race outside a match: the room and its players. */
 function SingleRaceHeader(props: {
   class?: string;
-  muted?: boolean;
+  mutesInFocus?: boolean;
 }): JSXElement {
   const players = (): number => Object.keys(getRoom()?.users ?? {}).length;
   return (
-    <div
-      class={cn("grid grid-cols-[1fr_auto] items-center gap-8", props.class)}
+    <TribeHeader
+      class={props.class}
       data-ui-element="tribeResultHeader"
-    >
-      <div class="grid">
-        <div class={titleClass(props.muted)}>Single race</div>
-        <div class={subtitleClass(props.muted)}>
+      mutesInFocus={props.mutesInFocus}
+      title="Single race"
+      subtitle={
+        <>
           {getRoom()?.name} · {players()}{" "}
           {players() === 1 ? "player" : "players"}
-        </div>
-      </div>
-      <TribeTimer muted={props.muted} />
-    </div>
+        </>
+      }
+      right={(muted) => <TribeTimer muted={muted()} />}
+    />
   );
 }
 
-function titleClass(muted: boolean | undefined): string {
-  return cn(
-    "text-3xl transition-colors duration-125",
-    muted === true ? "text-sub" : "text-text",
-  );
-}
-
-function subtitleClass(muted: boolean | undefined): string {
-  return cn(
-    "text-sub transition-opacity duration-125",
-    muted === true && "opacity-25",
-  );
-}
-
-function MatchHeader(props: { class?: string; muted?: boolean }): JSXElement {
+function MatchHeader(props: {
+  class?: string;
+  mutesInFocus?: boolean;
+}): JSXElement {
   return (
     <Show
       when={getMatchStatus()}
@@ -197,52 +185,48 @@ function MatchHeader(props: { class?: string; muted?: boolean }): JSXElement {
         <Show
           when={getMatchmakingRaceOutcome()}
           fallback={
-            <SingleRaceHeader class={props.class} muted={props.muted} />
+            <SingleRaceHeader
+              class={props.class}
+              mutesInFocus={props.mutesInFocus}
+            />
           }
         >
           {(outcome) => (
-            <div
-              class={cn(
-                "grid grid-cols-[1fr_auto] items-center gap-8",
-                props.class,
-              )}
+            <TribeHeader
+              class={props.class}
               data-ui-element="tribeResultHeader"
-            >
-              <div class="grid">
-                <div class="text-3xl text-text">
-                  {raceOutcomeTitle(outcome().winners, outcome().cancelReason)}
-                </div>
+              mutesInFocus={props.mutesInFocus}
+              title={raceOutcomeTitle(
+                outcome().winners,
+                outcome().cancelReason,
+              )}
+              subtitle={
                 <Show when={outcome().cancelReason}>
-                  {(reason) => (
-                    <div class="text-sub">{cancelText(reason())}</div>
-                  )}
+                  {(reason) => cancelText(reason())}
                 </Show>
-              </div>
-              <TribeTimer muted={props.muted} />
-            </div>
+              }
+              right={(muted) => <TribeTimer muted={muted()} />}
+            />
           )}
         </Show>
       }
     >
       {(status) => (
-        <div
-          class={cn(
-            "grid grid-cols-[1fr_auto] items-center gap-8",
-            props.class,
-          )}
+        <TribeHeader
+          class={props.class}
           data-ui-element="tribeResultHeader"
-        >
-          <div class="grid">
-            <div class={titleClass(props.muted)}>
-              <Show
-                when={!status().over}
-                fallback={overTitle(status().winners, status().cancelReason)}
-              >
-                {isMatchmakingSpectating() ? "Spectating race" : "Race"}{" "}
-                {status().race}
-              </Show>
-            </div>
-            <div class={subtitleClass(props.muted)}>
+          mutesInFocus={props.mutesInFocus}
+          title={
+            <Show
+              when={!status().over}
+              fallback={overTitle(status().winners, status().cancelReason)}
+            >
+              {isMatchmakingSpectating() ? "Spectating race" : "Race"}{" "}
+              {status().race}
+            </Show>
+          }
+          subtitle={
+            <>
               {status().mode === "health"
                 ? "health"
                 : `first to ${status().firstTo}`}
@@ -279,10 +263,10 @@ function MatchHeader(props: { class?: string; muted?: boolean }): JSXElement {
                   Match point for {joinNames(status().matchPoint)}!
                 </span>
               </Show>
-            </div>
-          </div>
-          <TribeTimer muted={props.muted} />
-        </div>
+            </>
+          }
+          right={(muted) => <TribeTimer muted={muted()} />}
+        />
       )}
     </Show>
   );

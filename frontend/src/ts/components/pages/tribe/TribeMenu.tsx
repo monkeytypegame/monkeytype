@@ -25,6 +25,7 @@ import { cn } from "../../../utils/cn";
 import { isDevEnvironment } from "../../../utils/env";
 import { Button } from "../../common/Button";
 import { Fa } from "../../common/Fa";
+import { TribeHeader } from "./TribeHeader";
 
 type MenuStats = {
   online: number;
@@ -89,13 +90,16 @@ export function TribeMenu(): JSXElement {
 
   return (
     <div class="grid grid-cols-[3fr_1fr] gap-x-8 gap-y-2 select-none">
-      {/* like the room headers: title, stats below, an icon on the right */}
-      <div class="col-span-2 grid grid-cols-[1fr_auto] items-center gap-8">
-        <div class="grid">
-          <div class="text-3xl text-text">
+      {/* stats below, an icon on the right */}
+      <TribeHeader
+        class="col-span-2"
+        title={
+          <>
             Welcome to <span class="text-main">Tribe</span>
-          </div>
-          <div class="text-sub">
+          </>
+        }
+        subtitle={
+          <>
             <Show when={stats()} fallback="connecting">
               {(s) => (
                 <>
@@ -114,12 +118,14 @@ export function TribeMenu(): JSXElement {
               {" "}
               <Fa icon="fa-circle-notch" spin />
             </Show>
+          </>
+        }
+        right={() => (
+          <div class="text-5xl text-sub">
+            <Fa icon="fa-satellite" />
           </div>
-        </div>
-        <div class="text-5xl text-sub">
-          <Fa icon="fa-satellite" />
-        </div>
-      </div>
+        )}
+      />
       {/* like the lobby's separator */}
       <div class="col-span-2 my-4 h-1 rounded bg-sub-alt"></div>
       <Show when={getMatchmakingQueues().length > 0}>

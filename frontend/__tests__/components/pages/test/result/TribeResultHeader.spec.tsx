@@ -1,5 +1,13 @@
 import { render } from "@solidjs/testing-library";
-import { beforeEach, describe, expect, it } from "vitest";
+import { createSignal } from "solid-js";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const { focusMode } = vi.hoisted(() => ({
+  focusMode: { get: (): boolean => false },
+}));
+vi.mock("../../../../../src/ts/states/test", () => ({
+  isFocusMode: () => focusMode.get(),
+}));
 
 import { TribeResultHeader } from "../../../../../src/ts/components/pages/test/result/TribeResultHeader";
 import * as TribeState from "../../../../../src/ts/states/tribe";
@@ -180,11 +188,13 @@ describe("TribeResultHeader", () => {
     TribeState.setResultsTimer({ label: "", value: undefined });
   });
 
-  it("muted: the title and timer in sub, the subtitle faded", () => {
+  it("mutes in focus mode: the title and timer in sub, the subtitle faded", () => {
     enterRoom([makeUser("a"), makeUser("b")], { tribeMode: firstTo3 });
     TribeState.startMatch(["a", "b"]);
     startRace();
-    const { container } = render(() => <TribeResultHeader muted />);
+    const [isFocusMode] = createSignal(true);
+    focusMode.get = isFocusMode;
+    const { container } = render(() => <TribeResultHeader mutesInFocus />);
     const root = container.querySelector(
       '[data-ui-element="tribeResultHeader"]',
     );
@@ -195,6 +205,7 @@ describe("TribeResultHeader", () => {
     expect(
       container.querySelector('[data-ui-element="tribeResultsTimer"]'),
     ).toHaveClass("bg-sub");
+    focusMode.get = (): boolean => false;
   });
 
   it("says why a match was cancelled", () => {

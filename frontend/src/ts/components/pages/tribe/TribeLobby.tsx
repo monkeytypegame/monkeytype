@@ -21,6 +21,7 @@ import { TribeResultHeader } from "../test/result/TribeResultHeader";
 import { TribeResultTop } from "../test/result/TribeResultTop";
 import { TribeBars } from "./TribeBars";
 import { TribeChat } from "./TribeChat";
+import { TribeHeader } from "./TribeHeader";
 import { TribeInviteLink } from "./TribeInviteLink";
 import { TribeRoomButtons } from "./TribeRoomButtons";
 import { TribeRoomSettingsBar } from "./TribeRoomSettingsBar";
@@ -106,13 +107,7 @@ export function TribeLobby(): JSXElement {
         <Show when={isSpectatingRace()}>
           <div class="h-1 rounded bg-sub-alt"></div>
         </Show>
-        <div class="grid grid-cols-[1fr_auto] items-center gap-8">
-          <RoomTitle />
-          <TribeRoomButtons
-            location="lobby"
-            class="grid-flow-col grid-cols-[14rem_auto_auto]"
-          />
-        </div>
+        <RoomHeader />
         <TribeRoomSettingsBar />
         <div class="grid grid-cols-[3fr_1fr] gap-8">
           <TribeChat isActive={getRoutePage() === "tribe"} />
@@ -159,16 +154,25 @@ function MatchmakingSpectate(): JSXElement {
   );
 }
 
-function RoomTitle(): JSXElement {
+/** The lobby's room: its name, privacy and players; its buttons right. */
+function RoomHeader(): JSXElement {
   const userCount = (): number => Object.keys(getRoom()?.users ?? {}).length;
   return (
-    <div class="grid">
-      <div class="text-3xl">{getRoom()?.name}</div>
-      <div class="text-sub">
-        <Fa icon={getRoom()?.isPrivate ? "fa-lock" : "fa-lock-open"} />{" "}
-        {getRoom()?.isPrivate ? "private" : "public"} room · {userCount()}{" "}
-        {userCount() === 1 ? "player" : "players"}
-      </div>
-    </div>
+    <TribeHeader
+      title={getRoom()?.name}
+      subtitle={
+        <>
+          <Fa icon={getRoom()?.isPrivate ? "fa-lock" : "fa-lock-open"} />{" "}
+          {getRoom()?.isPrivate ? "private" : "public"} room · {userCount()}{" "}
+          {userCount() === 1 ? "player" : "players"}
+        </>
+      }
+      right={() => (
+        <TribeRoomButtons
+          location="lobby"
+          class="grid-flow-col grid-cols-[14rem_auto_auto]"
+        />
+      )}
+    />
   );
 }
