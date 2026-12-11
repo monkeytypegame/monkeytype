@@ -1,9 +1,15 @@
 import { initContract } from "@ts-rest/core";
 import { z } from "zod";
 import { IdSchema } from "@monkeytype/schemas/util";
+import { LanguageSchema } from "@monkeytype/schemas/languages";
+import {
+  SavedEventLogSlotSchema,
+  CompressedEventLogSchema,
+} from "@monkeytype/schemas/event-log";
 import {
   CommonResponses,
   meta,
+  MonkeyClientError,
   MonkeyResponseSchema,
   responseWithData,
 } from "./util/api";
@@ -30,6 +36,13 @@ export const ToggleBanResponseSchema = responseWithData(
   }),
 ).strict();
 export type ToggleBanResponse = z.infer<typeof ToggleBanResponseSchema>;
+
+export const DeleteUserRequestSchema = z
+  .object({
+    uid: IdSchema,
+  })
+  .strict();
+export type DeleteUserRequest = z.infer<typeof DeleteUserRequestSchema>;
 
 export const AcceptReportsRequestSchema = z
   .object({
@@ -58,6 +71,33 @@ export const SendForgotPasswordEmailRequestSchema = z
   .strict();
 export type SendForgotPasswordEmailRequest = z.infer<
   typeof SendForgotPasswordEmailRequestSchema
+>;
+
+export const GetSavedEventLogQuerySchema = z
+  .object({
+    uid: IdSchema,
+    slot: SavedEventLogSlotSchema.default("time60"),
+  })
+  .strict();
+export type GetSavedEventLogQuery = z.infer<typeof GetSavedEventLogQuerySchema>;
+
+export const GetSavedEventLogResponseSchema = responseWithData(
+  z.object({
+    uid: IdSchema,
+    slot: SavedEventLogSlotSchema,
+    wpm: z.number(),
+    acc: z.number(),
+    timestamp: z.number().int(),
+    resultId: IdSchema,
+    language: LanguageSchema,
+    punctuation: z.boolean(),
+    numbers: z.boolean(),
+    // as uploaded: the event log viewer decompresses it
+    eventLog: CompressedEventLogSchema,
+  }),
+);
+export type GetSavedEventLogResponse = z.infer<
+  typeof GetSavedEventLogResponseSchema
 >;
 
 const c = initContract();
@@ -92,6 +132,17 @@ export const adminContract = c.router(
         200: MonkeyResponseSchema,
       },
     },
+    deleteUser: {
+      summary: "delete user",
+      description:
+        "Delete the account of the given user, including all their data.",
+      method: "POST",
+      path: "/deleteUser",
+      body: DeleteUserRequestSchema,
+      responses: {
+        200: MonkeyResponseSchema,
+      },
+    },
     acceptReports: {
       summary: "accept reports",
       description: "Accept one or many reports",
@@ -120,6 +171,18 @@ export const adminContract = c.router(
       body: SendForgotPasswordEmailRequestSchema,
       responses: {
         200: MonkeyResponseSchema,
+      },
+    },
+    getSavedEventLog: {
+      summary: "get saved event log",
+      description:
+        "Get a user's saved event log in a slot (their fastest result's matching that configured key, eg. `time60`), compressed.",
+      method: "GET",
+      path: "/eventLogs",
+      query: GetSavedEventLogQuerySchema,
+      responses: {
+        200: GetSavedEventLogResponseSchema,
+        404: MonkeyClientError.describe("No saved event log"),
       },
     },
   },

@@ -17,6 +17,9 @@ export default s.router(adminContract, {
     handler: async (r) =>
       callController(AdminController.clearStreakHourOffset)(r),
   },
+  deleteUser: {
+    handler: async (r) => callController(AdminController.deleteUser)(r),
+  },
   acceptReports: {
     handler: async (r) => callController(AdminController.acceptReports)(r),
   },
@@ -26,5 +29,8 @@ export default s.router(adminContract, {
   sendForgotPasswordEmail: {
     handler: async (r) =>
       callController(AdminController.sendForgotPasswordEmail)(r),
+  },
+  getSavedEventLog: {
+    handler: async (r) => callController(AdminController.getSavedEventLog)(r),
   },
 });
