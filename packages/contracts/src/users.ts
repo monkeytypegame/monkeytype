@@ -40,6 +40,7 @@ import { CustomThemeColorsSchema } from "@monkeytype/schemas/configs";
 export const GetUserResponseSchema = responseWithData(
   UserSchema.extend({
     inboxUnreadSize: z.number().int().nonnegative(),
+    tribeTicket: z.string().optional(),
   }),
 );
 export type GetUserResponse = z.infer<typeof GetUserResponseSchema>;

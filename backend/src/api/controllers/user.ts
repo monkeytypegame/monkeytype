@@ -19,6 +19,7 @@ import { deleteAllPresets } from "../../dal/preset";
 import { deleteAll as deleteAllResults } from "../../dal/result";
 import { deleteConfig } from "../../dal/config";
 import { verify } from "../../utils/captcha";
+import { signTribeTicket } from "../../utils/tribe-ticket";
 import * as LeaderboardsDAL from "../../dal/leaderboards";
 import { purgeUserFromDailyLeaderboards } from "../../utils/daily-leaderboards";
 import { purgeUserFromXpLeaderboards } from "../../services/weekly-xp-leaderboard";
@@ -580,6 +581,7 @@ export async function getUser(req: MonkeyRequest): Promise<GetUserResponse> {
   return new MonkeyResponse("User data retrieved", {
     ...userData,
     inboxUnreadSize: inboxUnreadSize,
+    tribeTicket: await signTribeTicket(uid, userInfo),
   });
 }
 
