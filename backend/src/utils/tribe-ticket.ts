@@ -1,5 +1,6 @@
 import { importPKCS8, SignJWT, type CryptoKey } from "jose";
 import Logger from "./logger";
+import { isDevEnvironment } from "./misc";
 
 type TicketUser = {
   name: string;
@@ -8,6 +9,18 @@ type TicketUser = {
 };
 
 const ALG = "ES384";
+
+/**
+ * Dev-only signing key, used when MODE=dev and TRIBE_TICKET_PRIVATE_KEY is
+ * unset. Public, so never trusted outside dev: the tribe server accepts its
+ * public key only when it isn't in production.
+ */
+const DEV_PRIVATE_KEY = `-----BEGIN PRIVATE KEY-----
+MIG2AgEAMBAGByqGSM49AgEGBSuBBAAiBIGeMIGbAgEBBDD1dx3ILI09M5b4XXnG
+SzO7tkl2Q12W4KMmkdlBAoxOAMYUPGerieI83NCyHT0VTwShZANiAARoFAds18L/
+P1QI3sj65xQy7/SD3JAy0NISmXq6hP8HiqikKc9gWTCAX4f5vip5znQ4bXe7jjK/
+9ajd2STsWoTHDpjq5fkV3mDcmHx1e5jQ2NxZmzsGr8UIfldwaEgykuQ=
+-----END PRIVATE KEY-----`;
 
 let cachedKey: { pem: string; key: Promise<CryptoKey | undefined> } | undefined;
 
@@ -24,10 +37,17 @@ async function importKey(pem: string): Promise<CryptoKey | undefined> {
 
 async function getSigningKey(): Promise<CryptoKey | undefined> {
   // PKCS8 PEM; "\n" escapes allowed so it fits on one env line
-  const pem = process.env["TRIBE_TICKET_PRIVATE_KEY"]?.replace(/\\n/g, "\n");
-  if (pem === undefined || pem.trim() === "") {
-    return undefined;
-  }
+  const configured = process.env["TRIBE_TICKET_PRIVATE_KEY"]?.replace(
+    /\\n/g,
+    "\n",
+  );
+  const pem =
+    configured !== undefined && configured.trim() !== ""
+      ? configured
+      : isDevEnvironment()
+        ? DEV_PRIVATE_KEY
+        : undefined;
+  if (pem === undefined) return undefined;
 
   if (cachedKey?.pem !== pem) {
     cachedKey = { pem, key: importKey(pem) };

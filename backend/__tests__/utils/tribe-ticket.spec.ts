@@ -8,6 +8,7 @@ import {
   vi,
 } from "vitest";
 import {
+  importSPKI,
   exportPKCS8,
   generateKeyPair,
   jwtVerify,
@@ -16,6 +17,13 @@ import {
   type JWTPayload,
 } from "jose";
 import { signTribeTicket } from "../../src/utils/tribe-ticket";
+
+// matches DEV_PRIVATE_KEY; the tribe server ships this public key
+const DEV_PUBLIC_KEY = `-----BEGIN PUBLIC KEY-----
+MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEaBQHbNfC/z9UCN7I+ucUMu/0g9yQMtDS
+Epl6uoT/B4qopCnPYFkwgF+H+b4qec50OG13u44yv/Wo3dkk7FqExw6Y6uX5Fd5g
+3Jh8dXuY0NjcWZs7Bq/FCH5XcGhIMpLk
+-----END PUBLIC KEY-----`;
 
 let privatePem: string;
 let publicKey: CryptoKey;
@@ -102,7 +110,26 @@ describe("signTribeTicket", () => {
     );
   });
 
+  it("signs with the dev key in dev mode without a key", async () => {
+    vi.stubEnv("TRIBE_TICKET_PRIVATE_KEY", "");
+    vi.stubEnv("MODE", "dev");
+
+    const ticket = await signTribeTicket("uid1", { name: "Bob" });
+
+    const devPublicKey = await importSPKI(DEV_PUBLIC_KEY, "ES384");
+    await expect(verify(ticket, devPublicKey)).resolves.toBeDefined();
+  });
+
+  it("prefers the configured key over the dev key in dev mode", async () => {
+    vi.stubEnv("MODE", "dev");
+
+    const ticket = await signTribeTicket("uid1", { name: "Bob" });
+
+    await expect(verify(ticket)).resolves.toBeDefined();
+  });
+
   it("returns undefined without a key", async () => {
+    vi.stubEnv("MODE", "production");
     vi.stubEnv("TRIBE_TICKET_PRIVATE_KEY", "");
     await expect(signTribeTicket("uid1", { name: "Bob" })).resolves.toBe(
       undefined,
