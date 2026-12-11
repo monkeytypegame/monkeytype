@@ -157,11 +157,9 @@ export async function init(): Promise<void> {
     showReconnectButton: false,
   });
 
-  // signed in: the account's name and avatar. A guest: the name it picked
-  // (todo remove, only for dev), else Guest
+  // signed in: the account's name and avatar, else Guest
   const userData = getUserData();
-  name =
-    userData?.name ?? window.localStorage.getItem("tribeName") ?? defaultName;
+  name = userData?.name ?? defaultName;
   TribeSocket.setIdentity({
     name,
     discordId: userData?.discordId,
@@ -330,15 +328,6 @@ export function showEnterRoomCodeModal(): void {
       };
     },
   });
-}
-
-//todo remove, only for dev
-export function promptChangeName(): void {
-  const newName = prompt("Name");
-  if (newName !== "" && newName !== null) {
-    window.localStorage.setItem("tribeName", newName);
-    TribeSocket.out.user.setName(newName, true);
-  }
 }
 
 export function initRace(): void {

@@ -15,7 +15,6 @@ import { getMatchmakingQueues } from "../../../states/tribe";
 import {
   isMatchmakingJoining,
   joinMatchmaking,
-  promptChangeName,
   showEnterRoomCodeModal,
 } from "../../../tribe/tribe";
 import { getTribeConfig } from "../../../tribe/tribe-config";
@@ -191,10 +190,6 @@ export function TribeMenu(): JSXElement {
         access your live account including your personal bests. If you find a
         problem please report it (ideally with steps on how to reproduce the
         issue).
-      </div>
-      <div class="col-span-2 mt-8 text-sub">
-        Account system is disabled for now so click here to change your name{" "}
-        <Button text="Change name" onClick={promptChangeName} />
       </div>
     </div>
   );
