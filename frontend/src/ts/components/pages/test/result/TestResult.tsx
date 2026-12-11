@@ -120,10 +120,10 @@ function LoginPrompt(): JSXElement {
   return (
     <Show when={!isAuthenticated() && !getIsScreenshotting()}>
       <div class="mb-4 text-center text-sub">
-        <Link to="/login" tabIndex={-1}>
-          Sign in
-        </Link>{" "}
-        to save your result
+        Valid results are saved to your{" "}
+        <Link to="/history" tabIndex={-1}>
+          history
+        </Link>
       </div>
     </Show>
   );
