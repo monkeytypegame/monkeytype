@@ -185,11 +185,9 @@ export function TribeMenu(): JSXElement {
         />
       </Show>
       <div class="col-span-2 mt-8 text-sub">
-        Remember: Things will break, the server will go down randomly. This is
-        using a different database with test saving disabled, so you cannot
-        access your live account including your personal bests. If you find a
-        problem please report it (ideally with steps on how to reproduce the
-        issue).
+        Remember: things will break, and the server will go down randomly.
+        Results are not saved here. If you find a problem please report it
+        (ideally with steps on how to reproduce the issue).
       </div>
     </div>
   );
