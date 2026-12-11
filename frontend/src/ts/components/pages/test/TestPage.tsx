@@ -429,7 +429,11 @@ export function TestPage(): JSXElement {
         <Show when={isInARoom() && isRaceParticipant(getSocketId())}>
           {/* the match's race, muted while typing */}
           {/* a matchmaking wait stays in full: its countdown ends practice */}
-          <TribeRaceHeader mutesInFocus class="full-width mb-[1em] text-base" />
+          <TribeRaceHeader
+            mutesInFocus
+            largeFinish
+            class="full-width mb-[1em] text-base"
+          />
           {/* as wide as the words; nobody races a practice */}
           <Show when={!isPracticeShown()}>
             <TribeBars class="full-width mb-[1em] text-base" />

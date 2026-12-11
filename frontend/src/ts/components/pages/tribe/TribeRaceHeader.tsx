@@ -90,6 +90,7 @@ function overTitle(winners: string[], cancelReason?: string): string {
 export function TribeRaceHeader(props: {
   class?: string;
   mutesInFocus?: boolean;
+  largeFinish?: boolean;
 }): JSXElement {
   return (
     <Switch
@@ -97,6 +98,7 @@ export function TribeRaceHeader(props: {
         <SingleRaceHeader
           class={props.class}
           mutesInFocus={props.mutesInFocus}
+          largeFinish={props.largeFinish}
         />
       }
     >
@@ -108,6 +110,7 @@ export function TribeRaceHeader(props: {
           <MatchHeader
             class={props.class}
             mutesInFocus={props.mutesInFocus}
+            largeFinish={props.largeFinish}
             status={status()}
           />
         )}
@@ -117,6 +120,7 @@ export function TribeRaceHeader(props: {
           <RaceOutcomeHeader
             class={props.class}
             mutesInFocus={props.mutesInFocus}
+            largeFinish={props.largeFinish}
             outcome={outcome()}
           />
         )}
@@ -190,6 +194,7 @@ function MatchmakingWaitingHeader(props: { class?: string }): JSXElement {
 function SingleRaceHeader(props: {
   class?: string;
   mutesInFocus?: boolean;
+  largeFinish?: boolean;
 }): JSXElement {
   const players = (): number => Object.keys(getRoom()?.users ?? {}).length;
   return (
@@ -208,7 +213,9 @@ function SingleRaceHeader(props: {
           {players() === 1 ? "player" : "players"}
         </>
       }
-      right={(muted) => <TribeTimer muted={muted()} />}
+      right={(muted) => (
+        <TribeTimer muted={muted()} largeFinish={props.largeFinish} />
+      )}
     />
   );
 }
@@ -219,6 +226,7 @@ type RaceOutcome = NonNullable<ReturnType<typeof getMatchmakingRaceOutcome>>;
 function RaceOutcomeHeader(props: {
   class?: string;
   mutesInFocus?: boolean;
+  largeFinish?: boolean;
   outcome: RaceOutcome;
 }): JSXElement {
   return (
@@ -235,7 +243,9 @@ function RaceOutcomeHeader(props: {
           {(reason) => cancelText(reason())}
         </Show>
       }
-      right={(muted) => <TribeTimer muted={muted()} />}
+      right={(muted) => (
+        <TribeTimer muted={muted()} largeFinish={props.largeFinish} />
+      )}
     />
   );
 }
@@ -244,6 +254,7 @@ function RaceOutcomeHeader(props: {
 function MatchHeader(props: {
   class?: string;
   mutesInFocus?: boolean;
+  largeFinish?: boolean;
   status: MatchStatus;
 }): JSXElement {
   const status = (): MatchStatus => props.status;
@@ -300,7 +311,9 @@ function MatchHeader(props: {
           </Show>
         </>
       }
-      right={(muted) => <TribeTimer muted={muted()} />}
+      right={(muted) => (
+        <TribeTimer muted={muted()} largeFinish={props.largeFinish} />
+      )}
     />
   );
 }

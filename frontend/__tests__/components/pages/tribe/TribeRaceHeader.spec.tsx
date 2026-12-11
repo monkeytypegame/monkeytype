@@ -11,6 +11,7 @@ vi.mock("../../../../src/ts/states/test", () => ({
 
 import { TribeRaceHeader } from "../../../../src/ts/components/pages/tribe/TribeRaceHeader";
 import * as TribeState from "../../../../src/ts/states/tribe";
+import { ROOM_STATE } from "../../../../src/ts/tribe/types";
 import {
   enterRoom,
   finishRace,
@@ -181,7 +182,7 @@ describe("TribeRaceHeader", () => {
     const timer = (container: HTMLElement): HTMLElement | null =>
       container.querySelector('[data-ui-element="tribeResultsTimer"]');
     const raceStart = (container: HTMLElement): HTMLElement | null =>
-      container.querySelector('[data-ui-element="tribeRaceStartCountdown"]');
+      container.querySelector('[data-ui-element="tribeLargeCountdown"]');
     enterRoom([makeUser("a"), makeUser("b")]);
     const { container } = render(() => <TribeRaceHeader />);
     expect(timer(container)).toHaveClass("opacity-0");
@@ -210,6 +211,34 @@ describe("TribeRaceHeader", () => {
     expect(timer(container)).toHaveTextContent(
       "Time left for everyone to finish: 12s",
     );
+    TribeState.setResultsTimer({ label: "", value: undefined });
+  });
+
+  it("with largeFinish, counts the time left to finish as a large number", () => {
+    const timer = (container: HTMLElement): HTMLElement | null =>
+      container.querySelector('[data-ui-element="tribeResultsTimer"]');
+    const large = (container: HTMLElement): HTMLElement | null =>
+      container.querySelector('[data-ui-element="tribeLargeCountdown"]');
+    enterRoom([makeUser("a"), makeUser("b")]);
+    startRace();
+    TribeState.setRoomState(ROOM_STATE.RACE_ONE_FINISHED);
+    TribeState.setResultsTimer({
+      label: "Time left for everyone to finish",
+      value: "12",
+    });
+
+    const typing = render(() => <TribeRaceHeader largeFinish />);
+    expect(large(typing.container)).toHaveTextContent(/^12$/);
+    expect(large(typing.container)).not.toHaveClass("opacity-0");
+    expect(timer(typing.container)).toHaveClass("opacity-0");
+    typing.unmount();
+
+    // elsewhere (the results page): the labelled pill
+    const results = render(() => <TribeRaceHeader />);
+    expect(timer(results.container)).toHaveTextContent(
+      "Time left for everyone to finish: 12s",
+    );
+    expect(large(results.container)).toHaveClass("opacity-0");
     TribeState.setResultsTimer({ label: "", value: undefined });
   });
 
