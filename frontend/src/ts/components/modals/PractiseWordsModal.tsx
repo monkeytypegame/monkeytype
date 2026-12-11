@@ -8,7 +8,7 @@ import { Button } from "../common/Button";
 import { FaProps } from "../common/Fa";
 import { H3 } from "../common/Headers";
 
-type Missed = "off" | "words" | "biwords";
+type Missed = "off" | "words" | "biwords" | "history";
 
 export function PractiseWordsModal(): JSXElement {
   const [missed, setMissed] = createSignal<Missed>("words");
@@ -42,7 +42,7 @@ export function PractiseWordsModal(): JSXElement {
         <Group
           title="missed"
           fa={{ icon: "fa-times" }}
-          description="Include missed words or biwords (which include the previous word)."
+          description="Include missed words or biwords (which include the previous word). All time uses the words you missed most across all your tests."
         >
           <Button
             text="off"
@@ -61,6 +61,12 @@ export function PractiseWordsModal(): JSXElement {
             class="grow"
             active={missed() === "biwords"}
             onClick={() => setMissed("biwords")}
+          />
+          <Button
+            text="all time"
+            class="grow"
+            active={missed() === "history"}
+            onClick={() => setMissed("history")}
           />
         </Group>
 

@@ -15,6 +15,7 @@ import {
 } from "@monkeytype/event-log/stats";
 import { setCustomTextIndicator } from "../../states/core";
 import { getResultData } from "./state";
+import * as MissedWordsHistory from "./missed-words-history";
 
 type Before = {
   mode: Mode | null;
@@ -31,25 +32,29 @@ export const before: Before = {
 };
 
 export function init(
-  missed: "off" | "words" | "biwords",
+  missed: "off" | "words" | "biwords" | "history",
   slow: boolean,
 ): boolean {
   const eventLog = getResultData()?.eventLog;
   if (eventLog === undefined) return false;
   if (getConfig.mode === "zen") return false;
   let limit;
-  if ((missed === "words" && !slow) || (missed === "off" && slow)) {
+  if (
+    ((missed === "words" || missed === "history") && !slow) ||
+    (missed === "off" && slow)
+  ) {
     limit = 20;
   } else {
     // (biwords) or (missed-words and slow) or (biwords and slow)
     limit = 10;
   }
 
-  const missedWords = getMissedWords(eventLog);
+  const missedWords =
+    missed === "history" ? MissedWordsHistory.get() : getMissedWords(eventLog);
 
   // missed word, previous word, count
   let sortableMissedWords: [string, number][] = [];
-  if (missed === "words") {
+  if (missed === "words" || missed === "history") {
     Object.keys(missedWords).forEach((missedWord) => {
       const missedWordCount = missedWords[missedWord];
       if (missedWordCount !== undefined) {
@@ -60,6 +65,13 @@ export function init(
       return b[1] - a[1];
     });
     sortableMissedWords = sortableMissedWords.slice(0, limit);
+    if (missed === "history") {
+      // all-time counts grow without bound; cap repeats per word
+      sortableMissedWords = sortableMissedWords.map(([word, count]) => [
+        word,
+        Math.min(count, 5),
+      ]);
+    }
   }
 
   let sortableMissedBiwords: [string, string, number][] = [];
@@ -86,6 +98,7 @@ export function init(
 
   if (
     ((missed === "words" && sortableMissedWords.length === 0) ||
+      (missed === "history" && sortableMissedWords.length === 0) ||
       (missed === "biwords" && sortableMissedBiwords.length === 0)) &&
     !slow
   ) {

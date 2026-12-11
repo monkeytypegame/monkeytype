@@ -25,6 +25,7 @@ import {
 } from "../states/notifications";
 import * as CustomText from "./engine/custom-text";
 import * as PractiseWords from "./engine/practise-words";
+import * as MissedWordsHistory from "./engine/missed-words-history";
 import * as Funbox from "./engine/funbox/funbox";
 import * as PaceCaret from "./engine/pace-caret";
 import * as TestTimer from "./engine/test-timer";
@@ -124,6 +125,7 @@ import { buildEventLog } from "./engine/events/data";
 import {
   getIncompleteTestSeconds,
   getInputHistory,
+  getMissedWords,
 } from "@monkeytype/event-log/stats";
 import { getLiveCachedAccuracy } from "./engine/events/live-cache";
 import { resetModifierState } from "../states/modifiers";
@@ -790,6 +792,10 @@ function onResult({
   }
   let dontSave = malformed || check !== "ok";
   const invalid = check !== "ok" && check !== "failed";
+
+  if (!invalid && !bailedOut && getConfig.mode !== "zen") {
+    MissedWordsHistory.add(getMissedWords(eventLog));
+  }
 
   const completedEvent = structuredClone(ce) as CompletedEvent;
 
