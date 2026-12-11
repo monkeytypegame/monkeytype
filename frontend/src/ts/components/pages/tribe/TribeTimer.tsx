@@ -11,11 +11,7 @@ import { cn } from "../../../utils/cn";
  * the countdown that matters now: to the next race of a match, to the race
  * start, else the results timer (finish, get ready)
  */
-function currentTimer(resultsOnly: boolean): {
-  label: string;
-  value: string | undefined;
-} {
-  if (resultsOnly) return getResultsTimer();
+function currentTimer(): { label: string; value: string | undefined } {
   const nextRace = getNextRaceCountdown();
   if (nextRace !== undefined) return { label: "Next race in", value: nextRace };
   const raceStart = getRaceCountdown();
@@ -26,28 +22,24 @@ function currentTimer(resultsOnly: boolean): {
 }
 
 /**
- * room countdowns as a pill, faded out while nothing counts down. `race`:
- * only the results timer, the time left to finish (the race start has its
- * own countdown by the live stats). `muted`: sub colored, while typing in
- * focus mode
+ * room countdowns as a pill, faded out while nothing counts down. `muted`:
+ * sub colored, while typing in focus mode
  */
 export function TribeTimer(props: {
   class?: string;
-  race?: boolean;
   muted?: boolean;
 }): JSXElement {
   // while fading out, keep the last countdown's text instead of whatever
   // timer label falls through
   const shown = createMemo<{ label: string; value: string | undefined }>(
     (previous) => {
-      const timer = currentTimer(props.race === true);
+      const timer = currentTimer();
       if (timer.value !== undefined) return timer;
       return previous.value === undefined ? timer : previous;
     },
     { label: "", value: undefined },
   );
-  const isCounting = (): boolean =>
-    currentTimer(props.race === true).value !== undefined;
+  const isCounting = (): boolean => currentTimer().value !== undefined;
 
   return (
     <div

@@ -70,17 +70,16 @@ function overTitle(winners: string[], cancelReason?: string): string {
 }
 
 /**
- * Above the results table: during a match, the race (or the match's end) as
- * a title like the lobby's room title, with its winners and who is on match
- * point. The room's timer on the right. Outside a match, only the timer.
- * Also the lobby's, spectating a race, and the race's test's (`race`: its
- * timer only counts the time left to finish; outside a match only that
- * timer; `muted` while typing in focus mode: the title and timer in sub,
- * the subtitle hidden). A matchmaking room waiting for players says so.
+ * The tribe header, the sign of racing online: during a match, the race (or
+ * the match's end) as a title like the lobby's room title, with its winners
+ * and who is on match point; outside a match, a single race. The room's
+ * countdowns on the right. Above the results table, the lobby's spectated
+ * race and the race's test (`muted` while typing in focus mode: title and
+ * timer in sub, the subtitle faded). A matchmaking room waiting for players
+ * says so.
  */
 export function TribeResultHeader(props: {
   class?: string;
-  race?: boolean;
   muted?: boolean;
 }): JSXElement {
   return (
@@ -88,7 +87,7 @@ export function TribeResultHeader(props: {
       when={!isMatchmakingWaiting()}
       fallback={<MatchmakingWaitingHeader class={props.class} />}
     >
-      <MatchHeader class={props.class} race={props.race} muted={props.muted} />
+      <MatchHeader class={props.class} muted={props.muted} />
     </Show>
   );
 }
@@ -153,11 +152,44 @@ function MatchmakingWaitingHeader(props: { class?: string }): JSXElement {
   );
 }
 
-function MatchHeader(props: {
+/** A race outside a match: the room and its players. */
+function SingleRaceHeader(props: {
   class?: string;
-  race?: boolean;
   muted?: boolean;
 }): JSXElement {
+  const players = (): number => Object.keys(getRoom()?.users ?? {}).length;
+  return (
+    <div
+      class={cn("grid grid-cols-[1fr_auto] items-center gap-8", props.class)}
+      data-ui-element="tribeResultHeader"
+    >
+      <div class="grid">
+        <div class={titleClass(props.muted)}>Single race</div>
+        <div class={subtitleClass(props.muted)}>
+          {getRoom()?.name} · {players()}{" "}
+          {players() === 1 ? "player" : "players"}
+        </div>
+      </div>
+      <TribeTimer muted={props.muted} />
+    </div>
+  );
+}
+
+function titleClass(muted: boolean | undefined): string {
+  return cn(
+    "text-3xl transition-colors duration-125",
+    muted === true ? "text-sub" : "text-text",
+  );
+}
+
+function subtitleClass(muted: boolean | undefined): string {
+  return cn(
+    "text-sub transition-opacity duration-125",
+    muted === true && "opacity-25",
+  );
+}
+
+function MatchHeader(props: { class?: string; muted?: boolean }): JSXElement {
   return (
     <Show
       when={getMatchStatus()}
@@ -165,11 +197,7 @@ function MatchHeader(props: {
         <Show
           when={getMatchmakingRaceOutcome()}
           fallback={
-            <TribeTimer
-              class={props.class}
-              race={props.race}
-              muted={props.muted}
-            />
+            <SingleRaceHeader class={props.class} muted={props.muted} />
           }
         >
           {(outcome) => (
@@ -190,7 +218,7 @@ function MatchHeader(props: {
                   )}
                 </Show>
               </div>
-              <TribeTimer race={props.race} />
+              <TribeTimer muted={props.muted} />
             </div>
           )}
         </Show>
@@ -205,12 +233,7 @@ function MatchHeader(props: {
           data-ui-element="tribeResultHeader"
         >
           <div class="grid">
-            <div
-              class={cn(
-                "text-3xl transition-colors duration-125",
-                props.muted ? "text-sub" : "text-text",
-              )}
-            >
+            <div class={titleClass(props.muted)}>
               <Show
                 when={!status().over}
                 fallback={overTitle(status().winners, status().cancelReason)}
@@ -219,12 +242,7 @@ function MatchHeader(props: {
                 {status().race}
               </Show>
             </div>
-            <div
-              class={cn(
-                "text-sub transition-opacity duration-125",
-                props.muted && "opacity-0",
-              )}
-            >
+            <div class={subtitleClass(props.muted)}>
               {status().mode === "health"
                 ? "health"
                 : `first to ${status().firstTo}`}
@@ -263,7 +281,7 @@ function MatchHeader(props: {
               </Show>
             </div>
           </div>
-          <TribeTimer race={props.race} muted={props.muted} />
+          <TribeTimer muted={props.muted} />
         </div>
       )}
     </Show>
