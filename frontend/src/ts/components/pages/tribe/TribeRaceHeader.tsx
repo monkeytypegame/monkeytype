@@ -16,6 +16,7 @@ import {
   getMatchStatus,
   getRaceCountdown,
   getRaceUser,
+  getRaceWinners,
   getRoom,
   isMatchmakingSpectating,
   isMatchmakingWaiting,
@@ -185,7 +186,7 @@ function MatchmakingWaitingHeader(props: { class?: string }): JSXElement {
   );
 }
 
-/** A race outside a match: the room and its players. */
+/** A race outside a match: the room and its players; then who won it. */
 function SingleRaceHeader(props: {
   class?: string;
   mutesInFocus?: boolean;
@@ -196,7 +197,11 @@ function SingleRaceHeader(props: {
       class={props.class}
       data-ui-element="tribeRaceHeader"
       mutesInFocus={props.mutesInFocus}
-      title="Single race"
+      title={
+        getRaceWinners().length > 0
+          ? `${joinNames(getRaceWinners())} ${wins(getRaceWinners())} the race!`
+          : "Single race"
+      }
       subtitle={
         <>
           {getRoom()?.name} · {players()}{" "}

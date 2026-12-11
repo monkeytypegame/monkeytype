@@ -634,9 +634,7 @@ export function getMatchStatus(): MatchStatus | undefined {
   const match = store.room?.match;
   const over = store.race.matchOver || store.matchWinners !== undefined;
   if (match === undefined && !over) return undefined;
-  const raceWinners = Object.entries(store.race.positions)
-    .filter(([, p]) => p.position === 1)
-    .map(([id]) => id);
+  const raceWinners = getRaceWinners();
   const isRaceFinal = Object.keys(store.race.positions).length > 0;
   const firstTo =
     tribeMode.mode === "firstTo" ? tribeMode.config.firstTo : undefined;
@@ -671,10 +669,14 @@ export function getMatchmakingRaceOutcome():
   }
   const cancelReason = store.matchCancelReason;
   if (!store.race.matchOver && cancelReason === undefined) return undefined;
-  const winners = Object.entries(store.race.positions)
+  return { winners: getRaceWinners(), cancelReason };
+}
+
+/** The race's winners (ids), once its positions are final: none before. */
+export function getRaceWinners(): string[] {
+  return Object.entries(store.race.positions)
     .filter(([, p]) => p.position === 1)
     .map(([id]) => id);
-  return { winners, cancelReason };
 }
 
 /**

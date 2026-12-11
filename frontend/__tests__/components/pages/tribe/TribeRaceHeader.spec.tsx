@@ -44,6 +44,17 @@ describe("TribeRaceHeader", () => {
     ).not.toBeNull();
   });
 
+  it("titles a single race with its winner once over", () => {
+    enterRoom([makeUser("a"), makeUser("b")]);
+    startRace();
+    const { container } = render(() => <TribeRaceHeader />);
+
+    finishRace({ positions: { 1: [{ id: "b" }], 2: [{ id: "a" }] } });
+
+    expect(header(container)).toContain("b wins the race!");
+    expect(header(container)).toContain("room · 2 players");
+  });
+
   it("shows the race being raced, then its winner", () => {
     TribeState.startMatch(["a", "b"]);
     startRace();
