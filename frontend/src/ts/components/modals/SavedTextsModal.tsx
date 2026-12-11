@@ -8,7 +8,7 @@ import {
   showSuccessNotification,
 } from "../../states/notifications";
 import { showSimpleModal } from "../../states/simple-modal";
-import * as CustomText from "../../test/custom-text";
+import * as CustomText from "../../test/engine/custom-text";
 import { download } from "../../utils/misc";
 import { AnimatedModal } from "../common/AnimatedModal";
 import { Button } from "../common/Button";

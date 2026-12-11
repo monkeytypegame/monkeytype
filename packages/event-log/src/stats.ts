@@ -1,8 +1,14 @@
-import { CharCounts, countChars, isSpace } from "../../../utils/strings";
+import { type CharCounts, countChars } from "./chars";
+import { isSpace } from "@monkeytype/util/strings";
 import { getEventsForWord, getEventsPerWord, getInputFromDom } from "./helpers";
-import { calculateWpm } from "../../../utils/numbers";
-import { kogasa, mean, roundTo2, stdDev } from "@monkeytype/util/numbers";
-import { EventLog, TestEventNoMs } from "./types";
+import {
+  calculateWpm,
+  kogasa,
+  mean,
+  roundTo2,
+  stdDev,
+} from "@monkeytype/util/numbers";
+import { EventLog, TestEventNoMs } from "@monkeytype/schemas/event-log";
 import Hangul from "hangul-js";
 
 // Produces chart x-axis labels for an array of timer boundaries (the perfect
@@ -698,19 +704,32 @@ export function getErrorCountHistory(eventLog: EventLog): number[] {
 }
 
 export function getWpmHistory(eventLog: EventLog): number[] {
-  const { events } = eventLog;
   const boundaries = getTimerBoundaries(eventLog);
-  if (boundaries.length === 0) return [];
+  return getCorrectWordCharsAt(eventLog, boundaries).map((correctWord, i) =>
+    Math.round(calculateWpm(correctWord, (boundaries[i] as number) / 1000)),
+  );
+}
+
+/**
+ * The characters wpm counts (correctWord, partial credit on the last word) as
+ * of each time in `times`, which must be ascending. Incremental: only words
+ * whose events changed since the previous time are recounted.
+ */
+export function getCorrectWordCharsAt(
+  eventLog: EventLog,
+  times: number[],
+): number[] {
+  const { events } = eventLog;
 
   const eventsPerWord = new Map<number, TestEventNoMs[]>();
   const cachedIfLast = new Map<number, number>();
   const cachedIfNotLast = new Map<number, number>();
   const dirty = new Set<number>();
-  const wpmHistory: number[] = [];
+  const counts: number[] = [];
 
   let eventIdx = 0;
 
-  for (const boundary of boundaries) {
+  for (const boundary of times) {
     // incrementally extend eventsPerWord with events up to this boundary
     while (eventIdx < events.length) {
       const event = events[eventIdx];
@@ -758,10 +777,10 @@ export function getWpmHistory(eventLog: EventLog): number[] {
       correctWord += cachedIfNotLast.get(wordIndex) ?? 0;
     }
 
-    wpmHistory.push(Math.round(calculateWpm(correctWord, boundary / 1000)));
+    counts.push(correctWord);
   }
 
-  return wpmHistory;
+  return counts;
 }
 
 export function getRawHistory(eventLog: EventLog): number[] {

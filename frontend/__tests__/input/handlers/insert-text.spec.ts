@@ -96,7 +96,7 @@ vi.mock("../../../src/ts/input/state", () => ({
   isAwaitingNextWord: () => false,
 }));
 
-vi.mock("../../../src/ts/test/custom-text", () => ({
+vi.mock("../../../src/ts/test/engine/custom-text", () => ({
   getLimit: () => ({ mode: "words", value: 0 }),
 }));
 
@@ -120,7 +120,7 @@ vi.mock("../../../src/ts/test/weak-spot", () => ({ updateScore: vi.fn() }));
 vi.mock("../../../src/ts/states/notifications", () => ({
   showNoticeNotification: vi.fn(),
 }));
-vi.mock("../../../src/ts/test/words-generator", () => ({
+vi.mock("../../../src/ts/test/engine/words-generator", () => ({
   areAllWordsGenerated: () => true,
 }));
 vi.mock("../../../src/ts/input/handlers/before-insert-text", () => ({
@@ -141,11 +141,11 @@ import {
 import {
   findInputValueMismatches,
   getEventsForWord,
-} from "../../../src/ts/test/engine/events/helpers";
-import type { InputEventNoMs } from "../../../src/ts/test/engine/events/types";
+} from "@monkeytype/event-log/helpers";
+import type { InputEventNoMs } from "@monkeytype/schemas/event-log";
 import * as TestWords from "../../../src/ts/test/engine/test-words";
 import { __testing } from "../../../src/ts/config/testing";
-import { DeleteInputType } from "../../../src/ts/test/engine/input-type";
+import { DeleteInputType } from "@monkeytype/schemas/event-log";
 
 const { replaceConfig } = __testing;
 

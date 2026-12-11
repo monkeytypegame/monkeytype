@@ -1,6 +1,6 @@
 import { CustomTextLimitMode, CustomTextMode } from "@monkeytype/schemas/util";
-import { LocalStorageWithSchema } from "../utils/local-storage-with-schema";
-import { isObject } from "../utils/misc";
+import { LocalStorageWithSchema } from "../../utils/local-storage-with-schema";
+import { isObject } from "../../utils/misc";
 import { z } from "zod";
 import {
   CustomTextSettings,

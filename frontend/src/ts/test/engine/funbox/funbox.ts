@@ -1,14 +1,14 @@
 import {
   showNoticeNotification,
   showErrorNotification,
-} from "../../states/notifications";
-import * as JSONData from "../../utils/json-data";
-import * as Strings from "../../utils/strings";
-import { getConfig } from "../../config/store";
+} from "../../../states/notifications";
+import * as JSONData from "../../../utils/json-data";
+import * as Strings from "../../../utils/strings";
+import { getConfig } from "../../../config/store";
 import {
   toggleFunbox as configToggleFunbox,
   setConfig,
-} from "../../config/setters";
+} from "../../../config/setters";
 import * as FunboxMemory from "./funbox-memory";
 import { HighlightMode, FunboxName } from "@monkeytype/schemas/configs";
 import { Mode } from "@monkeytype/schemas/shared";
@@ -24,11 +24,11 @@ import {
   setAppliedFunboxes,
   setMemoryTimerDuration,
   setWordsWrapperHidden,
-} from "../../states/test";
-import { getFunboxUnsupportedReason } from "../../config/funbox-validation";
+} from "../../../states/test";
+import { getFunboxUnsupportedReason } from "../../../config/funbox-validation";
 import { createRoot } from "solid-js";
-import { createEffectOn } from "../../hooks/effects";
-import { getVisiblePage } from "../../states/router";
+import { createEffectOn } from "../../../hooks/effects";
+import { getVisiblePage } from "../../../states/router";
 
 export function toggleScript(...params: string[]): void {
   if (getConfig.funbox.length === 0) return;

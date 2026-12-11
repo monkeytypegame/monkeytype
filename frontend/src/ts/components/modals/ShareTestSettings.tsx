@@ -4,7 +4,7 @@ import { JSXElement, Show } from "solid-js";
 import { getConfig } from "../../config/store";
 import { showSuccessNotification } from "../../states/notifications";
 import { getCurrentQuote } from "../../states/test";
-import * as CustomText from "../../test/custom-text";
+import * as CustomText from "../../test/engine/custom-text";
 import { buildTestSettingsLink } from "../../url-actions/actions/test-settings";
 import { cn } from "../../utils/cn";
 import { getMode2 } from "../../utils/misc";
