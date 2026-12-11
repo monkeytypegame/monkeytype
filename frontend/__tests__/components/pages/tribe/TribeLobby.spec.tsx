@@ -60,11 +60,11 @@ describe("TribeLobby in a matchmaking room", () => {
       container.querySelector('[data-ui-element="tribeMatchmakingSpectate"]'),
     ).not.toBeNull();
     expect(
-      container.querySelector('[data-ui-element="tribeResultHeader"]'),
+      container.querySelector('[data-ui-element="tribeRaceHeader"]'),
     ).not.toBeNull();
     expect(screen.queryByText("Queue again")).toBeNull();
     expect(
-      container.querySelector('[data-ui-element="tribeResultHeader"]')
+      container.querySelector('[data-ui-element="tribeRaceHeader"]')
         ?.textContent,
     ).toContain("Spectating race 1");
     // no lobby: chat, settings, invite link

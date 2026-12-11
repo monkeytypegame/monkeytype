@@ -10,10 +10,10 @@ import {
   isMatchmakingSpectating,
   isMatchmakingWaiting,
   isPracticeShown,
-} from "../../../../states/tribe";
-import { isTestActive, isTestFinished } from "../../../../test/engine/state";
-import { TribeHeader } from "../../tribe/TribeHeader";
-import { TribeTimer } from "../../tribe/TribeTimer";
+} from "../../../states/tribe";
+import { isTestActive, isTestFinished } from "../../../test/engine/state";
+import { TribeHeader } from "./TribeHeader";
+import { TribeTimer } from "./TribeTimer";
 
 /** "a", "a and b", "a, b and c" */
 function joinNames(ids: string[]): string {
@@ -76,7 +76,7 @@ function overTitle(winners: string[], cancelReason?: string): string {
  * spectated race and the race's test (`mutesInFocus` there). A matchmaking
  * room waiting for players says so, and never mutes.
  */
-export function TribeResultHeader(props: {
+export function TribeRaceHeader(props: {
   class?: string;
   mutesInFocus?: boolean;
 }): JSXElement {
@@ -119,7 +119,7 @@ function MatchmakingWaitingHeader(props: { class?: string }): JSXElement {
   return (
     <TribeHeader
       class={props.class}
-      data-ui-element="tribeResultHeader"
+      data-ui-element="tribeRaceHeader"
       title={
         isClosing()
           ? "Get ready!"
@@ -160,7 +160,7 @@ function SingleRaceHeader(props: {
   return (
     <TribeHeader
       class={props.class}
-      data-ui-element="tribeResultHeader"
+      data-ui-element="tribeRaceHeader"
       mutesInFocus={props.mutesInFocus}
       title="Single race"
       subtitle={
@@ -194,7 +194,7 @@ function MatchHeader(props: {
           {(outcome) => (
             <TribeHeader
               class={props.class}
-              data-ui-element="tribeResultHeader"
+              data-ui-element="tribeRaceHeader"
               mutesInFocus={props.mutesInFocus}
               title={raceOutcomeTitle(
                 outcome().winners,
@@ -214,7 +214,7 @@ function MatchHeader(props: {
       {(status) => (
         <TribeHeader
           class={props.class}
-          data-ui-element="tribeResultHeader"
+          data-ui-element="tribeRaceHeader"
           mutesInFocus={props.mutesInFocus}
           title={
             <Show

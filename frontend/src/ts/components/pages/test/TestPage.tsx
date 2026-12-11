@@ -76,6 +76,7 @@ import * as Misc from "../../../utils/misc";
 import { Button } from "../../common/Button";
 import { LoadingCircle } from "../../common/LoadingCircle";
 import { TribeBars } from "../tribe/TribeBars";
+import { TribeRaceHeader } from "../tribe/TribeRaceHeader";
 import { CapsWarning } from "./CapsWarning";
 import { CompositionDisplay } from "./CompositionDisplay";
 import { focusWordsEvent } from "./focus-words";
@@ -91,7 +92,6 @@ import { OutOfFocusWarning } from "./OutOfFocusWarning";
 import { Premid } from "./Premid";
 import * as Replay from "./result/replay";
 import { TestResult } from "./result/TestResult";
-import { TribeResultHeader } from "./result/TribeResultHeader";
 import { TestConfig } from "./TestConfig";
 import { TestInitFailed } from "./TestInitFailed";
 import { TestKeymap } from "./TestKeymap";
@@ -429,10 +429,7 @@ export function TestPage(): JSXElement {
         <Show when={isInARoom() && isRaceParticipant(getSocketId())}>
           {/* the match's race, muted while typing */}
           {/* a matchmaking wait stays in full: its countdown ends practice */}
-          <TribeResultHeader
-            mutesInFocus
-            class="full-width mb-[1em] text-base"
-          />
+          <TribeRaceHeader mutesInFocus class="full-width mb-[1em] text-base" />
           {/* as wide as the words; nobody races a practice */}
           <Show when={!isPracticeShown()}>
             <TribeBars class="full-width mb-[1em] text-base" />

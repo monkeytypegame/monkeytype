@@ -35,9 +35,9 @@ import { Anime } from "../../../common/anime";
 import { Fa } from "../../../common/Fa";
 import { User } from "../../../common/User";
 import { TribeHealthBar } from "../../tribe/TribeHealthBar";
+import { TribeRaceHeader } from "../../tribe/TribeRaceHeader";
 import { TribeWinsDots } from "../../tribe/TribeWinsDots";
 import { TribeMiniChart } from "../tribe/TribeMiniChart";
-import { TribeResultHeader } from "./TribeResultHeader";
 
 /** The room's test has no end: racers are placed by how long they lasted. */
 function isInfinite(): boolean {
@@ -95,13 +95,13 @@ export function TribeResultTop(props: {
         <Show
           when={isInARoom() && isPracticeShown() && props.hideTimer !== true}
         >
-          <TribeResultHeader class={props.class} />
+          <TribeRaceHeader class={props.class} />
         </Show>
       }
     >
       <div class={cn("grid", props.class)}>
         <Show when={props.hideTimer !== true}>
-          <TribeResultHeader class="mb-8" />
+          <TribeRaceHeader class="mb-8" />
         </Show>
         <table class="w-full border-collapse">
           <thead class="text-xs text-sub">

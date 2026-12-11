@@ -17,12 +17,12 @@ import { joinMatchmaking, leaveRoom } from "../../../tribe/tribe";
 import { ROOM_STATE } from "../../../tribe/types";
 import { Button } from "../../common/Button";
 import { Fa } from "../../common/Fa";
-import { TribeResultHeader } from "../test/result/TribeResultHeader";
 import { TribeResultTop } from "../test/result/TribeResultTop";
 import { TribeBars } from "./TribeBars";
 import { TribeChat } from "./TribeChat";
 import { TribeHeader } from "./TribeHeader";
 import { TribeInviteLink } from "./TribeInviteLink";
+import { TribeRaceHeader } from "./TribeRaceHeader";
 import { TribeRoomButtons } from "./TribeRoomButtons";
 import { TribeRoomSettingsBar } from "./TribeRoomSettingsBar";
 import { TribeSpectatorWords } from "./TribeSpectatorWords";
@@ -101,7 +101,7 @@ export function TribeLobby(): JSXElement {
     <Show when={!isMatchmakingRoom()} fallback={<MatchmakingSpectate />}>
       <div class="grid gap-8">
         <Show when={isSpectatingRace()}>
-          <TribeResultHeader />
+          <TribeRaceHeader />
         </Show>
         <SpectatedRace />
         <Show when={isSpectatingRace()}>
@@ -126,7 +126,7 @@ export function TribeLobby(): JSXElement {
 function MatchmakingSpectate(): JSXElement {
   return (
     <div class="grid gap-8" data-ui-element="tribeMatchmakingSpectate">
-      <TribeResultHeader />
+      <TribeRaceHeader />
       <SpectatedRace />
       {/* between races (bars and standings gone) and once it's over: the
           match's standings */}
