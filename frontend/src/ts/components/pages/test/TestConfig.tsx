@@ -7,8 +7,10 @@ import { setConfig, setQuoteLengthAll } from "../../../config/setters";
 import { getConfig } from "../../../config/store";
 import { createEffectOn } from "../../../hooks/effects";
 import { useRefWithUtils } from "../../../hooks/useRefWithUtils";
+import { getCustomTextIndicator } from "../../../states/core";
 import { showModal } from "../../../states/modals";
 import { isFocusMode } from "../../../states/test";
+import * as PractiseWords from "../../../test/engine/practise-words";
 import { isTestRestarting, isTestFinished } from "../../../test/engine/state";
 import { restartTest } from "../../../test/test-logic";
 import { FaObject } from "../../../types/font-awesome";
@@ -119,29 +121,45 @@ function PuncAndNum(): JSXElement {
 }
 
 function Mode(): JSXElement {
-  const modeOptions = ["time", "words", "quote", "zen", "custom"] as const;
+  const isMissedPractice = (): boolean =>
+    getConfig.mode === "custom" &&
+    getCustomTextIndicator()?.name === "missed words";
+
+  const modeButton = (
+    modeOption: "time" | "words" | "quote" | "zen" | "custom",
+  ): JSXElement => (
+    <TCButton
+      fa={
+        configMetadata.mode.optionsMetadata?.[modeOption]?.fa ??
+        configMetadata.mode.fa
+      }
+      text={
+        configMetadata.mode.optionsMetadata?.[modeOption]?.displayString ??
+        modeOption
+      }
+      active={getConfig.mode === modeOption && !isMissedPractice()}
+      onClick={() => {
+        setConfig("mode", modeOption);
+        void restartTest();
+      }}
+    />
+  );
 
   return (
     <div class={cn("z-2", cardClass)}>
-      <For each={modeOptions}>
-        {(modeOption) => (
-          <TCButton
-            fa={
-              configMetadata.mode.optionsMetadata?.[modeOption]?.fa ??
-              configMetadata.mode.fa
-            }
-            text={
-              configMetadata.mode.optionsMetadata?.[modeOption]
-                ?.displayString ?? modeOption
-            }
-            active={getConfig.mode === modeOption}
-            onClick={() => {
-              setConfig("mode", modeOption);
-              void restartTest();
-            }}
-          />
-        )}
+      <For each={["time", "words", "quote", "zen"] as const}>
+        {(modeOption) => modeButton(modeOption)}
       </For>
+      <TCButton
+        fa={{ icon: "fa-crosshairs" }}
+        text="missed"
+        active={isMissedPractice()}
+        onClick={() => {
+          if (!PractiseWords.init("history", false)) return;
+          void restartTest({ practiseMissed: true });
+        }}
+      />
+      {modeButton("custom")}
     </div>
   );
 }

@@ -10,13 +10,19 @@ import { For, JSXElement, Show } from "solid-js";
 import { isAuthenticated } from "../../auth/state";
 import { setConfig, setQuoteLengthAll } from "../../config/setters";
 import { getConfig } from "../../config/store";
-import { showModal } from "../../states/modals";
+import { getCustomTextIndicator } from "../../states/core";
+import { hideModalAndClearChain, showModal } from "../../states/modals";
+import * as PractiseWords from "../../test/engine/practise-words";
 import { restartTest } from "../../test/test-logic";
 import { AnimatedModal } from "../common/AnimatedModal";
 import { Button } from "../common/Button";
 import { Separator } from "../common/Separator";
 
-const modes: Mode[] = ["time", "words", "quote", "zen", "custom"];
+const modes: Mode[] = ["time", "words", "quote", "zen"];
+
+const isMissedPractice = (): boolean =>
+  getConfig.mode === "custom" &&
+  getCustomTextIndicator()?.name === "missed words";
 const times = [15, 30, 60, 120];
 const wordCounts = [10, 25, 50, 100];
 
@@ -150,6 +156,20 @@ export function MobileTestConfigModal(): JSXElement {
             />
           )}
         </For>
+        <MCButton
+          text="missed"
+          active={isMissedPractice()}
+          onClick={() => {
+            if (!PractiseWords.init("history", false)) return;
+            hideModalAndClearChain("MobileTestConfig");
+            void restartTest({ practiseMissed: true });
+          }}
+        />
+        <MCButton
+          text="custom"
+          active={getConfig.mode === "custom" && !isMissedPractice()}
+          onClick={() => handleModeClick("custom")}
+        />
       </div>
 
       <Separator />

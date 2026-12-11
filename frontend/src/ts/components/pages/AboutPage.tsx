@@ -170,6 +170,28 @@ export function AboutPage(): JSXElement {
       <section>
         <H2 fa={{ icon: "fa-info-circle" }} text="about" />
         <p>
+          TypoType is a fork of{" "}
+          <a
+            href="https://monkeytype.com"
+            target="_blank"
+            rel="noreferrer noopener"
+          >
+            Monkeytype
+          </a>{" "}
+          by Miodec and its contributors, released under the GPL-3.0 license. It
+          adds a missed mode next to zen: TypoType remembers every word you
+          mistype across all your tests (saved only in your browser) and builds
+          a practice test from your most-missed words. The source code is on{" "}
+          <a
+            href="https://github.com/atuuuuuuu/monkeytype"
+            target="_blank"
+            rel="noreferrer noopener"
+          >
+            GitHub
+          </a>
+          . This site has no backend, so accounts and leaderboards are off.
+          <br />
+          <br />
           Monkeytype is a minimalistic and customizable typing test. It features
           many test modes, an account system to save your typing speed history,
           and user-configurable features such as themes, sounds, a smooth caret,

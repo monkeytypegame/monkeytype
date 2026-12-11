@@ -128,8 +128,8 @@ function getPlugins({
       injectRegister: null,
       registerType: "autoUpdate",
       manifest: {
-        short_name: "Monkeytype",
-        name: "Monkeytype",
+        short_name: "TypoType",
+        name: "TypoType",
         start_url: "/",
         icons: [
           {

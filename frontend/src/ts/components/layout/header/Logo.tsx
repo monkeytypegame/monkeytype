@@ -51,7 +51,7 @@ export function Logo(): JSXElement {
           )}
           data-ui-element="logoSubtext"
         >
-          {isDevEnvironment() ? "localhost" : "monkey see"}
+          {isDevEnvironment() ? "localhost" : "a monkeytype fork"}
         </div>
         <h1
           class={cn("-mt-[0.11em] text-text transition-colors duration-250", {
@@ -59,7 +59,7 @@ export function Logo(): JSXElement {
           })}
           data-ui-element="logoText"
         >
-          monkeytype
+          typotype
         </h1>
       </div>
     </Link>

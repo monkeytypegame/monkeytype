@@ -36,7 +36,8 @@ export function init(
   slow: boolean,
 ): boolean {
   const eventLog = getResultData()?.eventLog;
-  if (eventLog === undefined) return false;
+  // all-time history needs no finished test, so it can start from the test bar
+  if (eventLog === undefined && (missed !== "history" || slow)) return false;
   if (getConfig.mode === "zen") return false;
   let limit;
   if (
@@ -50,7 +51,11 @@ export function init(
   }
 
   const missedWords =
-    missed === "history" ? MissedWordsHistory.get() : getMissedWords(eventLog);
+    missed === "history"
+      ? MissedWordsHistory.get()
+      : eventLog === undefined
+        ? {}
+        : getMissedWords(eventLog);
 
   // missed word, previous word, count
   let sortableMissedWords: [string, number][] = [];
@@ -102,12 +107,16 @@ export function init(
       (missed === "biwords" && sortableMissedBiwords.length === 0)) &&
     !slow
   ) {
-    showNoticeNotification("You haven't missed any words");
+    showNoticeNotification(
+      missed === "history"
+        ? "No missed words yet. Finish a few tests first."
+        : "You haven't missed any words",
+    );
     return false;
   }
 
   let sortableSlowWords: [string, number][] = [];
-  if (slow) {
+  if (slow && eventLog !== undefined) {
     const typedWords = TestWords.words
       .get()
       .slice(0, getInputHistory(eventLog).length - 1)
@@ -187,7 +196,10 @@ export function init(
       5,
   );
 
-  setCustomTextIndicator({ name: "practice", isLong: false });
+  setCustomTextIndicator({
+    name: missed === "history" ? "missed words" : "practice",
+    isLong: false,
+  });
 
   before.mode = mode;
   before.punctuation = punctuation;
