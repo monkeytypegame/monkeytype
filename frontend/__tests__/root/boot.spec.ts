@@ -31,6 +31,9 @@ vi.mock("../../src/ts/ape/server-configuration", () => ({
   sync: vi.fn(async () => undefined),
 }));
 vi.mock("../../src/ts/utils/env", () => ({ isDevEnvironment: () => false }));
+vi.mock("../../src/ts/test/engine/custom-text-indicator", () => ({
+  restoreCustomTextIndicator: vi.fn(),
+}));
 
 import * as ServerConfiguration from "../../src/ts/ape/server-configuration";
 import { boot } from "../../src/ts/boot";
@@ -40,6 +43,7 @@ import * as MerchBanner from "../../src/ts/elements/merch-banner";
 import * as Psa from "../../src/ts/elements/psa";
 import { initConnection } from "../../src/ts/states/connection";
 import { isAppReady } from "../../src/ts/states/core";
+import { restoreCustomTextIndicator } from "../../src/ts/test/engine/custom-text-indicator";
 
 describe("boot", () => {
   it("starts the config load and auth, then waits for both before the app is ready", async () => {
@@ -59,6 +63,7 @@ describe("boot", () => {
     await booted;
 
     expect(isAppReady()).toBe(true);
+    expect(restoreCustomTextIndicator).toHaveBeenCalledOnce();
     expect(MerchBanner.showIfNotClosedBefore).toHaveBeenCalledOnce();
     expect(ServerConfiguration.sync).toHaveBeenCalledOnce();
   });
