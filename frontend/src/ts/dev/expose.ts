@@ -19,6 +19,7 @@ import { getCurrentInput } from "../test/engine/events/data";
 import { restartTest } from "../test/test-logic";
 import { quickLogin, signOut, whenUserDataLoaded } from "./auth";
 import { trackedSignals } from "./signal-tracker";
+import { tribeHandle } from "./tribe";
 import { compose, typeText } from "./typing-driver";
 
 // app code reads letters through the Words instance's registry, which dev
@@ -195,17 +196,47 @@ function findCommand(id: string, list: Command[]): Command | undefined {
   return undefined;
 }
 
+// every command runCommand reaches: the commandline's, plus the tribe room
+// settings (only in the room config modal, not the commandline)
+async function allCommands(): Promise<Command[]> {
+  // lazy: the lists open indexedDB on import, expose loads in jsdom tests
+  const { commands } = await import("../commandline/lists");
+  const tribeMode = await import("../commandline/lists/tribe-mode");
+  return [
+    ...commands.list,
+    ...Object.values(tribeMode).flatMap((value) =>
+      typeof value === "object" && "list" in value ? value.list : [],
+    ),
+  ];
+}
+
+function collectIds(list: Command[], ids: string[]): void {
+  for (const command of list) {
+    ids.push(command.id);
+    command.subgroup?.beforeList?.();
+    if (command.subgroup !== undefined) collectIds(command.subgroup.list, ids);
+  }
+}
+
+/** Ids `runCommand` accepts, optionally filtered by substring (case ignored). */
+async function commandIds(filter = ""): Promise<string[]> {
+  const ids: string[] = [];
+  collectIds(await allCommands(), ids);
+  const needle = filter.toLowerCase();
+  return ids.filter((id) => id.toLowerCase().includes(needle));
+}
+
 /**
  * Runs a commandline command like the commandline does: opens it (the test
  * unfocuses, the out of focus warning blurs the words after 1s), executes the
  * command, closes it. Input commands take `input` as typed (no validation).
  * Ids: `change<ConfigKey>` subgroups, `set<ConfigKey><Value>`,
- * `set<ConfigKey>Custom` inputs (eg. setFontSizeCustom).
+ * `set<ConfigKey>Custom` inputs (eg. setFontSizeCustom); list them with
+ * `commandIds`. Tribe room settings (`setTribeModeHealth`) need the leader of
+ * a custom room.
  */
 async function runCommand(id: string, input?: string): Promise<void> {
-  // lazy: the lists open indexedDB on import, expose loads in jsdom tests
-  const { commands } = await import("../commandline/lists");
-  const command = findCommand(id, commands.list);
+  const command = findCommand(id, await allCommands());
   if (command?.exec === undefined) {
     throw new Error(`No executable commandline command "${id}"`);
   }
@@ -225,7 +256,13 @@ async function runCommand(id: string, input?: string): Promise<void> {
 function findSignal(name: string): (typeof trackedSignals)[number] {
   const matches = trackedSignals.filter((s) => s.name === name);
   if (matches.length === 0) {
-    throw new Error(`No tracked signal named "${name}"`);
+    // memos and plain functions aren't tracked: point at what is
+    const near = trackedSignals
+      .map((s) => s.name)
+      .filter((n) => n.toLowerCase().includes(name.slice(0, 4).toLowerCase()));
+    throw new Error(
+      `No tracked signal named "${name}" (memos aren't tracked; list with __mt.signals(filter)). Similar: ${near.slice(0, 10).join(", ") || "none"}`,
+    );
   }
   if (matches.length > 1) {
     throw new Error(
@@ -293,6 +330,7 @@ const mt = {
    * `True`/`False` (`setPunctuationFalse`).
    */
   runCommand,
+  commandIds,
   /** Starts a custom test with `text` (newlines become line breaks), as the custom text modal's simple mode. */
   setCustomText,
   /**
@@ -342,6 +380,12 @@ const mt = {
   getSignal: (name: string) => findSignal(name).peek(),
   /** Writes a tracked signal by exact name. */
   setSignal: (name: string, value: unknown) => findSignal(name).set(value),
+  /**
+   * Tribe from this tab (one tab per player): `state()`, `join(roomId)`,
+   * `joinMatchmaking(queue)`, `ready()`, `leave()`, `typeRace({ wpm })` and
+   * `stopRace()`. Usage: the JSDoc in `dev/tribe.ts`.
+   */
+  tribe: tribeHandle,
 };
 
 declare global {

@@ -64,6 +64,17 @@ Older globals: `frontend/src/ts/console-globals.ts` (all envs).
 
 Event log viewer: `__mt.showEventLog(log)` loads a log, then `__mt.navigate("/event-log-viewer")`. Anticheat fixture logs come from the dev server, when the private module is cloned: `(await (await fetch("/@fs" + repoRoot + "/backend/src/anticheat/private/fixtures/event-logs.json")).json()).legit[0].eventLog` (groups `legit`, `botted`, `unsure`). A full page reload drops the loaded log.
 
+## Tribe (multiplayer)
+
+The tribe dev server's log: `/tmp/tribe-server.log`.
+
+- Rooms: join the shared room (navigate to `/tribe/dev`) or a matchmaking queue (`__mt.tribe.joinMatchmaking(n)`). Custom rooms clutter the room list: don't create them.
+- Players: one tab per player, all in this session's tab group (`tabs_create_mcp`), each with its own socket and name. Tabs share localStorage, so config changes hit every player.
+- Racing: `__mt.tribe.typeRace({ wpm })` in each typing tab, started without awaiting (a race outlasts the 45s script budget); poll `__mt.tribe.state()` for the room, match and `typing` progress. Hand-typing loses races: keys before the go are dropped, so a player who never lands one is cancelled as afk; over ~150 wpm or evenly paced keys, the anticheat invalidates the result (eliminating that player in health mode).
+- Room settings: `__mt.runCommand("setTribeModeHealth")` and the other tribe ids (`__mt.commandIds("tribe")`), as the leader of a custom room.
+- A matchmaking room fills slowly: its countdown starts at 15s and joins add 2s, so wait for `state().room.state` instead of sleeping.
+- Only the front tab runs at speed: background tabs' timers tick about once a second. `typeRace` keeps its pace through that and turns off the tab's slow timer fail; anything else timed in a background tab (animations, fades) stalls.
+
 ## Console
 
 `read_console_messages` with a `pattern` — logger output is noisy. Errors from `utils/logger.ts` are prefixed `ERR`.
