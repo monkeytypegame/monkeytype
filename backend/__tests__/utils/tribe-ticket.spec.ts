@@ -63,10 +63,12 @@ describe("signTribeTicket", () => {
 
   it("does not verify with another key", async () => {
     const ticket = await signTribeTicket("uid1", { name: "Bob" });
+    expect(ticket).toEqual(expect.any(String));
     await expect(
-      jwtVerify(ticket ?? "", new TextEncoder().encode("other"), {
+      jwtVerify(ticket as string, new TextEncoder().encode("other"), {
         audience: "tribe",
+        algorithms: ["HS256"],
       }),
-    ).rejects.toThrow();
+    ).rejects.toThrow("signature verification failed");
   });
 });
