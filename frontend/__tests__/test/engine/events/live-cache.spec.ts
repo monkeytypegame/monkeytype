@@ -32,7 +32,7 @@ import {
 import {
   getAccuracy,
   getMsSinceLastInputEvent,
-} from "../../../../src/ts/test/engine/events/stats";
+} from "@monkeytype/event-log/stats";
 
 type Step =
   | { type: "input"; ms: number; correct?: boolean }

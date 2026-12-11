@@ -7,12 +7,9 @@ import { getResultData } from "../../../../test/engine/state";
 import {
   getEventsForWord,
   getInputFromDom,
-} from "../../../../test/engine/events/helpers";
-import {
-  getInputHistory,
-  getWpmHistory,
-} from "../../../../test/engine/events/stats";
-import { EventLog } from "../../../../test/engine/events/types";
+} from "@monkeytype/event-log/helpers";
+import { getInputHistory, getWpmHistory } from "@monkeytype/event-log/stats";
+import { EventLog } from "@monkeytype/schemas/event-log";
 
 type ReplayLetter = {
   char: string;

@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { __testing } from "../../src/ts/config/testing";
-import { setConfigStore } from "../../src/ts/config/store";
-import { before } from "../../src/ts/test/practise-words";
+import { __testing } from "../../../src/ts/config/testing";
+import { setConfigStore } from "../../../src/ts/config/store";
+import { before } from "../../../src/ts/test/engine/practise-words";
 
 describe("practise words", () => {
   beforeEach(() => {

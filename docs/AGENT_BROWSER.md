@@ -62,6 +62,8 @@ Reach app state through `__mt.getSignal` / `setSignal`. An `import()` of an app 
 
 Older globals: `frontend/src/ts/console-globals.ts` (all envs).
 
+Event log viewer: `__mt.showEventLog(log)` loads a log, then `__mt.navigate("/event-log-viewer")`. Anticheat fixture logs come from the dev server, when the private module is cloned: `(await (await fetch("/@fs" + repoRoot + "/backend/src/anticheat/private/fixtures/event-logs.json")).json()).legit[0].eventLog` (groups `legit`, `botted`, `unsure`). A full page reload drops the loaded log.
+
 ## Console
 
 `read_console_messages` with a `pattern` — logger output is noisy. Errors from `utils/logger.ts` are prefixed `ERR`.

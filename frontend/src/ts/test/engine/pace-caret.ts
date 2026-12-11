@@ -1,18 +1,22 @@
-import { getTestSettings } from "./engine/test-settings";
-import * as TestWords from "./engine/test-words";
-import { getConfig } from "../config/store";
-import { getLocalPB } from "../queries/user";
-import { getActiveTagsPB } from "../queries/tags";
-import * as Misc from "../utils/misc";
-import { createEffectOn } from "../hooks/effects";
+import { getTestSettings } from "./test-settings";
+import * as TestWords from "./test-words";
+import { getConfig } from "../../config/store";
+import { getLocalPB } from "../../queries/user";
+import { getActiveTagsPB } from "../../queries/tags";
+import * as Misc from "../../utils/misc";
+import { createEffectOn } from "../../hooks/effects";
 import { getActiveFunboxes } from "./funbox/list";
 import { createRoot, createSignal } from "solid-js";
 import {
   getUserAverage10Once,
   getUserDailyBestOnce,
-} from "../collections/results";
-import { getCurrentQuote, isPaceRepeat, setPaceCaretWpm } from "../states/test";
-import { getActiveWordIndex, isTestActive } from "./engine/state";
+} from "../../collections/results";
+import {
+  getCurrentQuote,
+  isPaceRepeat,
+  setPaceCaretWpm,
+} from "../../states/test";
+import { getActiveWordIndex, isTestActive } from "./state";
 
 type Settings = {
   wpm: number;
