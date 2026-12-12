@@ -16,40 +16,6 @@
   transform-origin: top left;
 }
 
-[data-ui-element="tribeCaret"] {
-  height: 1.2em;
-  background: var(--sub-alt-color);
-  position: absolute;
-  border-radius: var(--roundness);
-  transform-origin: top left;
-  z-index: -1;
-
-  .caretName {
-    position: absolute;
-    font-size: 0.33em;
-    bottom: -1.33em;
-    right: 0;
-    color: var(--sub-color);
-    border-radius: calc(var(--roundness) / 2);
-    padding: 0.25em 0.5em;
-    background: var(--sub-alt-color);
-  }
-
-  // spectating: nobody is "you", every player in text color
-  [data-ui-element="tribeSpectatorWords"] & .caretName {
-    color: var(--text-color);
-  }
-
-  &[data-ui-error] {
-    background: var(--error-color);
-    opacity: 0.25;
-    .caretName {
-      background: var(--error-color);
-      color: var(--bg-color);
-    }
-  }
-}
-
 [data-ui-element="caret"],
 [data-ui-element="paceCaret"],
 [data-ui-element="tribeCaret"] {

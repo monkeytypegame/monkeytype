@@ -818,7 +818,13 @@ export function isRaceParticipant(userId: string | undefined): boolean {
 
 // carets of the other players racing, on the local words (Words renders them)
 
-export type TribeCaret = { id: string; name: string; error: boolean };
+export type TribeCaret = {
+  id: string;
+  name: string;
+  discordId?: string;
+  discordAvatar?: string;
+  error: boolean;
+};
 
 const [getTribeCarets, setTribeCarets] = createSignal<TribeCaret[]>([]);
 
@@ -830,7 +836,13 @@ export function initTribeCarets(): void {
   setTribeCarets(
     Object.values(store.room?.users ?? {})
       .filter((user) => user.id !== socketId && user.isTyping === true)
-      .map((user) => ({ id: user.id, name: user.name, error: false })),
+      .map((user) => ({
+        id: user.id,
+        name: user.name,
+        discordId: user.discordId,
+        discordAvatar: user.discordAvatar,
+        error: false,
+      })),
   );
 }
 

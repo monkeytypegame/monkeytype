@@ -47,7 +47,7 @@ export type SlimSelectProps = {
     }
 );
 
-export default function SlimSelect(props: SlimSelectProps): JSXElement {
+function SlimSelect(props: SlimSelectProps): JSXElement {
   let selectRef!: HTMLSelectElement;
   let containerRef!: HTMLDivElement;
   let slimSelect: SlimSelectCore | null = null;
@@ -514,3 +514,7 @@ export default function SlimSelect(props: SlimSelectProps): JSXElement {
     </div>
   );
 }
+
+// storybook docgen names an inline default export "default", which it then
+// writes as invalid code (default.__docgenInfo)
+export default SlimSelect;

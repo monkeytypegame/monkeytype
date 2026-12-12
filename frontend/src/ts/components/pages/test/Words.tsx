@@ -1,5 +1,3 @@
-import { CaretStyle } from "@monkeytype/schemas/configs";
-import { clsx } from "clsx";
 import {
   createMemo,
   createSelector,
@@ -19,14 +17,12 @@ import {
   isReadAheadDisabled,
   isWordsHidden,
 } from "../../../states/test";
-import {
-  getTribeCarets,
-  isPracticeShown,
-  type TribeCaret,
-} from "../../../states/tribe";
+import { getTribeCarets, isPracticeShown } from "../../../states/tribe";
 import { paceCaretTarget } from "../../../test/engine/pace-caret";
 import { cn } from "../../../utils/cn";
 import { isCaretDebug } from "./caret";
+import { CaretElement } from "./CaretElement";
+import { TribeCaretElement } from "./TribeCaretElement";
 import { Word } from "./Word";
 import { createWordRegistry, type WordRegistry } from "./word-registry";
 import { createWordsLayout, type WordsLayoutProps } from "./words-layout";
@@ -141,7 +137,7 @@ export function Words(props: WordsProps): JSXElement {
     >
       {props.children}
       <Show when={props.paceCaret}>
-        <Caret
+        <CaretElement
           id={id("paceCaret")}
           element="paceCaret"
           ref={(el) => (paceCaretRef = el)}
@@ -154,11 +150,12 @@ export function Words(props: WordsProps): JSXElement {
         {(userId) => (
           <TribeCaretElement
             caret={getTribeCarets().find((caret) => caret.id === userId)}
+            labels={getConfig.tribeCarets}
             register={(el) => registerTribeCaret(userId, el)}
           />
         )}
       </For>
-      <Caret
+      <CaretElement
         id={id("caret")}
         element="caret"
         ref={(el) => (caretRef = el)}
@@ -223,75 +220,6 @@ export function Words(props: WordsProps): JSXElement {
             </>
           )}
         </For>
-      </div>
-    </div>
-  );
-}
-
-/**
- * A caret element (caret, pace caret). Words' layout moves it through its
- * ref; this renders its style class, visibility and blinking.
- */
-function Caret(props: {
-  /** the test page's: #caret, #paceCaret */
-  id: string | undefined;
-  element: "caret" | "paceCaret";
-  ref: (el: HTMLDivElement) => void;
-  caretStyle: CaretStyle;
-  hidden: boolean;
-  /** outlined, dev options' caret debug */
-  debug?: boolean;
-  /** its blink animation, the stylesheet's when undefined */
-  blink?: "none" | "caretFlashHard" | "caretFlashSmooth";
-}): JSXElement {
-  return (
-    <div
-      id={props.id}
-      ref={props.ref}
-      data-ui-element={props.element}
-      data-ui-variant={props.caretStyle}
-      // the style class stays for legacy theme selectors (#caret.banana)
-      // not cn: tailwind-merge drops a style class like block next to hidden
-      class={clsx("full-width", props.caretStyle, {
-        hidden: props.hidden,
-        debug: props.debug,
-      })}
-      style={{
-        "font-size": `${getConfig.fontSize}rem`,
-        "animation-name": props.blink,
-      }}
-    ></div>
-  );
-}
-
-/**
- * Another tribe player's caret, with their name. Words' layout moves it
- * through its ref, to the player's progress.
- */
-function TribeCaretElement(props: {
-  caret: TribeCaret | undefined;
-  register: (el: HTMLElement) => void;
-}): JSXElement {
-  let ref: HTMLDivElement | undefined;
-  onMount(() => {
-    if (ref !== undefined) props.register(ref);
-  });
-
-  return (
-    <div
-      ref={(el) => (ref = el)}
-      data-ui-element="tribeCaret"
-      data-ui-variant="default"
-      data-ui-error={props.caret?.error === true ? "" : undefined}
-      class="full-width"
-      style={{ "font-size": `${getConfig.fontSize}rem` }}
-    >
-      <div
-        class={cn("caretName", {
-          hidden: getConfig.tribeCarets === "noNames",
-        })}
-      >
-        {props.caret?.name}
       </div>
     </div>
   );

@@ -403,7 +403,13 @@ export type CustomBackground = z.infer<typeof CustomBackgroundSchema>;
 export const TribeDeltaSchema = z.enum(["off", "text", "bar"]);
 export type TribeDelta = z.infer<typeof TribeDeltaSchema>;
 
-export const TribeCaretsSchema = z.enum(["off", "noNames", "on"]);
+export const TribeCaretsSchema = z.enum([
+  "off",
+  "noNames",
+  "on",
+  "avatars",
+  "avatarsAndNames",
+]);
 export type TribeCarets = z.infer<typeof TribeCaretsSchema>;
 export const PlayTimeWarningSchema = z
   .enum(["off", "1", "3", "5", "10"])

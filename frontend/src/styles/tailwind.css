@@ -73,6 +73,10 @@
   border-radius: calc(var(--roundness) / 2);
 }
 
+@utility rounded-l-half {
+  border-radius: calc(var(--roundness) / 2) 0 0 calc(var(--roundness) / 2);
+}
+
 /* a theme's bg pill with its main, sub and text color bubbles, in one
    element (rendered for every theme: settings, commandline) */
 @utility theme-bubbles {

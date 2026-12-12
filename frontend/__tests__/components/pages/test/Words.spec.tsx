@@ -12,6 +12,10 @@ import {
   setTestFocusState,
 } from "../../../../src/ts/states/test";
 import {
+  clearTribeCarets,
+  initTribeCarets,
+} from "../../../../src/ts/states/tribe";
+import {
   appendRenderedWord,
   replaceWords,
   resetWordsRender,
@@ -25,6 +29,7 @@ import {
   wordsRenderState,
 } from "../../../../src/ts/states/words-render";
 import { renderWords } from "../../../__harness__/render-words";
+import { enterRoom, makeUser } from "../../../__harness__/tribe-room";
 
 /** The mounted test page Words' shown words, as line jump/tape set them. */
 function shown(): NonNullable<
@@ -101,6 +106,8 @@ afterEach(() => {
   setConfigStore("flipTestColors", defaults.flipTestColors);
   setConfigStore("colorfulMode", defaults.colorfulMode);
   setConfigStore("showOutOfFocusWarning", defaults.showOutOfFocusWarning);
+  setConfigStore("tribeCarets", defaults.tribeCarets);
+  clearTribeCarets();
   setTestFocusState("focused");
   setJoiningScript(false);
   setIsLanguageRightToLeft(false);
@@ -110,6 +117,78 @@ afterEach(() => {
 });
 
 describe("Words", () => {
+  describe("tribe carets", () => {
+    /** Each other player's caret: its avatar's player, or its name. */
+    function caretLabels(): string[] {
+      return [
+        ...document.querySelectorAll<HTMLElement>(
+          '[data-ui-element="tribeCaret"]',
+        ),
+      ].map((caret) => {
+        const name = caret.querySelector('[data-ui-element="tribeCaretName"]');
+        const nameLabel =
+          name === null
+            ? undefined
+            : name.classList.contains("hidden")
+              ? "hidden name"
+              : `name ${name.textContent}`;
+        const avatar = caret.querySelector(
+          '[data-ui-element="tribeCaretAvatar"]',
+        );
+        if (avatar === null) return nameLabel ?? "nothing";
+        const src =
+          avatar.querySelector("img")?.getAttribute("src") ?? undefined;
+        const id = src === undefined ? "fallback" : (src.split("/")[4] ?? "");
+        return nameLabel === undefined
+          ? `avatar ${id}`
+          : `avatar ${id} with ${nameLabel}`;
+      });
+    }
+
+    beforeEach(() => {
+      enterRoom([
+        makeUser("a"),
+        makeUser("linked", {
+          isTyping: true,
+          discordId: "123456789012345678",
+          discordAvatar: "a".repeat(32),
+        }),
+        makeUser("guest", { isTyping: true }),
+      ]);
+      initTribeCarets();
+    });
+
+    it("shows names", () => {
+      setConfigStore("tribeCarets", "on");
+      renderWords();
+      expect(caretLabels()).toEqual(["name linked", "name guest"]);
+    });
+
+    it("shows avatars, the fallback icon for players without one", () => {
+      setConfigStore("tribeCarets", "avatars");
+      renderWords();
+      expect(caretLabels()).toEqual([
+        "avatar 123456789012345678",
+        "avatar fallback",
+      ]);
+    });
+
+    it("shows avatars with names, the fallback icon for players without one", () => {
+      setConfigStore("tribeCarets", "avatarsAndNames");
+      renderWords();
+      expect(caretLabels()).toEqual([
+        "avatar 123456789012345678 with name linked",
+        "avatar fallback with name guest",
+      ]);
+    });
+
+    it("hides names with noNames", () => {
+      setConfigStore("tribeCarets", "noNames");
+      renderWords();
+      expect(caretLabels()).toEqual(["hidden name", "hidden name"]);
+    });
+  });
+
   describe("out of focus", () => {
     it("blurs the words, transitioning only opacity and filter", () => {
       // layout measures font size and margins right after changing them (eg.

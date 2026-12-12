@@ -457,7 +457,8 @@ const configMetadataEntries = {
     displayString: "tribe carets",
     changeRequiresRestart: false,
     group: "tribe",
-    description: "Display carets for other players during the race.",
+    description:
+      "Display carets for other players during the race, with their names, their discord avatars, both, or neither.",
     isBlocked: () => {
       return getTribeMode() === "disabled";
     },
