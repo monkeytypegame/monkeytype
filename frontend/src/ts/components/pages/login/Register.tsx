@@ -16,6 +16,7 @@ import {
 } from "../../../states/notifications";
 import { remoteValidationForm } from "../../../utils/remote-validation";
 import { InputField } from "../../common/form/InputField";
+import { PasswordStrengthIndicator } from "../../common/form/PasswordStrengthIndicator";
 import { SubmitButton } from "../../common/form/SubmitButton";
 import {
   ValidationResult,
@@ -209,13 +210,16 @@ export function Register(): JSXElement {
             onChange: fromSchema(getPasswordSchema({ isNew: true })),
           }}
           children={(field) => (
-            <InputField
-              field={field}
-              placeholder="password"
-              autocomplete="new-password"
-              type="password"
-              disabled={!getLoginPageInputsEnabled()}
-            />
+            <div class="flex flex-col gap-1">
+              <InputField
+                field={field}
+                placeholder="password"
+                autocomplete="new-password"
+                type="password"
+                disabled={!getLoginPageInputsEnabled()}
+              />
+              <PasswordStrengthIndicator password={field().state.value} />
+            </div>
           )}
         />
         <form.Field
