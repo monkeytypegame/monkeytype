@@ -1,6 +1,6 @@
 Be extremely concise. Sacrifice grammar for concision.
 Frontend is partially migrated from vanilla JS to SolidJS — new components use `.tsx`, legacy code remains vanilla.
-Single test file: `pnpm vitest run path/to/test.ts`
+Single test file: `pnpm vitest run path/to/test.ts` (console output hidden by vitest's agent reporter: add `--reporter=default` to see it)
 When running oxc lint, always use `--format agent`.
 Format with `npx oxfmt <files>` (not prettier).
 For style linting, use `pnpm lint-styles` (stylelint, config at repo root).

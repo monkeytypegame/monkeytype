@@ -150,9 +150,40 @@ function stopRace(): void {
 // lazy: the tribe module opens the socket on import
 const tribe = async (): Promise<typeof import("../tribe/tribe")> =>
   import("../tribe/tribe");
+const tribeSocket = async (): Promise<
+  typeof import("../tribe/tribe-socket").default
+> => (await import("../tribe/tribe-socket")).default;
+
+/**
+ * Resolves once this tab is in a room (after a navigation to `/tribe/dev`,
+ * the join lands about a second after the page): its state. Rejects after
+ * `timeoutMs` (default 10s).
+ */
+async function whenInRoom(timeoutMs = 10_000): Promise<string> {
+  const until = Date.now() + timeoutMs;
+  for (;;) {
+    const room = TribeState.getRoom();
+    if (room !== undefined) return room.state;
+    if (Date.now() > until) throw new Error("not in a room");
+    await sleep(100);
+  }
+}
+
+/**
+ * The leader starts the race now, as the start button, without its "not
+ * everyone is ready" confirm: those not ready spectate.
+ */
+function start(): void {
+  if (TribeState.getSelf()?.isLeader !== true) {
+    throw new Error("only the leader starts the race");
+  }
+  void tribeSocket().then((socket) => socket.out.room.init());
+}
 
 export const tribeHandle = {
   state,
+  whenInRoom,
+  start,
   typeRace,
   stopRace,
   /** Joins a room by code. The shared test room: navigate to `/tribe/dev`. */
@@ -163,7 +194,10 @@ export const tribeHandle = {
   joinMatchmaking: async (queue: number): Promise<void> => {
     (await tribe()).joinMatchmaking(queue);
   },
-  /** Toggles ready in a custom room's lobby, as the ready button. */
+  /**
+   * Toggles ready in a custom room's lobby, as the ready button: a second
+   * call unreadies.
+   */
   ready: async (): Promise<void> => {
     (await tribe()).readyUp();
   },
@@ -177,5 +211,13 @@ export const tribeHandle = {
   /** Leaves the room. */
   leave: async (): Promise<void> => {
     (await tribe()).leaveRoom();
+  },
+  /**
+   * A clean slate for the next test: stops a `typeRace` still waiting from
+   * an earlier attempt (it would type in the next race) and leaves the room.
+   */
+  reset: async (): Promise<void> => {
+    stopRace();
+    if (TribeState.getRoom() !== undefined) (await tribe()).leaveRoom();
   },
 };

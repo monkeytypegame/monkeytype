@@ -70,6 +70,12 @@ The tribe dev server's log: `/tmp/tribe-server.log`.
 
 - Rooms: join the shared room (navigate to `/tribe/dev`) or a matchmaking queue (`__mt.tribe.joinMatchmaking(n)`). Custom rooms clutter the room list: don't create them.
 - Players: one tab per player, all in this session's tab group (`tabs_create_mcp`), each with its own socket and name. Tabs share localStorage, so config changes hit every player.
+- A race, step by step (one script per tab):
+  1. Each tab: navigate to `/tribe/dev`, then `await __mt.tribe.whenInRoom()` (the join lands about a second after the page). Navigating a leader away hands leadership to another tab: check `state().room.users` for `isLeader`.
+  2. Racers: `__mt.tribe.typeRace({ wpm })` (not awaited), then `await __mt.tribe.ready()` (it toggles: a second call unreadies).
+  3. The leader: `typeRace` too unless it only watches, then `__mt.tribe.start()` (no "not everyone is ready" confirm; those not ready spectate).
+  4. A failed attempt leaves `typeRace` waiting in its tabs, typing in the next race: `await __mt.tribe.reset()` (or navigate) before retrying.
+  Longer races: the leader's `__mt.setConfig("words", n)` reaches the room about a second later (debounced); a new dev room starts at 10 words. Under ~20 wpm, 10 words outlast a mid-race join.
 - Racing: `__mt.tribe.typeRace({ wpm })` in each typing tab, started without awaiting (a race outlasts the 45s script budget); poll `__mt.tribe.state()` for the room, match and `typing` progress. Hand-typing loses races: keys before the go are dropped, so a player who never lands one is cancelled as afk; over ~150 wpm or evenly paced keys, the anticheat invalidates the result (eliminating that player in health mode).
 - Room settings: `__mt.runCommand("setTribeModeHealth")` and the other tribe ids (`__mt.commandIds("tribe")`), as the leader of a custom room.
 - A matchmaking room fills slowly: its countdown starts at 15s and joins add 2s, so wait for `state().room.state` instead of sleeping.
