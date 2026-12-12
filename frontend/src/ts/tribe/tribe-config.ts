@@ -83,16 +83,19 @@ export function isConfigInfinite(config: TribeTypes.RoomConfig): boolean {
   return timeModeInfinite || wordsModeInfinite || customModeInfinite;
 }
 
-export async function apply(config: TribeTypes.RoomConfig): Promise<void> {
-  CustomText.setText(config.customText.text, true);
+export async function apply(roomConfig: TribeTypes.RoomConfig): Promise<void> {
+  // the room's config may come from the store (a proxy, not cloneable)
+  const config = structuredClone(unwrap(roomConfig));
+  // all of it: its mode, limit and delimiter too
+  CustomText.setData(config.customText, true);
 
   // the room's settings over the current config
   const configToApply = structuredClone(unwrap(getConfig)) as Partial<Config>;
-  const { customText: _customText, ...roomConfig } = config;
-  for (const key of typedKeys(roomConfig)) {
-    if (roomConfig[key] !== undefined) {
+  const { customText: _customText, ...roomKeys } = config;
+  for (const key of typedKeys(roomKeys)) {
+    if (roomKeys[key] !== undefined) {
       // @ts-expect-error the value is of the key's type
-      configToApply[key] = roomConfig[key];
+      configToApply[key] = roomKeys[key];
     }
   }
 

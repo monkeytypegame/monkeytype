@@ -4,10 +4,12 @@ export function canChangeConfig(override: boolean): boolean {
   const room = getRoom();
 
   if (room === undefined) return true;
+  // tribe applying the room's config (eg. at a race's start) always goes
+  if (override) return true;
 
   if (getSelf()?.isLeader) {
     // nothing about the room changes during a match
-    if (room.match !== undefined && !override) return false;
+    if (room.match !== undefined) return false;
     if (
       room.state !== "LOBBY" &&
       room.state !== "READY_TO_CONTINUE" &&
@@ -17,12 +19,7 @@ export function canChangeConfig(override: boolean): boolean {
     }
     //is leader, allow
     return true;
-  } else {
-    //not leader, check if its being forced by tribe
-    if (override) {
-      return true;
-    } else {
-      return false;
-    }
   }
+  // not leader: only the room changes it
+  return false;
 }

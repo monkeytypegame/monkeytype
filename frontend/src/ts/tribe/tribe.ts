@@ -256,7 +256,7 @@ export function joinMatchmaking(queue: number): void {
     } else {
       // joined a room that already has its race words
       setMatchmakingLocked(true);
-      beginRace(seed);
+      void beginRace(seed);
     }
   });
 }
@@ -702,7 +702,7 @@ TribeSocket.in.room.initRace((data) => {
   } else {
     enterRoomState(TribeTypes.ROOM_STATE.RACE_INIT);
   }
-  beginRace(data.seed);
+  void beginRace(data.seed);
 });
 
 // a locked matchmaking room dropped below 2 players: back to practice
@@ -713,14 +713,21 @@ TribeSocket.in.room.matchmakingUnlocked((data) => {
   startPractice();
 });
 
-/** The race is initialised: its test opens, or spectating starts. */
-function beginRace(seed: number): void {
+/**
+ * The race is initialised: its test opens, or spectating starts, from the
+ * room's config (applied again: a player's config may have drifted from it).
+ */
+async function beginRace(seed: number): Promise<void> {
   setIsReadyRequested(false);
   setRoomSeed(seed);
   stopSending();
   clearPositions();
   // the clock drifts over a long session
   void syncClock();
+  const room = getRoom();
+  if (room !== undefined) await applyTribeConfig(room.config);
+  // left or another race began meanwhile
+  if (getRoom()?.seed !== seed) return;
   if (!getSelf()?.isTyping) {
     // spectating from the lobby
     if (getRoutePage() !== "tribe") {

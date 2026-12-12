@@ -174,6 +174,16 @@ export function getData(): CustomTextSettings {
   return customTextSettings.get();
 }
 
+/** Sets all the custom text settings at once (a tribe room's). */
+export function setData(
+  settings: CustomTextSettings,
+  tribeOverride = false,
+): void {
+  if (!tribeConfigCheck.canChangeConfig(tribeOverride)) return;
+  customTextSettings.set(structuredClone(settings));
+  if (!tribeOverride) TribeConfigSyncEvent.dispatch();
+}
+
 export function getCustomText(name: string, long = false): string[] {
   const customText = (long ? getLocalStorageLong() : getLocalStorage())[name];
   if (customText === undefined) {
