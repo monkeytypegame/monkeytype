@@ -139,14 +139,18 @@ describe("quick chats", () => {
   });
 
   describe("keys", () => {
-    it("1-4 send the set's chat, at most once per 250ms", () => {
+    it("1-4 send the set's chat, at most once per 300ms", () => {
       enterRoom("SHOWING_RESULTS");
       press("Digit1");
       press("Digit2");
       expect(quickChat).toHaveBeenCalledTimes(1);
       expect(quickChat).toHaveBeenLastCalledWith({ set: "match", index: 0 });
 
-      vi.advanceTimersByTime(250);
+      vi.advanceTimersByTime(299);
+      press("Digit3");
+      expect(quickChat).toHaveBeenCalledTimes(1);
+
+      vi.advanceTimersByTime(1);
       press("Numpad4");
       expect(quickChat).toHaveBeenLastCalledWith({ set: "match", index: 3 });
       expect(quickChat).toHaveBeenCalledTimes(2);

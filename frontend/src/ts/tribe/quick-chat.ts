@@ -25,7 +25,8 @@ export const QUICK_CHATS: Record<
   match: ["gg", "gg wp", "rematch?", "thanks for playing"],
 };
 
-const sendCooldownMs = 250;
+// above the server's 250ms: network jitter mustn't bring two sends closer
+const sendCooldownMs = 300;
 // how long a quick chat floats above its sender's name
 export const quickChatDurationMs = 1000;
 
