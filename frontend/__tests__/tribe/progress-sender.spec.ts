@@ -28,7 +28,6 @@ const timing = {
   startedAt: 0,
   updateRate: 50,
   statsRate: 500,
-  renderOffsetMs: 0,
 };
 const stats = { wpm: 80, raw: 82, acc: 99, progress: 10, afk: false };
 

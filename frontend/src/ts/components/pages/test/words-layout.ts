@@ -22,9 +22,11 @@ import {
   type WordsRender,
 } from "../../../states/words-render";
 import { getActiveWordIndex } from "../../../test/engine/state";
-import { paceCaretTarget } from "../../../test/engine/pace-caret";
-import { getTribeCaretTarget } from "../../../tribe/tribe-positions";
-import type { CaretTarget } from "../../../tribe/caret-motion";
+import {
+  type PaceCaretTarget,
+  paceCaretTarget,
+} from "../../../test/engine/pace-caret";
+import { getTribeCaretPosition } from "../../../tribe/tribe-positions";
 import { ElementWithUtils } from "../../../utils/dom";
 import * as Strings from "../../../utils/strings";
 import { Caret, getTapeLetterShift } from "./caret";
@@ -498,6 +500,14 @@ export function createWordsLayout(
       tribeCaretHandles.set(el, handle);
     }
     return handle;
+  }
+  /** where each tribe caret is (heading), so it moves only on a change */
+  const tribeCaretAt = new WeakMap<Caret, string>();
+  function positionKey(position: {
+    wordIndex: number;
+    letterIndex: number;
+  }): string {
+    return `${position.wordIndex},${position.letterIndex}`;
   }
   function allTribeCarets(): Caret[] {
     return [...elements.tribeCarets().keys()]
@@ -1207,24 +1217,18 @@ export function createWordsLayout(
   );
   /**
    * Moves a caret at a linear pace, reaching the target by its step end, or
-   * snaps it there when not smooth.
+   * snaps it there when not smooth. A step already due (a late frame) snaps
+   * too.
    */
-  function stepTo(
-    handle: Caret | undefined,
-    target: CaretTarget,
-    smooth = true,
-  ): void {
+  function stepTo(handle: Caret | undefined, target: PaceCaretTarget): void {
+    const duration = Math.max(0, target.stepEnd - performance.now());
     try {
       handle?.goTo({
         wordIndex: target.wordIndex,
         letterIndex: target.letterIndex,
         testDirection: getTestDirection(),
-        animate: smooth,
-        animationOptions: {
-          // a late frame can be past the step end: snap instead
-          duration: Math.max(0, target.stepEnd - performance.now()),
-          easing: "linear",
-        },
+        animate: true,
+        animationOptions: { duration, easing: "linear" },
       });
     } catch (e) {
       console.error(e);
@@ -1242,31 +1246,32 @@ export function createWordsLayout(
     ),
   );
 
-  // tribe carets follow their players letter by letter: every frame, each
-  // steps to the letter it should reach next
-  const wordLength = (index: number): number | undefined =>
-    isZen() ? undefined : render.state.words[index]?.text.length;
+  // tribe carets glide to their player's newest position, smooth like the
+  // user's own caret
   createEffect(() => {
-    if (elements.tribeCarets().size === 0) return;
-    const headingTo = new Map<string, CaretTarget>();
-    let frame = requestAnimationFrame(function step(now) {
-      for (const userId of elements.tribeCarets().keys()) {
-        const target = getTribeCaretTarget(userId, wordLength, now);
-        if (target === undefined) continue;
-        const previous = headingTo.get(userId);
-        if (
-          previous?.wordIndex === target.wordIndex &&
-          previous.letterIndex === target.letterIndex
-        ) {
-          continue;
-        }
-        headingTo.set(userId, target);
-        // tribe carets are smooth like the user's own caret
-        stepTo(tribeCaret(userId), target, getConfig.smoothCaret !== "off");
+    for (const userId of elements.tribeCarets().keys()) {
+      const handle = tribeCaret(userId);
+      const position = getTribeCaretPosition(userId);
+      if (handle === undefined) continue;
+      if (position === undefined) {
+        tribeCaretAt.delete(handle);
+        continue;
       }
-      frame = requestAnimationFrame(step);
-    });
-    onCleanup(() => cancelAnimationFrame(frame));
+      // positions of other players re-run this: move only the carets whose
+      // position changed
+      const key = positionKey(position);
+      if (tribeCaretAt.get(handle) === key) continue;
+      tribeCaretAt.set(handle, key);
+      try {
+        handle.goTo({
+          ...position,
+          testDirection: getTestDirection(),
+          animate: getConfig.smoothCaret !== "off",
+        });
+      } catch (e) {
+        console.error(e);
+      }
+    }
   });
 
   return {

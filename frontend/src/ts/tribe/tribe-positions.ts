@@ -2,20 +2,18 @@ import { createSignal } from "solid-js";
 
 import { createTrigger } from "../hooks/createTrigger";
 import { getRaceParticipants, getRoom } from "../states/tribe";
-import { getDisableTribeClientsidePrediction } from "../states/tribe-prediction";
-import {
-  type CaretTarget,
-  caretTarget,
-  isBefore,
-  type LetterPosition,
-  type PositionSample,
-  type WordLength,
-} from "./caret-motion";
 import { serverNow } from "./tribe-clock";
 import type { PlayerPosition, RaceTiming } from "./types";
 
-/** samples older than this (behind a player's newest) are dropped */
-const KEEP_MS = 2000;
+export type LetterPosition = { wordIndex: number; letterIndex: number };
+
+/** a is before b */
+function isBefore(a: LetterPosition, b: LetterPosition): boolean {
+  return (
+    a.wordIndex < b.wordIndex ||
+    (a.wordIndex === b.wordIndex && a.letterIndex < b.letterIndex)
+  );
+}
 
 const [getRaceTiming, setRaceTiming] = createSignal<RaceTiming | undefined>(
   undefined,
@@ -24,8 +22,8 @@ const [getRaceTiming, setRaceTiming] = createSignal<RaceTiming | undefined>(
 /** The current race's shared clock and update rates, set when it starts. */
 export { getRaceTiming };
 
-/** each remote player's recent positions, sorted by ms */
-const samples = new Map<string, PositionSample[]>();
+/** each remote player's newest position, and its race ms */
+const positions = new Map<string, LetterPosition & { ms: number }>();
 const [trackPositions, positionsChanged] = createTrigger();
 
 export function startRace(timing: RaceTiming): void {
@@ -34,7 +32,7 @@ export function startRace(timing: RaceTiming): void {
 }
 
 export function clearPositions(): void {
-  samples.clear();
+  positions.clear();
   setRaceTiming(undefined);
   positionsChanged();
 }
@@ -46,27 +44,13 @@ export function getRaceTime(): number | undefined {
   return serverNow() - timing.startedAt;
 }
 
-export function addPositions(positions: PlayerPosition[]): void {
-  for (const [userId, wordIndex, letterIndex, ms] of positions) {
-    let list = samples.get(userId);
-    if (list === undefined) {
-      list = [];
-      samples.set(userId, list);
-    }
-    const sample = { wordIndex, letterIndex, ms };
-    const at = list.findLastIndex((other) => other.ms <= ms);
-    list.splice(at + 1, 0, sample);
-    const newest = list[list.length - 1]?.ms ?? ms;
-    while (list.length > 2 && (list[0]?.ms ?? newest) < newest - KEEP_MS) {
-      list.shift();
-    }
+export function addPositions(updates: PlayerPosition[]): void {
+  for (const [userId, wordIndex, letterIndex, ms] of updates) {
+    // a position older than the one kept is stale
+    if ((positions.get(userId)?.ms ?? -Infinity) > ms) continue;
+    positions.set(userId, { wordIndex, letterIndex, ms });
   }
   positionsChanged();
-}
-
-function latestPosition(userId: string): PositionSample | undefined {
-  const list = samples.get(userId);
-  return list?.[list.length - 1];
 }
 
 /**
@@ -78,7 +62,7 @@ export function getRaceLeaderWordIndex(): number | undefined {
   let leader: LetterPosition | undefined;
   for (const participant of getRaceParticipants()) {
     if (getRoom()?.users[participant.id]?.isFinished === true) continue;
-    const position = latestPosition(participant.id);
+    const position = positions.get(participant.id);
     if (position === undefined) continue;
     if (leader === undefined || isBefore(leader, position)) leader = position;
   }
@@ -86,37 +70,15 @@ export function getRaceLeaderWordIndex(): number | undefined {
 }
 
 /**
- * Where a remote player's caret is drawn now (call it every frame): the
- * same race moment for every player, renderOffsetMs in the past, predicted
- * ahead of their last position unless disabled, never past what the
- * prediction reaches. A caret ahead of the player (they stopped) goes back
- * to their position. Finished players snap to their last position.
+ * A remote player's newest position: their caret glides there. Undefined
+ * before they sent one, or outside a race.
  */
-export function getTribeCaretTarget(
+export function getTribeCaretPosition(
   userId: string,
-  wordLength: WordLength,
-  now: number,
-): CaretTarget | undefined {
-  const timing = getRaceTiming();
-  const list = samples.get(userId);
-  if (timing === undefined || list === undefined) return undefined;
-
-  if (getRoom()?.users[userId]?.isFinished === true) {
-    const last = list[list.length - 1];
-    if (last === undefined) return undefined;
-    return {
-      wordIndex: last.wordIndex,
-      letterIndex: last.letterIndex,
-      stepEnd: now,
-    };
-  }
-
-  const predict = !getDisableTribeClientsidePrediction();
-  return caretTarget({
-    samples: list,
-    renderTime: serverNow() - timing.startedAt - timing.renderOffsetMs,
-    now,
-    maxPredictMs: predict ? timing.updateRate * 1.5 : 0,
-    wordLength,
-  });
+): LetterPosition | undefined {
+  trackPositions();
+  if (getRaceTiming() === undefined) return undefined;
+  const position = positions.get(userId);
+  if (position === undefined) return undefined;
+  return { wordIndex: position.wordIndex, letterIndex: position.letterIndex };
 }

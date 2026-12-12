@@ -262,8 +262,6 @@ export type RaceTiming = {
   updateRate: number;
   /** ms between stats updates */
   statsRate: number;
-  /** remote carets are drawn this far in the past, 0 draws them now */
-  renderOffsetMs: number;
 };
 
 export type User = {
