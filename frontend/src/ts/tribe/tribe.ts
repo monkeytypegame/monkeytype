@@ -100,7 +100,7 @@ import { playFartReverb } from "../audio/other";
 import * as TribeSound from "./tribe-sound";
 import * as TribeTypes from "./types";
 
-export const expectedVersion = isDevEnvironment() ? "dev" : "26.12.17";
+export const expectedVersion = isDevEnvironment() ? "dev" : "26.12.18";
 
 const roomCodeRegex = /^[0-9a-fA-F]{6}$/;
 const roomCodeMessage =
