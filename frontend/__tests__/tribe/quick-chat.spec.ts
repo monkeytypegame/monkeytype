@@ -11,10 +11,12 @@ import {
 
 const local = vi.hoisted(() => ({ page: "test", popup: false }));
 const quickChat = vi.hoisted(() => vi.fn());
+const playSound = vi.hoisted(() => vi.fn());
 
 vi.mock("../../src/ts/tribe/tribe-socket", () => ({
   default: { out: { room: { quickChat } } },
 }));
+vi.mock("../../src/ts/tribe/tribe-sound", () => ({ play: playSound }));
 vi.mock("../../src/ts/states/router", () => ({
   getRoutePage: () => local.page,
 }));
@@ -84,6 +86,7 @@ describe("quick chats", () => {
   });
   beforeEach(() => {
     quickChat.mockClear();
+    playSound.mockClear();
     Object.assign(local, { page: "test", popup: false });
     document.addEventListener("keydown", onQuickChatKeydown);
   });
@@ -200,6 +203,14 @@ describe("quick chats", () => {
 
       vi.advanceTimersByTime(1000);
       expect(getUserQuickChats(OTHER)).toEqual([]);
+    });
+
+    it("others' play the chat sound, own don't", () => {
+      enterRoom("SHOWING_RESULTS");
+      showQuickChat({ userId: ME, set: "match", index: 0 });
+      expect(playSound).not.toHaveBeenCalled();
+      showQuickChat({ userId: OTHER, set: "match", index: 0 });
+      expect(playSound).toHaveBeenCalledWith("chat");
     });
 
     it("the finished set never shows to a player still racing", () => {
