@@ -35,6 +35,8 @@ import { Anime } from "../../../common/anime";
 import { Fa } from "../../../common/Fa";
 import { User } from "../../../common/User";
 import { TribeHealthBar } from "../../tribe/TribeHealthBar";
+import { TribeQuickChatHint } from "../../tribe/TribeQuickChatHint";
+import { TribeQuickChats } from "../../tribe/TribeQuickChats";
 import { TribeRaceHeader } from "../../tribe/TribeRaceHeader";
 import { TribeWinsDots } from "../../tribe/TribeWinsDots";
 import { TribeMiniChart } from "../tribe/TribeMiniChart";
@@ -152,6 +154,9 @@ export function TribeResultTop(props: {
             </For>
           </tbody>
         </table>
+        <Show when={props.hideTimer !== true}>
+          <TribeQuickChatHint class="mt-4" />
+        </Show>
       </div>
     </Show>
   );
@@ -256,7 +261,8 @@ function ResultRow(props: {
       )}
     >
       <td>
-        <div class="flex items-center gap-2">
+        <div class="relative flex items-center gap-2">
+          <TribeQuickChats userId={id()} />
           {/* tribe sends no xp; a guest has no discord avatar: the fallback icon */}
           <User
             class="justify-start"

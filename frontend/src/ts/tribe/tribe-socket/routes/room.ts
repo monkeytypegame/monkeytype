@@ -87,6 +87,10 @@ function chatMessageOut(message: string): void {
   });
 }
 
+function quickChatOut(chat: TribeTypes.QuickChatOut): void {
+  Socket.emit("room_quick_chat", chat);
+}
+
 function updateConfig(config: TribeTypes.RoomConfig): void {
   Socket.emit("room_update_config", { config });
 }
@@ -185,6 +189,10 @@ function chatMessage(
   }) => void,
 ): void {
   Socket.on("room_chat_message", callback);
+}
+
+function quickChat(callback: (data: TribeTypes.QuickChatIn) => void): void {
+  Socket.on("room_quick_chat", callback);
 }
 
 function configChanged(
@@ -300,6 +308,7 @@ export default {
     leaderChanged,
     chattingChanged,
     chatMessage,
+    quickChat,
     configChanged,
     tribeModeChanged,
     matchStarted,
@@ -334,6 +343,7 @@ export default {
     backToLobby: backToLobbyOut,
     chattingUpdate,
     chatMessage: chatMessageOut,
+    quickChat: quickChatOut,
     updateConfig,
     updateTribeMode,
     result,

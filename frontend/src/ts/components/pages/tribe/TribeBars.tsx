@@ -22,6 +22,7 @@ import { cn } from "../../../utils/cn";
 import { Anime } from "../../common/anime";
 import { DiscordAvatar } from "../../common/DiscordAvatar";
 import { TribeHealthBar } from "./TribeHealthBar";
+import { TribeQuickChats } from "./TribeQuickChats";
 import { TribeWinsDots } from "./TribeWinsDots";
 
 /**
@@ -101,7 +102,8 @@ function BarRow(props: {
       )}
     >
       <td class="pr-2">
-        <div class="flex items-center gap-1">
+        <div class="relative flex items-center gap-1">
+          <TribeQuickChats userId={props.participant.id} />
           <DiscordAvatar
             discordId={getRaceUser(props.participant.id)?.discordId}
             discordAvatar={getRaceUser(props.participant.id)?.discordAvatar}

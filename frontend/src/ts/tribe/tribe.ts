@@ -88,6 +88,11 @@ import { hasGoodResult } from "./race-status";
 import { navigateTribe, openRaceTest } from "./navigate";
 import * as TribeAutoJoin from "./tribe-auto-join";
 import { receiveMessage } from "./tribe-chat";
+import {
+  clearQuickChats,
+  onQuickChatKeydown,
+  showQuickChat,
+} from "./quick-chat";
 import { startSpectating, stopSpectating } from "./spectator-words";
 import { apply as applyTribeConfig, isConfigInfinite } from "./tribe-config";
 import TribeSocket from "./tribe-socket";
@@ -174,6 +179,7 @@ function reset(): void {
   stopSending();
   clearPositions();
   clearChatMessages();
+  clearQuickChats();
   setChatInput("");
   setRaceCountdown(undefined);
   setResultsTimer({ ...getResultsTimer(), value: undefined });
@@ -635,6 +641,12 @@ TribeSocket.in.room.leaderChanged((data) => {
 TribeSocket.in.room.chattingChanged((data) => {
   updateUser(data.userId, { isChatting: data.isChatting });
 });
+
+TribeSocket.in.room.quickChat((data) => {
+  showQuickChat(data);
+});
+
+document.addEventListener("keydown", onQuickChatKeydown);
 
 TribeSocket.in.room.chatMessage((data) => {
   let message = data.message.trim();
