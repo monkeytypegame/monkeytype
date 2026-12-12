@@ -237,6 +237,53 @@ describe("Words", () => {
       }
     });
 
+    it("shows a player typing extra letters at the next word's start", () => {
+      // goTo clamps its options in place: record them as passed
+      const moved: number[][] = [];
+      const goTo = vi
+        .spyOn(Caret.prototype, "goTo")
+        .mockImplementation((options) => {
+          moved.push([options.wordIndex, options.letterIndex]);
+        });
+      try {
+        renderWords();
+        replaceWords(
+          ["hello", "world", "foo"].map((display) => ({ display })),
+          { activeWordIndex: 0 },
+        );
+        flush();
+        startRace({ startedAt: Date.now(), updateRate: 33, statsRate: 500 });
+        const moves = (): number[][] => moved;
+
+        // the whole word typed: still at its end
+        addPositions([["linked", 0, 5, 100]]);
+        expect(moves().at(-1)).toEqual([0, 5]);
+
+        // an extra letter: on to the next word
+        addPositions([["linked", 0, 6, 200]]);
+        expect(moves().at(-1)).toEqual([1, 0]);
+
+        // each one more: a letter further in it
+        addPositions([["linked", 0, 8, 250]]);
+        expect(moves().at(-1)).toEqual([1, 2]);
+
+        // as far as they reach: "world" (6 extras) then "foo"'s second letter
+        addPositions([["linked", 0, 13, 260]]);
+        expect(moves().at(-1)).toEqual([2, 1]);
+
+        // past the last word: its end
+        addPositions([["linked", 0, 30, 270]]);
+        expect(moves().at(-1)).toEqual([2, 3]);
+
+        // on the last word, no next one: as typed
+        addPositions([["linked", 2, 7, 300]]);
+        expect(moves().at(-1)).toEqual([2, 7]);
+      } finally {
+        clearPositions();
+        goTo.mockRestore();
+      }
+    });
+
     it("keeps carets at their positions when the words are laid out again", () => {
       // a spectator's words are replaced when the followed player goes back
       // a word: the carets stay, they don't go back to the start

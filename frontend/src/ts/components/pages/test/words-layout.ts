@@ -511,6 +511,38 @@ export function createWordsLayout(
   }): string {
     return `${position.wordIndex},${position.letterIndex}`;
   }
+  /**
+   * Where a player's caret shows: their position, or, while they type extra
+   * letters (theirs aren't rendered here), on through the words after it, as
+   * far as the extras reach: the first extra at the next word's start, each
+   * one more a letter further, a word's end then the next word's start.
+   */
+  function tribeCaretSpot(
+    userId: string,
+  ): { wordIndex: number; letterIndex: number } | undefined {
+    const position = getTribeCaretPosition(userId);
+    if (position === undefined || isZen()) return position;
+    const word = render.state.words[position.wordIndex];
+    if (word === undefined) return position;
+    let extra = position.letterIndex - Array.from(word.text).length;
+    if (extra <= 0) return position;
+    let wordIndex = position.wordIndex;
+    for (;;) {
+      const next = render.state.words[wordIndex + 1];
+      // no more words: the last one's end
+      if (next === undefined) {
+        if (wordIndex === position.wordIndex) return position;
+        const last = render.state.words[wordIndex]?.text ?? "";
+        return { wordIndex, letterIndex: Array.from(last).length };
+      }
+      wordIndex++;
+      // the first extra lands at the word's start
+      extra--;
+      const length = Array.from(next.text).length;
+      if (extra <= length) return { wordIndex, letterIndex: extra };
+      extra -= length;
+    }
+  }
   function allTribeCarets(): Caret[] {
     return [...elements.tribeCarets().keys()]
       .map(tribeCaret)
@@ -572,7 +604,7 @@ export function createWordsLayout(
     place(paceCaret(), undefined);
     for (const userId of elements.tribeCarets().keys()) {
       const handle = tribeCaret(userId);
-      const position = untrack(() => getTribeCaretPosition(userId));
+      const position = untrack(() => tribeCaretSpot(userId));
       if (handle !== undefined) {
         if (position === undefined) tribeCaretAt.delete(handle);
         else tribeCaretAt.set(handle, positionKey(position));
@@ -1277,7 +1309,7 @@ export function createWordsLayout(
   createEffect(() => {
     for (const userId of elements.tribeCarets().keys()) {
       const handle = tribeCaret(userId);
-      const position = getTribeCaretPosition(userId);
+      const position = tribeCaretSpot(userId);
       if (handle === undefined) continue;
       if (position === undefined) {
         tribeCaretAt.delete(handle);
