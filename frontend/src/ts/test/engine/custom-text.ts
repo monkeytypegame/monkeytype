@@ -1,7 +1,10 @@
-import { CustomTextLimitMode, CustomTextMode } from "@monkeytype/schemas/util";
+import { CustomTextMode } from "@monkeytype/schemas/util";
 import { LocalStorageWithSchema } from "../../utils/local-storage-with-schema";
 import { isObject } from "../../utils/misc";
 import { z } from "zod";
+import { batch, createSignal } from "solid-js";
+import { createTrigger } from "../../hooks/createTrigger";
+import { createLocalStorageSignal } from "../../hooks/createLocalStorageSignal";
 import {
   CustomTextSettings,
   CustomTextSettingsSchema,
@@ -41,20 +44,33 @@ function migrateCustomText(
   return migrated;
 }
 
-const customTextLS = new LocalStorageWithSchema({
+// the saved texts; not synced across tabs (a text saved in another tab shows
+// after a reload)
+const [getShortTexts, setShortTexts] = createLocalStorageSignal({
   key: "customText",
   schema: CustomTextObjectSchema,
   fallback: {},
   migrate: migrateCustomText,
+  syncAcrossTabs: false,
 });
-const customTextLongLS = new LocalStorageWithSchema({
+const [getLongTexts, setLongTexts] = createLocalStorageSignal({
   key: "customTextLong",
   schema: CustomTextObjectSchema,
   fallback: {},
   migrate: migrateCustomText,
+  syncAcrossTabs: false,
 });
 
-type CustomTextLimit = z.infer<typeof CustomTextSettingsSchema>["limit"];
+/** The saved texts. Reactive. */
+function savedTexts(long: boolean): CustomTextObject {
+  return long ? getLongTexts() : getShortTexts();
+}
+
+function setSavedTexts(long: boolean, data: CustomTextObject): boolean {
+  return long ? setLongTexts(data) : setShortTexts(data);
+}
+
+export type CustomTextLimit = z.infer<typeof CustomTextSettingsSchema>["limit"];
 
 const defaultCustomTextSettings: CustomTextSettings = {
   text: ["The", "quick", "brown", "fox", "jumps", "over", "the", "lazy", "dog"],
@@ -84,82 +100,91 @@ const customTextSettings = new LocalStorageWithSchema({
   },
 });
 
-export function getText(): string[] {
-  return customTextSettings.get().text;
+export type SavedCustomText = { name: string; isLong: boolean };
+
+export type CustomTextUpdate = {
+  text?: string[];
+  mode?: CustomTextMode;
+  limit?: Partial<CustomTextLimit>;
+  pipeDelimiter?: boolean;
+  /** The saved text this is. A write with a text and none clears it. */
+  savedCustomText?: SavedCustomText;
+};
+
+// written through to local storage; applied even if storing fails
+const [settings, setSettings] = createSignal<Readonly<CustomTextSettings>>(
+  customTextSettings.get(),
+);
+const [savedCustomText, setSavedCustomText] = createSignal<
+  Readonly<SavedCustomText> | undefined
+>();
+
+/**
+ * Tracks every settings write that should restart the test (the restart
+ * effect watches it), changed or not.
+ */
+const [trackCustomTextChange, triggerChange] = createTrigger();
+export { trackCustomTextChange };
+
+/** The custom text the next test is generated with. Reactive. */
+export function getCustomTextSettings(): Readonly<CustomTextSettings> {
+  return settings();
 }
 
-export function setText(txt: string[]): void {
-  const currentSettings = customTextSettings.get();
-  customTextSettings.set({
-    ...currentSettings,
-    text: txt,
-    limit: { value: txt.length, mode: currentSettings.limit.mode },
+/** The saved text the custom text is, if any. Reactive. */
+export function getSavedCustomText(): Readonly<SavedCustomText> | undefined {
+  return savedCustomText();
+}
+
+/**
+ * Writes the custom text in one go. The limit takes the fields given; a text
+ * or mode without a limit value sets it to the text's length, and the limit
+ * mode stays unless given. `restart: false`: a write that mustn't restart the
+ * test (long text progress, on the result screen).
+ */
+export function setCustomTextSettings(
+  update: CustomTextUpdate,
+  options: { restart?: boolean } = {},
+): void {
+  const { text: newText, mode, pipeDelimiter, limit } = update;
+  const writesSettings =
+    newText !== undefined ||
+    mode !== undefined ||
+    pipeDelimiter !== undefined ||
+    limit !== undefined;
+  const writesSavedCustomText =
+    newText !== undefined || "savedCustomText" in update;
+
+  batch(() => {
+    if (writesSettings) {
+      const before = settings();
+      // a copy: the caller's array may change
+      const text = newText !== undefined ? [...newText] : before.text;
+      const resetsValue = newText !== undefined || mode !== undefined;
+      const next: CustomTextSettings = {
+        text,
+        mode: mode ?? before.mode,
+        pipeDelimiter: pipeDelimiter ?? before.pipeDelimiter,
+        limit: {
+          mode: limit?.mode ?? before.limit.mode,
+          value:
+            limit?.value ?? (resetsValue ? text.length : before.limit.value),
+        },
+      };
+      customTextSettings.set(next);
+      setSettings(next);
+      if (options.restart ?? true) triggerChange();
+    }
+    // a copy: it may be another store's
+    if (writesSavedCustomText) {
+      const saved = update.savedCustomText;
+      setSavedCustomText(saved && { ...saved });
+    }
   });
-}
-
-export function getMode(): CustomTextMode {
-  const currentSettings = customTextSettings.get();
-  return currentSettings.mode;
-}
-
-export function setMode(val: CustomTextMode): void {
-  const currentSettings = customTextSettings.get();
-  customTextSettings.set({
-    ...currentSettings,
-    mode: val,
-    limit: {
-      value: currentSettings.text.length,
-      mode: currentSettings.limit.mode,
-    },
-  });
-}
-
-export function getLimit(): CustomTextLimit {
-  return customTextSettings.get().limit;
-}
-
-export function getLimitValue(): number {
-  return customTextSettings.get().limit.value;
-}
-
-export function getLimitMode(): CustomTextLimitMode {
-  return customTextSettings.get().limit.mode;
-}
-
-export function setLimitValue(val: number): void {
-  const currentSettings = customTextSettings.get();
-  customTextSettings.set({
-    ...currentSettings,
-    limit: { value: val, mode: currentSettings.limit.mode },
-  });
-}
-
-export function setLimitMode(val: CustomTextLimitMode): void {
-  const currentSettings = customTextSettings.get();
-  customTextSettings.set({
-    ...currentSettings,
-    limit: { value: currentSettings.limit.value, mode: val },
-  });
-}
-
-export function getPipeDelimiter(): boolean {
-  return customTextSettings.get().pipeDelimiter;
-}
-
-export function setPipeDelimiter(val: boolean): void {
-  const currentSettings = customTextSettings.get();
-  customTextSettings.set({
-    ...currentSettings,
-    pipeDelimiter: val,
-  });
-}
-
-export function getData(): CustomTextSettings {
-  return customTextSettings.get();
 }
 
 export function getCustomText(name: string, long = false): string[] {
-  const customText = (long ? getLocalStorageLong() : getLocalStorage())[name];
+  const customText = savedTexts(long)[name];
   if (customText === undefined) {
     throw new Error(`Custom text ${name} not found`);
   }
@@ -170,7 +195,7 @@ export function getCustomTextIsPipeDelimiter(
   name: string,
   long = false,
 ): boolean {
-  const customText = (long ? getLocalStorageLong() : getLocalStorage())[name];
+  const customText = savedTexts(long)[name];
   if (customText === undefined) {
     throw new Error(`Custom text ${name} not found`);
   }
@@ -183,33 +208,29 @@ export function setCustomText(
   long = false,
   isPipeDelimiter = false,
 ): boolean {
-  const customText = long ? getLocalStorageLong() : getLocalStorage();
-
   const textString =
     typeof text === "string" ? text : text.join(isPipeDelimiter ? "|" : " ");
 
-  customText[name] = long
-    ? { text: textString, progress: 0, isPipeDelimiter }
-    : { text: textString, isPipeDelimiter };
-
-  return long ? setLocalStorageLong(customText) : setLocalStorage(customText);
+  return setSavedTexts(long, {
+    ...savedTexts(long),
+    [name]: long
+      ? { text: textString, progress: 0, isPipeDelimiter }
+      : { text: textString, isPipeDelimiter },
+  });
 }
 
 export function deleteCustomText(name: string, long: boolean): void {
-  const customText = long ? getLocalStorageLong() : getLocalStorage();
-
-  // oxlint-disable-next-line no-dynamic-delete
-  delete customText[name];
-
-  if (long) {
-    setLocalStorageLong(customText);
-  } else {
-    setLocalStorage(customText);
+  const { [name]: _deleted, ...rest } = savedTexts(long);
+  // the custom text is no longer that saved text
+  if (savedCustomText()?.name === name && savedCustomText()?.isLong === long) {
+    setSavedCustomText(undefined);
   }
+
+  setSavedTexts(long, rest);
 }
 
 export function getCustomTextLongProgress(name: string): number {
-  const customText = getLocalStorageLong()[name];
+  const customText = getLongTexts()[name];
   if (customText === undefined) throw new Error("Custom text not found");
 
   return customText.progress ?? 0;
@@ -219,34 +240,12 @@ export function setCustomTextLongProgress(
   name: string,
   progress: number,
 ): void {
-  const customTexts = getLocalStorageLong();
-  const customText = customTexts[name];
+  const customText = getLongTexts()[name];
   if (customText === undefined) throw new Error("Custom text not found");
 
-  customText.progress = progress;
-  setLocalStorageLong(customTexts);
-}
-
-function getLocalStorage(): CustomTextObject {
-  return customTextLS.get();
-}
-
-function getLocalStorageLong(): CustomTextObject {
-  return customTextLongLS.get();
-}
-
-function setLocalStorage(data: CustomTextObject): boolean {
-  return customTextLS.set(data);
-}
-
-function setLocalStorageLong(data: CustomTextObject): boolean {
-  return customTextLongLS.set(data);
+  setLongTexts({ ...getLongTexts(), [name]: { ...customText, progress } });
 }
 
 export function getCustomTextNames(long = false): string[] {
-  if (long) {
-    return Object.keys(getLocalStorageLong());
-  } else {
-    return Object.keys(getLocalStorage());
-  }
+  return Object.keys(savedTexts(long));
 }

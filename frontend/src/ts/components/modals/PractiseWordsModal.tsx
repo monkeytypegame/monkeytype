@@ -2,7 +2,6 @@ import { JSXElement, ParentProps, createSignal } from "solid-js";
 
 import { hideModalAndClearChain } from "../../states/modals";
 import * as PractiseWords from "../../test/engine/practise-words";
-import * as TestLogic from "../../test/test-logic";
 import { AnimatedModal } from "../common/AnimatedModal";
 import { Button } from "../common/Button";
 import { FaProps } from "../common/Fa";
@@ -18,11 +17,9 @@ export function PractiseWordsModal(): JSXElement {
 
   const apply = (): void => {
     if (!canStart()) return;
-    PractiseWords.init(missed(), slow());
     hideModalAndClearChain("PractiseWords");
-    void TestLogic.restartTest({
-      practiseMissed: true,
-    });
+    // its settings writes restart the test
+    PractiseWords.init(missed(), slow());
   };
 
   return (

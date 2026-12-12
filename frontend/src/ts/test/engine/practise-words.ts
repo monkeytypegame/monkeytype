@@ -3,24 +3,28 @@ import { showNoticeNotification } from "../../states/notifications";
 
 import { getConfig } from "../../config/store";
 import { setConfig } from "../../config/setters";
-import * as CustomText from "./custom-text";
+import {
+  type CustomTextUpdate,
+  getSavedCustomText,
+  getCustomTextSettings,
+  setCustomTextSettings,
+} from "./custom-text";
 import { createEffectOn } from "../../hooks/effects";
 import { createRoot } from "solid-js";
 import { Mode } from "@monkeytype/schemas/shared";
-import { CustomTextSettings } from "@monkeytype/schemas/results";
 import {
   getInputHistory,
   getMissedWords,
   getWordBurstHistory,
 } from "@monkeytype/event-log/stats";
-import { setCustomTextIndicator } from "../../states/core";
 import { getResultData } from "./state";
 
 type Before = {
   mode: Mode | null;
   punctuation: boolean | null;
   numbers: boolean | null;
-  customText: CustomTextSettings | null;
+  /** The custom text and the saved text it is, when practise left custom mode. */
+  customText: CustomTextUpdate | null;
 };
 
 export const before: Before = {
@@ -151,30 +155,39 @@ export function init(
     }
   });
 
+  const practising = before.mode !== null;
   const mode = before.mode ?? getConfig.mode;
   const punctuation = before.punctuation ?? getConfig.punctuation;
   const numbers = before.numbers ?? getConfig.numbers;
 
-  let customText = null;
-  if (getConfig.mode === "custom") {
-    customText = CustomText.getData();
+  let customText = before.customText;
+  if (!practising && getConfig.mode === "custom") {
+    customText = {
+      ...structuredClone(getCustomTextSettings()),
+      savedCustomText: structuredClone(getSavedCustomText()),
+    };
   }
 
+  // the writes below restart the test (once: the custom text in custom mode,
+  // else the mode change); not practising yet, so that restart doesn't revert
+  resetBefore();
+  setCustomTextSettings({
+    text: newCustomText,
+    mode: "shuffle",
+    pipeDelimiter: true,
+    limit: {
+      mode: "section",
+      value:
+        (sortableSlowWords.length +
+          sortableMissedWords.length +
+          sortableMissedBiwords.length) *
+        5,
+    },
+    savedCustomText: { name: "practice", isLong: false },
+  });
   setConfig("mode", "custom", {
     nosave: true,
   });
-  CustomText.setPipeDelimiter(true);
-  CustomText.setText(newCustomText);
-  CustomText.setLimitMode("section");
-  CustomText.setMode("shuffle");
-  CustomText.setLimitValue(
-    (sortableSlowWords.length +
-      sortableMissedWords.length +
-      sortableMissedBiwords.length) *
-      5,
-  );
-
-  setCustomTextIndicator({ name: "practice", isLong: false });
 
   before.mode = mode;
   before.punctuation = punctuation;

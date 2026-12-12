@@ -23,7 +23,15 @@ import {
   showSuccessNotification,
   removeNotification,
 } from "../states/notifications";
-import * as CustomText from "./engine/custom-text";
+import {
+  getCustomText,
+  getCustomTextLongProgress,
+  getCustomTextNames,
+  getCustomTextSettings,
+  setCustomTextLongProgress,
+  setCustomTextSettings,
+  trackCustomTextChange,
+} from "./engine/custom-text";
 import * as PractiseWords from "./engine/practise-words";
 import * as Funbox from "./engine/funbox/funbox";
 import * as PaceCaret from "./engine/pace-caret";
@@ -43,7 +51,6 @@ import { showConfetti } from "../elements/confetti";
 import * as Arrays from "../utils/arrays";
 import { getGlarsesMode } from "../states/glarses-mode";
 import { getSarcasticResultMessage } from "../states/sarcastic-result-message";
-import { getCustomTextIndicator } from "../states/core";
 import { getUserId, isAuthenticated } from "../auth/state";
 import {
   setIsDirectionReversed,
@@ -210,8 +217,6 @@ export function leaveTestPage(): void {
 }
 
 type RestartRequestOptions = Partial<RestartOptions> & {
-  /** Practise missed words: keeps the practise settings. */
-  practiseMissed?: boolean;
   nosave?: boolean;
   event?: KeyboardEvent;
   isQuickRestart?: boolean;
@@ -283,7 +288,7 @@ function requestRestart(options: RestartRequestOptions): void {
           getTestSettings().words,
           getTestSettings().time,
           getTestSettings().customText,
-          getCustomTextIndicator()?.isLong ?? false,
+          getTestSettings().savedCustomText?.isLong ?? false,
         )
       ) {
         let message = "Use your mouse to confirm.";
@@ -325,11 +330,7 @@ function requestRestart(options: RestartRequestOptions): void {
     withSameWordset = true;
   }
 
-  if (
-    PractiseWords.before.mode !== null &&
-    !withSameWordset &&
-    !(options.practiseMissed ?? false)
-  ) {
+  if (PractiseWords.before.mode !== null && !withSameWordset) {
     showNoticeNotification("Reverting to previous settings.");
     if (PractiseWords.before.punctuation !== null) {
       setConfig("punctuation", PractiseWords.before.punctuation);
@@ -338,13 +339,9 @@ function requestRestart(options: RestartRequestOptions): void {
       setConfig("numbers", PractiseWords.before.numbers);
     }
 
+    // its restart request is dropped (requesting): this restart takes it
     if (PractiseWords.before.customText) {
-      CustomText.setText(PractiseWords.before.customText.text);
-      CustomText.setLimitMode(PractiseWords.before.customText.limit.mode);
-      CustomText.setLimitValue(PractiseWords.before.customText.limit.value);
-      CustomText.setPipeDelimiter(
-        PractiseWords.before.customText.pipeDelimiter,
-      );
+      setCustomTextSettings(PractiseWords.before.customText);
     }
 
     setConfig("mode", PractiseWords.before.mode);
@@ -408,6 +405,18 @@ createRoot(() => {
       ),
     );
   }
+  // the custom text, like a flagged key narrowed to custom mode; on its writes,
+  // so long texts aren't serialized
+  createEffect(
+    on(
+      trackCustomTextChange,
+      () => {
+        if (getConfig.mode !== "custom") return;
+        void restartTest({ settingsChanged: true });
+      },
+      { defer: true },
+    ),
+  );
 });
 
 let lastInitError: Error | null = null;
@@ -518,7 +527,7 @@ async function init(token: number): Promise<"ok" | "failed" | "superseded"> {
   }
 
   if (getConfig.mode === "custom") {
-    console.debug("Custom text", CustomText.getData());
+    console.debug("Custom text", getCustomTextSettings());
   }
 
   console.log("Inializing test", {
@@ -527,8 +536,8 @@ async function init(token: number): Promise<"ok" | "failed" | "superseded"> {
       words: `${language.words.length} words`,
     },
     customText: {
-      ...CustomText.getData(),
-      text: `${CustomText.getText().length} words`,
+      ...getCustomTextSettings(),
+      text: `${getCustomTextSettings().text.length} words`,
     },
     mode: getConfig.mode,
     mode2: Misc.getMode2(getConfig, null),
@@ -546,7 +555,7 @@ async function init(token: number): Promise<"ok" | "failed" | "superseded"> {
 
   // the words are generated from the settings as they are now: a settings
   // change from here on supersedes this generation
-  takeTestSettings(CustomText.getData());
+  takeTestSettings();
   const { withSameWordset } = getRestartOptions();
   setIsRepeated(withSameWordset);
   setIsPaceRepeat(getConfig.repeatedPace && withSameWordset);
@@ -802,9 +811,16 @@ function onResult({
     }
   }
 
-  const customTextName = getCustomTextIndicator()?.name ?? "";
-  const isLong = getCustomTextIndicator()?.isLong === true;
-  if (getTestSettings().mode === "custom" && customTextName !== "" && isLong) {
+  const savedCustomText = getTestSettings().savedCustomText;
+  const customTextName = savedCustomText?.name ?? "";
+  const isLong = savedCustomText?.isLong === true;
+  if (
+    getTestSettings().mode === "custom" &&
+    customTextName !== "" &&
+    isLong &&
+    // deleted mid-test: nothing to save the progress to
+    getCustomTextNames(true).includes(customTextName)
+  ) {
     // Let's update the custom text progress
     if (
       bailedOut ||
@@ -830,21 +846,25 @@ function onResult({
       }
 
       const newProgress =
-        CustomText.getCustomTextLongProgress(customTextName) + historyLength;
-      CustomText.setCustomTextLongProgress(customTextName, newProgress);
+        getCustomTextLongProgress(customTextName) + historyLength;
+      setCustomTextLongProgress(customTextName, newProgress);
       showSuccessNotification("Long custom text progress saved", {
         durationMs: 5000,
         important: true,
       });
 
-      let newText = CustomText.getCustomText(customTextName, true);
+      let newText = getCustomText(customTextName, true);
       newText = newText.slice(newProgress);
-      CustomText.setText(newText);
+      // on the result screen: no restart
+      setCustomTextSettings(
+        { text: newText, savedCustomText },
+        { restart: false },
+      );
     } else {
       // They finished the test
-      CustomText.setCustomTextLongProgress(customTextName, 0);
-      const text = CustomText.getCustomText(customTextName, true);
-      CustomText.setText(text);
+      setCustomTextLongProgress(customTextName, 0);
+      const text = getCustomText(customTextName, true);
+      setCustomTextSettings({ text, savedCustomText }, { restart: false });
       showSuccessNotification("Long custom text completed", {
         durationMs: 5000,
         important: true,
