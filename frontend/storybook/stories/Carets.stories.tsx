@@ -27,11 +27,15 @@ const linked: TribeCaret = {
   discordId: "102819690287489024",
   discordAvatar: "a_af6c0b8ad26fdd6bcb86ed7bb40ee6e5",
   error: false,
+  mistakes: 0,
 };
 
 const players: { label: string; caret: TribeCaret }[] = [
   { label: "discord linked", caret: linked },
-  { label: "guest", caret: { id: "guest", name: "Guest", error: false } },
+  {
+    label: "guest",
+    caret: { id: "guest", name: "Guest", error: false, mistakes: 0 },
+  },
   {
     label: "avatar fails to load",
     caret: { ...linked, id: "broken", discordAvatar: "" },
