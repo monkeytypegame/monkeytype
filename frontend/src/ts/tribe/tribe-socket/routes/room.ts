@@ -123,7 +123,13 @@ function raceForceFinish(callback: (data: { reason: string }) => void): void {
   Socket.on("room_race_force_finish", callback);
 }
 
-function joined(callback: (data: { room: TribeTypes.Room }) => void): void {
+function joined(
+  callback: (data: {
+    room: TribeTypes.Room;
+    /** the race under way, when joining mid-race */
+    race?: TribeTypes.RaceSnapshot;
+  }) => void,
+): void {
   Socket.on("room_joined", callback);
 }
 

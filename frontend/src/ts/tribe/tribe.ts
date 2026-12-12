@@ -61,6 +61,7 @@ import {
   setTribeCaretError,
   setUserProgress,
   setUserResult,
+  startRaceData,
   startMatch,
   updateUser,
 } from "../states/tribe";
@@ -195,17 +196,41 @@ function onDisconnected(text: string, subtext: string): void {
   reset();
 }
 
-async function onRoomJoined(room: TribeTypes.Room): Promise<void> {
+async function onRoomJoined(
+  room: TribeTypes.Room,
+  race?: TribeTypes.RaceSnapshot,
+): Promise<void> {
   setIsJoiningRoom(false);
   setRoom(room);
   updateClientState(TribeTypes.CLIENT_STATE.IN_ROOM);
   updateRoomState(room.state);
+  // the race's words come from the room's config
   await applyTribeConfig(room.config);
   TribeSound.play("join");
   // the url links to the room
   if (getRoutePage() === "tribe") {
     void navigateTribe("/tribe", { replace: true });
   }
+  if (race !== undefined) await spectateRaceUnderWay(race);
+}
+
+/**
+ * Joined mid-race: spectates it as a lobby spectator would have from its
+ * start. Before it started, room_race_started still comes.
+ */
+async function spectateRaceUnderWay(
+  race: TribeTypes.RaceSnapshot,
+): Promise<void> {
+  if (getSelf()?.isTyping === true) return;
+  startRaceData();
+  await beginRace(race.seed);
+  if (race.timing === undefined) return;
+  startRace(race.timing);
+  addPositions(
+    Object.entries(race.positions).map(
+      ([userId, position]): TribeTypes.PlayerPosition => [userId, ...position],
+    ),
+  );
 }
 
 export function joinRoom(roomId: string, fromBrowser = false): void {
@@ -534,10 +559,12 @@ TribeSocket.in.system.notification((data) => {
 
 // room
 
+// every join (room_join, dev_room, matchmaking) sends room_joined; a
+// room_join's response brings the room again (onRoomJoined runs twice)
 TribeSocket.in.room.joined((data) => {
   // joinMatchmaking's response brings the room with its race
   if (data.room.type === "mm") return;
-  void onRoomJoined(data.room);
+  void onRoomJoined(data.room, data.race);
 });
 
 TribeSocket.in.room.playerJoined((data) => {

@@ -94,6 +94,17 @@ export type RoomJoin = {
 export type MatchmakingQueue = { id: number; name: string };
 
 /**
+ * The room's current race, for a player joining mid-race (they spectate it):
+ * its seed, its timing once started, each racer's latest position.
+ */
+export type RaceSnapshot = {
+  seed: number;
+  timing?: RaceTiming;
+  /** userId: [wordIndex, letterIndex, ms] */
+  positions: Record<string, PositionOut>;
+};
+
+/**
  * The matchmaking room joined (or created): it's in its race countdown, the
  * race's seed and the countdown's current time come with it.
  */

@@ -496,6 +496,14 @@ export function resetUsersForRace(): void {
       }
     }
   });
+  startRaceData();
+}
+
+/**
+ * Starts the race's data: the typing users are its participants. Joining
+ * mid-race, the room's users come typing already.
+ */
+export function startRaceData(): void {
   const participants = Object.values(store.room?.users ?? {})
     .filter((user) => user.isTyping)
     .map((user) => ({ id: user.id, name: user.name }));

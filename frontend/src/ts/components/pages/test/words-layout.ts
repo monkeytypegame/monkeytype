@@ -1111,14 +1111,26 @@ export function createWordsLayout(
   );
   // mounted on words already rendered (eg. a spectator's): their flush went
   // by before this layout listened. The words register in their own onMount,
-  // after this one: lay out once they all have
+  // after this one: lay out once they all have, and once they're in the
+  // document (a page rendered before the router attaches it measures nothing)
   let disposed = false;
-  onCleanup(() => (disposed = true));
+  let frame: number | undefined;
+  onCleanup(() => {
+    disposed = true;
+    if (frame !== undefined) cancelAnimationFrame(frame);
+  });
+  function layoutOnceConnected(): void {
+    if (disposed) return;
+    if (elements.words()?.isConnected !== true) {
+      frame = requestAnimationFrame(layoutOnceConnected);
+      return;
+    }
+    frame = undefined;
+    layoutNewWords();
+  }
   onMount(() => {
     if (render.state.words.length === 0) return;
-    queueMicrotask(() => {
-      if (!disposed) layoutNewWords();
-    });
+    queueMicrotask(layoutOnceConnected);
   });
 
   // effects run after the bindings, so the new config classes are applied
