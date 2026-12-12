@@ -1,6 +1,9 @@
 import { io } from "socket.io-client";
 
-export default io(
+import { isDevEnvironment } from "../../utils/env";
+import { installSimulatedPing } from "./simulated-ping";
+
+const socket = io(
   window.location.hostname === "localhost"
     ? "http://localhost:3005"
     : "https://tribe.monkeytype.com",
@@ -12,3 +15,7 @@ export default io(
     reconnection: false,
   },
 );
+
+if (isDevEnvironment()) installSimulatedPing(socket);
+
+export default socket;

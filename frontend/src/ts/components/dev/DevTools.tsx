@@ -1,6 +1,7 @@
 import { JSXElement, lazy, onMount, Suspense } from "solid-js";
 
 import { getClientState, getRoomState } from "../../states/tribe";
+import { TribePingControl } from "./TribePingControl";
 
 let DevComponents: (() => JSXElement) | undefined;
 
@@ -39,9 +40,12 @@ if (import.meta.env.DEV) {
       <div class="fixed right-8 bottom-8 -z-1 text-[3rem] text-sub opacity-25">
         local
       </div>
-      {/* tribe client and room state */}
-      <div class="fixed z-1000">
-        {getClientState()} - {getRoomState()}
+      {/* tribe client and room state, this tab's simulated tribe ping */}
+      <div class="fixed bottom-0 left-0 z-1000 flex items-center gap-4 rounded-tr bg-bg px-2 py-1 text-sm text-sub">
+        <div>
+          {getClientState()} - {getRoomState()}
+        </div>
+        <TribePingControl />
       </div>
       <Suspense>
         <LazyTanstackDevtools />

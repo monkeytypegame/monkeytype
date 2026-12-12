@@ -5,6 +5,10 @@ import { getCurrentInput } from "../test/engine/events/data";
 import { getActiveWordIndex, isTestFinished } from "../test/engine/state";
 import { words } from "../test/engine/test-words";
 import { typeChar } from "./typing-driver";
+import {
+  getSimulatedPing,
+  setSimulatedPing,
+} from "../tribe/tribe-socket/simulated-ping";
 
 type RaceTyping = {
   wpm: number;
@@ -163,6 +167,13 @@ export const tribeHandle = {
   ready: async (): Promise<void> => {
     (await tribe()).readyUp();
   },
+  /**
+   * Simulates this tab's ping to the tribe server: messages each way wait
+   * half of `ms`, give or take half the `jitter`. Per tab, kept across
+   * reloads; 0 turns it off.
+   */
+  setPing: (ms: number, jitter = 0): void => setSimulatedPing(ms, jitter),
+  getPing: getSimulatedPing,
   /** Leaves the room. */
   leave: async (): Promise<void> => {
     (await tribe()).leaveRoom();
