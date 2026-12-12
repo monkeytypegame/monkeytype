@@ -215,8 +215,15 @@ export const [getPaceCaretWpm, setPaceCaretWpm] = createSignal<
 export const [getCurrentQuote, setCurrentQuote] =
   createSignal<QuoteWithTextSplit | null>(null);
 
-export const [getLastSignedOutResult, setLastSignedOutResult] =
-  createSignal<CompletedEvent | null>(null);
+export type LastSignedOutData = {
+  result: CompletedEvent;
+  // a promise: encoding is async, and a newer test's data must not be
+  // overwritten by an older encode finishing late
+  compressedEventLog: Promise<string | undefined>;
+};
+
+export const [getLastSignedOutData, setLastSignedOutData] =
+  createSignal<LastSignedOutData | null>(null);
 
 export const getKeymapLayout = createRoot(() =>
   createMemo<{
