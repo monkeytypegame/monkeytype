@@ -1,10 +1,10 @@
 import "../../../__harness__/mock-static";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { __testing as layoutTesting } from "../../../../src/ts/components/pages/test/words-layout";
 import { setConfigStore } from "../../../../src/ts/config/store";
 import {
   appendRenderedWord,
-  invalidateTypoHintsLayout,
   replaceWords,
   resetWordsRender,
   setActiveWord,
@@ -134,7 +134,7 @@ describe("TypoHints", () => {
 
     // eg. a bigger font
     hintWidth = 12;
-    invalidateTypoHintsLayout();
+    layoutTesting.invalidateTestPageTypoHintsLayout();
 
     expect(hintsOf(container).map((hint) => hint.textContent)).toEqual(["xy"]);
   });

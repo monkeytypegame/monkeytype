@@ -4,7 +4,7 @@ import { isAuthenticated } from "../../../../auth/state";
 import { getConfig } from "../../../../config/store";
 import { getLocalPB, getUserData } from "../../../../queries/user";
 import { getCurrentQuote } from "../../../../states/test";
-import { getActiveFunboxes } from "../../../../test/funbox/list";
+import { getActiveFunboxes } from "../../../../test/engine/funbox/list";
 import { formatAccuracy, formatTypingSpeed } from "../../../../utils/format";
 import { getMode2 } from "../../../../utils/misc";
 import { Notice } from "./Notice";

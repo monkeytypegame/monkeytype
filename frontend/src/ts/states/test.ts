@@ -90,7 +90,8 @@ export const showOutOfFocusWarning = createRoot(() =>
   ),
 );
 
-// max-height of the warning, kept in sync with the words wrapper by the words layout.
+// max-height of the warning, kept in sync with the words wrapper by TestPage
+// (3 lines, as Words measures them).
 export const [outOfFocusMaxHeight, setOutOfFocusMaxHeight] = createSignal<
   number | undefined
 >(undefined);
@@ -109,18 +110,33 @@ export const [wordsInputPosition, setWordsInputPosition] =
   createSignal<WordsInputPosition>({ centerY: 0, left: 0 });
 
 // whether #wordsInput has focus, set by WordsInput on focus/blur: false while
-// the window is out of focus. Words shows the caret while it's true
+// the window is out of focus. The test's Words shows the caret while it's true
 export const [isWordsInputFocused, setWordsInputFocused] = createSignal(false);
 
-// Words scrolls the window to the active word on each request (during a test)
+// TestPage scrolls the window to the active word on each request (during a
+// test)
 export const [trackScrollWindowToActiveWord, triggerScrollWindowToActiveWord] =
   createTrigger();
+
+/** Where the caret is heading, in page coordinates. */
+export type CaretPosition = {
+  /** the caret's left edge */
+  x: number;
+  /** the caret's vertical centre */
+  y: number;
+};
+
+// set from the test's Words main caret on each move (also while its style is off:
+// where it would be). Monkey power sparks from it
+export const [mainCaretPosition, setMainCaretPosition] = createSignal<
+  CaretPosition | undefined
+>();
 
 // dev options: shows #wordsInput below the words
 export const [isRealWordsInputShown, setRealWordsInputShown] =
   createSignal(false);
 
-// bound to #words by Words, #wordsWrapper by TestPage.
+// bound to the test page's Words (the words, their wrapper).
 // Other modules write here instead of touching the DOM directly.
 export const [isWordsHidden, setWordsHidden] = createSignal(false);
 export const [isWordsWrapperHidden, setWordsWrapperHidden] =

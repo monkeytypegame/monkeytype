@@ -2,6 +2,8 @@
   "$schema": "https://turbo.build/schema.json",
   "globalDependencies": [".env"],
   "globalPassThroughEnv": ["TMPDIR"],
+  // one persistent dev task per package, plus frontend and backend
+  "concurrency": "20",
   "tasks": {
     "parallel": {
       "dependsOn": ["^parallel"]
