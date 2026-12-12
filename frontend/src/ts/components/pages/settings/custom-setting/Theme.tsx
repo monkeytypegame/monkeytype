@@ -305,10 +305,10 @@ export function Theme(): JSXElement {
 
 function CustomThemeButton(props: { theme: CustomTheme }): JSXElement {
   const themeColors = () => convertCustomColorsToTheme(props.theme.colors);
+  const displayName = () => replaceUnderscoresWithSpaces(props.theme.name);
 
   return (
-    <button
-      type="button"
+    <div
       style={{
         "--bg": themeColors().bg,
         "--main": themeColors().main,
@@ -316,16 +316,21 @@ function CustomThemeButton(props: { theme: CustomTheme }): JSXElement {
         "--text": themeColors().text,
       }}
       class={cn(
-        "group/theme grid grid-cols-[auto_1fr_auto] justify-between p-0 ring-4 ring-transparent",
+        "group/theme relative grid grid-cols-[auto_1fr_auto] items-center justify-between rounded p-0 ring-4 ring-transparent",
         "bg-(--bg) text-(--main)",
-        "hover:ring-(--main)",
+        "hover:ring-(--main) has-focus-visible:ring-(--main)",
         "transition-[opacity,color,background,box-shadow] duration-125",
       )}
-      onClick={() => {
-        setConfig("customThemeColors", [...props.theme.colors]);
-      }}
       data-theme-id={props.theme._id}
     >
+      <button
+        type="button"
+        aria-label={`Select custom theme ${displayName()}`}
+        class="absolute inset-0 cursor-pointer rounded focus-visible:outline-none"
+        onClick={() => {
+          setConfig("customThemeColors", [...props.theme.colors]);
+        }}
+      ></button>
       <Button
         variant="text"
         fa={{
@@ -333,12 +338,11 @@ function CustomThemeButton(props: { theme: CustomTheme }): JSXElement {
           fixedWidth: true,
         }}
         class={cn(
-          "mx-1 p-2",
+          "relative z-1 mx-1 p-2",
           "[--themable-button-hover-text:var(--main)] [--themable-button-text:var(--sub)]",
-          "opacity-0 group-hover/theme:opacity-100",
+          "opacity-0 group-focus-within/theme:opacity-100 group-hover/theme:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100",
         )}
-        onClick={(e) => {
-          e.stopPropagation();
+        onClick={() => {
           showSimpleModal({
             title: "Update custom theme",
             schema: z.object({
@@ -389,7 +393,9 @@ function CustomThemeButton(props: { theme: CustomTheme }): JSXElement {
           });
         }}
       />
-      <div>{replaceUnderscoresWithSpaces(props.theme.name)}</div>
+      <div class="pointer-events-none relative z-1 text-center">
+        {displayName()}
+      </div>
       <Button
         variant="text"
         fa={{
@@ -397,12 +403,11 @@ function CustomThemeButton(props: { theme: CustomTheme }): JSXElement {
           fixedWidth: true,
         }}
         class={cn(
-          "mx-1 p-2",
+          "relative z-1 mx-1 p-2",
           "[--themable-button-hover-text:var(--main)] [--themable-button-text:var(--sub)]",
-          "opacity-0 group-hover/theme:opacity-100",
+          "opacity-0 group-focus-within/theme:opacity-100 group-hover/theme:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100",
         )}
-        onClick={(e) => {
-          e.stopPropagation();
+        onClick={() => {
           showSimpleModal({
             title: "Delete custom theme",
             text: `Are you sure you want to delete the custom theme "${replaceUnderscoresWithSpaces(props.theme.name)}"? This action cannot be undone.`,
@@ -426,7 +431,7 @@ function CustomThemeButton(props: { theme: CustomTheme }): JSXElement {
           });
         }}
       />
-    </button>
+    </div>
   );
 }
 
@@ -435,10 +440,10 @@ function CustomThemeButton(props: { theme: CustomTheme }): JSXElement {
 function ThemeButton(props: { theme: ThemeWithName }): JSXElement {
   const isActive = () => getConfig.theme === props.theme.name;
   const isFav = () => getConfig.favThemes.includes(props.theme.name);
+  const displayName = () => replaceUnderscoresWithSpaces(props.theme.name);
 
   return (
-    <button
-      type="button"
+    <div
       style={{
         "--bg": props.theme.bg,
         "--main": props.theme.main,
@@ -446,25 +451,36 @@ function ThemeButton(props: { theme: ThemeWithName }): JSXElement {
         "--text": props.theme.text,
       }}
       class={cn(
-        "group/theme grid grid-cols-[1fr_auto_1fr] justify-between p-1 ring-4 ring-transparent",
+        "group/theme relative grid grid-cols-[1fr_auto_1fr] items-center justify-between rounded p-1 ring-4 ring-transparent",
         "bg-(--bg) text-(--main)",
-        // "hover:bg-(--text) hover:text-(--bg)",
-        "hover:ring-(--main)",
+        "hover:ring-(--main) has-focus-visible:ring-(--main)",
         "transition-[opacity,color,background,box-shadow] duration-125",
         isActive() && "ring-4 ring-(--main)",
       )}
-      onClick={() => {
-        if (isActive()) return;
-        setConfig("theme", props.theme.name);
-      }}
     >
-      <div
+      <button
+        type="button"
+        aria-label={`Select theme ${displayName()}`}
+        aria-pressed={isActive()}
+        class="absolute inset-0 cursor-pointer rounded focus-visible:outline-none"
+        onClick={() => {
+          if (isActive()) return;
+          setConfig("theme", props.theme.name);
+        }}
+      ></button>
+      <button
+        type="button"
+        aria-label={
+          isFav()
+            ? `Remove ${displayName()} from favorite themes`
+            : `Favorite ${displayName()} theme`
+        }
+        aria-pressed={isFav()}
         class={cn(
-          "grid place-self-start rounded-full bg-(--bg) p-1 opacity-0 transition-[opacity,color] duration-125 group-hover/theme:opacity-100 hover:text-(--text)",
+          "relative z-1 grid cursor-pointer place-self-start rounded-full bg-(--bg) p-1 opacity-0 transition-[opacity,color] duration-125 group-focus-within/theme:opacity-100 group-hover/theme:opacity-100 hover:text-(--text) focus-visible:opacity-100 focus-visible:outline-none [@media(hover:none)]:opacity-100",
           isFav() && "opacity-100",
         )}
-        onClick={(e) => {
-          e.stopPropagation();
+        onClick={() => {
           if (isFav()) {
             setConfig(
               "favThemes",
@@ -476,17 +492,17 @@ function ThemeButton(props: { theme: ThemeWithName }): JSXElement {
         }}
       >
         <Fa icon="fa-star" variant={isFav() ? "solid" : "regular"} fixedWidth />
-      </div>
-      <div>{replaceUnderscoresWithSpaces(props.theme.name)}</div>
+      </button>
+      <div class="pointer-events-none relative z-1">{displayName()}</div>
       <ThemeBubbles
         inset={false}
         colors={props.theme}
         class={cn(
-          "mr-1 place-self-end self-center opacity-0 transition-opacity duration-125 group-hover/theme:opacity-100",
+          "pointer-events-none relative z-1 mr-1 place-self-end self-center opacity-0 transition-opacity duration-125 group-hover/theme:opacity-100",
           isActive() && "opacity-100",
         )}
       />
-    </button>
+    </div>
   );
 }
 
@@ -529,6 +545,8 @@ function Picker(props: { color: ColorName }): JSXElement {
     updateCustomThemeDraftColor(key, color);
   });
 
+  const inputId = () => `customTheme_${props.color}`;
+
   return (
     <div
       class="grid w-full grid-cols-[1fr_1fr_min-content] items-center gap-2"
@@ -545,8 +563,9 @@ function Picker(props: { color: ColorName }): JSXElement {
         "--picker-colorfulErrorExtra": getTheme().colorfulErrorExtra,
       }}
     >
-      <div>{text()}</div>
+      <label for={inputId()}>{text()}</label>
       <input
+        id={inputId()}
         class="w-full"
         type="text"
         autocomplete="off"
@@ -565,6 +584,8 @@ function Picker(props: { color: ColorName }): JSXElement {
         <input
           ref={(el) => (colorInputRef = el)}
           type="color"
+          tabIndex={-1}
+          aria-hidden="true"
           value={getTheme()[props.color]}
           onInput={debouncedInput}
           class="pointer-events-none col-[1/1] row-[1/1] m-0 h-full w-0 p-0 opacity-0"
@@ -578,6 +599,7 @@ function Picker(props: { color: ColorName }): JSXElement {
           // }}
         />
         <Button
+          aria-label={`Pick ${text()} color`}
           class={cn(
             `col-[1/1] row-[1/1]`,
             `bg-(--picker-${props.color}) text-(--picker-bg)`,
