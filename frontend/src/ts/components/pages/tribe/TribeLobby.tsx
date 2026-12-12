@@ -80,11 +80,13 @@ function SpectatedRace(): JSXElement {
           class="content-grid w-full justify-self-center"
           style={{
             "max-width": isFullWidth() ? "100%" : `${getConfig.maxLineWidth}ch`,
-            "font-size": `${getConfig.fontSize}rem`,
           }}
         >
           <Show when={!hasAnyRaceParticipantFinished()}>
-            <TribeBars class="mb-[1em] text-base" spectating />
+            {/* spaced by the test font size, sized like the page text */}
+            <div class="full-width mb-[1em]">
+              <TribeBars class="text-base" spectating />
+            </div>
           </Show>
           <Show when={showWords()}>
             {/* like the test page's words: past the inline padding */}

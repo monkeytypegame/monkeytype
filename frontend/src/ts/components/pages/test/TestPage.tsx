@@ -436,7 +436,10 @@ export function TestPage(): JSXElement {
           />
           {/* as wide as the words; nobody races a practice */}
           <Show when={!isPracticeShown()}>
-            <TribeBars class="full-width mb-[1em] text-base" />
+            {/* spaced by the test font size, sized like the page text */}
+            <div class="full-width mb-[1em]">
+              <TribeBars class="text-base" />
+            </div>
           </Show>
         </Show>
         <div>
