@@ -1,4 +1,4 @@
-import { getConfig } from "../../config/store";
+import { getConfig } from "../../../config/store";
 import { FunboxProperty, getFunboxObject } from "@monkeytype/funbox";
 import { FunboxName } from "@monkeytype/schemas/configs";
 

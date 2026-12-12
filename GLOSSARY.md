@@ -101,6 +101,14 @@ _Avoid_: restarting setting, test-affecting config
 The full record of one test's key presses, key releases, inputs and timer ticks, in order, with their timing. Enough to replay the test and recompute its result.
 _Avoid_: replay (the playback of an event log), input log, keylog
 
+**Compressed event log**:
+An event log as one base64 string, for uploading, copying and pasting: a marker then the gzipped log, so it always starts with `MTEVENTLOG//`.
+_Avoid_: serialized event log, encoded event log
+
+**Saved event log**:
+The one event log saved for a user: their fastest time 60 result at or above a minimum speed. Only a faster result replaces it, and it goes when the user's personal bests are cleared.
+_Avoid_: kept event log, PB event log (it follows the fastest time 60 result in any language, not a personal best), archived event log
+
 ## Theming
 
 **Theme attributes**:

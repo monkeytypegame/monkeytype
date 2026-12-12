@@ -1,24 +1,28 @@
-import { getTestSettings } from "./engine/test-settings";
-import { getConfig } from "../config/store";
-import { setConfig, setQuoteLengthAll, toggleFunbox } from "../config/setters";
-import { Wordset, FunboxWordsFrequency, withWords } from "./wordset";
+import { getTestSettings } from "./test-settings";
+import { getConfig } from "../../config/store";
+import {
+  setConfig,
+  setQuoteLengthAll,
+  toggleFunbox,
+} from "../../config/setters";
+import { Wordset, FunboxWordsFrequency, withWords } from "../wordset";
 import {
   Quote,
   QuoteWithTextSplit,
   getQuoteById,
   getLanguageQuotes,
-} from "../constants/quotes";
-import { pickFavoriteQuote, pickQueuedQuote } from "./quote-picker";
-import { getFavoriteQuoteIds } from "../queries/user";
-import * as BritishEnglish from "./british-english";
-import * as LazyMode from "./lazy-mode";
-import * as EnglishPunctuation from "./english-punctuation";
+} from "../../constants/quotes";
+import { pickFavoriteQuote, pickQueuedQuote } from "../quote-picker";
+import { getFavoriteQuoteIds } from "../../queries/user";
+import * as BritishEnglish from "../british-english";
+import * as LazyMode from "../lazy-mode";
+import * as EnglishPunctuation from "../english-punctuation";
 import * as PractiseWords from "./practise-words";
-import * as Misc from "../utils/misc";
-import * as Strings from "../utils/strings";
-import * as Arrays from "../utils/arrays";
-import * as GetText from "../utils/generate";
-import { FunboxWordOrder } from "../utils/json-data";
+import * as Misc from "../../utils/misc";
+import * as Strings from "../../utils/strings";
+import * as Arrays from "../../utils/arrays";
+import * as GetText from "../../utils/generate";
+import { FunboxWordOrder } from "../../utils/json-data";
 import {
   findSingleActiveFunboxWithFunction,
   getActiveFunboxes,
@@ -29,13 +33,17 @@ import {
 import {
   GenerationSupersededError,
   WordGenError,
-} from "../utils/word-gen-error";
+} from "../../utils/word-gen-error";
 
-import { showLoaderBar, hideLoaderBar } from "../states/loader-bar";
+import { showLoaderBar, hideLoaderBar } from "../../states/loader-bar";
 import { PolyglotWordset } from "./funbox/funbox-functions";
 import { LanguageObject } from "@monkeytype/schemas/languages";
-import { getCurrentQuote, isRepeated, setCurrentQuote } from "../states/test";
-import * as TestWords from "./engine/test-words";
+import {
+  getCurrentQuote,
+  isRepeated,
+  setCurrentQuote,
+} from "../../states/test";
+import * as TestWords from "./test-words";
 
 //pin implementation
 const random = Math.random;

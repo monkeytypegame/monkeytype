@@ -3,8 +3,9 @@ import type { Keycode } from "./keys";
 import { Mode2Schema, ModeSchema } from "./shared";
 import { CustomTextLimitModeSchema } from "./util";
 
-// Event log schemas and the types inferred from them. The functions live in
-// @monkeytype/event-log. The live log's `ms` timestamps are frontend only.
+// Event log schemas and the types inferred from them. The functions (the
+// codec, eligibility) live in @monkeytype/event-log. The live log's `ms`
+// timestamps are frontend only.
 
 export const InsertInputTypeSchema = z.enum([
   "insertText",
@@ -174,3 +175,59 @@ export const EventLogSchema = z
   })
   .strict();
 export type EventLog = z.infer<typeof EventLogSchema>;
+
+/** One array per data field of a type, a slot per event, `null` where absent. */
+const ColumnsSchema = z.record(z.string(), z.array(z.unknown()));
+
+/**
+ * Columns instead of an event per row, so every field name is written once.
+ * `types` has a char per event (`d` keydown, `u` keyup, `t` timer, `i` input,
+ * `c` composition), `deltaCentiMs` the integer time
+ * since the previous event in hundredths of a ms (the first one's since test
+ * start, so it can be negative), and each type's data fields are columns over
+ * that type's events, in order.
+ */
+export const ColumnEventLogSchema = z
+  .object({
+    version: z.literal(EVENT_LOG_VERSION),
+    context: EventLogContextSchema,
+    types: z.string().regex(/^[dutic]*$/),
+    deltaCentiMs: z.array(z.number().int()),
+    keydown: ColumnsSchema,
+    keyup: ColumnsSchema,
+    timer: ColumnsSchema,
+    input: ColumnsSchema,
+    composition: ColumnsSchema,
+  })
+  .strict();
+export type ColumnEventLog = z.infer<typeof ColumnEventLogSchema>;
+
+/**
+ * 12 base64 chars, so exactly 9 bytes (`31 31 15 10 d4 cb 38 6f ff`): the
+ * whole compressed log is valid base64, and decoding it gives these bytes
+ * followed by the gzip bytes, unchanged.
+ */
+export const COMPRESSED_EVENT_LOG_PREFIX = "MTEVENTLOG//";
+
+/**
+ * How an event log is uploaded, returned and pasted: base64 of the marker
+ * bytes then the gzipped column JSON, so it starts with `MTEVENTLOG//`. The
+ * backend never decompresses it (the anticheat does, privately); it stores
+ * the decoded bytes, marker included.
+ */
+export const CompressedEventLogSchema = z
+  .string()
+  .regex(/^MTEVENTLOG\/\/[A-Za-z0-9+/]*={0,2}$/)
+  .refine((value): value is CompressedEventLog =>
+    value.startsWith(COMPRESSED_EVENT_LOG_PREFIX),
+  );
+export type CompressedEventLog =
+  `${typeof COMPRESSED_EVENT_LOG_PREFIX}${string}`;
+
+/**
+ * A saved event log slot: the configured key the result matched,
+ * `${mode}${mode2}` (eg. `time60`) or `${language}${mode}${mode2}` (eg.
+ * `englishtime60`).
+ */
+export const SavedEventLogSlotSchema = z.string().min(1).max(100);
+export type SavedEventLogSlot = z.infer<typeof SavedEventLogSlotSchema>;

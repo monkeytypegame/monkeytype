@@ -19,7 +19,7 @@ Each step can start once the previous step's **bold** items are done. Everything
 - [x] 7. **T6a** engine state (done) → **T6b** restart via flag (done) and **T6c** finish split (done).
 - [ ] 8. **T7** drop the page-mount workaround (done). Alongside: **T8a → T8a2 → T8b → T8c → T8d** dissolve test-logic (U6 done with T6c). C4 done (it no longer needed T8d).
 - [ ] 9. **CL1–CL4** final cleanup, including the announced removal of legacy theme selectors.
-- [ ] 10. **TR1** tribe.
+- [ ] 10. **RW1** reusable Words (done), then **TR1** tribe.
 
 ## The shape
 
@@ -57,7 +57,7 @@ Every track can start now. These are the only steps that wait on another track:
 | **L12** test/caret SCSS | T1, T3 | Rewrites styles for elements those steps change |
 | **CL1** delete the DOM-wrapper library | T7, T8d, all L, U2 | Its last users go away there |
 | **CL3** remove legacy theme selectors | T1, L11, L12 | Bundled themes must be moved over first |
-| **TR1** tribe | CL | Lands after everything else |
+| **TR1** tribe | CL, RW1 | Lands after everything else; spectating and other players' carets build on reusable Words |
 
 Fully independent from start to finish: H, U1–U5d, U7, U8a–U8d, C1–C3, C5, EP1, EP2, EP4, L1, L2, L4–L10, L13.
 
@@ -97,7 +97,7 @@ Serial; each step needs the previous one. Verify each in the browser (`__mt.chec
 | [x] | T6c | L · PR | **Finish split**: synchronous `finish()`/`fail()` (force-release keys, then freeze the EventLog; later events dropped), result computed after a paint (current active tags read via the tags getter, replacing test-logic's `__nonReactive` read), save-status signal with retry; PB check and today tracker move to the result screen (getters / async `*Once`), dropping their `__nonReactive` reads; TestPage shows the result when the fade-out ends, or a spinner until it's ready. Profile a worst-case long test | T6a | Done in [#8602](https://github.com/monkeytypegame/monkeytype/pull/8602): `Engine.finish(end)` is synchronous (timer, key release, frozen log, phase `finished`, `isResultPending()`); after a paint (`test/engine/after-paint.ts`) the engine builds the result with its validity (`test/engine/result-data.ts`: `buildResultData`, `getResultData()`, kept until the next finish) and publishes it, the frozen log included (`eventLog`; `recordEnd`, `publishFrozenLog`, `getFrozenLog`, `isResultCalculating`, `isResultLoading` and the test state's last result are gone). Save status in the engine (`Engine.save(run)`, `getSaveStatus()`, `Engine.retrySave()`); test-logic reacts in one effect on `getResultData()`. TestPage fades on the phase and shows the result or the spinner; the bridge's finish fade is gone. Today tracker: async `getSecondsTypedSinceOnce`, a signal the result screen reads. Profiled 19k events (dev): result 32ms after finish, no long frames |
 | [x] | T7 | S · PR | Remove the page wrapper's **"mount only once attached" workaround**; check nothing measures before attach. Done in [#8632](https://github.com/monkeytypegame/monkeytype/pull/8632): pages mount in the document, `AnimeSwap` (`components/common/anime/AnimeSwap.tsx`) builds the next page once the old one exited (spec Q36) | T6, L3, L4, L5 | |
 | [ ] | T8 | split | **Dissolve test-logic**, in four steps (spec, "test-logic dissolves"). Can run beside T7 | T6 | The glue module between engine and UI |
-| [ ] | T8a | S · commit | Move the modules the engine needs into `test/engine/`: words generator, custom text, practise words, funbox functions, pace-caret timing (and tts if funbox needs it). The engine lint's "modules around it" group shrinks to what's left outside; no special cases. Move only, no logic change | T6 | |
+| [x] | T8a | S · commit | Move the modules the engine needs into `test/engine/`: words generator, custom text, practise words, funbox functions, pace-caret timing (and tts if funbox needs it). The engine lint's "modules around it" group shrinks to what's left outside; no special cases. Move only, no logic change | T6 | Done in 9a9e64cb5: `test/engine/` gains `words-generator.ts`, `custom-text.ts`, `practise-words.ts`, `pace-caret.ts`, `tts.ts` and `funbox/` (whole folder, `funbox.ts` included: init's `Funbox.activate` joins the engine in T8b); tests moved to `__tests__/test/engine/`. Lint group: test-logic, test-page-bridge, timer-effects |
 | [ ] | T8a2 | M · PR | **Custom text becomes a store**: the current custom text and the saved texts (with long-text progress) are reactive, persisted to localStorage as now. One batched setter replaces the `set*` sequence, so the limit no longer depends on the call order (`setText`/`setMode` reset it today); the custom text indicator (name, `isLong`) moves into it, so it can't drift from the text. The restart flag effect watches it: a change restarts like a flagged config key, without serialising the text (identity or a version). Callers stop restarting after writing it (custom text modal, saved texts, challenges, URL test settings, practise words, `__mt.setCustomText`); SavedTextsModal drops its manual refresh. Test: practise words' start and revert still restart once | T8a | |
 | [ ] | T8b | L · PR | **Restart and generation into the engine**: the restart request and its request-time steps (no_quit refusal, quick-restart block, incomplete test, repeat detection, practise-words revert) with their notifications, the `changeRequiresRestart` flag effect, `prepareRestart`/`init`/`addWord`; callers call the engine's restart command | T8a2 | |
 | [ ] | T8c | L · PR | **Finish and result into the engine**: `startTest`, `fail`'s notifications, the rest of `onResult` (incomplete tests, long custom text progress, today's seconds, tag PBs, notifications) and the full save (API request, local result, xp, crown, daily rank: `Engine.save` takes no `run`). UI parts (confetti, replay, result display state, crown shown) become TestResult/TestPage effects; test-start analytics an effect in the analytics integration (`integrations/analytics.ts`) | T8b | |
@@ -170,11 +170,17 @@ Serial; each step needs the previous one. Verify each in the browser (`__mt.chec
 | [ ] | CL3 | M · PR | **Announced removal of legacy theme selectors** (old ids, classes, `letter`): the single break for user custom CSS; `<letter>`/`<hint>` become `<span>`s (live test, words history, replay) and drop their state classes; delete remaining SCSS | T1, L11, L12 |
 | [ ] | CL4 | S · commit | Update coding standards and agent docs to describe only the final patterns; done only when `grep -rn "Stepping stone:" frontend/src` finds nothing | CL1 |
 
+## Track RW: reusable Words (prep for tribe spectating)
+
+| Done | ID | Size | Step | Blocked by |
+|---|---|---|---|---|
+| [x] | RW1 | L · PR | Words mountable anywhere: renders a given render source (`createWordsRender()`; the local test's is `localWordsRender`), follows the player it holds (main caret, line jumps, tape); per-mount shown words (line jump, tape scroll); test facts as props, side effects as callbacks (no global test-state writes); Words renders its own clipping wrapper (overlays as children); `TestPageWords` is the test page's mount (ids, pace caret, click to focus, overflow and rendered-word checks, input position, window scroll). Follow-the-leader and other players' carets left to TR1. Done in [#8687](https://github.com/monkeytypegame/monkeytype/pull/8687). Behaviour change: a full re-layout no longer writes the global focus state, so the out of focus warning keeps "focus the window" after one, and the words stay blurred while unfocused instead of unblurring for a second | none |
+
 ## Track TR: tribe (last)
 
 | Done | ID | Size | Step | Blocked by |
 |---|---|---|---|---|
-| [ ] | TR1 | L · PR | Rebuild tribe on the final architecture (router, Words, caret boundary, engine commands), taking the `newtribemerge` branch's logic and recorded tribe decisions, not porting its files one-for-one. Tribe carets are rendered by Words like the pace caret, added to the layout's `allCarets` (see the spec's Carets); `tribe-carets.ts` isn't ported | CL |
+| [ ] | TR1 | L · PR | Rebuild tribe on the final architecture (router, Words, caret boundary, engine commands), taking the `newtribemerge` branch's logic and recorded tribe decisions, not porting its files one-for-one. Tribe carets are rendered by Words like the pace caret, added to the layout's `allCarets` (see the spec's Carets): other players as positions-only carets on the test page's mount; `tribe-carets.ts` isn't ported. Spectating mounts Words with a render source fed the followed player's (or leader's) position; settle the open points in the spec's Spectating first, incl. the server sending the seed to mid-race joiners | CL, RW1 |
 
 ## Suggested sequencing for 2–3 people
 

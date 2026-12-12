@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import type * as CustomTextModule from "../../src/ts/test/custom-text";
+import type * as CustomTextModule from "../../../src/ts/test/engine/custom-text";
 
-describe("test/custom-text.ts", () => {
+describe("test/engine/custom-text.ts", () => {
   let CustomText: typeof CustomTextModule;
 
   // The module holds module-level LocalStorageWithSchema instances with
@@ -9,7 +9,7 @@ describe("test/custom-text.ts", () => {
   beforeEach(async () => {
     localStorage.clear();
     vi.resetModules();
-    CustomText = await import("../../src/ts/test/custom-text");
+    CustomText = await import("../../../src/ts/test/engine/custom-text");
   });
 
   describe("setCustomText / getCustomText", () => {
@@ -91,7 +91,7 @@ describe("test/custom-text.ts", () => {
         JSON.stringify({ bar: { text: "a b c", progress: 7 } }),
       );
       vi.resetModules();
-      CustomText = await import("../../src/ts/test/custom-text");
+      CustomText = await import("../../../src/ts/test/engine/custom-text");
 
       expect(CustomText.getCustomTextLongProgress("bar")).toBe(7);
     });
@@ -180,7 +180,7 @@ describe("test/custom-text.ts", () => {
         JSON.stringify({ t: { text: "a|b c d|e" } }),
       );
       vi.resetModules();
-      CustomText = await import("../../src/ts/test/custom-text");
+      CustomText = await import("../../../src/ts/test/engine/custom-text");
 
       expect(CustomText.getCustomTextIsPipeDelimiter("t")).toBe(false);
       // without the flag, pipes are just characters inside words
@@ -196,7 +196,7 @@ describe("test/custom-text.ts", () => {
         }),
       );
       vi.resetModules();
-      CustomText = await import("../../src/ts/test/custom-text");
+      CustomText = await import("../../../src/ts/test/engine/custom-text");
 
       expect(CustomText.getCustomText("legacy")).toStrictEqual(["old", "text"]);
       expect(CustomText.getCustomTextIsPipeDelimiter("legacy")).toBe(false);

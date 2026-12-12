@@ -1,12 +1,14 @@
+import { randomBytes } from "node:crypto";
 import { gunzipSync, gzipSync } from "node:zlib";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { EventLog } from "@monkeytype/schemas/event-log";
+import type { CompressedEventLog } from "@monkeytype/schemas/event-log";
 import {
-  type CompressedEventLog,
   compressEventLog,
   decompressEventLog,
-  isCompressedEventLog,
-} from "../../../../src/ts/test/engine/events/compress";
+  MAX_COMPRESSED_EVENT_LOG_BYTES,
+  MAX_DECOMPRESSED_EVENT_LOG_BYTES,
+} from "../src/compress";
 import { log } from "./compress-fixture";
 
 type Columns = {
@@ -27,16 +29,6 @@ async function columnsOf(log: EventLog): Promise<Columns> {
 function compressColumns(columns: unknown): CompressedEventLog {
   return `MTEVENTLOG//${gzipSync(JSON.stringify(columns)).toString("base64")}`;
 }
-
-describe("isCompressedEventLog", () => {
-  it("accepts a string with the MTEVENTLOG// prefix", () => {
-    expect(isCompressedEventLog("MTEVENTLOG//H4sI")).toBe(true);
-  });
-
-  it("rejects plain event log JSON", () => {
-    expect(isCompressedEventLog('{"context": {}, "events": []}')).toBe(false);
-  });
-});
 
 describe("compressed event log", () => {
   it("round trips to the original log", async () => {
@@ -98,7 +90,9 @@ describe("compressed event log", () => {
   });
 
   it("rejects a row-format log", async () => {
-    await expect(decompressEventLog(compressColumns(log))).rejects.toThrow();
+    await expect(decompressEventLog(compressColumns(log))).rejects.toThrow(
+      "decode failed",
+    );
   });
 
   it("rejects columns that don't match the event count", async () => {
@@ -117,8 +111,74 @@ describe("compressed event log", () => {
       "bogus",
       "end",
     ];
-    await expect(
-      decompressEventLog(compressColumns(columns)),
-    ).rejects.toThrow();
+    await expect(decompressEventLog(compressColumns(columns))).rejects.toThrow(
+      "decode failed",
+    );
+  });
+
+  it("rejects bytes that aren't gzip", async () => {
+    const notGzip = `MTEVENTLOG//${Buffer.from("hello").toString("base64")}`;
+    await expect(decompressEventLog(notGzip)).rejects.toThrow("gunzip failed");
+  });
+
+  it("rejects gzip that isn't JSON", async () => {
+    const notJson = `MTEVENTLOG//${gzipSync("{nope").toString("base64")}`;
+    await expect(decompressEventLog(notJson)).rejects.toThrow(
+      "JSON parse failed",
+    );
+  });
+
+  it("rejects more gzip bytes than MAX_COMPRESSED_EVENT_LOG_BYTES", async () => {
+    // random bytes don't compress: the gzip is just over the cap
+    const bytes = randomBytes(MAX_COMPRESSED_EVENT_LOG_BYTES);
+    const tooBig = `MTEVENTLOG//${gzipSync(bytes).toString("base64")}`;
+    await expect(decompressEventLog(tooBig)).rejects.toThrow(
+      `> ${MAX_COMPRESSED_EVENT_LOG_BYTES} bytes`,
+    );
+  });
+
+  it("stops gunzipping past MAX_DECOMPRESSED_EVENT_LOG_BYTES (zip bomb)", async () => {
+    const bomb = `MTEVENTLOG//${gzipSync(Buffer.alloc(MAX_DECOMPRESSED_EVENT_LOG_BYTES + 1)).toString("base64")}`;
+    await expect(decompressEventLog(bomb)).rejects.toThrow(
+      `decompressed size > ${MAX_DECOMPRESSED_EVENT_LOG_BYTES} bytes`,
+    );
+  });
+
+  it("stops a zip bomb that passes the compressed cap after about the decompressed cap", async () => {
+    // 16 MB of zeros gzips to ~16 KB: through the compressed cap, 32x the
+    // decompressed cap once unzipped
+    const gzipped = gzipSync(Buffer.alloc(16 * 1024 * 1024));
+    expect(gzipped.length).toBeLessThanOrEqual(MAX_COMPRESSED_EVENT_LOG_BYTES);
+
+    // count what the gunzip stream actually produces
+    let produced = 0;
+    class CountingDecompressionStream extends DecompressionStream {
+      #counted = super.readable.pipeThrough(
+        new TransformStream({
+          transform(chunk, controller) {
+            produced += chunk.length;
+            controller.enqueue(chunk);
+          },
+        }),
+      );
+      override get readable(): DecompressionStream["readable"] {
+        return this.#counted;
+      }
+    }
+    vi.stubGlobal("DecompressionStream", CountingDecompressionStream);
+    try {
+      await expect(
+        decompressEventLog(`MTEVENTLOG//${gzipped.toString("base64")}`),
+      ).rejects.toThrow(
+        `decompressed size > ${MAX_DECOMPRESSED_EVENT_LOG_BYTES} bytes`,
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    // streamed: stopped within a few chunks of the cap, not after 16 MB
+    expect(produced).toBeGreaterThan(MAX_DECOMPRESSED_EVENT_LOG_BYTES);
+    expect(produced).toBeLessThan(
+      MAX_DECOMPRESSED_EVENT_LOG_BYTES + 256 * 1024,
+    );
   });
 });

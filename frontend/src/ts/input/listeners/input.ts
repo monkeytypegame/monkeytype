@@ -17,7 +17,7 @@ import {
   isTestFinished,
 } from "../../test/engine/state";
 import { getCurrentInput } from "../../test/engine/events/data";
-import { areAllWordsGenerated } from "../../test/words-generator";
+import { areAllWordsGenerated } from "../../test/engine/words-generator";
 
 export async function onBeforeInput(event: InputEvent): Promise<void> {
   if (!(event instanceof InputEvent)) {

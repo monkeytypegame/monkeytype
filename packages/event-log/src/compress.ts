@@ -1,33 +1,16 @@
-import { z } from "zod";
 import {
-  EVENT_LOG_VERSION,
-  EventLog,
-  EventLogContextSchema,
+  COMPRESSED_EVENT_LOG_PREFIX,
+  type ColumnEventLog,
+  ColumnEventLogSchema,
+  type CompressedEventLog,
+  type EventLog,
   EventLogSchema,
-  TestEventType,
+  type TestEventType,
 } from "@monkeytype/schemas/event-log";
 
-/**
- * 12 base64 chars, so exactly 9 bytes (`31 31 15 10 d4 cb 38 6f ff`): the
- * whole compressed log is valid base64, and decoding it gives these bytes
- * followed by the gzip bytes, unchanged.
- */
-export const COMPRESSED_EVENT_LOG_PREFIX = "MTEVENTLOG//";
-
-/**
- * How an event log is stored, uploaded and pasted: base64 of the marker bytes
- * then the gzipped column JSON (`ColumnEventLog`), so it starts with
- * `MTEVENTLOG//`.
- */
-export type CompressedEventLog =
-  `${typeof COMPRESSED_EVENT_LOG_PREFIX}${string}`;
-
-/** Checks the prefix only: whether it decodes is up to `decompressEventLog`. */
-export function isCompressedEventLog(
-  value: string,
-): value is CompressedEventLog {
-  return value.startsWith(COMPRESSED_EVENT_LOG_PREFIX);
-}
+// Event log ⇄ `CompressedEventLog`: rows → columns → JSON → gzip → base64,
+// behind the `MTEVENTLOG//` marker. Web APIs only (CompressionStream, atob),
+// so the browser and the anticheat share it.
 
 const TYPE_CHARS = {
   keydown: "d",
@@ -41,30 +24,12 @@ const TYPE_BY_CHAR = Object.fromEntries(
   TYPES.map((type) => [TYPE_CHARS[type], type]),
 ) as Record<string, TestEventType>;
 
-/** One array per data field of a type, a slot per event, `null` where absent. */
-const ColumnsSchema = z.record(z.string(), z.array(z.unknown()));
-
-/**
- * Columns instead of an event per row, so every field name is written once.
- * `types` has a char per event (`TYPE_CHARS`), `deltaCentiMs` the integer time
- * since the previous event in hundredths of a ms (the first one's since test
- * start, so it can be negative), and each type's data fields are columns over
- * that type's events, in order.
- */
-const ColumnEventLogSchema = z
-  .object({
-    version: z.literal(EVENT_LOG_VERSION),
-    context: EventLogContextSchema,
-    types: z.string().regex(/^[dutic]*$/),
-    deltaCentiMs: z.array(z.number().int()),
-    keydown: ColumnsSchema,
-    keyup: ColumnsSchema,
-    timer: ColumnsSchema,
-    input: ColumnsSchema,
-    composition: ColumnsSchema,
-  })
-  .strict();
-type ColumnEventLog = z.infer<typeof ColumnEventLogSchema>;
+/** Checks the marker only: whether it decodes is up to `decompressEventLog`. */
+export function isCompressedEventLog(
+  value: string,
+): value is CompressedEventLog {
+  return value.startsWith(COMPRESSED_EVENT_LOG_PREFIX);
+}
 
 export async function compressEventLog(
   log: EventLog,
@@ -77,23 +42,93 @@ export async function compressEventLog(
   return `${COMPRESSED_EVENT_LOG_PREFIX}${bytesToBase64(bytes)}`;
 }
 
-/** Throws when it isn't a compressed event log or doesn't decode to a valid one. */
+/** cap on the gzip bytes, after the marker (a 350 wpm time 60 log is ~17 KB) */
+export const MAX_COMPRESSED_EVENT_LOG_BYTES = 32 * 1024;
+/**
+ * cap on the gunzipped JSON: the zip-bomb guard (a 350 wpm time 60 log is
+ * ~120 KB). Honest logs compress ~7x, so the compressed cap is hit first.
+ */
+export const MAX_DECOMPRESSED_EVENT_LOG_BYTES = 512 * 1024;
+
+/**
+ * Throws an `Error` naming the step that failed: marker, compressed size,
+ * gunzip (including past `MAX_DECOMPRESSED_EVENT_LOG_BYTES`), JSON, or decode
+ * (the column schema, the column lengths, every rebuilt event).
+ */
 export async function decompressEventLog(
-  compressed: CompressedEventLog,
+  compressed: string,
 ): Promise<EventLog> {
-  // the type can be cast past: the prefix is checked at runtime too
   if (!isCompressedEventLog(compressed)) {
     throw new Error(
       `Not a compressed event log: no ${COMPRESSED_EVENT_LOG_PREFIX} prefix`,
     );
   }
-  const bytes = base64ToBytes(
-    compressed.slice(COMPRESSED_EVENT_LOG_PREFIX.length),
+
+  let gzipped: Uint8Array<ArrayBuffer>;
+  try {
+    gzipped = base64ToBytes(
+      compressed.slice(COMPRESSED_EVENT_LOG_PREFIX.length),
+    );
+  } catch (e) {
+    throw new Error(`base64 decode failed: ${errorMessage(e)}`);
+  }
+  if (gzipped.length > MAX_COMPRESSED_EVENT_LOG_BYTES) {
+    throw new Error(
+      `compressed size ${gzipped.length} > ${MAX_COMPRESSED_EVENT_LOG_BYTES} bytes`,
+    );
+  }
+
+  let json: string;
+  try {
+    json = await gunzip(gzipped, MAX_DECOMPRESSED_EVENT_LOG_BYTES);
+  } catch (e) {
+    throw new Error(`gunzip failed: ${errorMessage(e)}`);
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(json);
+  } catch (e) {
+    throw new Error(`JSON parse failed: ${errorMessage(e)}`);
+  }
+
+  try {
+    return fromColumns(ColumnEventLogSchema.parse(parsed));
+  } catch (e) {
+    throw new Error(`decode failed: ${errorMessage(e)}`);
+  }
+}
+
+/** Reads the stream itself so it can stop as soon as the output passes `maxBytes`. */
+async function gunzip(
+  bytes: Uint8Array<ArrayBuffer>,
+  maxBytes: number,
+): Promise<string> {
+  const reader = new Blob([bytes])
+    .stream()
+    .pipeThrough(new DecompressionStream("gzip"))
+    .getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.length;
+    if (total > maxBytes) {
+      await reader.cancel();
+      throw new Error(`decompressed size > ${maxBytes} bytes`);
+    }
+    chunks.push(value);
+  }
+  const decoder = new TextDecoder();
+  return (
+    chunks.map((chunk) => decoder.decode(chunk, { stream: true })).join("") +
+    decoder.decode()
   );
-  const json = await new Response(
-    new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip")),
-  ).text();
-  return fromColumns(ColumnEventLogSchema.parse(JSON.parse(json)));
+}
+
+function errorMessage(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
 }
 
 function toColumns(log: EventLog): ColumnEventLog {
