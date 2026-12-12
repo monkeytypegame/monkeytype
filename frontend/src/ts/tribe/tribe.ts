@@ -59,6 +59,7 @@ import {
   setRoomTribeMode,
   setSocketId,
   setTribeCaretError,
+  flashTribeCaretMistake,
   setUserProgress,
   setUserResult,
   startRaceData,
@@ -821,6 +822,7 @@ TribeSocket.in.room.raceTick((data) => {
     if (data.room !== undefined) setRoomMinMax(data.room);
     for (const [userId, update] of Object.entries(data.users)) {
       if (update.p !== undefined) positions.push([userId, ...update.p]);
+      if (update.e === true) flashTribeCaretMistake(userId);
       if (update.s === undefined) continue;
       if (room.users[userId]?.isFinished !== false) continue;
       setUserProgress(userId, update.s);

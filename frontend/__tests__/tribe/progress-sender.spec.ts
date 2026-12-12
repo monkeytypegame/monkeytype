@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const local = vi.hoisted(() => ({ wordIndex: 0, input: "", ms: 0 }));
+const local = vi.hoisted(() => ({
+  wordIndex: 0,
+  input: "",
+  ms: 0,
+  mistakes: 0,
+}));
 const raceTick = vi.hoisted(() => vi.fn());
 
 vi.mock("../../src/ts/tribe/tribe-socket", () => ({
@@ -13,6 +18,9 @@ vi.mock("../../src/ts/test/engine/state", () => ({
 }));
 vi.mock("../../src/ts/test/engine/events/data", () => ({
   getCurrentInput: () => local.input,
+}));
+vi.mock("../../src/ts/test/engine/events/live-cache", () => ({
+  getLiveCachedIncorrectInputs: () => local.mistakes,
 }));
 vi.mock("../../src/ts/tribe/tribe-positions", () => ({
   getRaceTime: () => local.ms,
@@ -35,7 +43,7 @@ describe("progress sender race ticks", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     raceTick.mockClear();
-    Object.assign(local, { wordIndex: 0, input: "", ms: 0 });
+    Object.assign(local, { wordIndex: 0, input: "", ms: 0, mistakes: 0 });
   });
   afterEach(() => {
     stopSending();
@@ -69,6 +77,30 @@ describe("progress sender race ticks", () => {
     expect(raceTick).toHaveBeenLastCalledWith({ p: [0, 2, 570] });
     // the starting position, the stats, the move
     expect(raceTick).toHaveBeenCalledTimes(3);
+  });
+
+  it("flags a mistake made since the last tick, once", () => {
+    startSending(timing, () => stats);
+    local.input = "x";
+    local.ms = 40;
+    local.mistakes = 1;
+    vi.advanceTimersByTime(50);
+
+    expect(raceTick).toHaveBeenLastCalledWith({ p: [0, 1, 40], e: true });
+
+    vi.advanceTimersByTime(50);
+
+    expect(raceTick).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends a mistake alone when the position didn't move", () => {
+    startSending(timing, () => stats);
+    // the start position goes out first
+    vi.advanceTimersByTime(50);
+    local.mistakes = 2;
+    vi.advanceTimersByTime(50);
+
+    expect(raceTick).toHaveBeenLastCalledWith({ e: true });
   });
 
   it("sends the final position at once", () => {

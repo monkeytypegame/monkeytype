@@ -47,6 +47,11 @@ export function getLiveCachedAccuracy(): number | null {
     : (cache.correctInputs / cache.totalInputs) * 100;
 }
 
+/** Wrong inputs so far (derived from the tallies above). */
+export function getLiveCachedIncorrectInputs(): number {
+  return cache.totalInputs - cache.correctInputs;
+}
+
 export function getLiveCachedMsSinceLastInputEvent(): number | null {
   return cache.msSinceLastInputEvent.value;
 }

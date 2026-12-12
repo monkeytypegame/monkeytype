@@ -1,12 +1,16 @@
 import type { TribeCarets } from "@monkeytype/schemas/configs";
 
-import { JSXElement, onMount, Show } from "solid-js";
+import { createEffect, JSXElement, on, onMount, Show } from "solid-js";
 
 import type { TribeCaret } from "../../../states/tribe";
 
 import { cn } from "../../../utils/cn";
 import { DiscordAvatar } from "../../common/DiscordAvatar";
 import { CaretElement } from "./CaretElement";
+
+// a mistake's flash: half error, half the caret's own color
+const FLASH_COLOR =
+  "color-mix(in oklab, var(--error-color) 50%, var(--sub-alt-color))";
 
 /**
  * Another tribe player's caret, labelled below it as `labels` says
@@ -25,6 +29,36 @@ export function TribeCaretElement(props: {
   });
 
   const error = (): boolean => props.caret?.error === true;
+
+  // each mistake the player makes flashes the caret in the error color
+  createEffect(
+    on(
+      () => props.caret?.mistakes ?? 0,
+      (mistakes, before) => {
+        if (before === undefined || mistakes <= before) return;
+        const timing = { duration: 250, easing: "ease-out" };
+        ref?.animate(
+          [{ backgroundColor: FLASH_COLOR, opacity: 1 }, {}],
+          timing,
+        );
+        // its name tag and avatar pill too
+        for (const pill of ref?.querySelectorAll<HTMLElement>(
+          '[data-ui-element="tribeCaretName"], [data-ui-element="tribeCaretAvatar"]',
+        ) ?? []) {
+          pill.animate(
+            [
+              {
+                backgroundColor: FLASH_COLOR,
+                color: "var(--bg-color)",
+              },
+              {},
+            ],
+            timing,
+          );
+        }
+      },
+    ),
+  );
 
   // players without a discord avatar get its fallback icon
   const showAvatar = (): boolean =>

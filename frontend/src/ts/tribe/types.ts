@@ -252,7 +252,12 @@ export type PlayerPosition = [string, number, number, number];
  * room_race_tick sent: what changed since the last tick, the position when
  * it moved, the stats when they were just computed.
  */
-export type RaceTickOut = { p?: PositionOut; s?: UserProgressOut };
+export type RaceTickOut = {
+  p?: PositionOut;
+  s?: UserProgressOut;
+  /** a mistake was made since the last tick */
+  e?: true;
+};
 
 /** The room's wpm and raw range, for the bars of time based races. */
 export type RoomWpmRange = {
@@ -267,7 +272,15 @@ export type RoomWpmRange = {
  * since the server's last tick, and the room's range when it changed.
  */
 export type RaceTickIn = {
-  users: Record<string, { p?: PositionOut; s?: UserProgress }>;
+  users: Record<
+    string,
+    {
+      p?: PositionOut;
+      s?: UserProgress;
+      /** they made a mistake since the last tick */
+      e?: true;
+    }
+  >;
   room?: RoomWpmRange;
 };
 

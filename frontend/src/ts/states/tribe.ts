@@ -832,6 +832,8 @@ export type TribeCaret = {
   discordId?: string;
   discordAvatar?: string;
   error: boolean;
+  /** mistakes reported so far: each one flashes the caret */
+  mistakes: number;
 };
 
 const [getTribeCarets, setTribeCarets] = createSignal<TribeCaret[]>([]);
@@ -850,6 +852,7 @@ export function initTribeCarets(): void {
         discordId: user.discordId,
         discordAvatar: user.discordAvatar,
         error: false,
+        mistakes: 0,
       })),
   );
 }
@@ -864,6 +867,15 @@ export function setTribeCaretError(userId: string, error: boolean): void {
       caret.id === userId && caret.error !== error
         ? { ...caret, error }
         : caret,
+    ),
+  );
+}
+
+/** The player made a mistake: their caret flashes. */
+export function flashTribeCaretMistake(userId: string): void {
+  setTribeCarets((carets) =>
+    carets.map((caret) =>
+      caret.id === userId ? { ...caret, mistakes: caret.mistakes + 1 } : caret,
     ),
   );
 }

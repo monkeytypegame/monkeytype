@@ -1,5 +1,6 @@
 import { getCurrentInput } from "../test/engine/events/data";
 import { getActiveWordIndex, isTestActive } from "../test/engine/state";
+import { getLiveCachedIncorrectInputs } from "../test/engine/events/live-cache";
 import { isRaceActive } from "../states/tribe";
 import TribeSocket from "./tribe-socket";
 import { getRaceTime } from "./tribe-positions";
@@ -14,6 +15,16 @@ let timers: ReturnType<typeof setInterval>[] = [];
 let lastSent: [number, number] | undefined;
 // stats computed since the last tick, sent with the next one
 let pendingStats: UserProgressOut | undefined;
+// wrong inputs when the last tick was sent
+let sentMistakes = 0;
+
+/** Whether a mistake was made since the last send. */
+function takeMistake(): boolean {
+  const mistakes = getLiveCachedIncorrectInputs();
+  const made = mistakes > sentMistakes;
+  sentMistakes = mistakes;
+  return made;
+}
 
 /** The local position when it changed since the last send. */
 function takePosition(): PositionOut | undefined {
@@ -35,7 +46,10 @@ function sendTick(): void {
   if (position !== undefined) tick.p = position;
   if (pendingStats !== undefined) tick.s = pendingStats;
   pendingStats = undefined;
-  if (tick.p === undefined && tick.s === undefined) return;
+  if (takeMistake()) tick.e = true;
+  if (tick.p === undefined && tick.s === undefined && tick.e === undefined) {
+    return;
+  }
   TribeSocket.out.room.raceTick(tick);
 }
 
@@ -72,6 +86,7 @@ export function stopSending(): void {
   timers = [];
   lastSent = undefined;
   pendingStats = undefined;
+  sentMistakes = 0;
 }
 
 /** The finished test's last position: spectators snap carets to it. */

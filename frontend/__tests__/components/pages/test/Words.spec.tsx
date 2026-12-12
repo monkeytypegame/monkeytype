@@ -14,6 +14,7 @@ import {
 } from "../../../../src/ts/states/test";
 import {
   clearTribeCarets,
+  flashTribeCaretMistake,
   initTribeCarets,
 } from "../../../../src/ts/states/tribe";
 import {
@@ -192,6 +193,48 @@ describe("Words", () => {
       setConfigStore("tribeCarets", "noNames");
       renderWords();
       expect(caretLabels()).toEqual(["hidden name", "hidden name"]);
+    });
+
+    it("flashes a player's caret in the error color for each mistake", () => {
+      // jsdom has no web animations
+      const original = Element.prototype.animate;
+      const animate = vi.fn();
+      Element.prototype.animate = animate;
+      try {
+        setConfigStore("tribeCarets", "avatarsAndNames");
+        renderWords();
+        expect(animate).not.toHaveBeenCalled();
+
+        flashTribeCaretMistake("guest");
+        flashTribeCaretMistake("guest");
+
+        // the caret, its name tag and its avatar pill, per mistake
+        const flashed = (animate.mock.contexts as HTMLElement[]).map(
+          (el) => el.dataset["uiElement"],
+        );
+        const once = ["tribeCaret", "tribeCaretName", "tribeCaretAvatar"];
+        expect(flashed).toEqual([...once, ...once]);
+        const caret = animate.mock.contexts[0] as HTMLElement;
+        expect(caret.textContent).toContain("guest");
+        expect(animate.mock.calls[0]?.[0]).toEqual([
+          {
+            backgroundColor:
+              "color-mix(in oklab, var(--error-color) 50%, var(--sub-alt-color))",
+            opacity: 1,
+          },
+          {},
+        ]);
+        expect(animate.mock.calls[1]?.[0]).toEqual([
+          {
+            backgroundColor:
+              "color-mix(in oklab, var(--error-color) 50%, var(--sub-alt-color))",
+            color: "var(--bg-color)",
+          },
+          {},
+        ]);
+      } finally {
+        Element.prototype.animate = original;
+      }
     });
 
     it("keeps carets at their positions when the words are laid out again", () => {
