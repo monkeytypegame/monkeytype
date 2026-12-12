@@ -133,6 +133,7 @@ import { appendRenderedWord } from "../states/words-render";
 import * as Random from "../utils/random";
 import { getRoom, isMatchmakingPractice, isTribeTest } from "../states/tribe";
 import TribeSocket from "../tribe/tribe-socket";
+import { getTribeConfig } from "../tribe/tribe-config";
 import { sendFinalPosition } from "../tribe/progress-sender";
 import * as TribeTypes from "../tribe/types";
 import { isOnline } from "../states/connection";
@@ -1039,6 +1040,8 @@ function sendTribeResult(
       err: [...chartData.err],
     },
     resolve,
+    // a failsafe: the server checks it against the room's
+    config: getTribeConfig(),
   });
 }
 

@@ -95,7 +95,7 @@ function updateTribeMode(tribeMode: TribeTypes.TribeMode): void {
   Socket.emit("room_update_tribe_mode", { tribeMode });
 }
 
-function result(result: TribeTypes.Result): void {
+function result(result: TribeTypes.ResultOut): void {
   Socket.emit("room_result", { result });
 }
 

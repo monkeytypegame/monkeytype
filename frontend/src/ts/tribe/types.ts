@@ -32,6 +32,12 @@ export type Result = {
   resolve: ResultResolve;
 };
 
+/**
+ * room_result sent: the result, and the room config the test ran with (the
+ * server doesn't rank a result whose config isn't the room's).
+ */
+export type ResultOut = Result & { config: RoomConfig };
+
 type LoggedInDontSave = {
   login: true;
   bailedOut: boolean;
