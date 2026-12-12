@@ -96,22 +96,30 @@ function BarRow(props: {
   return (
     <tr
       class={cn(
-        "text-sub transition-opacity",
+        "text-sub [&>td]:transition-opacity",
         (isMe() || props.spectating) && "text-text",
-        isFaded() && "opacity-25",
+        // the name cell fades its name only: quick chats stay clear
+        isFaded() && "[&>td:not(:first-child)]:opacity-25",
       )}
     >
       <td class="pr-2">
-        <div class="relative flex items-center gap-1">
+        <div class="relative">
           <TribeQuickChats userId={props.participant.id} />
-          <DiscordAvatar
-            discordId={getRaceUser(props.participant.id)?.discordId}
-            discordAvatar={getRaceUser(props.participant.id)?.discordAvatar}
-            fallbackIcon="user-circle"
-            class="h-[0.91em] w-[0.91em]"
-          />
-          <div class="max-w-[125px] overflow-hidden text-ellipsis whitespace-nowrap">
-            {props.participant.name}
+          <div
+            class={cn(
+              "flex items-center gap-1 transition-opacity",
+              isFaded() && "opacity-25",
+            )}
+          >
+            <DiscordAvatar
+              discordId={getRaceUser(props.participant.id)?.discordId}
+              discordAvatar={getRaceUser(props.participant.id)?.discordAvatar}
+              fallbackIcon="user-circle"
+              class="h-[0.91em] w-[0.91em]"
+            />
+            <div class="max-w-[125px] overflow-hidden text-ellipsis whitespace-nowrap">
+              {props.participant.name}
+            </div>
           </div>
         </div>
       </td>

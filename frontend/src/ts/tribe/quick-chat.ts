@@ -6,6 +6,7 @@ import {
   getRoom,
   getSelf,
   isMatchmakingPractice,
+  isPracticeShown,
   isRaceActive,
 } from "../states/tribe";
 import { isAnyPopupVisible } from "../utils/misc";
@@ -47,7 +48,14 @@ export function getQuickChatSet(): TribeTypes.QuickChatSet | undefined {
   const room = getRoom();
   const self = getSelf();
   if (room === undefined || self === undefined) return undefined;
-  if (getRoutePage() !== "test" || isMatchmakingPractice()) return undefined;
+  // a matchmaking practice (still shown just after the room locks) isn't a race
+  if (
+    getRoutePage() !== "test" ||
+    isMatchmakingPractice() ||
+    isPracticeShown()
+  ) {
+    return undefined;
+  }
   if (!getRaceParticipants().some((p) => p.id === self.id)) return undefined;
   switch (room.state) {
     case "RACE_COUNTDOWN":
@@ -66,7 +74,7 @@ export function getQuickChatSet(): TribeTypes.QuickChatSet | undefined {
 
 let lastSentAt = -Infinity;
 
-export function sendQuickChat(index: number): void {
+function sendQuickChat(index: number): void {
   const set = getQuickChatSet();
   if (set === undefined) return;
   const now = performance.now();
@@ -79,7 +87,7 @@ export function sendQuickChat(index: number): void {
 export function onQuickChatKeydown(e: KeyboardEvent): void {
   const index = QUICK_CHAT_KEYS[e.code];
   if (index === undefined) return;
-  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
   // the words input takes no text before the race starts (keydown blocks it)
   const target = e.target as HTMLElement | null;
   const isTextField =
@@ -93,7 +101,7 @@ export function onQuickChatKeydown(e: KeyboardEvent): void {
 
 // floating quick chats
 
-export type FloatingQuickChat = { key: number; userId: string; text: string };
+type FloatingQuickChat = { key: number; userId: string; text: string };
 
 const [getFloatingQuickChats, setFloatingQuickChats] = createSignal<
   FloatingQuickChat[]

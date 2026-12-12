@@ -255,36 +255,45 @@ function ResultRow(props: {
   return (
     <tr
       class={cn(
-        "text-text transition-opacity hover:opacity-100 [&>td]:px-2 [&>td]:text-right [&>td:first-child]:pl-0 [&>td:first-child]:text-left [&>td:last-child]:pr-0",
+        "group text-text [&>td]:px-2 [&>td]:text-right [&>td]:transition-opacity [&>td:first-child]:pl-0 [&>td:first-child]:text-left [&>td:last-child]:pr-0",
         isMe() && "text-main",
-        isFaded() && "opacity-25",
+        // the name cell fades its name only: quick chats stay clear
+        isFaded() &&
+          "hover:[&>td]:opacity-100 [&>td:not(:first-child)]:opacity-25",
       )}
     >
       <td>
-        <div class="relative flex items-center gap-2">
+        <div class="relative">
           <TribeQuickChats userId={id()} />
-          {/* tribe sends no xp; a guest has no discord avatar: the fallback icon */}
-          <User
-            class="justify-start"
-            avatarFallback="user-circle"
-            user={{
-              uid: id(),
-              name: props.participant.name,
-              discordId: user()?.discordId,
-              discordAvatar: user()?.discordAvatar,
-              xp: 0,
-            }}
-          />
-          <Show when={hasLeft()}>
-            <span
-              class="text-sub"
-              data-ui-element="tribeResultLeft"
-              aria-label="Left the room"
-              data-balloon-pos="up"
-            >
-              <Fa icon="fa-plug" />
-            </span>
-          </Show>
+          <div
+            class={cn(
+              "flex items-center gap-2 transition-opacity",
+              isFaded() && "opacity-25 group-hover:opacity-100",
+            )}
+          >
+            {/* tribe sends no xp; a guest has no discord avatar: the fallback icon */}
+            <User
+              class="justify-start"
+              avatarFallback="user-circle"
+              user={{
+                uid: id(),
+                name: props.participant.name,
+                discordId: user()?.discordId,
+                discordAvatar: user()?.discordAvatar,
+                xp: 0,
+              }}
+            />
+            <Show when={hasLeft()}>
+              <span
+                class="text-sub"
+                data-ui-element="tribeResultLeft"
+                aria-label="Left the room"
+                data-balloon-pos="up"
+              >
+                <Fa icon="fa-plug" />
+              </span>
+            </Show>
+          </div>
         </div>
       </td>
       <Show when={getWinsDotsCount()}>

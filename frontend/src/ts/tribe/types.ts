@@ -267,10 +267,6 @@ export type RoomWpmRange = {
   minRaw: number;
 };
 
-/**
- * room_race_tick received: the players whose position or stats changed
- * since the server's last tick, and the room's range when it changed.
- */
 // quick chats: fixed messages sent with keys 1-4, by the race's phase.
 // "finished": finished while others still race (only those done racing and
 // spectators see it), "race": the race is over and the match goes on,
@@ -281,6 +277,10 @@ export type QuickChatOut = { set: QuickChatSet; index: number };
 
 export type QuickChatIn = QuickChatOut & { userId: string };
 
+/**
+ * room_race_tick received: the players whose position or stats changed
+ * since the server's last tick, and the room's range when it changed.
+ */
 export type RaceTickIn = {
   users: Record<
     string,

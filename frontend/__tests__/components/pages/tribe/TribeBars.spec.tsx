@@ -146,8 +146,9 @@ describe("TribeBars health bars", () => {
       { width: "100%", label: "1000 / 1000", low: false },
       { width: "0%", label: "0 / 1000", low: true },
     ]);
-    const faded = [...bars.container.querySelectorAll("tr")].map((row) =>
-      row.classList.contains("opacity-25"),
+    // the name fades (not its cell: quick chats float there unfaded)
+    const faded = [...bars.container.querySelectorAll("tr")].map(
+      (row) => row.querySelector("td:first-child .opacity-25") !== null,
     );
     expect(faded).toEqual([false, false, true]);
   });

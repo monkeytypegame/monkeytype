@@ -123,6 +123,9 @@ describe("quick chats", () => {
       enterRoom("RACE_COUNTDOWN", { spectating: true });
       expect(getQuickChatSet()).toBeUndefined();
 
+      enterRoom("RACE_ONGOING", { spectating: true });
+      expect(getQuickChatSet()).toBeUndefined();
+
       enterRoom("LOBBY");
       expect(getQuickChatSet()).toBeUndefined();
 
@@ -171,13 +174,15 @@ describe("quick chats", () => {
     it("ignore other keys and modified ones", () => {
       enterRoom("SHOWING_RESULTS");
       press("Digit5");
-      document.body.dispatchEvent(
-        new KeyboardEvent("keydown", {
-          code: "Digit1",
-          ctrlKey: true,
-          bubbles: true,
-        }),
-      );
+      for (const modifier of ["ctrlKey", "shiftKey", "altKey", "metaKey"]) {
+        document.body.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            code: "Digit1",
+            [modifier]: true,
+            bubbles: true,
+          }),
+        );
+      }
       expect(quickChat).not.toHaveBeenCalled();
     });
   });
