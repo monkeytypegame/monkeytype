@@ -7,7 +7,7 @@ type Props =
 
 export function Kbd(props: Props): JSXElement {
   return (
-    <kbd>
+    <kbd class="bg-sub-alt text-sub">
       {props.hotkey !== undefined
         ? formatForDisplay(props.hotkey, { useSymbols: false })
             .toLowerCase()

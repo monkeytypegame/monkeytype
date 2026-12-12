@@ -2,6 +2,7 @@ import { For, JSXElement, Show } from "solid-js";
 
 import { getQuickChatSet, QUICK_CHATS } from "../../../tribe/quick-chat";
 import { cn } from "../../../utils/cn";
+import { Kbd } from "../../common/Kbd";
 
 /** The keys of the quick chats this player can send now. */
 export function TribeQuickChatHint(props: { class?: string }): JSXElement {
@@ -17,7 +18,8 @@ export function TribeQuickChatHint(props: { class?: string }): JSXElement {
           <For each={QUICK_CHATS[set()]}>
             {(text, i) => (
               <span>
-                <span class="text-main">{i() + 1}</span> {text}
+                <Kbd text={`${i() + 1}`} /> {text}
+                {/* <span class="text-main">{i() + 1}</span> {text} */}
               </span>
             )}
           </For>
