@@ -68,6 +68,7 @@ import {
 } from "../states/tribe";
 import { buildEventLog, getCurrentInput } from "../test/engine/events/data";
 import { startSending, stopSending } from "./progress-sender";
+import { describeConnectError, describeDisconnect } from "./connection-errors";
 import { syncClock } from "./tribe-clock";
 import { addPositions, clearPositions, startRace } from "./tribe-positions";
 import {
@@ -503,17 +504,14 @@ TribeSocket.in.system.disconnect((reason, details) => {
   }
   //@ts-expect-error tribe
   const description = details?.["description"] as string | undefined;
+  console.error("Tribe disconnected", reason, description);
+  const message = describeDisconnect(reason);
   if (getRoutePage() !== "tribe") {
-    showErrorNotification(`Disconnected: ${description} (${reason})`, {
+    showErrorNotification(`Disconnected: ${message}`, {
       customTitle: "Tribe",
     });
   }
-  onDisconnected(
-    "Disconnected",
-    description !== undefined && description !== ""
-      ? `${description} (${reason})`
-      : reason,
-  );
+  onDisconnected("Disconnected", message);
 });
 
 TribeSocket.in.system.connectFailed((err) => {
@@ -521,7 +519,7 @@ TribeSocket.in.system.connectFailed((err) => {
   if (getRoutePage() !== "tribe") {
     showErrorNotification("Connection failed", { customTitle: "Tribe" });
   }
-  onDisconnected("Connection failed", err.message);
+  onDisconnected("Connection failed", describeConnectError(err.message));
 });
 
 TribeSocket.in.system.connectError((err) => {
@@ -529,7 +527,7 @@ TribeSocket.in.system.connectError((err) => {
   if (getRoutePage() !== "tribe") {
     showErrorNotification("Connection error", { customTitle: "Tribe" });
   }
-  onDisconnected("Connection error", err.message);
+  onDisconnected("Connection error", describeConnectError(err.message));
 });
 
 TribeSocket.in.system.reconnect((attempt) => {
