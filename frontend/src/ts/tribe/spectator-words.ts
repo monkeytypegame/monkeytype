@@ -117,9 +117,10 @@ function generateUpTo(count: number): void {
 }
 
 /**
- * The spectator's Words follows word `index`. Going back (the leader finished,
- * the next one is behind) lays the words out again and jumps to it: lines
- * above the old word were already removed.
+ * The spectator's Words follows word `index`. Going back to a word still
+ * rendered (a backspace) steps back, as the test page does. Further back (the
+ * leader finished, the next one is behind) lays the words out again and jumps
+ * to it: lines above the old word were already removed.
  */
 export function followWord(leaderWordIndex: number): void {
   generateUpTo(leaderWordIndex + WORDS_AHEAD + 1);
@@ -129,6 +130,8 @@ export function followWord(leaderWordIndex: number): void {
   if (index === followedWordIndex) return;
   if (index > followedWordIndex) {
     spectatorWordsRender.setActiveWord(index, "forward");
+  } else if (spectatorWordsRender.isWordRendered(index)) {
+    spectatorWordsRender.setActiveWord(index, "back");
   } else {
     // replaceWords must run outside an effect: it measures right away
     queueMicrotask(() => {

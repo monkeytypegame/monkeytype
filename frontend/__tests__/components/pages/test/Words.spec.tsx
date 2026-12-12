@@ -2,6 +2,7 @@ import "../../../__harness__/mock-static";
 import { render } from "@solidjs/testing-library";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { Caret } from "../../../../src/ts/components/pages/test/caret";
 import { Words } from "../../../../src/ts/components/pages/test/Words";
 import { __testing as layoutTesting } from "../../../../src/ts/components/pages/test/words-layout";
 import { setConfigStore } from "../../../../src/ts/config/store";
@@ -28,6 +29,11 @@ import {
   truncateWords,
   wordsRenderState,
 } from "../../../../src/ts/states/words-render";
+import {
+  addPositions,
+  clearPositions,
+  startRace,
+} from "../../../../src/ts/tribe/tribe-positions";
 import { renderWords } from "../../../__harness__/render-words";
 import { enterRoom, makeUser } from "../../../__harness__/tribe-room";
 
@@ -186,6 +192,36 @@ describe("Words", () => {
       setConfigStore("tribeCarets", "noNames");
       renderWords();
       expect(caretLabels()).toEqual(["hidden name", "hidden name"]);
+    });
+
+    it("keeps carets at their positions when the words are laid out again", () => {
+      // a spectator's words are replaced when the followed player goes back
+      // a word: the carets stay, they don't go back to the start
+      const goTo = vi.spyOn(Caret.prototype, "goTo");
+      try {
+        renderWords();
+        const words = ["hello", "world", "foo"].map((display) => ({
+          display,
+        }));
+        replaceWords(words, { activeWordIndex: 0 });
+        flush();
+        startRace({ startedAt: Date.now(), updateRate: 33, statsRate: 500 });
+        addPositions([["linked", 1, 2, 100]]);
+        // the caret the position moved
+        const linked = goTo.mock.contexts.at(-1);
+        goTo.mockClear();
+
+        replaceWords(words, { activeWordIndex: 0 });
+        flush();
+
+        const placed = goTo.mock.calls
+          .filter((_, i) => goTo.mock.contexts[i] === linked)
+          .map(([options]) => [options.wordIndex, options.letterIndex]);
+        expect(placed).toEqual([[1, 2]]);
+      } finally {
+        clearPositions();
+        goTo.mockRestore();
+      }
     });
   });
 

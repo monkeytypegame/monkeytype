@@ -8,6 +8,7 @@ import {
   on,
   onCleanup,
   onMount,
+  untrack,
 } from "solid-js";
 import { createStore } from "solid-js/store";
 import { debounce, throttle } from "throttle-debounce";
@@ -418,6 +419,7 @@ export function createWordsLayout(
     });
     onCleanup(registerTestWordRenderedCheck(shown.isWordRendered));
   }
+  onCleanup(render.registerRenderedCheck(shown.isWordRendered));
 
   const [isMeasuring, setMeasuring] = createSignal(false);
 
@@ -549,21 +551,33 @@ export function createWordsLayout(
   function resetCarets(): void {
     caret()?.stopAllAnimations();
     caret()?.clearMargins();
-    // the pace and tribe carets go back to the start
-    const others = [paceCaret(), ...allTribeCarets()].filter(
-      (c) => c !== undefined,
-    );
-    for (const other of others) {
-      other.stopAllAnimations();
-      other.clearMargins();
+    // the pace caret goes back to the start, tribe carets to their player's
+    // position (a spectator's words are laid out again when the followed
+    // player goes back a word)
+    const place = (
+      handle: Caret | undefined,
+      position: { wordIndex: number; letterIndex: number } | undefined,
+    ): void => {
+      if (handle === undefined) return;
+      handle.stopAllAnimations();
+      handle.clearMargins();
       // zen words have no letters to go to
-      if (isZen()) continue;
-      other.goTo({
-        wordIndex: 0,
-        letterIndex: 0,
+      if (isZen()) return;
+      handle.goTo({
+        ...(position ?? { wordIndex: 0, letterIndex: 0 }),
         testDirection: getTestDirection(),
         animate: false,
       });
+    };
+    place(paceCaret(), undefined);
+    for (const userId of elements.tribeCarets().keys()) {
+      const handle = tribeCaret(userId);
+      const position = untrack(() => getTribeCaretPosition(userId));
+      if (handle !== undefined) {
+        if (position === undefined) tribeCaretAt.delete(handle);
+        else tribeCaretAt.set(handle, positionKey(position));
+      }
+      place(handle, position);
     }
   }
 

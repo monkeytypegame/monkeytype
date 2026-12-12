@@ -92,6 +92,16 @@ export type WordsRender = {
   onFlushed: (hook: (flushed: WordsFlush) => void) => () => void;
   /** Input written for a word that hasn't been flushed yet. */
   getPendingWordInput: (index: number) => string | undefined;
+  /**
+   * Registers the mounted Words' check of which words it renders (line jump,
+   * tape scroll). Returns the unregister.
+   */
+  registerRenderedCheck: (check: (index: number) => boolean) => () => void;
+  /**
+   * Whether word `index` is rendered (not removed by a line jump or tape
+   * scroll). True with no Words mounted.
+   */
+  isWordRendered: (index: number) => boolean;
   appendRenderedWord: (word: WordToRender) => void;
   setWordInput: (
     index: number,
@@ -139,6 +149,7 @@ function emptyState(
 export function createWordsRender(): WordsRender {
   const [store, setStore] = createStore<WordsRenderState>(emptyState(0));
   const flushedHooks = new Set<(flushed: WordsFlush) => void>();
+  let renderedCheck: ((index: number) => boolean) | undefined;
 
   function runFlushedHooks(flushed: WordsFlush): void {
     for (const hook of flushedHooks) hook(flushed);
@@ -228,6 +239,16 @@ export function createWordsRender(): WordsRender {
     onFlushed(hook) {
       flushedHooks.add(hook);
       return () => flushedHooks.delete(hook);
+    },
+    registerRenderedCheck(check) {
+      renderedCheck = check;
+      return () => {
+        // a remount may have registered a new check already
+        if (renderedCheck === check) renderedCheck = undefined;
+      };
+    },
+    isWordRendered(index) {
+      return renderedCheck?.(index) ?? true;
     },
     getPendingWordInput(index) {
       return buffer.peek().inputs.get(index)?.input;
