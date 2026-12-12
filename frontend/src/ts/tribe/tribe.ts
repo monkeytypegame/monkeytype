@@ -437,8 +437,11 @@ async function connect(): Promise<void> {
   updateClientState(TribeTypes.CLIENT_STATE.CONNECTED);
   if (autoJoinCode !== undefined) {
     setTimeout(() => {
-      if (autoJoinCode === "dev" && isDevEnvironment()) {
-        void TribeSocket.out.dev?.room();
+      if (
+        (autoJoinCode === "dev" || autoJoinCode === "claude") &&
+        isDevEnvironment()
+      ) {
+        void TribeSocket.out.dev?.room(autoJoinCode);
       } else {
         joinRoom(autoJoinCode);
       }

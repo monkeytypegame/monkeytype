@@ -186,7 +186,7 @@ export const tribeHandle = {
   start,
   typeRace,
   stopRace,
-  /** Joins a room by code. The shared test room: navigate to `/tribe/dev`. */
+  /** Joins a room by code. Agents' test room: navigate to `/tribe/claude`. */
   join: async (roomId: string): Promise<void> => {
     (await tribe()).joinRoom(roomId);
   },

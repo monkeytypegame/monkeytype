@@ -2,6 +2,7 @@ import Socket from "../socket";
 
 export default {
   out: {
-    room: () => Socket.emit("dev_room"),
+    /** joins (or creates) a fixed dev room: the user's, or agents' tests' */
+    room: (roomId: "dev" | "claude" = "dev") => Socket.emit("dev_room", roomId),
   },
 };
