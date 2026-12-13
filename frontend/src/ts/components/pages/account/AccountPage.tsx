@@ -1,3 +1,4 @@
+import { UPDATE_RESULT_TAGS_BATCH_MAX_RESULTS } from "@monkeytype/contracts/results";
 import { Mode } from "@monkeytype/schemas/shared";
 import { createMemo, createSignal, JSXElement, Show } from "solid-js";
 
@@ -10,7 +11,10 @@ import {
   useResultsLiveQuery,
 } from "../../../collections/results";
 import { createTrigger } from "../../../hooks/createTrigger";
+import { getTags } from "../../../queries/tags";
+import { showBatchEditResultTagsModal } from "../../../states/edit-result-tags";
 import { hideLoaderBar, showLoaderBar } from "../../../states/loader-bar";
+import { showNoticeNotification } from "../../../states/notifications";
 import { filters, setFilters } from "../../../states/result-filters";
 import { downloadResultsCSV } from "../../../utils/misc";
 import { Advertisement } from "../../common/Advertisement";
@@ -46,6 +50,24 @@ export function AccountPage(): JSXElement {
   const [scrollToSelectedResult, requestScrollToSelectedResult] =
     createTrigger();
   const [isExporting, setIsExporting] = createSignal(false);
+
+  const [isBatchEditing, setIsBatchEditing] = createSignal(false);
+  const [batchSelectedIds, setBatchSelectedIds] = createSignal<
+    ReadonlySet<string>
+  >(new Set());
+  const stopBatchEditing = (): void => {
+    setIsBatchEditing(false);
+    setBatchSelectedIds(new Set<string>());
+  };
+  const selectForBatch = (ids: Set<string>): void => {
+    if (ids.size > UPDATE_RESULT_TAGS_BATCH_MAX_RESULTS) {
+      showNoticeNotification(
+        `You can edit the tags of up to ${UPDATE_RESULT_TAGS_BATCH_MAX_RESULTS} results at once`,
+      );
+      return;
+    }
+    setBatchSelectedIds(ids);
+  };
 
   const resultsQuery = useResultsLiveQuery({
     queryState,
@@ -85,7 +107,26 @@ export function AccountPage(): JSXElement {
           />
           <TestStats queryState={queryState} />
 
-          <div class="grid grid-cols-3">
+          <div class="grid grid-cols-3 gap-2">
+            <Button
+              text={isBatchEditing() ? "done editing tags" : "edit tags"}
+              fa={{ icon: "fa-tags" }}
+              class="w-full"
+              active={isBatchEditing()}
+              onClick={() => {
+                if (isBatchEditing()) {
+                  stopBatchEditing();
+                  return;
+                }
+                if (getTags().length === 0) {
+                  showNoticeNotification(
+                    "You have no tags. You can create one in the tags section of the settings page.",
+                  );
+                  return;
+                }
+                setIsBatchEditing(true);
+              }}
+            />
             <Button
               text="Export CSV"
               fa={{ icon: "fa-file-csv" }}
@@ -113,11 +154,27 @@ export function AccountPage(): JSXElement {
           <AsyncContent collections={{ resultsQuery }}>
             {({ resultsQueryData }) => (
               <>
+                <Show when={isBatchEditing()}>
+                  <BatchEditBar
+                    shown={resultsQueryData().slice(0, limit())}
+                    selectedIds={batchSelectedIds()}
+                    onSelect={selectForBatch}
+                    onSaved={stopBatchEditing}
+                  />
+                </Show>
                 <Table
                   data={resultsQueryData().slice(0, limit())}
                   onSortingChange={(val) => setSorting(val)}
                   selectedRowId={selectedResultId}
                   scrollToSelectedRow={scrollToSelectedResult}
+                  selection={
+                    isBatchEditing()
+                      ? {
+                          selectedIds: batchSelectedIds,
+                          onChange: selectForBatch,
+                        }
+                      : undefined
+                  }
                 />
                 <Button
                   text="load more"
@@ -133,6 +190,45 @@ export function AccountPage(): JSXElement {
           </AsyncContent>
         </>
       </Show>
+    </div>
+  );
+}
+
+function BatchEditBar(props: {
+  shown: NormalizedLocalResult<Mode>[];
+  selectedIds: ReadonlySet<string>;
+  onSelect: (ids: Set<string>) => void;
+  onSaved: () => void;
+}): JSXElement {
+  // filters or "load more" can hide selected results: only shown ones are edited
+  const selected = (): NormalizedLocalResult<Mode>[] =>
+    props.shown.filter((it) => props.selectedIds.has(it._id));
+
+  return (
+    <div class="flex flex-wrap items-center gap-2">
+      <div class="grow text-sub">{selected().length} selected</div>
+      <Button
+        text="select all shown"
+        fa={{ icon: "fa-check-square" }}
+        onClick={() => props.onSelect(new Set(props.shown.map((it) => it._id)))}
+      />
+      <Button
+        text="clear selection"
+        fa={{ icon: "fa-times" }}
+        disabled={selected().length === 0}
+        onClick={() => props.onSelect(new Set())}
+      />
+      <Button
+        text="edit tags of selected"
+        fa={{ icon: "fa-tags" }}
+        disabled={selected().length === 0}
+        onClick={() =>
+          showBatchEditResultTagsModal({
+            results: selected().map((it) => ({ _id: it._id, tags: it.tags })),
+            onSaved: () => props.onSaved(),
+          })
+        }
+      />
     </div>
   );
 }

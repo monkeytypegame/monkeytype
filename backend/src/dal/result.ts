@@ -58,6 +58,60 @@ export async function updateTags(
   );
 }
 
+/**
+ * Adds `addTagIds` to and removes `removeTagIds` from every result in
+ * `resultIds`, keeping each result's other tags. Throws if any result
+ * doesn't exist (for this user) or any tag isn't one of the user's.
+ */
+export async function updateTagsBatch(
+  uid: string,
+  resultIds: string[],
+  addTagIds: string[],
+  removeTagIds: string[],
+): Promise<UpdateResult> {
+  const userTags = await getTags(uid);
+  const userTagIds = new Set(userTags.map((tag) => tag._id.toString()));
+  if ([...addTagIds, ...removeTagIds].some((id) => !userTagIds.has(id))) {
+    throw new MonkeyError(422, "One of the tag id's is not valid");
+  }
+
+  const filter: Filter<DBResult> = {
+    _id: { $in: resultIds.map((id) => new ObjectId(id)) },
+    uid,
+  };
+  const found = await getResultCollection().countDocuments(filter);
+  if (found !== new Set(resultIds).size) {
+    throw new MonkeyError(404, "Result not found");
+  }
+
+  // pipeline update: add and remove in one atomic write per result
+  return await getResultCollection().updateMany(filter, [
+    {
+      $set: {
+        tags: {
+          $setUnion: [
+            { $setDifference: [{ $ifNull: ["$tags", []] }, removeTagIds] },
+            addTagIds,
+          ],
+        },
+      },
+    },
+  ]);
+}
+
+export async function getResultsByIds(
+  uid: string,
+  ids: string[],
+): Promise<DBResult[]> {
+  const results = await getResultCollection()
+    .find(
+      { _id: { $in: ids.map((id) => new ObjectId(id)) }, uid },
+      { projection: { chartData: 0 } },
+    )
+    .toArray();
+  return results.map(replaceLegacyValues);
+}
+
 export async function getResult(uid: string, id: string): Promise<DBResult> {
   const result = await getResultCollection().findOne({
     _id: new ObjectId(id),

@@ -17,6 +17,9 @@ export default s.router(resultsContract, {
   updateTags: {
     handler: async (r) => callController(ResultController.updateTags)(r),
   },
+  updateTagsBatch: {
+    handler: async (r) => callController(ResultController.updateTagsBatch)(r),
+  },
   getLast: {
     handler: async (r) => callController(ResultController.getLastResult)(r),
   },
