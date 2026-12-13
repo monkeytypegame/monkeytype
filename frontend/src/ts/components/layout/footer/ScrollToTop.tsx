@@ -39,7 +39,9 @@ export function ScrollToTop(): JSXElement {
         }}
         tabIndex="-1"
         type="button"
-        onClick={() => {
+        // firefox interrupts smooth scrolling onClick
+        onMouseDown={(event) => {
+          if (event.button !== 0) return;
           setVisible(false);
           scrollToTop();
         }}
