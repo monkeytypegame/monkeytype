@@ -32,10 +32,23 @@ import {
   type TestEventType,
 } from "@monkeytype/schemas/event-log";
 import {
+  defineChart,
+  dot,
+  lineY,
+  link,
+  rect,
+  ruleX,
+  type ChartTooltipRow,
+} from "@tanstack/charts";
+import { decorative } from "@tanstack/charts/mark/decorative";
+import { scaleLinear } from "@tanstack/charts/scales/linear";
+import { Chart } from "@tanstack/charts/solid";
+import { tooltip } from "@tanstack/charts/tooltip";
+import {
   BarController,
   BarElement,
   CategoryScale,
-  Chart,
+  Chart as ChartJsChart,
   LinearScale,
   LineController,
   LineElement,
@@ -63,6 +76,8 @@ import {
 
 import type { LetterStatus } from "../test/WordLetter";
 
+import { Theme } from "../../../constants/themes";
+import { getUseTanstackCharts } from "../../../dev/chart-parity";
 import {
   EVENT_TYPES,
   getCurrentMs,
@@ -103,6 +118,9 @@ import {
 import { getResultData } from "../../../test/engine/state";
 import { getTheme } from "../../../theme/state";
 import { cn } from "../../../utils/cn";
+import { accTriangles } from "../../charts/acc-triangles";
+import { errorCross } from "../../charts/error-cross";
+import { labelBadge } from "../../charts/label-badge";
 import { Balloon } from "../../common/Balloon";
 import { Button } from "../../common/Button";
 import { ChartJs } from "../../common/ChartJs";
@@ -112,7 +130,7 @@ import { createLetters } from "../test/letters";
 
 // this modal is lazy loaded on its own, so it cannot rely on whatever else
 // happens to have registered these. register is idempotent
-Chart.register(
+ChartJsChart.register(
   BarController,
   BarElement,
   CategoryScale,
@@ -2216,6 +2234,132 @@ function DistributionPanel(props: {
   );
 }
 
+/** One bucket of the key timing histograms: the TanStack row. */
+type DistributionRow = {
+  /** bucket index: the x position (bucket i is centred on i) */
+  index: number;
+  /** bucket label on the x axis */
+  label: string;
+  count: number;
+  /** keys up to and including this bucket */
+  cumulative: number;
+  total: number;
+};
+
+/**
+ * The TanStack definition of the key timing histogram: one bar per bucket over
+ * a linear x in bucket-index space (the Chart.js category scale's index space,
+ * so the percentile rules can sit between buckets), a zero-based count y, and
+ * the p10/p50/p90 rules with their badge labels. Pure: asserted in
+ * __tests__/components/pages/event-log-viewer/EventLogViewerCharts.spec.tsx.
+ */
+function buildDistributionChartDefinition(
+  rows: DistributionRow[],
+  options: {
+    theme: Theme;
+    /** the x axis title (the bucket unit) */
+    axisTitle: string;
+    /** the bucket spec, for the tooltip's range labels */
+    spec: BucketSpec;
+    /** spacing buckets divide by the median */
+    divisor: number;
+    /** the median in ms, for the spacing tooltip line */
+    medianMs: number | null;
+    /** the percentile annotation lines, in bucket units */
+    percentiles: { value: number; label: string; color: string }[];
+  },
+) {
+  const { theme, axisTitle, spec, divisor, medianMs, percentiles } = options;
+
+  const percentileRows = percentiles.map((it) => ({
+    ...it,
+    position: categoryPosition(spec, it.value / divisor),
+  }));
+
+  return defineChart({
+    marks: [
+      // the Chart.js bars fill their category (barPercentage/categoryPercentage
+      // 1): rect spans the bucket exactly, inset 0 keeps them touching
+      rect(rows, {
+        x1: (it) => it.index - 0.5,
+        x2: (it) => it.index + 0.5,
+        y1: () => 0,
+        y2: "count",
+        inset: 0,
+        fill: theme.main,
+      }),
+      percentileRows.length > 0
+        ? decorative(
+            ruleX(percentileRows, {
+              x: (it) => it.position,
+              stroke: (it) => it.color,
+              strokeWidth: 1,
+            }),
+          )
+        : null,
+      percentileRows.length > 0
+        ? decorative(
+            labelBadge(percentileRows, {
+              x: (it) => it.position,
+              y: () => 0,
+              text: (it) => it.label,
+              anchor: "middle",
+              fill: theme.sub,
+              background: theme.bg,
+              paddingX: 4,
+              paddingY: 2,
+              fontSize: 9,
+            }),
+          )
+        : null,
+    ].filter((it) => it !== null),
+    scales: {
+      x: {
+        scale: scaleLinear().domain([-0.5, rows.length - 0.5]),
+        grid: true,
+        axis: {
+          label: axisTitle,
+          ticks: {
+            values: rows.map((it) => it.index),
+            format: (value) => String(rows[value as number]?.label ?? value),
+          },
+        },
+      },
+      y: {
+        scale: scaleLinear,
+        nice: true,
+        grid: true,
+        axis: { label: "count" },
+      },
+    },
+    tooltip: {
+      use: tooltip,
+      content: (points): { title?: string; rows: ChartTooltipRow[] } => {
+        const point = points[0];
+        if (point === undefined) return { rows: [] };
+        const it = point.datum;
+        const pct = it.total > 0 ? (it.count / it.total) * 100 : 0;
+        const cumulativePct =
+          it.total > 0 ? (it.cumulative / it.total) * 100 : 0;
+        const rows: ChartTooltipRow[] = [
+          {
+            label: `${it.count} of ${it.total} (${pct.toFixed(1)}%)`,
+            value: "",
+          },
+          { label: `cumulative ${cumulativePct.toFixed(1)}%`, value: "" },
+        ];
+        if (spec.relativeToMedian && medianMs !== null) {
+          rows.unshift({
+            label: `median ${medianMs.toFixed(1)}ms, so ${bucketRangeMs(spec, it.index, divisor)}`,
+            value: "",
+          });
+        }
+        return { title: bucketRangeLabel(spec, it.index), rows };
+      },
+    },
+  });
+}
+
 function DistributionChart(props: {
   label: string;
   kind: MetricKind;
@@ -2284,6 +2428,30 @@ function DistributionChart(props: {
     ],
   }));
 
+  // the TanStack rows: one per bucket, index space being the category space
+  const histogramRows = createMemo<DistributionRow[]>(() => {
+    const h = histogram();
+    const labels = bucketLabels(spec());
+    return h.bins.map((count, index) => ({
+      index,
+      label: labels[index] as string,
+      count,
+      cumulative: h.cumulative[index] as number,
+      total: h.total,
+    }));
+  });
+
+  const percentileRows = createMemo(() => {
+    const s = stats();
+    if (s === null) return [];
+    const theme = getTheme();
+    return [
+      { value: s.p10, label: "p10", color: theme.sub },
+      { value: s.p50, label: "p50", color: theme.text },
+      { value: s.p90, label: "p90", color: theme.sub },
+    ];
+  });
+
   const percentileAnnotations = createMemo(() => {
     const s = stats();
     if (s === null) return {};
@@ -2337,66 +2505,91 @@ function DistributionChart(props: {
         {(s) => (
           <>
             <div style={{ height: `${HISTOGRAM_HEIGHT}px` }}>
-              <ChartJs
-                name={`${props.label}-distribution`}
-                type="bar"
-                data={chartData()}
-                options={{
-                  responsive: true,
-                  maintainAspectRatio: false,
-                  scales: {
-                    x: {
-                      type: "category",
-                      title: { display: true, text: spec().axisTitle },
-                      grid: { offset: false },
-                      // every bucket keeps its label, including empty ones -
-                      // an empty bucket is itself a finding
-                      ticks: {
-                        autoSkip: false,
-                        maxRotation: 0,
-                        minRotation: 0,
-                      },
-                    },
-                    y: {
-                      beginAtZero: true,
-                      title: { display: true, text: "count" },
-                      ticks: { precision: 0, maxTicksLimit: 5 },
-                    },
-                  },
-                  plugins: {
-                    legend: { display: false },
-                    annotation: { annotations: percentileAnnotations() },
-                    tooltip: {
-                      displayColors: false,
-                      callbacks: {
-                        title: (items) => {
-                          const index = items[0]?.dataIndex;
-                          if (index === undefined) return "";
-                          return bucketRangeLabel(spec(), index);
+              <Show
+                when={getUseTanstackCharts()}
+                fallback={
+                  // Stepping stone: replaced by the TanStack implementation; removed in S12
+                  <ChartJs
+                    name={`${props.label}-distribution`}
+                    type="bar"
+                    data={chartData()}
+                    options={{
+                      responsive: true,
+                      maintainAspectRatio: false,
+                      scales: {
+                        x: {
+                          type: "category",
+                          title: { display: true, text: spec().axisTitle },
+                          grid: { offset: false },
+                          // every bucket keeps its label, including empty ones -
+                          // an empty bucket is itself a finding
+                          ticks: {
+                            autoSkip: false,
+                            maxRotation: 0,
+                            minRotation: 0,
+                          },
                         },
-                        label: (item) => {
-                          const h = histogram();
-                          const count = h.bins[item.dataIndex] ?? 0;
-                          const cumulative = h.cumulative[item.dataIndex] ?? 0;
-                          const pct = h.total > 0 ? (count / h.total) * 100 : 0;
-                          const cumulativePct =
-                            h.total > 0 ? (cumulative / h.total) * 100 : 0;
-                          const lines = [
-                            `${count} of ${h.total} (${pct.toFixed(1)}%)`,
-                            `cumulative ${cumulativePct.toFixed(1)}%`,
-                          ];
-                          if (spec().relativeToMedian) {
-                            lines.unshift(
-                              `median ${s().p50.toFixed(1)}ms, so ${bucketRangeMs(spec(), item.dataIndex, divisor())}`,
-                            );
-                          }
-                          return lines;
+                        y: {
+                          beginAtZero: true,
+                          title: { display: true, text: "count" },
+                          ticks: { precision: 0, maxTicksLimit: 5 },
                         },
                       },
+                      plugins: {
+                        legend: { display: false },
+                        annotation: { annotations: percentileAnnotations() },
+                        tooltip: {
+                          displayColors: false,
+                          callbacks: {
+                            title: (items) => {
+                              const index = items[0]?.dataIndex;
+                              if (index === undefined) return "";
+                              return bucketRangeLabel(spec(), index);
+                            },
+                            label: (item) => {
+                              const h = histogram();
+                              const count = h.bins[item.dataIndex] ?? 0;
+                              const cumulative =
+                                h.cumulative[item.dataIndex] ?? 0;
+                              const pct =
+                                h.total > 0 ? (count / h.total) * 100 : 0;
+                              const cumulativePct =
+                                h.total > 0 ? (cumulative / h.total) * 100 : 0;
+                              const lines = [
+                                `${count} of ${h.total} (${pct.toFixed(1)}%)`,
+                                `cumulative ${cumulativePct.toFixed(1)}%`,
+                              ];
+                              if (spec().relativeToMedian) {
+                                lines.unshift(
+                                  `median ${s().p50.toFixed(1)}ms, so ${bucketRangeMs(spec(), item.dataIndex, divisor())}`,
+                                );
+                              }
+                              return lines;
+                            },
+                          },
+                        },
+                      },
+                    }}
+                  />
+                }
+              >
+                <Chart
+                  definition={buildDistributionChartDefinition(
+                    histogramRows(),
+                    {
+                      theme: getTheme(),
+                      axisTitle: spec().axisTitle,
+                      spec: spec(),
+                      divisor: divisor(),
+                      medianMs: s()?.p50 ?? null,
+                      percentiles: percentileRows(),
                     },
-                  },
-                }}
-              />
+                  )}
+                  ariaLabel={`${props.label} distribution`}
+                  height={HISTOGRAM_HEIGHT}
+                  initialWidth={640}
+                />
+              </Show>
             </div>
             <div class="flex flex-wrap gap-x-3 gap-y-1 font-mono text-xs">
               <Stat
@@ -2969,6 +3162,94 @@ function ScatterPanel(props: {
   );
 }
 
+/**
+ * The TanStack definition of the timing scatter: dots over linear x/y scales
+ * pinned from zero, the optional identity diagonal as a link, and the
+ * categorical x tick labels when the chart plots one column per key. Pure:
+ * asserted in __tests__/components/pages/event-log-viewer/EventLogViewerCharts.spec.tsx.
+ */
+function buildScatterChartDefinition(
+  points: ScatterPoint[],
+  options: {
+    theme: Theme;
+    xTitle: string;
+    yTitle: string;
+    xMax: number | undefined;
+    yMax: number | undefined;
+    xTickLabels: string[] | undefined;
+    identityLine: boolean;
+  },
+) {
+  const { theme, xTitle, yTitle, xMax, yMax, xTickLabels, identityLine } =
+    options;
+  // the Chart.js half pins both scales from 0 and takes the ceiling from the
+  // props, falling back to the data
+  const xLimit = xMax ?? Math.max(0, ...points.map((it) => it.x));
+  const yLimit = yMax ?? Math.max(0, ...points.map((it) => it.y));
+  const identityLimit = Math.min(xMax ?? Infinity, yMax ?? Infinity);
+
+  return defineChart({
+    marks: [
+      dot(points, { x: "x", y: "y", r: 1.5, fill: theme.main }),
+      identityLine && Number.isFinite(identityLimit)
+        ? decorative(
+            link([{ x1: 0, y1: 0, x2: identityLimit, y2: identityLimit }], {
+              x1: "x1",
+              y1: "y1",
+              x2: "x2",
+              y2: "y2",
+              stroke: theme.sub,
+              strokeWidth: 1,
+              strokeDasharray: "4 4",
+            }),
+          )
+        : null,
+    ].filter((it) => it !== null),
+    scales: {
+      x: {
+        scale: scaleLinear().domain([0, xLimit]),
+        axis: {
+          label: xTitle,
+          ticks:
+            xTickLabels === undefined
+              ? undefined
+              : {
+                  values: xTickLabels.map((_, index) => index),
+                  format: (value: number) =>
+                    xTickLabels[value] ?? String(value),
+                },
+          tickLabels:
+            xTickLabels === undefined ? undefined : { rotate: 90, fontSize: 8 },
+        },
+      },
+      y: {
+        scale: scaleLinear().domain([0, yLimit]),
+        axis: { label: yTitle },
+      },
+    },
+    tooltip: {
+      use: tooltip,
+      content: (points): { title?: string; rows: ChartTooltipRow[] } => {
+        const point = points[0];
+        if (point === undefined) return { rows: [] };
+        const it = point.datum;
+        const x =
+          xTickLabels !== undefined
+            ? (xTickLabels[Math.round(it.x)] ?? "")
+            : it.x.toFixed(1);
+        return {
+          rows: [
+            {
+              label: `${xTitle}: ${x}, ${yTitle}: ${it.y.toFixed(1)}`,
+              value: "",
+            },
+          ],
+        };
+      },
+    },
+  });
+}
+
 function ScatterChart(props: {
   title: string;
   balloon: string;
@@ -3020,71 +3301,93 @@ function ScatterChart(props: {
         }
       >
         <div style={{ height: `${SCATTER_HEIGHT}px` }}>
-          <ChartJs
-            name={props.title}
-            type="scatter"
-            data={{
-              datasets: [
-                {
-                  label: props.title,
-                  data: props.points,
-                  backgroundColor: getTheme().main,
-                  borderColor: getTheme().main,
-                  pointRadius: 1.5,
-                  pointHoverRadius: 4,
-                },
-              ],
-            }}
-            options={{
-              responsive: true,
-              maintainAspectRatio: false,
-              scales: {
-                x: {
-                  type: "linear",
-                  min: 0,
-                  max: props.xMax,
-                  title: { display: true, text: props.xTitle },
-                  ticks:
-                    props.xTickLabels !== undefined
-                      ? {
-                          stepSize: 1,
-                          autoSkip: false,
-                          maxRotation: 90,
-                          minRotation: 90,
-                          font: { size: 8 },
-                          callback: (value) =>
-                            props.xTickLabels?.[Math.round(Number(value))] ??
-                            "",
-                        }
-                      : { maxTicksLimit: 6 },
-                },
-                y: {
-                  type: "linear",
-                  min: 0,
-                  max: props.yMax,
-                  title: { display: true, text: props.yTitle },
-                  ticks: { maxTicksLimit: 5 },
-                },
-              },
-              plugins: {
-                legend: { display: false },
-                annotation: { annotations: annotations() },
-                tooltip: {
-                  displayColors: false,
-                  callbacks: {
-                    label: (item) => {
-                      const point = item.raw as ScatterPoint;
-                      const x =
+          <Show
+            when={getUseTanstackCharts()}
+            fallback={
+              // Stepping stone: replaced by the TanStack implementation; removed in S12
+              <ChartJs
+                name={props.title}
+                type="scatter"
+                data={{
+                  datasets: [
+                    {
+                      label: props.title,
+                      data: props.points,
+                      backgroundColor: getTheme().main,
+                      borderColor: getTheme().main,
+                      pointRadius: 1.5,
+                      pointHoverRadius: 4,
+                    },
+                  ],
+                }}
+                options={{
+                  responsive: true,
+                  maintainAspectRatio: false,
+                  scales: {
+                    x: {
+                      type: "linear",
+                      min: 0,
+                      max: props.xMax,
+                      title: { display: true, text: props.xTitle },
+                      ticks:
                         props.xTickLabels !== undefined
-                          ? (props.xTickLabels[Math.round(point.x)] ?? "")
-                          : point.x.toFixed(1);
-                      return `${props.xTitle}: ${x}, ${props.yTitle}: ${point.y.toFixed(1)}`;
+                          ? {
+                              stepSize: 1,
+                              autoSkip: false,
+                              maxRotation: 90,
+                              minRotation: 90,
+                              font: { size: 8 },
+                              callback: (value) =>
+                                props.xTickLabels?.[
+                                  Math.round(Number(value))
+                                ] ?? "",
+                            }
+                          : { maxTicksLimit: 6 },
+                    },
+                    y: {
+                      type: "linear",
+                      min: 0,
+                      max: props.yMax,
+                      title: { display: true, text: props.yTitle },
+                      ticks: { maxTicksLimit: 5 },
                     },
                   },
-                },
-              },
-            }}
-          />
+                  plugins: {
+                    legend: { display: false },
+                    annotation: { annotations: annotations() },
+                    tooltip: {
+                      displayColors: false,
+                      callbacks: {
+                        label: (item) => {
+                          const point = item.raw as ScatterPoint;
+                          const x =
+                            props.xTickLabels !== undefined
+                              ? (props.xTickLabels[Math.round(point.x)] ?? "")
+                              : point.x.toFixed(1);
+                          return `${props.xTitle}: ${x}, ${props.yTitle}: ${point.y.toFixed(1)}`;
+                        },
+                      },
+                    },
+                  },
+                }}
+              />
+            }
+          >
+            <Chart
+              definition={buildScatterChartDefinition(props.points, {
+                theme: getTheme(),
+                xTitle: props.xTitle,
+                yTitle: props.yTitle,
+                xMax: props.xMax,
+                yMax: props.yMax,
+                xTickLabels: props.xTickLabels,
+                identityLine: props.identityLine === true,
+              })}
+              ariaLabel={props.title}
+              height={SCATTER_HEIGHT}
+              initialWidth={640}
+            />
+          </Show>
         </div>
       </Show>
     </div>
@@ -3103,6 +3406,148 @@ const RELEASE_WINDOW_MS = 4;
  * A fine histogram near 0 ms, one or more series side by side. Bars rather
  * than a curve: an empty bin is the finding these charts exist for.
  */
+/** One bin of the near-zero histograms: the TanStack row. */
+type NearZeroRow = {
+  /** bin index: the x position (bin i is centred on i) */
+  index: number;
+  /** bin start, ms */
+  start: number;
+  /** series name */
+  series: string;
+  /** series order: the side-by-side offset */
+  seriesIndex: number;
+  count: number;
+  /** series paint */
+  color: string;
+};
+
+/**
+ * The TanStack definition of the near-zero histograms: one bar per bin per
+ * series over a linear x in bin-index space (the Chart.js category scale's
+ * index space, so the zero rule can sit on a bin edge), whole-count y, and the
+ * optional zero rule. Pure: asserted in
+ * __tests__/components/pages/event-log-viewer/EventLogViewerCharts.spec.tsx.
+ */
+function buildNearZeroHistogramDefinition(
+  rows: NearZeroRow[],
+  options: {
+    xTitle: string;
+    /** bin start values, in ms */
+    starts: number[];
+    /** the first and last bars also hold everything beyond them */
+    openEnds: boolean;
+    /** mark 0 with a line */
+    zeroLine: boolean;
+  },
+) {
+  const { xTitle, starts, openEnds, zeroLine } = options;
+
+  // one mark per series: rect's fill is per mark, and the series sit side by
+  // side inside a bin (the Chart.js categoryPercentage 0.9)
+  const seriesCount = Math.max(1, ...rows.map((it) => it.seriesIndex + 1));
+  const groupWidth = seriesCount > 1 ? 0.9 : 1;
+  const barWidth = groupWidth / seriesCount;
+
+  const bySeries = new Map<number, NearZeroRow[]>();
+  for (const row of rows) {
+    const list = bySeries.get(row.seriesIndex) ?? [];
+    list.push(row);
+    bySeries.set(row.seriesIndex, list);
+  }
+
+  const barRows = [...bySeries.entries()].map(([seriesIndex, seriesRows]) =>
+    rect(seriesRows, {
+      x1: (it) => it.index - groupWidth / 2 + seriesIndex * barWidth,
+      x2: (it) => it.index - groupWidth / 2 + (seriesIndex + 1) * barWidth,
+      y1: () => 0,
+      y2: "count",
+      inset: 0,
+      fill: seriesRows[0]?.color ?? "",
+    }),
+  );
+
+  // a label every 5 ms, plus the open ends when they hold the outliers
+  const tickValues = starts
+    .map((start, index) => ({ start, index }))
+    .filter(({ start, index }) => {
+      if (openEnds) {
+        if (index === 0) return true;
+        if (index === starts.length - 1) return true;
+      }
+      return start % 5 === 0;
+    })
+    .map(({ index }) => index);
+
+  const zeroIndex = zeroLine ? starts.indexOf(0) : -1;
+
+  return defineChart({
+    marks: [
+      ...barRows,
+      zeroIndex !== -1
+        ? decorative(
+            ruleX([{ position: zeroIndex - 0.5 }], {
+              x: (it) => it.position,
+              stroke: getTheme().sub,
+              strokeWidth: 1,
+              strokeDasharray: "4 4",
+            }),
+          )
+        : null,
+    ].filter((it) => it !== null),
+    scales: {
+      x: {
+        scale: scaleLinear().domain([-0.5, starts.length - 0.5]),
+        grid: true,
+        axis: {
+          label: xTitle,
+          ticks: {
+            values: tickValues,
+            format: (value: number) => {
+              const index = value;
+              const start = starts[index];
+              if (start === undefined) return String(value);
+              if (openEnds) {
+                if (index === 0) return `≤${start}`;
+                if (index === starts.length - 1) {
+                  return `${start + NEAR_ZERO_STEP_MS}+`;
+                }
+              }
+              return String(start);
+            },
+          },
+        },
+      },
+      y: {
+        scale: scaleLinear,
+        nice: true,
+        grid: true,
+        axis: { label: "count" },
+      },
+    },
+    tooltip: {
+      use: tooltip,
+      content: (points): { title?: string; rows: ChartTooltipRow[] } => {
+        const point = points[0];
+        if (point === undefined) return { rows: [] };
+        const it = point.datum;
+        const end = it.start + NEAR_ZERO_STEP_MS;
+        let title = `${it.start} to ${end}ms`;
+        if (openEnds) {
+          if (it.index === 0) {
+            title = `below ${end}ms`;
+          } else if (it.index === starts.length - 1) {
+            title = `${it.start}ms and above`;
+          }
+        }
+        return {
+          title,
+          rows: [{ label: `${it.series}: ${it.count}`, value: "" }],
+        };
+      },
+    },
+  });
+}
+
 function NearZeroHistogram(props: {
   title: string;
   balloon: string;
@@ -3140,6 +3585,21 @@ function NearZeroHistogram(props: {
     };
     return { zero };
   });
+
+  // the TanStack rows: one per bin per series, bin index being the category
+  // index space
+  const nearZeroRows = createMemo<NearZeroRow[]>(() =>
+    props.series.flatMap((series, seriesIndex) =>
+      series.counts.map((count, index) => ({
+        index,
+        start: props.starts[index] as number,
+        series: series.label,
+        seriesIndex,
+        count,
+        color: series.color,
+      })),
+    ),
+  );
 
   return (
     <div class="flex flex-col gap-1">
@@ -3185,78 +3645,96 @@ function NearZeroHistogram(props: {
         }
       >
         <div style={{ height: `${SCATTER_HEIGHT}px` }}>
-          <ChartJs
-            name={props.title}
-            type="bar"
-            data={{
-              labels: props.starts.map(String),
-              datasets: props.series.map((series) => ({
-                label: series.label,
-                data: series.counts,
-                backgroundColor: series.color,
-                borderColor: series.color,
-                barPercentage: 1,
-                categoryPercentage: props.series.length > 1 ? 0.9 : 1,
-              })),
-            }}
-            options={{
-              responsive: true,
-              maintainAspectRatio: false,
-              scales: {
-                x: {
-                  type: "category",
-                  title: { display: true, text: props.xTitle },
-                  ticks: {
-                    autoSkip: false,
-                    maxRotation: 0,
-                    minRotation: 0,
-                    // a label every 5 ms
-                    callback: (_value, index) => {
-                      const start = props.starts[index];
-                      if (props.openEnds === true) {
-                        if (index === 0) return `≤${start}`;
-                        if (index === props.starts.length - 1) {
-                          return `${(start ?? 0) + NEAR_ZERO_STEP_MS}+`;
-                        }
-                      }
-                      return start !== undefined && start % 5 === 0
-                        ? String(start)
-                        : "";
+          <Show
+            when={getUseTanstackCharts()}
+            fallback={
+              // Stepping stone: replaced by the TanStack implementation; removed in S12
+              <ChartJs
+                name={props.title}
+                type="bar"
+                data={{
+                  labels: props.starts.map(String),
+                  datasets: props.series.map((series) => ({
+                    label: series.label,
+                    data: series.counts,
+                    backgroundColor: series.color,
+                    borderColor: series.color,
+                    barPercentage: 1,
+                    categoryPercentage: props.series.length > 1 ? 0.9 : 1,
+                  })),
+                }}
+                options={{
+                  responsive: true,
+                  maintainAspectRatio: false,
+                  scales: {
+                    x: {
+                      type: "category",
+                      title: { display: true, text: props.xTitle },
+                      ticks: {
+                        autoSkip: false,
+                        maxRotation: 0,
+                        minRotation: 0,
+                        // a label every 5 ms
+                        callback: (_value, index) => {
+                          const start = props.starts[index];
+                          if (props.openEnds === true) {
+                            if (index === 0) return `≤${start}`;
+                            if (index === props.starts.length - 1) {
+                              return `${(start ?? 0) + NEAR_ZERO_STEP_MS}+`;
+                            }
+                          }
+                          return start !== undefined && start % 5 === 0
+                            ? String(start)
+                            : "";
+                        },
+                      },
+                    },
+                    y: {
+                      beginAtZero: true,
+                      title: { display: true, text: "count" },
+                      ticks: { precision: 0, maxTicksLimit: 5 },
                     },
                   },
-                },
-                y: {
-                  beginAtZero: true,
-                  title: { display: true, text: "count" },
-                  ticks: { precision: 0, maxTicksLimit: 5 },
-                },
-              },
-              plugins: {
-                // drawn above the chart instead: the viewer's chart setup
-                // does not show chart.js legends
-                legend: { display: false },
-                annotation: { annotations: annotations() },
-                tooltip: {
-                  callbacks: {
-                    title: (items) => {
-                      const index = items[0]?.dataIndex ?? -1;
-                      const start = props.starts[index];
-                      if (start === undefined) return "";
-                      const end = start + NEAR_ZERO_STEP_MS;
-                      if (props.openEnds === true) {
-                        if (index === 0) return `below ${end}ms`;
-                        if (index === props.starts.length - 1) {
-                          return `${start}ms and above`;
-                        }
-                      }
-                      return `${start} to ${end}ms`;
+                  plugins: {
+                    // drawn above the chart instead: the viewer's chart setup
+                    // does not show chart.js legends
+                    legend: { display: false },
+                    annotation: { annotations: annotations() },
+                    tooltip: {
+                      callbacks: {
+                        title: (items) => {
+                          const index = items[0]?.dataIndex ?? -1;
+                          const start = props.starts[index];
+                          if (start === undefined) return "";
+                          const end = start + NEAR_ZERO_STEP_MS;
+                          if (props.openEnds === true) {
+                            if (index === 0) return `below ${end}ms`;
+                            if (index === props.starts.length - 1) {
+                              return `${start}ms and above`;
+                            }
+                          }
+                          return `${start} to ${end}ms`;
+                        },
+                        label: (item) => `${item.dataset.label}: ${item.raw}`,
+                      },
                     },
-                    label: (item) => `${item.dataset.label}: ${item.raw}`,
                   },
-                },
-              },
-            }}
-          />
+                }}
+              />
+            }
+          >
+            <Chart
+              definition={buildNearZeroHistogramDefinition(nearZeroRows(), {
+                xTitle: props.xTitle,
+                starts: props.starts,
+                openEnds: props.openEnds === true,
+                zeroLine: props.zeroLine === true,
+              })}
+              ariaLabel={props.title}
+              height={SCATTER_HEIGHT}
+              initialWidth={640}
+            />
+          </Show>
         </div>
       </Show>
     </div>
@@ -3309,7 +3787,7 @@ function typedChars(ctx: EventLog): TypedChar[] {
 type ErrorPoint = ScatterPoint & { corrected: boolean };
 
 const WPM_LINES = ["wpm", "raw", "burst", "errors"] as const;
-type WpmLine = (typeof WPM_LINES)[number];
+export type WpmLine = (typeof WPM_LINES)[number];
 
 /**
  * At every typed character, from the start of the test: wpm, counted the way
@@ -3385,6 +3863,101 @@ function wpmSeries(ctx: EventLog): Record<
   return series;
 }
 
+/**
+ * The TanStack definition of the wpm chart: the wpm/raw/burst lines over a
+ * linear keypress x and wpm y, the errors as the Chart.js point styles
+ * (crossRot when they stayed, triangle when they were deleted) via the shared
+ * error-cross and acc-triangle marks. Pure: asserted in
+ * __tests__/components/pages/event-log-viewer/EventLogViewerCharts.spec.tsx.
+ */
+function buildWpmChartDefinition(
+  points: {
+    wpm: ScatterPoint[];
+    raw: ScatterPoint[];
+    burst: ScatterPoint[];
+    errors: ErrorPoint[];
+  },
+  options: {
+    theme: Theme;
+    xMax: number;
+    yMin: number;
+    yMax: number;
+    hidden: ReadonlySet<WpmLine>;
+  },
+) {
+  const { theme, xMax, yMin, yMax, hidden } = options;
+
+  const line = (id: string, rows: ScatterPoint[], stroke: string) =>
+    lineY(rows, {
+      id,
+      x: "x",
+      y: "y",
+      stroke,
+      strokeWidth: 1.5,
+    });
+
+  const errorPoints = hidden.has("errors") ? [] : points.errors;
+  const stayed = errorPoints.filter((it) => !it.corrected);
+  const deleted = errorPoints.filter((it) => it.corrected);
+
+  return defineChart({
+    marks: [
+      hidden.has("raw") ? null : line("raw", points.raw, `${theme.main}99`),
+      hidden.has("wpm") ? null : line("wpm", points.wpm, theme.main),
+      hidden.has("burst") ? null : line("burst", points.burst, theme.sub),
+      stayed.length > 0
+        ? errorCross(stayed, {
+            x: "x",
+            y: "y",
+            color: theme.error,
+            size: 6,
+            strokeWidth: 2,
+          })
+        : null,
+      deleted.length > 0
+        ? accTriangles(deleted, {
+            x: "x",
+            y: "y",
+            color: theme.error,
+            size: 6,
+          })
+        : null,
+    ].filter((it) => it !== null),
+    scales: {
+      x: {
+        scale: scaleLinear().domain([0, xMax]),
+        grid: true,
+        axis: { label: "keypress" },
+      },
+      y: {
+        scale: scaleLinear().domain([yMin, yMax]),
+        grid: true,
+        axis: { label: "wpm" },
+      },
+    },
+    focus: "nearest-x",
+    tooltip: {
+      use: tooltip,
+      content: (points): { title?: string; rows: ChartTooltipRow[] } => {
+        const point = points[0];
+        if (point === undefined) return { rows: [] };
+        const it = point.datum;
+        const y = it.y.toFixed(0);
+        // the error points carry a `corrected` flag the lines don't, which is
+        // what tells the two apart (the Chart.js half uses the dataset label)
+        const label =
+          "corrected" in it
+            ? `${it.corrected ? "corrected error" : "error"} at ${y} wpm`
+            : `${point.groupLabel}: ${y} wpm`;
+        return {
+          title: `keypress ${it.x}`,
+          rows: [{ label, value: "" }],
+        };
+      },
+    },
+  });
+}
+
 function WpmPanel(props: {
   ctx: EventLog;
   /** the whole log - only used to fix the axis bounds so they hold still */
@@ -3407,7 +3980,7 @@ function WpmPanel(props: {
   const [fromZero, setFromZero] = createSignal(true);
   // ChartJs only redraws when its data changes, so a new y range on its own
   // (from 0 / from lowest) is pushed to the chart here
-  const [chart, setChart] = createSignal<Chart<"line"> | undefined>();
+  const [chart, setChart] = createSignal<ChartJsChart<"line"> | undefined>();
   createEffect(() => {
     const instance = chart();
     const min = yMin();
@@ -3505,77 +4078,100 @@ function WpmPanel(props: {
         }
       >
         <div style={{ height: `${WPM_HEIGHT}px` }}>
-          <ChartJs
-            name="wpm"
-            type="line"
-            onChartInit={(instance) => setChart(instance)}
-            data={{
-              // drawn last on top: raw under wpm
-              datasets: (["raw", "wpm", "burst", "errors"] as const)
-                .filter((line) => !hidden().has(line))
-                .map((line) => ({
-                  label: line,
-                  showLine: line !== "errors",
-                  // lower draws on top: errors over the line they sit on
-                  order: line === "errors" ? 0 : 1,
-                  pointStyle:
-                    line === "errors"
-                      ? (context: { raw: unknown }) =>
-                          (context.raw as ErrorPoint | undefined)?.corrected ===
-                          true
-                            ? "triangle"
-                            : "crossRot"
-                      : "circle",
-                  data: series()[line],
-                  borderColor: color(line),
-                  backgroundColor: color(line),
-                  borderWidth: 1.5,
-                  pointRadius: line === "errors" ? 6 : 0,
-                  pointHoverRadius: line === "errors" ? 8 : 3,
-                  tension: 0,
-                  fill: false,
-                })),
-            }}
-            options={{
-              responsive: true,
-              maintainAspectRatio: false,
-              animation: false,
-              interaction: { mode: "nearest", axis: "x", intersect: false },
-              scales: {
-                x: {
-                  type: "linear",
-                  min: 0,
-                  max: xMax(),
-                  title: { display: true, text: "keypress" },
-                  ticks: { maxTicksLimit: 12 },
-                },
-                y: {
-                  type: "linear",
-                  min: yMin(),
-                  max: yMax(),
-                  title: { display: true, text: "wpm" },
-                  ticks: { maxTicksLimit: 6 },
-                },
-              },
-              plugins: {
-                legend: { display: false },
-                tooltip: {
-                  callbacks: {
-                    title: (items) => {
-                      const point = items[0]?.raw as ScatterPoint | undefined;
-                      return point === undefined ? "" : `keypress ${point.x}`;
+          <Show
+            when={getUseTanstackCharts()}
+            fallback={
+              // Stepping stone: replaced by the TanStack implementation; removed in S12
+              <ChartJs
+                name="wpm"
+                type="line"
+                onChartInit={(instance) => setChart(instance)}
+                data={{
+                  // drawn last on top: raw under wpm
+                  datasets: (["raw", "wpm", "burst", "errors"] as const)
+                    .filter((line) => !hidden().has(line))
+                    .map((line) => ({
+                      label: line,
+                      showLine: line !== "errors",
+                      // lower draws on top: errors over the line they sit on
+                      order: line === "errors" ? 0 : 1,
+                      pointStyle:
+                        line === "errors"
+                          ? (context: { raw: unknown }) =>
+                              (context.raw as ErrorPoint | undefined)
+                                ?.corrected === true
+                                ? "triangle"
+                                : "crossRot"
+                          : "circle",
+                      data: series()[line],
+                      borderColor: color(line),
+                      backgroundColor: color(line),
+                      borderWidth: 1.5,
+                      pointRadius: line === "errors" ? 6 : 0,
+                      pointHoverRadius: line === "errors" ? 8 : 3,
+                      tension: 0,
+                      fill: false,
+                    })),
+                }}
+                options={{
+                  responsive: true,
+                  maintainAspectRatio: false,
+                  animation: false,
+                  interaction: { mode: "nearest", axis: "x", intersect: false },
+                  scales: {
+                    x: {
+                      type: "linear",
+                      min: 0,
+                      max: xMax(),
+                      title: { display: true, text: "keypress" },
+                      ticks: { maxTicksLimit: 12 },
                     },
-                    label: (item) => {
-                      const y = (item.raw as ScatterPoint).y.toFixed(0);
-                      return item.dataset.label === "errors"
-                        ? `${(item.raw as ErrorPoint).corrected ? "corrected error" : "error"} at ${y} wpm`
-                        : `${item.dataset.label}: ${y} wpm`;
+                    y: {
+                      type: "linear",
+                      min: yMin(),
+                      max: yMax(),
+                      title: { display: true, text: "wpm" },
+                      ticks: { maxTicksLimit: 6 },
                     },
                   },
-                },
-              },
-            }}
-          />
+                  plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                      callbacks: {
+                        title: (items) => {
+                          const point = items[0]?.raw as
+                            | ScatterPoint
+                            | undefined;
+                          return point === undefined
+                            ? ""
+                            : `keypress ${point.x}`;
+                        },
+                        label: (item) => {
+                          const y = (item.raw as ScatterPoint).y.toFixed(0);
+                          return item.dataset.label === "errors"
+                            ? `${(item.raw as ErrorPoint).corrected ? "corrected error" : "error"} at ${y} wpm`
+                            : `${item.dataset.label}: ${y} wpm`;
+                        },
+                      },
+                    },
+                  },
+                }}
+              />
+            }
+          >
+            <Chart
+              definition={buildWpmChartDefinition(series(), {
+                theme: getTheme(),
+                xMax: xMax(),
+                yMin: yMin(),
+                yMax: yMax(),
+                hidden: hidden(),
+              })}
+              ariaLabel="Wpm over the test"
+              height={WPM_HEIGHT}
+              initialWidth={640}
+            />
+          </Show>
         </div>
       </Show>
     </div>
@@ -3788,3 +4384,10 @@ function DriftChart(props: {
     </div>
   );
 }
+
+export const __testing = {
+  buildDistributionChartDefinition,
+  buildScatterChartDefinition,
+  buildNearZeroHistogramDefinition,
+  buildWpmChartDefinition,
+};
