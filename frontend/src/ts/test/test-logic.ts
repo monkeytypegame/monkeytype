@@ -56,7 +56,7 @@ import {
   resetIncompleteTests,
   setIsPaceRepeat,
   setIsRepeated,
-  setLastSignedOutResult,
+  setLastSignedOutData,
   isRestartAnimating,
   setTestInitError,
   setTestInitFailed,
@@ -912,8 +912,15 @@ function onResult({
     // logged out
     void logAnalyticsEvent("testCompletedNoLogin");
     if (!dontSave) {
-      // if its valid save it for later
-      setLastSignedOutResult(completedEvent);
+      // if its valid save it for later; the log always goes with it: whether
+      // the server needs it depends on the user who signs in
+      setLastSignedOutData({
+        result: completedEvent,
+        compressedEventLog: compressEventLog(eventLog).catch((e: unknown) => {
+          console.error("Failed to encode the event log", e);
+          return undefined;
+        }),
+      });
     }
     dontSave = true;
   }
