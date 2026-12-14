@@ -93,7 +93,6 @@ body.aismode::before {
 }
 
 /* cards: border + glow + inner haze */
-body.aismode [data-ui-element="keymap"],
 body.aismode [data-ui-element="notificationBubble"],
 body.aismode .balloon,
 body.aismode .modal {
@@ -348,6 +347,27 @@ body.aismode [data-ui-element="resultStatValue"] {
 body.aismode kbd {
   border: 1px solid var(--ai-slop-border);
   box-shadow: 0 0 0.5rem var(--ai-slop-sub-glow);
+}
+
+/*
+ * keymap keys (keymap modes react and next): every key gets a border and a
+ * glow, and highlight changes animate via the transition, so the next key and
+ * the react flashes fade in and out instead of switching.
+ *
+ * The highlighted key itself has no class or attribute to hook into (the
+ * highlight is an inline custom property anime.js writes), so the transition
+ * is the only animation CSS can add here; the flash colours themselves are
+ * already animated by anime.js in react mode.
+ */
+body.aismode [data-ui-element="keymap"] > div > div > div {
+  border-color: var(--ai-slop-border);
+  box-shadow:
+    0 0 0.5rem var(--ai-slop-sub-glow),
+    inset 0 0 0.5rem color-mix(in srgb, var(--main-color) 12%, transparent);
+  transition:
+    background-color 150ms ease,
+    color 150ms ease,
+    box-shadow 150ms ease;
 }
 
 /* the logo is neon */
