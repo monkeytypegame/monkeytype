@@ -3,12 +3,15 @@ import {
   isObject,
   escapeHTML,
   promiseWithResolvers,
+  downloadResultsCSV,
 } from "../../src/ts/utils/misc";
 import {
   getLanguageDisplayString,
   removeLanguageSize,
 } from "../../src/ts/utils/strings";
 import { Language } from "@monkeytype/schemas/languages";
+import { Result } from "@monkeytype/schemas/results";
+import { Mode } from "@monkeytype/schemas/shared";
 import { getErrorMessage } from "../../src/ts/utils/error";
 
 describe("misc.ts", () => {
@@ -448,6 +451,37 @@ describe("misc.ts", () => {
       //THEN
       await expect(final).rejects.toThrow("preserved error");
       expect(onFinally).toHaveBeenCalled();
+    });
+  });
+  describe("downloadResultsCSV", () => {
+    it("should keep one column per field with multiple funboxes", async () => {
+      //GIVEN
+      let csv = "";
+      vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => {
+        void (blob as Blob).text().then((text) => (csv = text));
+        return "blob:results";
+      });
+      vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+      const result = {
+        _id: "id",
+        charStats: [1, 2, 3, 4],
+        funbox: ["mirror", "nospace"],
+        tags: ["tag1", "tag2"],
+      } as unknown as Result<Mode>;
+
+      //WHEN
+      await downloadResultsCSV([result]);
+      await vi.waitFor(() => expect(csv).not.toBe(""));
+
+      //THEN
+      const [header, row] = csv.split("\n") as [string, string];
+      const headerColumns = header.split(",");
+      const rowColumns = row.split(",");
+      expect(rowColumns).toHaveLength(headerColumns.length);
+      expect(rowColumns[headerColumns.indexOf("funbox")]).toBe(
+        "mirror;nospace",
+      );
+      expect(rowColumns[headerColumns.indexOf("tags")]).toBe("tag1;tag2");
     });
   });
 });
