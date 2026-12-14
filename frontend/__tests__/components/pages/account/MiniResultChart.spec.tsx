@@ -114,13 +114,13 @@ describe("buildMiniResultChartDefinition", () => {
       unitName: "wpm",
       unit: wpm,
     });
-    expect(definition.scales.y?.side).toBe("left");
+    expect(definition.scales.wpm?.side).toBe("left");
     expect(definition.scales.error?.side).toBe("right");
   });
 
   it("binds the per-second wpm and burst speeds to the left scale", () => {
     const { scales, points } = scene(true);
-    const yScale = scales["y"] as { map: (v: number) => number } | undefined;
+    const yScale = scales["wpm"] as { map: (v: number) => number } | undefined;
     expect(yScale).toBeDefined();
 
     // the speed lines are decorative; their dots are the interaction layer
@@ -176,44 +176,52 @@ describe("buildMiniResultChartDefinition", () => {
       ).scales;
 
     const zeroed = build(true);
-    const zeroedY = zeroed["y"]?.domain as [number, number];
-    // 10% headroom above the max so the top line is not clipped at the edge
-    expect(zeroedY).toEqual([0, 92.4]);
+    const zeroedY = zeroed["wpm"]?.domain as [number, number];
+    // the result chart's approach: the max rounds up to the next whole 20
+    expect(zeroedY).toEqual([0, 100]);
 
     const free = build(false);
-    const freeY = free["y"]?.domain as [number, number];
-    expect(freeY[0]).toBe(50);
-    expect(freeY[1]).toBeGreaterThanOrEqual(84);
+    const freeY = free["wpm"]?.domain as [number, number];
+    // the min floors to the lowest value's twenty
+    expect(freeY).toEqual([40, 100]);
 
     // the error axis ignores beginAtZero: always zero to the max count
-    // (plus the same headroom)
     for (const scales of [zeroed, free]) {
       const error = scales["error"]?.domain as [number, number];
-      expect(error).toEqual([0, 5.5]);
+      expect(error).toEqual([0, 5]);
     }
   });
 
-  it("leaves headroom above the max so the top line and crosses do not clip at the plot edge", () => {
-    // mockChart: max speed 84 (burst), max error 3
-    const { scales, chart } = scene(true);
-    const yScale = scales["y"] as { map: (v: number) => number };
-    const errorScale = scales["error"] as { map: (v: number) => number };
-    // the top data points map strictly below the plot's top edge
-    expect(yScale.map(84)).toBeGreaterThan(chart.y);
-    expect(errorScale.map(3)).toBeGreaterThan(chart.y);
+  it("ticks the speed axis on whole 20s, thinned to at most 5", () => {
+    // mockChart: the scale is pinned to [0, 100], a 100 range needs a 40
+    // step to fit in 5 ticks (0, 40, 80)
+    const { scales } = scene(true);
+    expect(
+      (scales["wpm"] as { ticks: { value: number }[] } | undefined)?.ticks.map(
+        (it) => it.value,
+      ),
+    ).toEqual([0, 40, 80]);
   });
 
-  it("renders all-zero chart data without crashing (the zero viewports are skipped)", () => {
+  it("caps the error ticks at 5 with a dynamic whole step", () => {
+    const manyErr: ChartData = { ...mockChart, err: [2, 5, 7, 10, 4] };
+    const { scales } = scene(true, manyErr);
+    // a maxErr of 10 needs a step of 3 to fit in 5 ticks (0, 3, 6, 9)
+    expect(
+      (
+        scales["error"] as { ticks: { value: number }[] } | undefined
+      )?.ticks.map((it) => it.value),
+    ).toEqual([0, 3, 6, 9]);
+  });
+
+  it("renders all-zero chart data without crashing (the degenerate domains stay valid)", () => {
     const zeroChart: ChartData = { wpm: [0, 0], burst: [0, 0], err: [0, 0] };
 
-    // the library rejects a [0, 0] viewport domain; the fitted scales handle
-    // the zero content instead
+    // like the result chart, the scales pin to the degenerate [0, 0] domain;
+    // the library's linear scale handles it without crashing
     const { scales } = scene(true, zeroChart);
-    const y = scales["y"]?.domain as [number, number];
-    const error = scales["error"]?.domain as [number, number];
-    expect(y[0]).toBe(0);
-    expect(y[1]).toBeGreaterThanOrEqual(1);
-    expect(error[1]).toBeGreaterThanOrEqual(1);
+    expect(scales["wpm"]).toBeDefined();
+    expect(scales["error"]).toBeDefined();
   });
 
   it("ticks the error axis on whole counts only, like the old precision: 0", () => {
@@ -260,7 +268,7 @@ describe("buildMiniResultChartDefinition", () => {
     expect(dotPoints.length).toBe(10);
   });
 
-  it("curves the speed lines with cardinal tension 0.5, like chart.js's global tension", () => {
+  it("curves the speed lines with the shared monotone-X curve", () => {
     const { nodes } = scene(true);
 
     const flatten = (node: SceneNode): SceneNode[] => [

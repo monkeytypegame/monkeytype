@@ -8,12 +8,10 @@ import {
   dot,
   lineY,
 } from "@tanstack/charts";
-import { d3Curve } from "@tanstack/charts/d3/shape";
 import { decorative } from "@tanstack/charts/mark/decorative";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { Chart } from "@tanstack/charts/solid";
 import { tooltip } from "@tanstack/charts/tooltip";
-import { curveCardinal } from "d3-shape";
 import { format as dateFormat } from "date-fns/format";
 import { createDeferred, createMemo, JSXElement, Show } from "solid-js";
 
@@ -34,6 +32,7 @@ import {
 import { findLineByLeastSquares } from "../../../utils/numbers";
 import { TypingSpeedUnitSettings } from "../../../utils/typing-speed-units";
 import { accTriangles } from "../../charts/acc-triangles";
+import { createCurve } from "../../charts/curves";
 import { Button } from "../../common/Button";
 import { ChartJs } from "../../common/ChartJs";
 
@@ -76,7 +75,7 @@ type HistoryChartSettings = {
 
 const WPM_MARK_ID = "wpm";
 const ACC_MARK_ID = "acc";
-const cardinalTensionHalfCurve = d3Curve(curveCardinal.tension(0.1));
+const speedCurve = createCurve();
 
 /**
  * Chart.js's `stepped: true` (step-after): horizontal to the next x, then
@@ -486,7 +485,7 @@ function buildHistoryChartDefinition(
             key: "key",
             stroke: theme.main,
             strokeWidth: 3,
-            curve: cardinalTensionHalfCurve,
+            curve: speedCurve,
           }),
         )
       : null;
@@ -501,7 +500,7 @@ function buildHistoryChartDefinition(
             key: "key",
             stroke: theme.sub,
             strokeWidth: 3,
-            curve: cardinalTensionHalfCurve,
+            curve: speedCurve,
           }),
         )
       : null;
@@ -516,7 +515,7 @@ function buildHistoryChartDefinition(
             key: "key",
             stroke: wpmAvg10Color,
             strokeWidth: 3,
-            curve: cardinalTensionHalfCurve,
+            curve: speedCurve,
           }),
         )
       : null;
@@ -531,7 +530,7 @@ function buildHistoryChartDefinition(
             key: "key",
             stroke: accAvg10Color,
             strokeWidth: 3,
-            curve: cardinalTensionHalfCurve,
+            curve: speedCurve,
           }),
         )
       : null;

@@ -53,12 +53,36 @@
     fill-opacity: 1;
   }
 
-  // pin grid/axis line opacity to full; scoped to grid/axis groups so marks
-  // keep their own paint and opacity
+  // the result chart's annotation labels carry the Chart.js annotation size
+  // (11px); CSS beats the mark's font-size attribute, so the pin is lifted
+  // for them. Scoped by key prefix: the library gives every text mark's group
+  // the same class, so a class rule would reach every chart's labels
+  [data-ts-key^="pb-labels"],
+  [data-ts-key^="funbox-label"] {
+    font-size: 11px;
+  }
+
+  // pin grid/axis line opacity to full; scoped to grid/axis groups (and the
+  // axisTickStubs mark, which stands in for the axis stubs) so marks keep
+  // their own paint and opacity
   .ts-chart__grid line,
-  .ts-chart__axes line {
+  .ts-chart__axes line,
+  .ts-chart__tick-stubs line {
     stroke-opacity: 1;
     color: var(--sub-alt-color);
+  }
+
+  // the library's viewport clip is a full-plot-rect clip-path, cutting
+  // content in both directions; stretch the clip rect horizontally via CSS
+  // geometry properties (x/width are presentation attributes, so a rule
+  // wins) to cut only vertically: the viewport still pins the wpm plot's
+  // floor to 0 and clips the curve's overshoot there, while the edge dots
+  // and lines paint whole like the Chart.js half's clip: false datasets.
+  // Scoped to the viewport clip defs: the library keys every clip group the
+  // same, and the focus clip keeps its full-rect cut
+  [data-ts-key^="viewport-clip:"][data-ts-key$=":clip-defs"] rect {
+    x: -100vmax;
+    width: 200vmax;
   }
 
   //hide the tooltip's color column if no swatch is present
