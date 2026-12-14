@@ -1058,7 +1058,7 @@ export function ResultChart(props: {
       const first = unique[0];
       const last = lastElementFromArray(unique);
       if (first === undefined || last === undefined) return;
-      void ResultWordHighlight.highlightWordsInRange(first, last);
+      setHighlightedWordRange({ first, last });
     } catch {}
   };
 
