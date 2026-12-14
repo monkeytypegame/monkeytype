@@ -184,6 +184,7 @@ function getColumns(): DataTableColumnDef<Friend>[] {
         breakpoint: "lg",
         cellMeta: ({ row }) => {
           const testStats = formatTypingStatsRatio(row);
+          if (testStats.completedPercentage === "") return {};
 
           return {
             "data-balloon-pos": "up",
