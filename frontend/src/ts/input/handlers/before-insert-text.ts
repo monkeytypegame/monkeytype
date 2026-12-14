@@ -4,7 +4,7 @@ import { getConfig } from "../../config/store";
 // oxlint-disable-next-line no-restricted-imports
 import { wouldActiveWordOverflow } from "../../components/pages/test/words-layout";
 import * as TestWords from "../../test/engine/test-words";
-import { isFunboxActiveWithProperty } from "../../test/funbox/list";
+import { isFunboxActiveWithProperty } from "../../test/engine/funbox/list";
 import { getInputElementValue } from "../input-element";
 import { isAwaitingNextWord } from "../state";
 import { isRestartAnimating } from "../../states/test";
@@ -17,7 +17,7 @@ import { isSlowTimer } from "../../test/engine/test-timer";
 import { shouldGoToNextWord } from "../helpers/validation";
 import { getCommitCharacterType, normalizeData } from "../helpers/util";
 import { getCurrentInput } from "../../test/engine/events/data";
-import { isSpace } from "../../utils/strings";
+import { isSpace } from "@monkeytype/util/strings";
 
 /**
  * Handles logic before inserting text into the input element.

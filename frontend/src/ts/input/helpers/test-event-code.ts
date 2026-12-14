@@ -1,5 +1,5 @@
 import { getConfig } from "../../config/store";
-import { Keycode } from "../../constants/keys";
+import type { Keycode } from "@monkeytype/schemas/keys";
 
 // Translating browser key events into the EventLog's key codes is input's
 // job: the engine logs what it gets.

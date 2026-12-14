@@ -27,10 +27,10 @@ import { onBeforeInsertText } from "./before-insert-text";
 import { shouldGoToNextWord, isCharCorrect } from "../helpers/validation";
 import { getCurrentInput, logTestEvent } from "../../test/engine/events/data";
 import { getCommitCharacterType, normalizeData } from "../helpers/util";
-import { areAllWordsGenerated } from "../../test/words-generator";
+import { areAllWordsGenerated } from "../../test/engine/words-generator";
 import { isComposing, flashKeymapKey } from "../../states/test";
 import { getActiveWordIndex, isTestActive } from "../../test/engine/state";
-import { DeleteInputType } from "../../test/engine/input-type";
+import { DeleteInputType } from "@monkeytype/schemas/event-log";
 import { isWordRendered } from "../../states/words-render";
 
 const charOverrides = new Map<string, string>([

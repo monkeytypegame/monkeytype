@@ -12,8 +12,8 @@ import {
   isPaceRepeat,
   isRepeated,
 } from "../../../../states/test";
+import { getActiveFunboxNames } from "../../../../test/engine/funbox/list";
 import { wordsHaveNewline, wordsHaveTab } from "../../../../test/engine/state";
-import { getActiveFunboxNames } from "../../../../test/funbox/list";
 import { cn } from "../../../../utils/cn";
 import { formatAccuracy, formatTypingSpeed } from "../../../../utils/format";
 import {

@@ -1,24 +1,24 @@
-import { FunboxWordsFrequency, Wordset } from "../wordset";
-import * as GetText from "../../utils/generate";
-import { getConfig } from "../../config/store";
-import { setConfig, toggleFunbox } from "../../config/setters";
-import * as Misc from "../../utils/misc";
-import * as Strings from "../../utils/strings";
+import { FunboxWordsFrequency, Wordset } from "../../wordset";
+import * as GetText from "../../../utils/generate";
+import { getConfig } from "../../../config/store";
+import { setConfig, toggleFunbox } from "../../../config/setters";
+import * as Misc from "../../../utils/misc";
+import * as Strings from "../../../utils/strings";
 import { randomIntFromRange } from "@monkeytype/util/numbers";
-import * as Arrays from "../../utils/arrays";
+import * as Arrays from "../../../utils/arrays";
 import { save } from "./funbox-memory";
 import * as TTS from "../tts";
 import {
   showNoticeNotification,
   showErrorNotification,
-} from "../../states/notifications";
-import * as DDR from "../../utils/ddr";
-import * as TestWords from "../engine/test-words";
-import { getPoem } from "../poetry";
-import * as JSONData from "../../utils/json-data";
-import { getSection } from "../wikipedia";
-import * as WeakSpot from "../weak-spot";
-import * as IPAddresses from "../../utils/ip-addresses";
+} from "../../../states/notifications";
+import * as DDR from "../../../utils/ddr";
+import * as TestWords from "../test-words";
+import { getPoem } from "../../poetry";
+import * as JSONData from "../../../utils/json-data";
+import { getSection } from "../../wikipedia";
+import * as WeakSpot from "../../weak-spot";
+import * as IPAddresses from "../../../utils/ip-addresses";
 import {
   setReadAheadDisabled,
   setWordsHidden,
@@ -27,9 +27,9 @@ import {
   setLayoutfluidTimerVisible,
   setMemoryTimerDuration,
   highlightKeymapKey,
-} from "../../states/test";
-import { getActiveWordIndex } from "../engine/state";
-import { WordGenError } from "../../utils/word-gen-error";
+} from "../../../states/test";
+import { getActiveWordIndex } from "../state";
+import { WordGenError } from "../../../utils/word-gen-error";
 import { FunboxName, KeymapLayout, Layout } from "@monkeytype/schemas/configs";
 import { Language, LanguageObject } from "@monkeytype/schemas/languages";
 

@@ -5,7 +5,7 @@ import {
   toggleTagActive,
 } from "../../queries/tags";
 import { getConfig } from "../../config/store";
-import * as PaceCaret from "../../test/pace-caret";
+import * as PaceCaret from "../../test/engine/pace-caret";
 import { isAuthenticated } from "../../auth/state";
 import { Command, CommandsSubgroup } from "../types";
 import { showAddTagModal } from "../../components/modals/AddTagModal";

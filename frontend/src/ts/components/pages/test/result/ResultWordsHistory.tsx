@@ -1,3 +1,5 @@
+import { getWordBurstHistory } from "@monkeytype/event-log/stats";
+import { EventLog } from "@monkeytype/schemas/event-log";
 import {
   createMemo,
   createSignal,
@@ -12,8 +14,6 @@ import { setConfig } from "../../../../config/setters";
 import { getConfig } from "../../../../config/store";
 import { getIsScreenshotting } from "../../../../states/core";
 import { isErrorBorderDisabled } from "../../../../states/test";
-import { getWordBurstHistory } from "../../../../test/engine/events/stats";
-import { EventLog } from "../../../../test/engine/events/types";
 import { isTestFinished } from "../../../../test/engine/state";
 import {
   buildWordsHistory,

@@ -4,7 +4,7 @@ import { getInputElementValue, setInputElementValue } from "../input-element";
 
 import { getConfig } from "../../config/store";
 import { goToPreviousWord } from "../helpers/word-navigation";
-import { DeleteInputType } from "../../test/engine/input-type";
+import { DeleteInputType } from "@monkeytype/schemas/event-log";
 import { getCurrentInput, logTestEvent } from "../../test/engine/events/data";
 import { getActiveWordIndex } from "../../test/engine/state";
 import { setWordInput } from "../../states/words-render";

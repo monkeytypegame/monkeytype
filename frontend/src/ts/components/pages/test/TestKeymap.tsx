@@ -3,6 +3,7 @@ import { createMemo, Show } from "solid-js";
 import { getConfig } from "../../../config/store";
 import { showCommandline } from "../../../states/commandline";
 import { getModifierState, isCapsLockOn } from "../../../states/modifiers";
+import { getPressedKeyCodes } from "../../../states/pressed-keys";
 import {
   getKeymapFlashState,
   getKeymapHighlightKey,
@@ -13,7 +14,8 @@ import { getKeymapLookFromConfig } from "./keymap-look";
 
 /**
  * The test page's keymap: the config's look, and per keymap mode either the
- * next key ("next") or the typed keys' flashes ("react").
+ * next key ("next"), the typed keys' flashes ("react") or the
+ * held keys ("live").
  */
 export function TestKeymap() {
   const flashes = createMemo(
@@ -51,6 +53,9 @@ export function TestKeymap() {
           }
           modifiers={{ ...getModifierState(), capsLock: isCapsLockOn() }}
           legendHighlights={nextKey()}
+          codeHighlights={
+            getConfig.keymapMode === "live" ? getPressedKeyCodes() : undefined
+          }
           legendFlashes={flashes()}
           onLayoutIndicatorClick={() =>
             showCommandline({ subgroupOverride: "keymapLayout" })

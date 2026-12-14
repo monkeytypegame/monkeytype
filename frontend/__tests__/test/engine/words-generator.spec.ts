@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { getTestWordFacts } from "../../src/ts/test/words-generator";
+import { getTestWordFacts } from "../../../src/ts/test/engine/words-generator";
 
 describe("words-generator", () => {
   describe("getTestWordFacts", () => {

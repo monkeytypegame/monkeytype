@@ -5,7 +5,7 @@ import * as UpdateConfig from "../../src/ts/config/setters";
 import * as Notifications from "../../src/ts/states/notifications";
 import * as TestLogic from "../../src/ts/test/test-logic";
 import * as TestState from "../../src/ts/states/test";
-import * as CustomText from "../../src/ts/test/custom-text";
+import * as CustomText from "../../src/ts/test/engine/custom-text";
 import { FunboxName } from "@monkeytype/schemas/configs";
 import { CustomTextSettings } from "@monkeytype/schemas/results";
 import { readUrlAction } from "../../src/ts/url-actions/action";

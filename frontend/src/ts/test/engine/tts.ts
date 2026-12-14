@@ -1,6 +1,6 @@
-import { getConfig } from "../config/store";
-import * as JSONData from "../utils/json-data";
-import { createEffectOn } from "../hooks/effects";
+import { getConfig } from "../../config/store";
+import * as JSONData from "../../utils/json-data";
+import { createEffectOn } from "../../hooks/effects";
 import { createRoot } from "solid-js";
 
 let voice: SpeechSynthesisUtterance | undefined;
