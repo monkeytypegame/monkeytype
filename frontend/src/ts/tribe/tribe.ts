@@ -87,7 +87,7 @@ import { getTribeMode } from "../utils/tribe";
 import { hasGoodResult } from "./race-status";
 import { navigateTribe, openRaceTest } from "./navigate";
 import * as TribeAutoJoin from "./tribe-auto-join";
-import { receiveMessage } from "./tribe-chat";
+import { receiveMessage, resetChatting } from "./tribe-chat";
 import {
   clearQuickChats,
   onQuickChatKeydown,
@@ -179,6 +179,7 @@ function reset(): void {
   stopSending();
   clearPositions();
   clearChatMessages();
+  resetChatting();
   clearQuickChats();
   setChatInput("");
   setRaceCountdown(undefined);
@@ -653,17 +654,19 @@ TribeSocket.in.room.chatMessage((data) => {
   // the message is escaped by the server
   // mentions of the name the server gave this player in the room
   const selfName = getSelf()?.name;
+  // whole words only: @bob isn't a mention in @bobby, ready isn't in already
   const mentions = [
     ...(selfName !== undefined && selfName !== ""
-      ? [`&#64;${escapeRegExp(escapeHTML(selfName))}`]
+      ? [`&#64;${escapeRegExp(escapeHTML(selfName))}(?!\\w)`]
       : []),
-    ...(data.from?.isLeader ? ["ready", "&#64;everyone"] : []),
+    ...(data.from?.isLeader ? ["\\bready\\b", "&#64;everyone(?!\\w)"] : []),
   ];
+  // global: every mention in the message is highlighted
   const mentionRegex =
-    mentions.length > 0 ? new RegExp(mentions.join("|"), "i") : undefined;
+    mentions.length > 0 ? new RegExp(mentions.join("|"), "gi") : undefined;
   if (!data.isSystem && data.from?.id !== TribeSocket.getId()) {
     if (/\bready\b/i.test(message)) setIsReadyRequested(true);
-    if (mentionRegex?.test(message) === true) {
+    if (mentionRegex !== undefined && message.search(mentionRegex) !== -1) {
       if (getRoutePage() !== "tribe" && getRoutePage() !== "test") {
         showNoticeNotification(message, {
           durationMs: 3000,

@@ -5,7 +5,12 @@ import {
   InputSuggestions,
 } from "../elements/input-suggestions";
 import { showNoticeNotification } from "../states/notifications";
-import { addChatMessage, getRoom, getSocketId } from "../states/tribe";
+import {
+  addChatMessage,
+  getChatGeneration,
+  getRoom,
+  getSocketId,
+} from "../states/tribe";
 import { getEmojiList } from "../utils/json-data";
 import * as Misc from "../utils/misc";
 import tribeSocket from "./tribe-socket";
@@ -77,7 +82,13 @@ export function isAnyChatSuggestionVisible(): boolean {
 async function insertImageEmoji(text: string): Promise<string> {
   const words = text.trim().split(" ");
   const big = words.length === 1;
-  const emojis = await getEmojiList();
+  let emojis: Awaited<ReturnType<typeof getEmojiList>>;
+  try {
+    emojis = await getEmojiList();
+  } catch {
+    // the message still shows, its :emoji: codes as typed
+    return text;
+  }
   for (let i = 0; i < words.length; i++) {
     if (!/&#58;.+&#58;/g.test(words[i] as string)) continue;
     const emoji = emojis.find(
@@ -108,12 +119,10 @@ export async function receiveMessage(
   // resolved now - the author might leave before the message is rendered again
   const author =
     socketId !== undefined ? getRoom()?.users[socketId]?.name : undefined;
-  addChatMessage({
-    isSystem,
-    socketId,
-    author,
-    html: await insertImageEmoji(html),
-  });
+  const generation = getChatGeneration();
+  const withEmoji = await insertImageEmoji(html);
+  if (getChatGeneration() !== generation) return;
+  addChatMessage({ isSystem, socketId, author, html: withEmoji });
 }
 
 /**
@@ -132,11 +141,26 @@ export function sendMessage(message: string): boolean {
     return false;
   }
   lastMessageTimestamp = performance.now();
-  sendChattingUpdate(false);
+  setChatting(false);
   tribeSocket.out.room.chatMessage(msg);
   return true;
 }
 
-export function sendChattingUpdate(isChatting: boolean): void {
+// what the server was last told: "is typing" shows for others while true
+let isChattingSent = false;
+
+/**
+ * Tells the server whether this player is typing a chat message (others see
+ * "is typing..."). True only while a chat input is focused and not empty;
+ * sent only on a change.
+ */
+export function setChatting(isChatting: boolean): void {
+  if (isChatting === isChattingSent) return;
+  isChattingSent = isChatting;
   tribeSocket.out.room.chattingUpdate(isChatting);
+}
+
+/** Out of the room: the next room starts with this player not chatting. */
+export function resetChatting(): void {
+  isChattingSent = false;
 }

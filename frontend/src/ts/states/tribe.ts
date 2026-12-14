@@ -919,10 +919,12 @@ export type ChatMessage = {
 
 const maxChatMessages = 100;
 let chatMessageId = 0;
-const [chatMessages, setChatMessages] = createStore<ChatMessage[]>([]);
+// a plain signal, not a store: each message keeps its object, so a keyed list
+// appends and drops rows instead of rewriting every row once the cap is hit
+const [chatMessages, setChatMessages] = createSignal<ChatMessage[]>([]);
 
 export function getChatMessages(): ChatMessage[] {
-  return chatMessages;
+  return chatMessages();
 }
 
 export function addChatMessage(message: Omit<ChatMessage, "id">): void {
@@ -931,7 +933,16 @@ export function addChatMessage(message: Omit<ChatMessage, "id">): void {
   );
 }
 
+// bumped on every clear: a message still being built when the chat was
+// cleared (the room left) must not land in the next room's chat
+let chatGeneration = 0;
+
+export function getChatGeneration(): number {
+  return chatGeneration;
+}
+
 export function clearChatMessages(): void {
+  chatGeneration++;
   setChatMessages([]);
 }
 

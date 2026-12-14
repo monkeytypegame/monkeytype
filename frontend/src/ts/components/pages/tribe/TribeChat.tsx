@@ -1,7 +1,6 @@
 import {
   createEffect,
   For,
-  Index,
   JSXElement,
   on,
   onCleanup,
@@ -21,8 +20,8 @@ import {
   emojiSuggestionData,
   isAnyChatSuggestionVisible,
   registerChatSuggestions,
-  sendChattingUpdate,
   sendMessage,
+  setChatting,
   userSuggestionData,
 } from "../../../tribe/tribe-chat";
 import { cn } from "../../../utils/cn";
@@ -48,9 +47,11 @@ export function TribeChat(props: {
     messagesEl.scrollTop = messagesEl.scrollHeight;
   };
 
+  // keyed on the newest message, not the count: the count stops changing
+  // once the chat holds its maximum
   createEffect(
     on(
-      () => getChatMessages().length,
+      () => getChatMessages().at(-1)?.id,
       () => {
         if (stickToBottom) scrollToBottom();
       },
@@ -95,7 +96,17 @@ export function TribeChat(props: {
     };
     document.addEventListener("keydown", focusHotkey);
 
+    // a scroll while hidden (display: none) does nothing: catch up once the
+    // log shows again, or whenever its size changes
+    const resizeObserver = new ResizeObserver(() => {
+      if (stickToBottom) scrollToBottom();
+    });
+    if (messagesEl !== undefined) resizeObserver.observe(messagesEl);
+
     onCleanup(() => {
+      resizeObserver.disconnect();
+      // a focused input that's removed fires no blur
+      if (document.activeElement === inputEl) setChatting(false);
       unregisterUsers();
       unregisterEmojis();
       document.removeEventListener("keydown", focusHotkey);
@@ -103,11 +114,16 @@ export function TribeChat(props: {
   });
 
   return (
-    <div class={cn("grid content-start gap-1", props.class)}>
+    <div
+      class={cn(
+        "grid min-h-0 grid-rows-[auto_minmax(0,1fr)_auto_auto] gap-1",
+        props.class,
+      )}
+    >
       <div class="text-sub">chat</div>
       <div
         ref={(el) => (messagesEl = el)}
-        class="h-80 overflow-y-scroll"
+        class="overflow-y-scroll"
         onScroll={(e) => {
           const el = e.currentTarget;
           stickToBottom =
@@ -115,45 +131,45 @@ export function TribeChat(props: {
             el.scrollHeight - scrollStickThresholdPx;
         }}
       >
-        <Index each={getChatMessages()}>
+        <For each={getChatMessages()}>
           {(message, i) => {
             const isNewAuthor = (): boolean => {
-              const previous = getChatMessages()[i - 1];
+              const previous = getChatMessages()[i() - 1];
               return !(
                 previous !== undefined &&
-                (previous.socketId === message().socketId ||
-                  (previous.isSystem && message().isSystem))
+                (previous.socketId === message.socketId ||
+                  (previous.isSystem && message.isSystem))
               );
             };
             return (
               <div
                 class={cn(
-                  message().isSystem
+                  message.isSystem
                     ? "text-sub"
                     : "flex gap-2 break-words text-text",
                   isNewAuthor() && "mt-1",
                 )}
               >
-                <Show when={!message().isSystem}>
+                <Show when={!message.isSystem}>
                   <div
                     class={cn(
                       "break-normal text-sub",
-                      message().socketId === getSocketId() && "text-main",
+                      message.socketId === getSocketId() && "text-main",
                     )}
                   >
-                    {message().author}:
+                    {message.author}:
                   </div>
                 </Show>
                 <div
                   class="flex flex-wrap items-center gap-2 [&_.mention]:bg-text [&_.mention]:px-1 [&_.mention]:text-bg"
                   // escaped by the server
                   // oxlint-disable-next-line solid/no-innerhtml
-                  innerHTML={message().html}
+                  innerHTML={message.html}
                 ></div>
               </div>
             );
           }}
-        </Index>
+        </For>
       </div>
       <div class="relative">
         <input
@@ -163,18 +179,19 @@ export function TribeChat(props: {
           placeholder="Send a message (press / to focus)"
           value={getChatInput()}
           onInput={(e) => {
-            const value = e.currentTarget.value;
-            const wasEmpty = getChatInput().length === 0;
-            setChatInput(value);
-            if (wasEmpty && value.length > 0) sendChattingUpdate(true);
-            if (!wasEmpty && value.length === 0) sendChattingUpdate(false);
+            setChatInput(e.currentTarget.value);
+            setChatting(e.currentTarget.value.length > 0);
           }}
+          // "is typing" only while the input has focus
+          onFocus={(e) => setChatting(e.currentTarget.value.length > 0)}
+          onBlur={() => setChatting(false)}
           // native listener - must run before the suggestion listeners added in onMount,
           // otherwise accepting a suggestion with Enter would also send the message
           // oxlint-disable-next-line react/no-unknown-property
           on:keyup={(e) => {
             // suggestions change the value without an input event
             setChatInput(e.currentTarget.value);
+            setChatting(e.currentTarget.value.length > 0);
             if (e.key !== "Enter") return;
             if (isAnyChatSuggestionVisible()) return;
             if (sendMessage(e.currentTarget.value)) {

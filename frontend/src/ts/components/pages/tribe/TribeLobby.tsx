@@ -111,7 +111,7 @@ export function TribeLobby(): JSXElement {
         </Show>
         <RoomHeader />
         <TribeRoomSettingsBar />
-        <div class="grid grid-cols-[3fr_1fr] gap-8">
+        <div class="grid h-[25rem] grid-cols-[3fr_1fr] gap-8">
           <TribeChat isActive={getRoutePage() === "tribe"} />
           <TribeUserPills />
         </div>

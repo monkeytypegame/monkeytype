@@ -39,11 +39,18 @@ function userStatus(user: User): Status {
 /** the room's users, stacked, each with a status below the name */
 export function TribeUserPills(props: { class?: string }): JSXElement {
   return (
-    <div class={cn("grid content-start gap-2", props.class)}>
+    <div
+      class={cn(
+        "grid min-h-0 grid-rows-[auto_minmax(0,1fr)] gap-2",
+        props.class,
+      )}
+    >
       <div class="text-sub">players</div>
-      <For each={Object.values(getRoom()?.users ?? {})}>
-        {(user) => <UserPill user={user} />}
-      </For>
+      <div class="grid content-start gap-2 overflow-y-auto">
+        <For each={Object.values(getRoom()?.users ?? {})}>
+          {(user) => <UserPill user={user} />}
+        </For>
+      </div>
     </div>
   );
 }

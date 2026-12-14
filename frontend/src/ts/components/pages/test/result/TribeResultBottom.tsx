@@ -32,17 +32,17 @@ export function TribeResultBottom(): JSXElement {
       <Show when={!isMatchInProgress() || isInfinite()}>
         <div
           class={cn(
-            "mt-8 grid grid-cols-[3fr_1fr] gap-8",
+            "mt-8 grid grid-cols-[3fr_1fr] grid-rows-[25rem_auto] gap-8",
             getIsScreenshotting() && "hidden",
           )}
         >
           {/* chat and players as in the lobby, the room buttons above */}
           <TribeChat isActive={getRoutePage() === "test"} />
-          <div class="grid content-start gap-8">
+          <div class="flex min-h-0 flex-col gap-8">
             <Show when={!isMatchInProgress()}>
               <TribeRoomButtons location="result" />
             </Show>
-            <TribeUserPills />
+            <TribeUserPills class="flex-1" />
           </div>
           <TribeInviteLink class="col-span-2" />
         </div>
