@@ -1,35 +1,37 @@
-// What follows each test input: render buffer writes, live stats, keymap
+// What follows each test input: render buffer writes, keymap
 // highlight, focus mode and sounds. Buffered, rendered in the next words frame.
-import { Config } from "../../config/store";
+import { getConfig } from "../../config/store";
 import { createEvent } from "../../hooks/createEvent";
-import * as SoundController from "../../controllers/sound-controller";
+import { playClick, playError } from "../../audio";
 import {
-  getActiveWordIndex,
   getCompositionData,
   highlightKeymapKey,
-  setCurrentLiveStats,
   setFocusMode,
 } from "../../states/test";
+import { getActiveWordIndex } from "../../test/engine/state";
 import {
   setActiveWord,
   setWordInput,
   setWordTyped,
   truncateWords,
 } from "../../states/words-render";
-import { getCurrentInput } from "../../test/events/data";
-import { getLiveCachedAccuracy } from "../../test/events/live-cache";
-import * as TestWords from "../../test/test-words";
-import * as Numbers from "@monkeytype/util/numbers";
+import { getCurrentInput } from "../../test/engine/events/data";
+import * as TestWords from "../../test/engine/test-words";
 
 /** Dispatched after each typed character, with whether it was correct. */
 export const textInsertedEvent = createEvent<boolean>();
 
-function updateWordLetters(input: string): void {
-  setWordInput(getActiveWordIndex(), input, getCompositionData());
+function updateWordLetters(input: string, acceptedLength?: number): void {
+  setWordInput(
+    getActiveWordIndex(),
+    input,
+    getCompositionData(),
+    acceptedLength,
+  );
 }
 
 function highlightNextKey(): void {
-  if (Config.keymapMode !== "next") return;
+  if (getConfig.keymapMode !== "next") return;
   const keyToHighlight =
     TestWords.words.getCurrent()?.textWithCommit[getCurrentInput().length];
   if (keyToHighlight !== undefined) {
@@ -45,20 +47,15 @@ function afterAnyTestInput(
   if (type === "textInput" || type === "compositionUpdate") {
     if (
       correctInput === true ||
-      Config.playSoundOnError === "off" ||
-      Config.blindMode
+      getConfig.playSoundOnError === "off" ||
+      getConfig.blindMode
     ) {
-      void SoundController.playClick();
+      void playClick();
     } else {
-      void SoundController.playError();
+      void playError();
     }
   } else if (type === "delete") {
-    void SoundController.playClick();
-  }
-
-  const acc = Numbers.roundTo2(getLiveCachedAccuracy() ?? 100);
-  if (!isNaN(acc)) {
-    setCurrentLiveStats({ acc });
+    void playClick();
   }
 
   highlightNextKey();
@@ -78,7 +75,11 @@ export function afterTestTextInput(
     input = input.replace(/ $/, "");
   }
 
-  updateWordLetters(input);
+  // stop on letter: the override shows the blocked letter, the caret stays
+  updateWordLetters(
+    input,
+    inputOverride === undefined ? undefined : getCurrentInput().length,
+  );
 
   afterAnyTestInput("textInput", correct);
 }
@@ -100,22 +101,15 @@ export function beforeTestWordChange(direction: "forward" | "back"): void {
   }
 }
 
-export function afterTestWordChange(
-  direction: "forward" | "back",
-  lastBurst?: number | null,
-): void {
+export function afterTestWordChange(direction: "forward" | "back"): void {
   const activeWordIndex = getActiveWordIndex();
   if (direction === "forward") setWordTyped(activeWordIndex - 1, true);
   setWordTyped(activeWordIndex, false);
   setActiveWord(activeWordIndex, direction);
 
-  if (lastBurst !== null && Numbers.isSafeNumber(lastBurst)) {
-    setCurrentLiveStats({ burst: Math.round(lastBurst) });
-  }
-
   highlightNextKey();
 
-  if (direction === "back" && Config.mode === "zen") {
+  if (direction === "back" && getConfig.mode === "zen") {
     truncateWords(activeWordIndex + 1);
   }
 }

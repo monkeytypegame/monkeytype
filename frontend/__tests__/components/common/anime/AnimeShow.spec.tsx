@@ -22,7 +22,8 @@ vi.mock("animejs", () => ({
   animate: mockAnimate,
 }));
 
-vi.mock("../../../../src/ts/utils/misc", () => ({
+vi.mock("../../../../src/ts/utils/misc", async (importOriginal) => ({
+  ...(await importOriginal()),
   applyReducedMotion: vi.fn((duration: number) => duration),
 }));
 
@@ -163,6 +164,17 @@ describe("AnimeShow", () => {
         ([, params]) => params.height !== undefined,
       );
       expect(heightCalls.length).toBeGreaterThan(0);
+    });
+
+    it("clips the content before the enter animation's frame", () => {
+      render(() => (
+        <AnimeShow when={true} slide>
+          <div data-testid="slide-content">content</div>
+        </AnimeShow>
+      ));
+
+      const wrapper = screen.getByTestId("slide-content").parentElement;
+      expect(wrapper?.style.overflow).toBe("hidden");
     });
   });
 

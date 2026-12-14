@@ -11,12 +11,12 @@ import {
 } from "vitest";
 
 // opens indexedDB on import, which jsdom lacks
-vi.mock("../../src/ts/controllers/theme-controller", () => ({
+vi.mock("../../src/ts/theme", () => ({
   randomizeTheme: vi.fn(),
 }));
 // uses matchMedia on import, which jsdom lacks
-vi.mock("../../src/ts/controllers/ad-controller", () => ({
-  destroyResult: vi.fn(),
+vi.mock("../../src/ts/integrations/ads", () => ({
+  destroyResultAds: vi.fn(),
 }));
 // funbox functions pull in test state, which fetches keyboard layouts on load
 vi.mock("../../src/ts/utils/json-data", async (importOriginal) => ({
@@ -25,23 +25,26 @@ vi.mock("../../src/ts/utils/json-data", async (importOriginal) => ({
 }));
 // input source for after-input's letter updates
 let currentInput = "";
-vi.mock("../../src/ts/test/events/data", async (importOriginal) => ({
+vi.mock("../../src/ts/test/engine/events/data", async (importOriginal) => ({
   ...(await importOriginal()),
   getCurrentInput: (): string => currentInput,
 }));
 
 import { Caret } from "../../src/ts/components/pages/test/caret";
-import { Words } from "../../src/ts/components/pages/test/Words";
-import { wouldActiveWordOverflow } from "../../src/ts/components/pages/test/words-layout";
+import { focusWordsEvent } from "../../src/ts/components/pages/test/focus-words";
+import { TestPageWords } from "../../src/ts/components/pages/test/TestPageWords";
+import {
+  __testing as layoutTesting,
+  wouldActiveWordOverflow,
+} from "../../src/ts/components/pages/test/words-layout";
 import { WordsInput } from "../../src/ts/components/pages/test/WordsInput";
 import { applyConfig } from "../../src/ts/config/lifecycle";
 import { setConfig } from "../../src/ts/config/setters";
 import { __testing as configTesting } from "../../src/ts/config/testing";
-import { afterTestWordChange } from "../../src/ts/input/helpers/after-input";
 import {
-  increaseActiveWordIndex,
-  resetActiveWordIndex,
-} from "../../src/ts/states/test";
+  afterTestTextInput,
+  afterTestWordChange,
+} from "../../src/ts/input/helpers/after-input";
 import {
   appendRenderedWord,
   isWordRendered,
@@ -49,13 +52,15 @@ import {
   resetWordsRender,
   setActiveWord,
   setWordInput,
-  wordsRenderState,
 } from "../../src/ts/states/words-render";
+import * as CustomText from "../../src/ts/test/engine/custom-text";
 import {
-  focusWordsEvent,
-  markTestPageMounted,
-} from "../../src/ts/test/test-page-bridge";
-import * as TestWords from "../../src/ts/test/test-words";
+  incrementActiveWordIndex,
+  resetActiveWordIndex,
+} from "../../src/ts/test/engine/state";
+import { takeTestSettings } from "../../src/ts/test/engine/test-settings";
+import * as TestWords from "../../src/ts/test/engine/test-words";
+import { markTestPageMounted } from "../../src/ts/test/test-page-bridge";
 import { ElementWithUtils } from "../../src/ts/utils/dom";
 
 // jsdom has no layout: words get a fake one, 5 per line
@@ -89,19 +94,20 @@ function mount(): {
   input: HTMLTextAreaElement;
 } {
   const typingTest = document.createElement("div");
-  const wordsWrapper = document.createElement("div");
-  typingTest.append(wordsWrapper);
   document.body.append(typingTest);
 
   const controller = new AbortController();
-  const disposeInput = render(() => <WordsInput />, wordsWrapper);
-  const input = wordsWrapper.querySelector<HTMLTextAreaElement>("#wordsInput");
-  if (input === null) throw new Error("WordsInput not mounted");
   const disposeWords = render(
-    () => <Words wordsWrapperRef={() => wordsWrapper} />,
-    wordsWrapper,
+    () => (
+      <TestPageWords>
+        <WordsInput />
+      </TestPageWords>
+    ),
+    typingTest,
   );
-  const words = wordsWrapper.querySelector<HTMLElement>("#words");
+  const input = typingTest.querySelector<HTMLTextAreaElement>("#wordsInput");
+  if (input === null) throw new Error("WordsInput not mounted");
+  const words = typingTest.querySelector<HTMLElement>("#words");
   if (words === null) {
     throw new Error("Words not mounted");
   }
@@ -111,7 +117,6 @@ function mount(): {
       controller.abort();
       dispose();
       disposeWords();
-      disposeInput();
       typingTest.remove();
     });
   });
@@ -128,7 +133,7 @@ function childClasses(words: HTMLElement): string[] {
 
 /** Goes to the next word and runs the words frame and its layout. */
 async function goForward(): Promise<void> {
-  increaseActiveWordIndex();
+  incrementActiveWordIndex();
   afterTestWordChange("forward");
   runFrames();
   // layout (line jump, tape scroll) continues asynchronously
@@ -164,6 +169,8 @@ describe("after-input words rendering", () => {
       showAllLines: true,
       fontSize: 1,
     });
+    // as a restart takes them before generating the words
+    takeTestSettings(CustomText.getData());
     resetActiveWordIndex();
     currentInput = "";
     caretGoTo = vi.spyOn(Caret.prototype, "goTo").mockImplementation(() => {
@@ -176,7 +183,7 @@ describe("after-input words rendering", () => {
   afterEach(() => {
     for (const cleanup of cleanups.splice(0)) cleanup();
     resetWordsRender();
-    TestWords.words.reset();
+    TestWords.resetWords();
     resetActiveWordIndex();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
@@ -191,11 +198,11 @@ describe("after-input words rendering", () => {
     runFrames();
     // to the last word of the first line
     for (let i = 0; i < 4; i++) {
-      increaseActiveWordIndex();
+      incrementActiveWordIndex();
       afterTestWordChange("forward");
     }
     runFrames();
-    increaseActiveWordIndex();
+    incrementActiveWordIndex();
     const topBefore = input.style.top;
 
     afterTestWordChange("forward");
@@ -219,6 +226,26 @@ describe("after-input words rendering", () => {
     );
   });
 
+  it("keeps the caret before a letter blocked by stop on letter", () => {
+    const { words } = mount();
+    appendRenderedWord({ display: "word" });
+    setActiveWord(0);
+    runFrames();
+    currentInput = "w";
+    afterTestTextInput(true);
+    runFrames();
+    caretGoTo.mockClear();
+
+    // stop on letter: "x" is shown, the accepted input stays "w"
+    afterTestTextInput(false, "wx");
+    runFrames();
+
+    expect(
+      words.querySelectorAll(".word[data-wordindex='0'] letter.incorrect"),
+    ).toHaveLength(1);
+    expect(caretGoTo.mock.calls.at(-1)?.[0].letterIndex).toBe(1);
+  });
+
   it("marks the previous word typed and a bad word as error on the next frame", () => {
     const { words } = mount();
     for (let i = 0; i < 3; i++) appendRenderedWord({ display: "word" });
@@ -227,7 +254,7 @@ describe("after-input words rendering", () => {
 
     // committed with a typo
     setWordInput(0, "wrod");
-    increaseActiveWordIndex();
+    incrementActiveWordIndex();
     afterTestWordChange("forward");
 
     const first = (): Element | null =>
@@ -245,7 +272,7 @@ describe("after-input words rendering", () => {
     configTesting.replaceConfig({ mode: "zen", showAllLines: true });
     const { words } = mount();
     replaceWords([{ display: "" }], { activeWordIndex: 0, zen: true });
-    increaseActiveWordIndex();
+    incrementActiveWordIndex();
     appendRenderedWord({ display: "" });
     afterTestWordChange("forward");
     runFrames();
@@ -269,7 +296,7 @@ describe("after-input words rendering", () => {
     );
 
     for (let i = 0; i < 2; i++) {
-      increaseActiveWordIndex();
+      incrementActiveWordIndex();
       afterTestWordChange("forward");
     }
     runFrames();
@@ -284,8 +311,8 @@ describe("after-input words rendering", () => {
     });
 
     function startTest(count: number): void {
-      TestWords.words.reset();
-      for (let i = 0; i < count; i++) TestWords.words.push("word", 0);
+      TestWords.resetWords();
+      for (let i = 0; i < count; i++) TestWords.pushWord("word", 0);
       resetActiveWordIndex();
       // restartTest's render step
       focusWordsEvent.dispatch({ force: true });
@@ -383,7 +410,9 @@ describe("after-input words rendering", () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
 
       // nothing left to lay out: no lines removed
-      expect(wordsRenderState.firstRenderedWordIndex).toBe(0);
+      expect(
+        layoutTesting.getTestPageShownWords()?.firstRenderedWordIndex(),
+      ).toBe(0);
       expect(words.children).toHaveLength(0);
     });
   });
@@ -396,15 +425,12 @@ describe("after-input words rendering", () => {
     // restarts the test (async, outliving the test). That restart's layout of
     // the new words isn't the config effect's
     function mountWithWords(): void {
-      const wordsWrapper = document.createElement("div");
-      document.body.append(wordsWrapper);
-      const dispose = render(
-        () => <Words wordsWrapperRef={() => wordsWrapper} />,
-        wordsWrapper,
-      );
+      const container = document.createElement("div");
+      document.body.append(container);
+      const dispose = render(() => <TestPageWords />, container);
       cleanups.push(() => {
         dispose();
-        wordsWrapper.remove();
+        container.remove();
       });
       replaceWords([{ display: "a" }, { display: "b" }, { display: "c" }], {
         activeWordIndex: 0,
@@ -455,7 +481,7 @@ describe("after-input words rendering", () => {
       expect(wouldActiveWordOverflow("ab", "c")).toBe(false);
 
       // to the first word of the second line, same frame
-      increaseActiveWordIndex();
+      incrementActiveWordIndex();
       afterTestWordChange("forward");
 
       expect(wouldActiveWordOverflow("ab", "c")).toBe(false);
@@ -463,7 +489,7 @@ describe("after-input words rendering", () => {
 
     it("blocks the extra letter while the active word isn't rendered yet", () => {
       mountTwoLetterWords(3);
-      for (let i = 0; i < 3; i++) increaseActiveWordIndex();
+      for (let i = 0; i < 3; i++) incrementActiveWordIndex();
       appendRenderedWord({ display: "ab" });
       afterTestWordChange("forward");
 
@@ -509,7 +535,7 @@ describe("after-input words rendering", () => {
       await goForward();
       // first line to third line in a single frame
       for (let i = 0; i < 9; i++) {
-        increaseActiveWordIndex();
+        incrementActiveWordIndex();
         afterTestWordChange("forward");
       }
       runFrames();

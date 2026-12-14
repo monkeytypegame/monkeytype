@@ -1,6 +1,6 @@
 import { onDelete } from "../handlers/delete";
 import { onInsertText } from "../handlers/insert-text";
-import { isSupportedInputType } from "../helpers/input-type";
+import { isSupportedInputType } from "../../test/engine/input-type";
 import { getInputElement } from "../input-element";
 import {
   getLastInsertCompositionTextData,
@@ -9,15 +9,15 @@ import {
 import { afterTestCompositionUpdate } from "../helpers/after-input";
 import { onBeforeInsertText } from "../handlers/before-insert-text";
 import { onBeforeDelete } from "../handlers/before-delete";
-import * as TestWords from "../../test/test-words";
+import * as TestWords from "../../test/engine/test-words";
+import { isRestartAnimating, getCompositionData } from "../../states/test";
 import {
-  isTestRestarting,
   getActiveWordIndex,
-  isResultCalculating,
-  getCompositionData,
-} from "../../states/test";
-import { getCurrentInput } from "../../test/events/data";
-import { areAllWordsGenerated } from "../../test/words-generator";
+  isTestRestarting,
+  isTestFinished,
+} from "../../test/engine/state";
+import { getCurrentInput } from "../../test/engine/events/data";
+import { areAllWordsGenerated } from "../../test/engine/words-generator";
 
 export async function onBeforeInput(event: InputEvent): Promise<void> {
   if (!(event instanceof InputEvent)) {
@@ -97,7 +97,9 @@ export async function onInput(event: InputEvent): Promise<void> {
   }
 
   // just in case before input doesn't catch this
-  if (isResultCalculating() || isTestRestarting()) return;
+  if (isTestFinished() || isTestRestarting() || isRestartAnimating()) {
+    return;
+  }
 
   const now = performance.now();
 

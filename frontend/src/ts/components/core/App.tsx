@@ -3,9 +3,8 @@ import {
   RouterContextProvider,
   RouterProvider as RouteRenderer,
 } from "@tanstack/solid-router";
-import { createEffect, JSXElement, onMount } from "solid-js";
+import { createEffect, JSXElement } from "solid-js";
 
-import * as MonkeyPower from "../../elements/monkey-power";
 import { queryClient } from "../../queries";
 import { router } from "../../router/app-router";
 import { getGlobalOffsetTop, isAppReady } from "../../states/core";
@@ -21,16 +20,15 @@ import { Header } from "../layout/header/Header";
 import { Overlays } from "../layout/overlays/Overlays";
 import { Modals } from "../modals/Modals";
 import { BarTimerProgress } from "../pages/test/live-stats/BarTimerProgress";
+import { AnimeEngine } from "./AnimeEngine";
 import { CustomBackground } from "./CustomBackground";
 import { Font } from "./Font";
 import { Funbox } from "./Funbox";
 import { NoCssDetails } from "./NoCssDetails";
+import { PreventSpaceScroll } from "./PreventSpaceScroll";
 import { Theme } from "./Theme";
 
 export function App(): JSXElement {
-  // until monkey power owns its canvas (L3)
-  onMount(() => MonkeyPower.init());
-
   // on the root, not #app: the focus mode cursor rule then needs no :has(),
   // which is slow to match and invalidate on every style recalc
   createEffect(() => {
@@ -39,11 +37,13 @@ export function App(): JSXElement {
 
   return (
     <Providers>
+      <AnimeEngine />
       <Overlays />
       <FocusModeExit />
       <CustomBackground />
       <Theme />
       <Font />
+      <PreventSpaceScroll />
       <Funbox />
       <BarTimerProgress />
       <div id="solidmodals">

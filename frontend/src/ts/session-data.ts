@@ -13,8 +13,9 @@ import { loadCustomThemes } from "./queries/custom-themes";
 import { loadPresets } from "./queries/presets";
 import { loadTags } from "./queries/tags";
 import { loadUserData } from "./queries/user";
-import * as Sentry from "./sentry";
-import { getUserId } from "./states/core";
+import { clearSentryUser, setSentryUser } from "./integrations/sentry";
+import { clearUserResponse } from "./ape/user";
+import { getUserId } from "./auth/state";
 import { UserDataLoadError } from "./utils/user-data-load-error";
 
 /** The signed in user's data load (user, tags, presets, custom themes, remote config). */
@@ -66,7 +67,7 @@ async function getDataAndInit(): Promise<void> {
     RemoteConfig.fetchFromServer(),
   ]);
 
-  void Sentry.setUser(userData.uid, userData.name);
+  void setSentryUser(userData.uid, userData.name);
 
   await RemoteConfig.applyFromServer(remoteConfig);
 }
@@ -96,6 +97,8 @@ async function load(uid: string): Promise<void> {
 export async function reloadUserData(): Promise<void> {
   const uid = getUserId();
   if (uid === null) return;
+  // the retry downloads again, not the failed load's cached user
+  clearUserResponse();
   await load(uid);
 }
 
@@ -107,6 +110,6 @@ createRoot(() =>
     }
     // signing out resets the user-scoped queries (queries/index.ts)
     setLastLoad(undefined);
-    void Sentry.clearUser();
+    void clearSentryUser();
   }),
 );

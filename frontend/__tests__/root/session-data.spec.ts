@@ -23,25 +23,30 @@ vi.mock("../../src/ts/config/remote", () => ({
   fetchFromServer: vi.fn(async () => ({})),
   applyFromServer: vi.fn(async () => undefined),
 }));
-vi.mock("../../src/ts/sentry", () => ({
-  setUser: vi.fn(),
-  clearUser: vi.fn(),
+vi.mock("../../src/ts/ape/user", () => ({ clearUserResponse: vi.fn() }));
+vi.mock("../../src/ts/integrations/sentry", () => ({
+  setSentryUser: vi.fn(),
+  clearSentryUser: vi.fn(),
 }));
 
+import { clearUserResponse } from "../../src/ts/ape/user";
 import * as RemoteConfig from "../../src/ts/config/remote";
-import * as Sentry from "../../src/ts/sentry";
+import {
+  clearSentryUser,
+  setSentryUser,
+} from "../../src/ts/integrations/sentry";
 import {
   getUserDataLoadState,
   reloadUserData,
 } from "../../src/ts/session-data";
-import { setUserId } from "../../src/ts/states/core";
+import { setTestUserId } from "../__harness__/auth-user";
 
-// stands in for firebase.ts, the auth signals' writer
+// stands in for auth/system.ts, the auth signals' writer
 function signIn(uid = "uid"): void {
-  setUserId(uid);
+  setTestUserId(uid);
 }
 function signOut(): void {
-  setUserId(null);
+  setTestUserId(null);
 }
 
 async function settle(): Promise<void> {
@@ -65,7 +70,7 @@ describe("session data", () => {
     await settle();
 
     expect(getUserDataLoadState()).toEqual({ status: "loaded" });
-    expect(Sentry.setUser).toHaveBeenCalledWith("uid", "name");
+    expect(setSentryUser).toHaveBeenCalledWith("uid", "name");
   });
 
   it("is loading for whoever reacts to signing in before the load starts", () => {
@@ -119,12 +124,24 @@ describe("session data", () => {
     expect(getUserDataLoadState()).toEqual({ status: "loaded" });
   });
 
+  it("reloadUserData downloads the user again, not the cached response", async () => {
+    signIn();
+    loads[0]?.reject(new Error("down"));
+    await settle();
+    expect(clearUserResponse).not.toHaveBeenCalled();
+
+    const reloaded = reloadUserData();
+    expect(clearUserResponse).toHaveBeenCalledOnce();
+    loads[1]?.resolve(undefined);
+    await reloaded;
+  });
+
   it("signing out resets the load and clears the Sentry user, and a load it overtook doesn't set it", async () => {
     signIn();
     signOut();
 
     expect(getUserDataLoadState()).toEqual({ status: "idle" });
-    expect(Sentry.clearUser).toHaveBeenCalled();
+    expect(clearSentryUser).toHaveBeenCalled();
 
     loads[0]?.resolve(undefined);
     await settle();

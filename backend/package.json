@@ -5,6 +5,7 @@
   "license": "GPL-3.0",
   "scripts": {
     "lint": "oxlint . --type-aware --type-check",
+    "lint-anticheat": "node scripts/lint-anticheat.mjs",
     "build": "npm run gen-docs && tsc --build",
     "watch": "tsc --build --watch",
     "clean": "tsc --build --clean",
@@ -22,6 +23,7 @@
     "@date-fns/utc": "1.2.0",
     "@monkeytype/challenges": "workspace:*",
     "@monkeytype/contracts": "workspace:*",
+    "@monkeytype/event-log": "workspace:*",
     "@monkeytype/funbox": "workspace:*",
     "@monkeytype/schemas": "workspace:*",
     "@monkeytype/util": "workspace:*",
@@ -41,6 +43,7 @@
     "firebase-admin": "12.0.0",
     "helmet": "4.6.0",
     "ioredis": "4.28.5",
+    "jose": "6.3.1",
     "lru-cache": "11.5.1",
     "mjml": "4.15.0",
     "mongodb": "6.3.0",

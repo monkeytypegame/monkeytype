@@ -1,7 +1,7 @@
 import { createEffectOn } from "../hooks/effects";
 import { createSignal, createRoot } from "solid-js";
 import { keycodeToKeyboardSide } from "../utils/key-converter";
-import { Keycode } from "../constants/keys";
+import type { Keycode } from "@monkeytype/schemas/keys";
 import { getConfig } from "../config/store";
 import { listenForKeyState } from "../utils/key-state";
 

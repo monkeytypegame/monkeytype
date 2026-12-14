@@ -232,22 +232,13 @@ export function recordAuthTime(
 const requestCountry = new Counter({
   name: "api_request_country",
   help: "Country of request",
-  labelNames: ["path", "country"],
+  // no path label: path × country made ~16k series, and serializing them on
+  // every scrape blocked the event loop for ~200ms
+  labelNames: ["country"],
 });
 
-export function recordRequestCountry(country: string, req: Request): void {
-  // for some reason route is not in the types
-  // oxlint-disable-next-line no-unsafe-member-access
-  const reqPath = req.baseUrl + req.route.path;
-
-  let normalizedPath = "/";
-  if (reqPath !== "/") {
-    normalizedPath = reqPath.endsWith("/") ? reqPath.slice(0, -1) : reqPath;
-  }
-
-  const pathNoGet = normalizedPath.replace(/\?.*/, "");
-
-  requestCountry.inc({ path: pathNoGet, country });
+export function recordRequestCountry(country: string): void {
+  requestCountry.inc({ country });
 }
 
 const tokenCacheAccess = new Counter({

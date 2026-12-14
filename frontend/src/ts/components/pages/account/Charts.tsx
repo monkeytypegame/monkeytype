@@ -2,13 +2,13 @@ import { ResultFilters, ResultFiltersKeys } from "@monkeytype/schemas/users";
 import { useLiveQuery } from "@tanstack/solid-db";
 import { Accessor, createMemo, JSXElement } from "solid-js";
 
+import { isAuthenticated } from "../../../auth/state";
 import {
   buildResultsQuery,
   ResultsQueryState,
 } from "../../../collections/results";
 import { getConfig } from "../../../config/store";
 import { getTags, type Tag } from "../../../queries/tags";
-import { getFormatting, isAuthenticated } from "../../../states/core";
 import { FaSolidIcon } from "../../../types/font-awesome";
 import {
   capitalizeFirstLetter,
@@ -30,7 +30,6 @@ export function Charts(props: {
   const typingSpeedUnit = createMemo(() =>
     getTypingSpeedUnit(getConfig.typingSpeedUnit),
   );
-  const format = getFormatting;
 
   const resultsQuery = useLiveQuery((q) => {
     if (!isAuthenticated()) return undefined;
@@ -51,7 +50,6 @@ export function Charts(props: {
               results={resultsQueryData()}
               beginAtZero={beginAtZero()}
               typingSpeedUnit={typingSpeedUnit()}
-              format={format()}
               onClick={(index) => props.onHistoryChartClick?.(index)}
             />
           </div>
@@ -65,7 +63,6 @@ export function Charts(props: {
             queryState={props.queryState}
             beginAtZero={beginAtZero()}
             typingSpeedUnit={typingSpeedUnit()}
-            format={format()}
           />
         </div>
       )}

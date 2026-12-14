@@ -18,6 +18,7 @@ import { init as initFirebaseAdmin } from "./init/firebase-admin";
 import { createIndicies as leaderboardDbSetup } from "./dal/leaderboards";
 import { createIndicies as blocklistDbSetup } from "./dal/blocklist";
 import { createIndicies as connectionsDbSetup } from "./dal/connections";
+import { createIndicies as eventLogsDbSetup } from "./dal/event-logs";
 import { getErrorMessage } from "./utils/error";
 
 async function bootServer(port: number): Promise<Server> {
@@ -79,6 +80,9 @@ async function bootServer(port: number): Promise<Server> {
 
     Logger.info("Setting up connections indicies...");
     await connectionsDbSetup();
+
+    Logger.info("Setting up event logs indicies...");
+    await eventLogsDbSetup();
 
     recordServerVersion(version);
   } catch (error) {

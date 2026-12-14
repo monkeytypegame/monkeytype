@@ -11,6 +11,7 @@ import {
 import { quickLogin } from "../../dev/quick-login";
 import { useBodyClasses } from "../../hooks/useBodyClasses";
 import { addXp } from "../../queries/user";
+import { navigate } from "../../router/navigate";
 import { hideModal, showModal } from "../../states/modals";
 import {
   showErrorNotification,
@@ -22,7 +23,7 @@ import {
   isRealWordsInputShown,
   setRealWordsInputShown,
 } from "../../states/test";
-import { disableSlowTimerFail } from "../../test/test-timer";
+import { disableSlowTimerFail } from "../../test/engine/test-timer";
 import { FaSolidIcon } from "../../types/font-awesome";
 import { isProfilerMode, setProfilerMode } from "../../utils/profiler-mode";
 import { remoteValidation } from "../../utils/remote-validation";
@@ -165,7 +166,10 @@ export function DevOptionsModal(): JSXElement {
     {
       icon: "fa-vials",
       label: () => "Event Log Viewer",
-      onClick: () => showModal("EventLogViewer"),
+      onClick: () => {
+        hideModal("DevOptions");
+        void navigate({ to: "/event-log-viewer" });
+      },
     },
     {
       icon: "fa-stopwatch",

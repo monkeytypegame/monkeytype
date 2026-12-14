@@ -14,9 +14,9 @@ import FunboxCommands from "./lists/funbox";
 import ThemesCommands from "./lists/themes";
 import LoadChallengeCommands from "./lists/load-challenge";
 
-import { Config } from "../config/store";
+import { getConfig } from "../config/store";
 import { setConfig } from "../config/setters";
-import { randomizeTheme } from "../controllers/theme-controller";
+import { randomizeTheme } from "../theme";
 import { showModal } from "../states/modals";
 import {
   showErrorNotification,
@@ -26,8 +26,8 @@ import {
 import { Command, CommandlineListKey, CommandsSubgroup } from "./types";
 import { buildCommandForConfigKey } from "./util";
 import { CommandlineConfigKey } from "../config/metadata";
-import { isAuthAvailable, signOut } from "../firebase";
-import { isAuthenticated } from "../states/core";
+import { signOut } from "../auth/actions";
+import { isAuthAvailable, isAuthenticated } from "../auth/state";
 import { ConfigKey } from "@monkeytype/schemas/configs";
 import {
   hideFpsCounter,
@@ -35,7 +35,8 @@ import {
 } from "../components/layout/overlays/FpsCounter";
 import { applyConfigFromJson } from "../config/lifecycle";
 import { fixSkillIssue } from "../components/layout/overlays/SkillIssueFix";
-import { getLastEventLog } from "../states/test";
+import { getResultData } from "../test/engine/state";
+import { compressEventLog } from "@monkeytype/event-log/compress";
 
 const adsCommands = buildCommands("ads");
 
@@ -189,9 +190,9 @@ export const commands: CommandsSubgroup = {
       id: "randomizeTheme",
       display: "Next random theme",
       fa: { icon: "fa-random" },
-      exec: async (): Promise<void> => randomizeTheme(),
+      exec: (): void => randomizeTheme(),
       available: (): boolean => {
-        return Config.randomTheme !== "off";
+        return getConfig.randomTheme !== "off";
       },
     },
 
@@ -230,7 +231,7 @@ export const commands: CommandsSubgroup = {
       alias: "export config",
       input: true,
       defaultValue: (): string => {
-        return JSON.stringify(Config);
+        return JSON.stringify(getConfig);
       },
     },
     {
@@ -269,11 +270,13 @@ export const commands: CommandsSubgroup = {
       fa: { icon: "fa-cog" },
       visible: false,
       available: (): boolean => {
-        return getLastEventLog() !== null;
+        return getResultData() !== null;
       },
       exec: async (): Promise<void> => {
-        navigator.clipboard
-          .writeText(JSON.stringify(getLastEventLog()))
+        const eventLog = getResultData()?.eventLog;
+        if (eventLog === undefined) return;
+        compressEventLog(eventLog)
+          .then(async (compressed) => navigator.clipboard.writeText(compressed))
           .then(() => {
             showSuccessNotification("Copied to clipboard");
           })
@@ -331,7 +334,7 @@ export const commands: CommandsSubgroup = {
       display: "Sign out",
       fa: { icon: "fa-sign-out-alt" },
       exec: (): void => {
-        void signOut();
+        signOut();
       },
       available: () => {
         return isAuthAvailable() && isAuthenticated();
