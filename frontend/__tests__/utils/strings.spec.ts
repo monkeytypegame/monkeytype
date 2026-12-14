@@ -82,6 +82,13 @@ describe("string utils", () => {
         matches: ["1234"],
         expected: 'My number is <span class="highlight">1234</span>.',
       },
+      {
+        description: "regex-escaped words with special characters",
+        text: "Sum of array in C++ (a|b)",
+        matches: ["C\\+\\+", "a\\|b"],
+        expected:
+          'Sum of array in <span class="highlight">C++</span> (<span class="highlight">a|b</span>)',
+      },
     ];
     const shouldNotHighlight = [
       {
