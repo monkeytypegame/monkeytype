@@ -521,7 +521,7 @@ async function init(token: number): Promise<"ok" | "failed" | "superseded"> {
     console.debug("Custom text", CustomText.getData());
   }
 
-  console.log("Inializing test", {
+  console.log("Initializing test", {
     language: {
       ...language,
       words: `${language.words.length} words`,
