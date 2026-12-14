@@ -22,6 +22,7 @@ import * as DailyLeaderboards from "../../../src/utils/daily-leaderboards";
 import * as LeaderboardDal from "../../../src/dal/leaderboards";
 import GeorgeQueue from "../../../src/queues/george-queue";
 import * as DiscordUtils from "../../../src/utils/discord";
+import * as TribeTicket from "../../../src/utils/tribe-ticket";
 import * as Captcha from "../../../src/utils/captcha";
 import * as FirebaseAdmin from "../../../src/init/firebase-admin";
 import * as ApeKeysDal from "../../../src/dal/ape-keys";
@@ -1591,6 +1592,57 @@ describe("user controller test", () => {
       expect(body.message).toEqual(
         "Discord integration is not available at this time",
       );
+    });
+  });
+  describe("get tribe ticket", () => {
+    const getPartialUserMock = vi.spyOn(UserDal, "getPartialUser");
+    const signTribeTicketMock = vi.spyOn(TribeTicket, "signTribeTicket");
+    const user = {
+      name: "Bob",
+      discordId: "123456789012345678",
+      discordAvatar: "a".repeat(32),
+    };
+    beforeEach(() => {
+      getPartialUserMock.mockClear().mockResolvedValue(user as any);
+      signTribeTicketMock.mockClear().mockResolvedValue("ticket");
+    });
+
+    it("signs the user's name and discord pair", async () => {
+      //WHEN
+      const { body } = await mockApp
+        .get("/users/tribeTicket")
+        .set("Authorization", `Bearer ${uid}`)
+        .expect(200);
+
+      //THEN
+      expect(body).toEqual({
+        message: "Tribe ticket generated",
+        data: { ticket: "ticket" },
+      });
+      expect(getPartialUserMock).toHaveBeenCalledWith(uid, "get tribe ticket", [
+        "name",
+        "discordId",
+        "discordAvatar",
+      ]);
+      expect(signTribeTicketMock).toHaveBeenCalledWith(uid, user);
+    });
+
+    it("returns no ticket when tickets are not configured", async () => {
+      //GIVEN
+      signTribeTicketMock.mockResolvedValue(undefined);
+
+      //WHEN
+      const { body } = await mockApp
+        .get("/users/tribeTicket")
+        .set("Authorization", `Bearer ${uid}`)
+        .expect(200);
+
+      //THEN
+      expect(body.data).toEqual({});
+    });
+
+    it("requires sign in", async () => {
+      await mockApp.get("/users/tribeTicket").expect(401);
     });
   });
   describe("link discord", () => {

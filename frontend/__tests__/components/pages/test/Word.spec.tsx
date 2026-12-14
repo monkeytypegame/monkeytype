@@ -43,6 +43,8 @@ function renderWord(): { registry: WordRegistry; container: HTMLElement } {
           word={word()}
           isActive={() => true}
           register={registry.registerWord}
+          rendersLettersFromInput={wordsRenderState.rendersLettersFromInput}
+          trackTypoHintsLayout={() => undefined}
         />
       )}
     </Show>
@@ -156,6 +158,8 @@ describe("Word", () => {
         style: () => "default",
         wordsWrapper: () => wordsWrapper,
         wordRegistry: registry,
+        getWord: (index) => wordsRenderState.words[index],
+        isZen: () => false,
       });
       paceCaret.goTo({ wordIndex: 0, letterIndex: 0, testDirection: "ltr" });
       expect(letters[0]?.classList.contains("debugCaretTarget")).toBe(true);

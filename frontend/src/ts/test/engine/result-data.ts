@@ -17,9 +17,7 @@ import {
   getBurstHistory,
   getDateBasedTestDurationMs,
   getErrorCountHistory,
-  getKeypressDurations,
   getKeypressesPerSecond,
-  getKeypressSpacing,
   getResultStats,
   getWpmHistory,
 } from "@monkeytype/event-log/stats";
@@ -178,7 +176,6 @@ function buildCompletedEvent(eventLog: EventLog): CompletedResult {
   }
 
   const stats = getResultStats(eventLog);
-  const keypressSpacing = getKeypressSpacing(eventLog);
 
   const chartData = {
     wpm: getWpmHistory(eventLog),
@@ -222,8 +219,6 @@ function buildCompletedEvent(eventLog: EventLog): CompletedResult {
     keyConsistency: stats.keyConsistency,
     chartData: chartData,
 
-    keySpacing: keypressSpacing,
-    keyDuration: getKeypressDurations(eventLog),
     keyOverlap: stats.keyOverlap,
   };
 
