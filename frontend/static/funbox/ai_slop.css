@@ -103,13 +103,6 @@ body.aismode .modal {
     inset 0 0 2rem color-mix(in srgb, var(--main-color) 8%, transparent);
 }
 
-/* the result glows, but its invisible container gets no border */
-body.aismode #result {
-  box-shadow:
-    0 0 1.25rem var(--ai-slop-main-glow),
-    inset 0 0 2rem color-mix(in srgb, var(--main-color) 8%, transparent);
-}
-
 /* glassmorphism for modals */
 body.aismode .modal {
   background: color-mix(in srgb, var(--bg-color) 72%, transparent);
@@ -373,6 +366,44 @@ body.aismode [data-ui-element="keymap"] > div > div > div {
 /* the logo is neon */
 body.aismode [data-ui-element="logo"] svg {
   filter: drop-shadow(0 0 0.75rem var(--ai-slop-main-glow));
+}
+
+/*
+ * motivational bubbles: praise spawned by the funbox floats up from the
+ * caret and fades away. Spawned per completed word by
+ * motivational-bubbles.ts, removed on a timer (the global reduced-motion
+ * rule kills the animation, so animationend can't be relied on).
+ */
+body.aismode .ai-slop-bubble {
+  position: fixed;
+  z-index: 50;
+  pointer-events: none;
+  translate: -50% 0;
+  white-space: nowrap;
+  color: var(--main-color);
+  text-shadow:
+    0 0 0.625rem color-mix(in srgb, currentColor 75%, transparent),
+    0 0 1.75rem var(--ai-slop-main-glow);
+  animation: ai-slop-bubble 1000ms ease-out forwards;
+}
+
+@keyframes ai-slop-bubble {
+  0% {
+    opacity: 1;
+    translate: -50% 0;
+    scale: 0.8;
+  }
+  10% {
+    scale: 1;
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    translate: -50% -2.5rem;
+    scale: 1.15;
+  }
 }
 
 /* content links glow on hover (buttons are handled above) */
