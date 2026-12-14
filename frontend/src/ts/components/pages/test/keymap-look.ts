@@ -7,7 +7,7 @@ import type { KeymapLook } from "../../common/keymap/Keymap";
  * size. Undefined while the layout loads.
  */
 export function getKeymapLookFromConfig(): KeymapLook | undefined {
-  const layout = keymapLayoutObject();
+  const layout = keymapLayoutObject.latest;
   if (layout === undefined) return undefined;
   return {
     layout,

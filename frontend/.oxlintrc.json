@@ -270,13 +270,9 @@
                 "group": [
                   "**/test-logic",
                   "**/test-page-bridge",
-                  "**/timer-effects",
-                  "**/pace-caret",
-                  "**/words-generator",
-                  "**/funbox/**",
-                  "**/custom-text"
+                  "**/timer-effects"
                 ],
-                "message": "The engine never imports the test modules around it (test-logic, funbox, custom text): they call the engine."
+                "message": "The engine never imports the test modules around it (test-logic, the page bridge, timer effects): they call the engine."
               },
               {
                 "group": ["**/auth/system"],

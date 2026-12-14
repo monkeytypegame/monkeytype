@@ -21,3 +21,6 @@ frontend/.env
 backend/src/credentials/*.json
 backend/.env
 backend/dist
+
+#anticheat (private repo, local only)
+backend/src/anticheat/private

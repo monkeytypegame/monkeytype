@@ -17,7 +17,7 @@ import { ResultButtons } from "../../../../../src/ts/components/pages/test/resul
 import { setConfigStore } from "../../../../../src/ts/config/store";
 import { __testing as configTesting } from "../../../../../src/ts/config/testing";
 import "../../../../../src/ts/input/hotkeys";
-import * as CustomText from "../../../../../src/ts/test/custom-text";
+import * as CustomText from "../../../../../src/ts/test/engine/custom-text";
 import { setWordsInfo } from "../../../../../src/ts/test/engine/state";
 import { takeTestSettings } from "../../../../../src/ts/test/engine/test-settings";
 

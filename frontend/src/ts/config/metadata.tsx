@@ -1501,7 +1501,7 @@ const configMetadataEntries = {
     changeRequiresRestart: false,
     group: "appearance",
     description:
-      "Displays your current layout while taking a test. React shows what you pressed and Next shows what you need to press next.",
+      "Displays your current layout while taking a test. React flashes what you pressed, Live highlights keys while you hold them down and Next shows what you need to press next.",
     commandline: {
       alias: "keyboard",
       subgroup: {

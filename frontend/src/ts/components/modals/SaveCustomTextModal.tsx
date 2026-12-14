@@ -9,7 +9,7 @@ import {
   showErrorNotification,
   showSuccessNotification,
 } from "../../states/notifications";
-import * as CustomText from "../../test/custom-text";
+import * as CustomText from "../../test/engine/custom-text";
 import { AnimatedModal } from "../common/AnimatedModal";
 import { Checkbox } from "../common/form/Checkbox";
 import { InputField } from "../common/form/InputField";

@@ -17,8 +17,8 @@ import {
   showErrorNotification,
 } from "../../states/notifications";
 import { getLoadedChallenge, setLoadedChallenge } from "../../states/test";
-import * as CustomText from "../../test/custom-text";
-import * as PractiseWords from "../../test/practise-words";
+import * as CustomText from "../../test/engine/custom-text";
+import * as PractiseWords from "../../test/engine/practise-words";
 import { restartTest } from "../../test/test-logic";
 import { cn } from "../../utils/cn";
 import * as Strings from "../../utils/strings";

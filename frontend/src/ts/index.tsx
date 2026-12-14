@@ -14,7 +14,7 @@ import "./dev/unhandled-errors";
 import "./session-data";
 import "./console-globals";
 import "./integrations/ads";
-import "./test/tts";
+import "./test/engine/tts";
 import { render } from "solid-js/web";
 import { App } from "./components/core/App";
 import { boot } from "./boot";

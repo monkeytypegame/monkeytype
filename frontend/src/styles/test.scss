@@ -56,7 +56,8 @@
   }
 }
 
-#words {
+// every Words, at the specificity of the test page's #words
+:is(#words, [data-ui-element="words"]) {
   height: fit-content;
   padding-bottom: 0.5em; // to account for hints of the bottom line
   display: flex;
@@ -520,14 +521,14 @@
   }
 }
 
-#words.noErrorBorder {
+:is(#words, [data-ui-element="words"]).noErrorBorder {
   .word.error {
     text-shadow: none;
   }
 }
 
-#words.flipped.colorfulMode .word.error,
-#words.colorfulMode .word.error {
+:is(#words, [data-ui-element="words"]).flipped.colorfulMode .word.error,
+:is(#words, [data-ui-element="words"]).colorfulMode .word.error {
   border-bottom: 2px solid var(--colorful-error-color);
 }
 
@@ -537,43 +538,42 @@
   grid-template-rows: 1fr auto 1fr;
 }
 
-.pageTest {
-  #wordsWrapper {
-    position: relative;
-    overflow: visible clip;
-    &.tape {
-      overflow: hidden;
-      mask-image: linear-gradient(
-        90deg,
-        rgba(0, 0, 0, 0) 1%,
-        rgb(0, 0, 0) 10%,
-        rgb(0, 0, 0) 90%,
-        rgba(0, 0, 0, 0) 99%
-      );
-    }
-
-    --c-dot: var(--text-color);
-    --c-dot--error: var(--error-color);
+// every Words' wrapper, at the specificity of the test page's
+:is(.pageTest #wordsWrapper, [data-ui-element="wordsWrapper"]) {
+  position: relative;
+  overflow: visible clip;
+  &.tape {
+    overflow: hidden;
+    mask-image: linear-gradient(
+      90deg,
+      rgba(0, 0, 0, 0) 1%,
+      rgb(0, 0, 0) 10%,
+      rgb(0, 0, 0) 90%,
+      rgba(0, 0, 0, 0) 99%
+    );
   }
+
+  --c-dot: var(--text-color);
+  --c-dot--error: var(--error-color);
 }
 
 /* funbox nospace */
 body.fb-nospace {
-  #words .word {
+  :is(#words, [data-ui-element="words"]) .word {
     margin: 0.5em 0;
   }
 }
 
 /* funbox underscore_spaces */
 body.fb-underscore-spaces {
-  #words .word {
+  :is(#words, [data-ui-element="words"]) .word {
     margin: 0.5em 0;
   }
 }
 
 /* funbox arrows */
 body.fb-arrows {
-  #words .word {
+  :is(#words, [data-ui-element="words"]) .word {
     margin: 0.5em 0;
     letter {
       margin: 0 0.25em;

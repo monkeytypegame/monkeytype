@@ -1,6 +1,6 @@
 import type { AnyFieldApi } from "@tanstack/solid-form";
 
-import { Match, Switch } from "solid-js";
+import { Match, Switch, createSignal, onCleanup, onMount } from "solid-js";
 
 import { Balloon } from "../Balloon";
 import { Fa } from "../Fa";
@@ -12,10 +12,26 @@ export type FieldIndicatorProps = {
 };
 
 export function FieldIndicator(props: FieldIndicatorProps) {
-  //@ts-expect-error custom meta attributes
-  const hasWarning = () => props.field.getMeta().hasWarning as boolean;
-  //@ts-expect-error custom meta attributes
-  const getWarnings = () => props.field.getMeta().warnings as string[];
+  // hasWarning/warnings are custom meta keys not selected into the
+  // solid-form field signal, so keep a field store subscription for them
+  const readWarningMeta = (): { hasWarning: boolean; warnings: string[] } => {
+    // @ts-expect-error custom meta attributes
+    const hasWarning = props.field.getMeta().hasWarning as boolean;
+    // @ts-expect-error custom meta attributes
+    const warnings = props.field.getMeta().warnings as string[];
+    return { hasWarning, warnings };
+  };
+  const [warningMeta, setWarningMeta] = createSignal(readWarningMeta());
+  const updateWarningMeta = (): void => {
+    setWarningMeta(readWarningMeta());
+  };
+  onMount(() => {
+    const subscription = props.field.store.subscribe(updateWarningMeta);
+    onCleanup(subscription.unsubscribe);
+  });
+
+  const hasWarning = (): boolean => warningMeta().hasWarning;
+  const getWarnings = (): string[] => warningMeta().warnings;
   return (
     <div class="col-start-1 row-start-1 mr-[0.40em] self-center justify-self-end">
       <Switch>

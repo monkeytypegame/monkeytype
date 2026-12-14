@@ -1,6 +1,6 @@
 import { getConfig } from "../../config/store";
 import { getCustomTextIndicator } from "../../states/core";
-import * as CustomText from "../../test/custom-text";
+import * as CustomText from "../../test/engine/custom-text";
 import * as TestLogic from "../../test/test-logic";
 import { Command, CommandsSubgroup } from "../types";
 

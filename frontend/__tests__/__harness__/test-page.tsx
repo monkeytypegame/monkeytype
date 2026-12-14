@@ -73,7 +73,8 @@ import { __testing as configTesting } from "../../src/ts/config/testing";
 import { compose, deleteWord, typeText } from "../../src/ts/dev/typing-driver";
 import { setRouter } from "../../src/ts/router/instance";
 import { isRestartAnimating, isTestFadedOut } from "../../src/ts/states/test";
-import * as CustomText from "../../src/ts/test/custom-text";
+import * as CustomText from "../../src/ts/test/engine/custom-text";
+import { paceCaretTarget } from "../../src/ts/test/engine/pace-caret";
 import {
   isResultPending,
   isTestActive,
@@ -82,7 +83,6 @@ import {
   isTestFinished,
 } from "../../src/ts/test/engine/state";
 import { getTestSettings } from "../../src/ts/test/engine/test-settings";
-import { paceCaretTarget } from "../../src/ts/test/pace-caret";
 import { restartTest } from "../../src/ts/test/test-logic";
 import { resultBuild } from "./result-build";
 

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import * as CustomText from "../../../../src/ts/test/custom-text";
+import * as CustomText from "../../../../src/ts/test/engine/custom-text";
 import {
   cleanupTestPage,
   renderTestPage,

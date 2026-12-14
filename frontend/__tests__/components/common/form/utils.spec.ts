@@ -35,9 +35,12 @@ describe("fromSchema", () => {
 describe("handleResult", () => {
   const mockSetMeta = vi.fn();
 
-  function makeField(): AnyFieldApi {
+  function makeField(meta: Record<string, unknown> = {}): AnyFieldApi {
     mockSetMeta.mockClear();
-    return { setMeta: mockSetMeta } as unknown as AnyFieldApi;
+    return {
+      getMeta: () => meta,
+      setMeta: mockSetMeta,
+    } as unknown as AnyFieldApi;
   }
 
   it("returns undefined for undefined results", () => {
@@ -78,6 +81,28 @@ describe("handleResult", () => {
       hasWarning: true,
       warnings: ["weak password"],
     });
+  });
+
+  it("clears stale warning meta when warnings disappear", () => {
+    const field = makeField({ hasWarning: true, warnings: ["stale"] });
+    expect(handleResult(field, undefined)).toBeUndefined();
+
+    expect(mockSetMeta).toHaveBeenCalledOnce();
+    // oxlint-disable-next-line typescript/no-non-null-assertion
+    const updater = mockSetMeta.mock.calls[0]![0];
+    // oxlint-disable-next-line typescript/no-unsafe-call
+    const newMeta = updater({});
+    expect(newMeta).toEqual({ hasWarning: false, warnings: [] });
+  });
+
+  it("skips the setMeta write when the warning meta is unchanged", () => {
+    const results: ValidationResult[] = [
+      { type: "warning", message: "weak password" },
+    ];
+    const field = makeField({ hasWarning: true, warnings: ["weak password"] });
+    expect(handleResult(field, results)).toBeUndefined();
+
+    expect(mockSetMeta).not.toHaveBeenCalled();
   });
 
   it("handles both errors and warnings", () => {
