@@ -382,8 +382,8 @@ body.aismode .ai-slop-bubble {
   white-space: nowrap;
   color: var(--main-color);
   text-shadow:
-    0 0 0.625rem color-mix(in srgb, currentColor 75%, transparent),
-    0 0 1.75rem var(--ai-slop-main-glow);
+    0 0 0.625rem color-mix(in srgb, var(--text-color) 60%, transparent),
+    0 0 1.75rem var(--text-color);
   animation: ai-slop-bubble 1000ms ease-out forwards;
 }
 
