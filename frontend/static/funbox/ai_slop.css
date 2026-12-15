@@ -138,9 +138,13 @@ body.aismode .balloon {
   }
 }
 
-/* glassmorphism for modals */
+/* glassmorphism for modals: border, glow and inner haze on top of the glass */
 body.aismode .modal {
   border: 1px solid var(--ai-slop-border);
+  border-radius: 1rem;
+  box-shadow:
+    0 0 1.25rem var(--ai-slop-main-glow),
+    inset 0 0 2rem color-mix(in srgb, var(--main-color) 8%, transparent);
   background: color-mix(in srgb, var(--bg-color) 72%, transparent);
   backdrop-filter: blur(0.75rem);
 }
@@ -226,6 +230,25 @@ body.aismode #CommandlineModal :is(input, textarea, select) {
   transition: none;
   animation: none;
   background: none;
+}
+
+/*
+ * the command line's selected row: outline + pulse instead of the inverted
+ * background. The row carries `bg-text` exactly when it is the active one
+ * (hovering a row selects it), so that class is the hook for the selection.
+ */
+body.aismode #CommandlineModal .bg-text {
+  background: none;
+  outline: 1px solid var(--ai-slop-border-hot);
+  box-shadow: 0 0 1.25rem var(--ai-slop-main-glow);
+  animation: ai-slop-pulse 1.1s ease-in-out infinite;
+}
+
+/* the inverted `text-bg` text color would blend into the modal once the
+   background is gone: keep the row's text readable */
+body.aismode #CommandlineModal .bg-text,
+body.aismode #CommandlineModal .bg-text * {
+  color: var(--text-color);
 }
 
 /* tables stay calmer: no funbox chrome on their buttons and links */
