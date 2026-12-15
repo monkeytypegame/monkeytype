@@ -12,6 +12,7 @@
  */
 
 body.aismode {
+  --ai-slop-card-bg: var(--bg-color);
   --ai-slop-main-glow: color-mix(in srgb, var(--main-color) 55%, transparent);
   --ai-slop-sub-glow: color-mix(in srgb, var(--sub-color) 55%, transparent);
   --ai-slop-error-glow: color-mix(in srgb, var(--error-color) 60%, transparent);
@@ -92,19 +93,54 @@ body.aismode::before {
   }
 }
 
-/* cards: border + glow + inner haze */
+/*
+ * cards: border + glow + inner haze, plus a rotating conic-gradient border
+ * and a slow float. The border is a border-box gradient behind a padding-box
+ * fill, so the fill stays whatever the card's context wants (--ai-slop-card-bg).
+ */
+@property --ai-slop-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
 body.aismode [data-ui-element="notificationBubble"],
-body.aismode .balloon,
-body.aismode .modal {
-  border: 1px solid var(--ai-slop-border);
+body.aismode .balloon {
+  border: 1px solid transparent;
   border-radius: 1rem;
+  background:
+    linear-gradient(var(--ai-slop-card-bg), var(--ai-slop-card-bg)) padding-box,
+    conic-gradient(
+        from var(--ai-slop-angle),
+        var(--main-color),
+        var(--sub-color),
+        var(--error-color),
+        var(--main-color)
+      )
+      border-box;
   box-shadow:
     0 0 1.25rem var(--ai-slop-main-glow),
     inset 0 0 2rem color-mix(in srgb, var(--main-color) 8%, transparent);
+  animation:
+    ai-slop-spin 6s linear infinite,
+    ai-slop-float 7s ease-in-out infinite alternate;
+}
+
+@keyframes ai-slop-spin {
+  to {
+    --ai-slop-angle: 360deg;
+  }
+}
+
+@keyframes ai-slop-float {
+  to {
+    translate: 0 -0.25rem;
+  }
 }
 
 /* glassmorphism for modals */
 body.aismode .modal {
+  border: 1px solid var(--ai-slop-border);
   background: color-mix(in srgb, var(--bg-color) 72%, transparent);
   backdrop-filter: blur(0.75rem);
 }
@@ -289,17 +325,42 @@ body.aismode [data-nav-item]:hover {
     0 0 2.25rem currentColor;
 }
 
-/* headings glow in their own color */
-body.aismode h1,
-body.aismode h3 {
-  text-shadow: 0 0 1rem color-mix(in srgb, currentColor 45%, transparent);
+/*
+ * headings get animated gradient text: the gradient tiles at half the width
+ * and pans exactly one tile per loop, so the cycle is seamless; the glow is
+ * a static drop-shadow on the clipped pixels.
+ */
+body.aismode :is(h1, h2, h3) {
+  background-image: linear-gradient(
+    90deg,
+    var(--main-color),
+    var(--sub-color),
+    var(--main-color)
+  );
+  background-size: 50% 100%;
+  background-repeat: repeat;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(
+    0 0 0.75rem color-mix(in srgb, var(--main-color) 45%, transparent)
+  );
+  animation: ai-slop-bg-pan 8s linear infinite;
 }
 
-/* h2s get the full neon treatment */
-body.aismode h2 {
-  text-shadow:
-    0 0 0.625rem color-mix(in srgb, currentColor 75%, transparent),
-    0 0 1.75rem var(--ai-slop-main-glow);
+@keyframes ai-slop-bg-pan {
+  to {
+    background-position: 100% 0;
+  }
+}
+
+/*
+ * the logo h1 has line-height 0 in the base styles, which collapses the
+ * background box background-clip: text clips the gradient to (the wordmark
+ * disappears); give it a real line box, like the incognito theme does.
+ */
+body.aismode [data-ui-element="logoText"] {
+  line-height: 1;
+  padding-bottom: 0.1em;
 }
 
 /* words: untyped glow strongest, typed fade, errors burn */
@@ -363,11 +424,6 @@ body.aismode [data-ui-element="keymap"] > div > div > div {
     box-shadow 150ms ease;
 }
 
-/* the logo is neon */
-body.aismode [data-ui-element="logo"] svg {
-  filter: drop-shadow(0 0 0.75rem var(--ai-slop-main-glow));
-}
-
 /*
  * motivational bubbles: praise spawned by the funbox floats up from the
  * caret and fades away. Spawned per completed word by
@@ -411,4 +467,53 @@ body.aismode a:not([data-ui-element="button"]):hover {
   text-shadow:
     0 0 0.75rem color-mix(in srgb, currentColor 70%, transparent),
     0 0 1.75rem var(--ai-slop-main-glow);
+}
+
+/* carets cycle hue */
+body.aismode [data-ui-element="caret"] {
+  animation: ai-slop-hue-caret 8s linear infinite;
+}
+
+@keyframes ai-slop-hue-caret {
+  to {
+    filter: hue-rotate(360deg);
+  }
+}
+
+/*
+ * grain over everything, plus a scroll-progress neon bar riding the first
+ * background layer: without scroll-timeline support the bar stays at 0 width,
+ * so old browsers just get the grain.
+ */
+body.aismode::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, var(--main-color), var(--sub-color)) left top / 0
+      0.1875rem no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.05'/%3E%3C/svg%3E")
+      repeat;
+}
+
+@supports (animation-timeline: scroll()) {
+  body.aismode::after {
+    animation: ai-slop-progress 1s linear;
+    animation-timeline: scroll();
+  }
+}
+
+@keyframes ai-slop-progress {
+  from {
+    background-size:
+      0 0.1875rem,
+      auto;
+  }
+  to {
+    background-size:
+      100% 0.1875rem,
+      auto;
+  }
 }

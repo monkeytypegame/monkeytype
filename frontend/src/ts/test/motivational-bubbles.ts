@@ -56,7 +56,7 @@ const phrases = [
 ];
 
 /** how long a bubble lives, must match the CSS animation */
-const LIFETIME_MS = 1600;
+const LIFETIME_MS = 1000;
 
 export function spawnMotivationalBubble(): void {
   if (!document.body.classList.contains("aismode")) return;
