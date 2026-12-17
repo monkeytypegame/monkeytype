@@ -13,6 +13,11 @@ import {
   setGlarsesMode,
 } from "../../states/glarses-mode";
 import {
+  getPbConfetti,
+  resetPbConfetti,
+  setPbConfetti,
+} from "../../states/pb-confetti";
+import {
   getSmoothedBurst,
   resetSmoothedBurst,
   setSmoothedBurst,
@@ -64,6 +69,13 @@ const settings: SettingDefinition[] = [
     get: getSarcasticResultMessage,
     set: setSarcasticResultMessage,
     reset: resetSarcasticResultMessage,
+  }),
+  defineSetting({
+    name: "pb confetti",
+    description: "Shows confetti when you get a new personal best.",
+    get: getPbConfetti,
+    set: setPbConfetti,
+    reset: resetPbConfetti,
   }),
   defineSetting({
     name: "glarses mode",

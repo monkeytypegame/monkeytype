@@ -212,7 +212,7 @@ export function SettingsPage(): JSXElement {
             fa={{
               icon: "fa-sliders-h",
             }}
-            extraSearchKeywords="animation fps limit sarcastic result message"
+            extraSearchKeywords="animation fps limit sarcastic result message pb confetti"
             inputs={
               <Button
                 class="w-full"
