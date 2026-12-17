@@ -148,7 +148,7 @@ services:
 
   monkeytype-mongodb:
     container_name: monkeytype-mongodb
-    image: mongo:5.0.13
+    image: mongo:5.0.32
     restart: on-failure
     volumes:
       - mongo-data:/data/db
