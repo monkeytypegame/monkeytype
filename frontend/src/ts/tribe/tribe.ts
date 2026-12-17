@@ -81,7 +81,7 @@ import * as TestWords from "../test/engine/test-words";
 import { fail, finish, startTest } from "../test/test-logic";
 import { isDevEnvironment } from "../utils/env";
 import { escapeHTML, escapeRegExp } from "../utils/misc";
-import { calculateWpm } from "@monkeytype/util/numbers";
+import { calculateWpm, roundTo2 } from "@monkeytype/util/numbers";
 import * as Random from "../utils/random";
 import { getTribeMode } from "../utils/tribe";
 import { hasGoodResult } from "./race-status";
@@ -495,8 +495,8 @@ function buildProgress(
     raw: Math.round(
       calculateWpm(chars.allCorrect + chars.extra + chars.incorrect, seconds),
     ),
-    acc: getLiveCachedAccuracy() ?? 100,
-    progress,
+    acc: roundTo2(getLiveCachedAccuracy() ?? 100),
+    progress: roundTo2(progress),
     afk: keypresses[keypresses.length - 1] === 0,
   };
 }
