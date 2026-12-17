@@ -322,6 +322,11 @@ type ActionType = {
     //TODO: remove when result page  is migrated to solidjs
     afterUpdate?: (params: { tagPbs: string[] }) => void;
   };
+  updateTagsBatch: {
+    resultIds: string[];
+    addTagIds: string[];
+    removeTagIds: string[];
+  };
   insertLocalResult: {
     result: NormalizedLocalResult<Mode>;
   };
@@ -377,6 +382,68 @@ const actions = {
       });
 
       afterUpdate?.({ tagPbs: response.body.data.tagPbs });
+    },
+  }),
+  updateTagsBatch: createOptimisticAction<ActionType["updateTagsBatch"]>({
+    onMutate: ({ resultIds, addTagIds, removeTagIds }) => {
+      for (const resultId of resultIds) {
+        resultsCollection.update(resultId, (result) => {
+          result.tags = applyTagChanges(result.tags, addTagIds, removeTagIds);
+        });
+      }
+    },
+    mutationFn: async ({ resultIds, addTagIds, removeTagIds }) => {
+      const response = await Ape.results.updateTagsBatch({
+        body: { resultIds, addTagIds, removeTagIds },
+      });
+      if (response.status !== 200) {
+        throw new Error(
+          `Failed to update result tags: ${response.body.message}`,
+        );
+      }
+
+      const results = getResults();
+      const ids = new Set(resultIds);
+      const updated = results.filter((it) => ids.has(it._id));
+
+      // reconcile each changed tag once per distinct pb category
+      const categories = new Map<string, NormalizedLocalResult<Mode>>();
+      for (const result of updated) {
+        categories.set(
+          [
+            result.mode,
+            result.mode2,
+            result.punctuation,
+            result.numbers,
+            result.language,
+            result.difficulty,
+            result.lazyMode,
+          ].join("|"),
+          result,
+        );
+      }
+      for (const tag of [...addTagIds, ...removeTagIds]) {
+        for (const result of categories.values()) {
+          reconcileLocalTagPB(
+            tag,
+            result.mode,
+            result.mode2,
+            result.punctuation,
+            result.numbers,
+            result.language,
+            result.difficulty,
+            result.lazyMode,
+            results,
+          );
+        }
+      }
+
+      for (const result of updated) {
+        await resultsCollection.utils.writeUpdate({
+          _id: result._id,
+          tags: applyTagChanges(result.tags, addTagIds, removeTagIds),
+        });
+      }
     },
   }),
   insertLocalResult: createOptimisticAction<ActionType["insertLocalResult"]>({
@@ -454,6 +521,29 @@ export async function updateTags(
 
   const transaction = actions.updateTags(params);
   await transaction.when("settled");
+}
+
+/**
+ * Adds and removes tags on several results at once, keeping their other tags.
+ * Only for the account page: the results collection must be loaded.
+ */
+export async function updateTagsBatch(
+  params: ActionType["updateTagsBatch"],
+): Promise<void> {
+  if (!resultsCollection.isReady()) {
+    throw new Error("Results are not loaded yet");
+  }
+  const transaction = actions.updateTagsBatch(params);
+  await transaction.when("settled");
+}
+
+function applyTagChanges(
+  tags: string[],
+  addTagIds: string[],
+  removeTagIds: string[],
+): string[] {
+  const kept = tags.filter((tag) => !removeTagIds.includes(tag));
+  return [...kept, ...addTagIds.filter((tag) => !kept.includes(tag))];
 }
 
 export async function insertLocalResult(
@@ -831,3 +921,7 @@ export async function getSecondsTypedSinceOnce(since: number): Promise<number> {
     totals.testDuration + totals.incompleteTestSeconds - totals.afkDuration
   );
 }
+
+export const __testing = {
+  getResults,
+};
