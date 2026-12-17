@@ -1,11 +1,7 @@
-/* eslint-disable @typescript-eslint/no-unsafe-argument */
-/* eslint-disable @typescript-eslint/no-unsafe-member-access */
-/* eslint-disable @typescript-eslint/no-unsafe-call */
-/* eslint-disable @typescript-eslint/no-unsafe-assignment */
-/* eslint-disable @typescript-eslint/strict-boolean-expressions */
 import Socket from "../socket";
 import * as TribeTypes from "../../types";
-import { nativeLog } from "../../../utils/logger";
+import { isDevEnvironment } from "../../../utils/env";
+import { logPackets } from "../packet-log";
 
 type VersionCheckResponse = {
   status: string;
@@ -44,78 +40,7 @@ async function time(): Promise<{ serverTime: number }> {
 
 function connect(callback: () => void): void {
   Socket.on("connect", () => {
-    const engine = Socket.io.engine;
-
-    engine.on("packet", ({ type, data }) => {
-      // called for each packet received
-
-      if (type === "message" && data) {
-        const matches = data.match(/\[.*?\]$/g);
-        // match digits at the beginning of data string up to [ without matching [
-        const matches2 = data.match(/^\d+(?=\[)/g);
-        if (matches) {
-          const dat = JSON.parse(matches[0]);
-          if (dat[1]) {
-            nativeLog(
-              "%cTI",
-              "background:red;padding:0 5px;border-radius:10px",
-              matches2[0] ?? "?",
-              dat[0],
-              dat[1],
-            );
-          } else {
-            nativeLog(
-              "%cTI",
-              "background:red;padding:0 5px;border-radius:10px",
-              matches2[0] ?? "?",
-              dat[0],
-            );
-          }
-        }
-      } else {
-        nativeLog(
-          "%cTI",
-          "background:red;padding:0 5px;border-radius:10px",
-          type,
-          data,
-        );
-      }
-    });
-
-    engine.on("packetCreate", ({ type, data }) => {
-      // called for each packet sent
-      if (type === "message" && data) {
-        const matches = data.match(/\[.*?\]$/g);
-        const matches2 = data.match(/^\d+(?=\[)/g);
-        if (matches) {
-          const dat = JSON.parse(matches[0]);
-          if (dat[1]) {
-            nativeLog(
-              "%cTO",
-              "background:blue;padding:0 5px;border-radius:10px",
-              matches2[0] ?? "?",
-              dat[0],
-              dat[1],
-            );
-          } else {
-            nativeLog(
-              "%cTO",
-              "background:blue;padding:0 5px;border-radius:10px",
-              matches2[0] ?? "?",
-              dat[0],
-            );
-          }
-        }
-      } else {
-        nativeLog(
-          "%cTO",
-          "background:blue;padding:0 5px;border-radius:10px",
-          type,
-          data,
-        );
-      }
-    });
-
+    if (isDevEnvironment()) logPackets(Socket.io.engine);
     callback();
   });
 }
