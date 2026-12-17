@@ -3,6 +3,8 @@ import { convertLayoutToKeymap } from "../../../../src/ts/components/common/keym
 
 import qwertyLayout from "../../../../static/layouts/qwerty.json";
 import qwertzLayout from "../../../../static/layouts/qwertz.json";
+import beaklZiLayout from "../../../../static/layouts/BEAKL_Zi.json";
+import prstenLayout from "../../../../static/layouts/PRSTEN.json";
 
 import { LayoutObject } from "@monkeytype/schemas/layouts";
 import {
@@ -1189,6 +1191,111 @@ describe("keymap converter", () => {
         expect(row2?.length, "row2 length").toBe(15);
         expect(row3?.length, "row3 length").toBe(14);
         expect(row4?.length, "row4 length").toBe(15);
+      });
+    });
+
+    describe("two-key row5 layouts", () => {
+      it("renders thumb key before space in staggered minimal and full", () => {
+        const [, , , , minimalRow5] = convertLayoutToKeymap(
+          beaklZiLayout as LayoutObject,
+          { keymapStyle: "staggered", showAllKeys: false },
+        );
+        expect(minimalRow5).toEqual([
+          { ...expectLegend("i", "I"), width: 1, x: 3.5 },
+          {
+            ...expectLegend(" "),
+            code: "Space",
+            width: 5,
+            isLayoutIndicator: true,
+          },
+        ]);
+
+        const [, , , , fullRow5] = convertLayoutToKeymap(
+          beaklZiLayout as LayoutObject,
+          { keymapStyle: "staggered", showAllKeys: true },
+        );
+        expect(fullRow5?.[3]).toEqual({
+          ...expectLegend("i", "I"),
+          width: 1.25,
+          x: 0,
+        });
+        expect(fullRow5?.[4]).toEqual({
+          ...expectLegend(" "),
+          code: "Space",
+          width: 5,
+          isLayoutIndicator: true,
+        });
+      });
+
+      it("renders space before thumb key in staggered and split_matrix", () => {
+        const [, , , , staggeredRow5] = convertLayoutToKeymap(
+          prstenLayout as LayoutObject,
+          { keymapStyle: "staggered", showAllKeys: false },
+        );
+        expect(staggeredRow5).toEqual([
+          {
+            ...expectLegend(" "),
+            code: "Space",
+            width: 5,
+            x: 3.5,
+            isLayoutIndicator: true,
+          },
+          { ...expectLegend("e", "E"), width: 1 },
+        ]);
+
+        const [, , , , splitMatrixRow5] = convertLayoutToKeymap(
+          beaklZiLayout as LayoutObject,
+          { keymapStyle: "split_matrix", showAllKeys: false },
+        );
+        expect(splitMatrixRow5).toEqual([
+          { ...expectLegend("i", "I"), width: 3, x: 2 },
+          {
+            ...expectLegend(" "),
+            code: "Space",
+            width: 3,
+            x: 1,
+            isLayoutIndicator: true,
+          },
+        ]);
+      });
+
+      it("renders both row5 keys in matrix and alice", () => {
+        const [, , , , matrixRow5] = convertLayoutToKeymap(
+          beaklZiLayout as LayoutObject,
+          { keymapStyle: "matrix", showAllKeys: false },
+        );
+        expect(matrixRow5).toEqual([
+          { ...expectLegend("i", "I"), width: 1, x: 3 },
+          {
+            ...expectLegend(" "),
+            code: "Space",
+            width: 3,
+            isLayoutIndicator: true,
+          },
+        ]);
+
+        const [, , , , aliceRow5] = convertLayoutToKeymap(
+          beaklZiLayout as LayoutObject,
+          { keymapStyle: "alice", showAllKeys: false },
+        );
+        expect(aliceRow5).toEqual([
+          {
+            ...expectLegend("i", "I"),
+            width: 3,
+            x: 2.3,
+            y: 0.7,
+            rotation: 10,
+          },
+          {
+            ...expectLegend(" "),
+            code: "Space",
+            width: 3,
+            x: 1,
+            y: 0.7,
+            rotation: -10,
+            isLayoutIndicator: true,
+          },
+        ]);
       });
     });
   });
