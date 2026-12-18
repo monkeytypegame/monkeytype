@@ -4,12 +4,19 @@ import tribeSocket from "./tribe-socket";
 import * as TribeTypes from "./types";
 import { debounce } from "throttle-debounce";
 import * as CustomText from "../test/engine/custom-text";
+import { CustomTextSettings } from "@monkeytype/schemas/results";
 import { getConfig } from "../config/store";
 import { Config } from "@monkeytype/schemas/configs";
 import { unwrap } from "solid-js/store";
 import { applyConfig } from "../config/lifecycle";
 import { configMetadata } from "../config/metadata";
 import { typedKeys } from "@monkeytype/util/objects";
+import { showNoticeNotification } from "../states/notifications";
+import {
+  MAX_CUSTOM_TEXT_CHARACTERS,
+  MAX_CUSTOM_TEXT_ENTRIES,
+  limitCustomText,
+} from "./custom-text-limit";
 
 export function getConfigString(config: TribeTypes.RoomConfig): string {
   const ret: string[] = [];
@@ -115,6 +122,22 @@ const debouncedSync = debounce(1000, () => {
   tribeSocket.out.room.updateConfig(getTribeConfig());
 });
 
+/**
+ * The custom text, cut to what the tribe server accepts. A longer one is cut
+ * here too, so this player types the same text as the room.
+ */
+function getLimitedCustomText(): CustomTextSettings {
+  const { settings, trimmed } = limitCustomText(CustomText.getData());
+  if (trimmed) {
+    CustomText.setData(settings, true);
+    showNoticeNotification(
+      `Custom text cut to fit Tribe's limit of ${MAX_CUSTOM_TEXT_ENTRIES} words and ${MAX_CUSTOM_TEXT_CHARACTERS.toLocaleString()} characters`,
+      { important: true },
+    );
+  }
+  return settings;
+}
+
 export function getTribeConfig(): TribeTypes.RoomConfig {
   const test: Partial<TribeTypes.RoomConfig> = {};
   Object.entries(configMetadata).map(([key, meta]) => {
@@ -126,7 +149,7 @@ export function getTribeConfig(): TribeTypes.RoomConfig {
     }
   });
 
-  test.customText = CustomText.getData();
+  test.customText = getLimitedCustomText();
   return test as TribeTypes.RoomConfig;
 }
 
