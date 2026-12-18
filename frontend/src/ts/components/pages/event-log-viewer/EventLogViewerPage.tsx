@@ -1710,79 +1710,281 @@ const HISTOGRAM_HEIGHT = 160;
 
 type MetricKind = "spacing" | "duration";
 
-const STAT_DEFINITIONS = {
-  n: "Sample size. Shape estimates get noisy below roughly 100 values, so a short test is much weaker evidence than a long one.",
-  percentiles:
-    "The 10th, 50th (median) and 90th percentiles - the three markers drawn on the chart. The median is the typical value; the gap up to p90 is the tail.",
-  mean: "Arithmetic average. Sits above the median when the data is right skewed, so a large mean-median gap is itself a sign of a long tail.",
-  sd: "Standard deviation - absolute spread, in ms.",
-  cv: "Coefficient of variation (sd/mean) - spread relative to speed. Careful: sd is dominated by pauses, so a generator with realistic pauses bolted onto unrealistically tight typing scores the same cv as a human. Trust the lo and hi halves over this.",
-  spreadLow:
-    "(p50-p10)/p50 - how wide the fast half of the body is, relative to the median. Built only from percentiles, so no pause can touch it, and relative so it compares across any typing speed. Kept separate from the slow half on purpose: a log that is generated for most of a test and typed for the rest has a normal looking total spread, because the real typing stretches the slow half while the generated part keeps this one pinched.",
-  spreadHigh:
-    "(p90-p50)/p50 - the same measure for the slow half. Mostly reflects how much the typist paused. Reading it against the fast half gives the asymmetry of the body, but that ratio is not worth thresholding: real tests land on both sides of 1 - a fast typist rolling keys measures 0.92 - and a real generator measured 1.24, so it points the wrong way.",
-  acf1: "Lag-1 autocorrelation: does a slow keystroke tend to be followed by another slow one? Runs -1 to +1, computed on the logs so one long pause cannot dominate it. This is the only stat here that is not order invariant - shuffle the array and every other number on this row is unchanged while this one moves. Humans wander in runs: faster through a familiar word, slower through an awkward one, slower when tired. A generator drawing each gap fresh has no memory at all and sits at 0 by construction. The sigma figure is how far from zero that is under the independence null, whose standard error is exactly 1/sqrt(n) - so unlike every other threshold here, the generator side is exact arithmetic rather than fitted to a couple of samples.",
-  runs: "Wald-Wolfowitz runs test: how many times the series crosses its own median, against how many times chance alone would. Reported as a z. Negative means fewer crossings than chance - the values clump into slow and fast patches, which is what momentum looks like. Zero means each value is independent of its neighbours. Like the autocorrelation the null here is exact, so the z is a real significance rather than a fitted threshold, and it catches clumping that lag-1 correlation can miss.",
-  drift:
-    "Median of the last third of the test divided by the median of the first third. People drift - warming up, tiring, settling into a rhythm - so a value sitting exactly on 1.00 means nothing changed across the whole test, which is what a generator is by construction. Above 1 means slowing down, below 1 means speeding up.",
-  quantum:
-    "The grid the values sit on, and how tightly, found by sweeping every period from 0.5ms to 30ms rather than testing a list of guesses. The number in brackets runs 0 to 1: under about 0.3 there is no grid and this reads as a dash, near 1 every value lands on one. Causes are both innocent and not - a 125Hz USB keyboard polls every 8ms, a display can align input to its refresh at 6.94ms or 16.67ms, and a setInterval bot lands on 10ms. Same periods either way.",
-  distinct:
-    "How many different values appear at all. Real timings come from subtracting two clock readings, so they are nearly all unique even after browser coarsening. A generator drawing from a small hardcoded pool gives a tiny count, and this catches it even when the pool sits on no regular grid.",
-  bell: "How close the distribution is to a bell, as the correlation between the sorted values and the quantiles a normal would have put them at - a number for what the q-q chart below draws. 1.00 is exactly bell shaped. Spacing is measured on its logs, since gaps between keys are multiplicative and land near lognormal; hold times are measured as they are. This replaced excess kurtosis, which is a statement about tail weight rather than shape: a couple of surviving outliers sent one generated log to +119 while its body was a fixed interval, and real humans measured on both sides of zero, so there was no human direction left to flag.",
-  skew: "Third moment - asymmetry. Driven largely by the pause tail, which is exactly why it works: a generator that never stops to think has nothing to make it positive.",
-} as const;
-
-// rough reference ranges, meant for eyeballing a trace in this viewer rather
-// than as thresholds
-const STAT_EXAMPLES: Record<
-  MetricKind,
-  Record<keyof typeof STAT_DEFINITIONS, string>
-> = {
-  spacing: {
-    n: "A 60s test at 100wpm gives around 500 intervals, a 15s test around 125.",
-    percentiles:
-      "Human median is roughly 12000/wpm ms - about 120ms at 100wpm, 60ms at 200wpm. A fixed interval generator puts all three on the same number.",
-    mean: "Human: noticeably above the median, since pauses pull it up. Generated: mean and median nearly identical.",
-    sd: "Human: comparable to the median, often 50-150ms. Fixed interval: 0. Jitter generators usually land 10-40ms.",
-    cv: "Human: roughly 0.4-0.8, but a tight generator with pauses added measures 1.37 against a human's 1.36 - indistinguishable.",
-    spreadLow:
-      "Human: 0.43 and 0.49 on real tests, 0.35 to 0.55 simulated. A generator typing too consistently measures 0.15, and a log that is 70% generated still only reaches 0.20 even though its total spread looks wider than a human's.",
-    spreadHigh:
-      "Human: 0.45 to 0.71 on real tests, and much higher for anyone who pauses a lot. Not flagged.",
-    runs: "Expect a clearly negative z from a hand and about 0 from a generator. No real measurements yet.",
-    drift:
-      "Expect a hand to land some way off 1.00 in either direction over a full test. A generator sits on it.",
-    acf1: "No real measurements yet - this is here to gather them. Expect a generator near 0. Our own cheat typer draws every gap independently, so it should sit at 0 too despite passing every other stat on this row.",
-    quantum:
-      "Vertical banding in the hold vs flight scatter is this showing up visually. Check whether keyDuration reports the same period: a quantised clock reaches every difference, so if only spacing is banded the cause sits in how keydowns are scheduled rather than in the clock.",
-    distinct:
-      "Human: hundreds - roughly 850 of 900 on a fine clock, and still about 120 on firefox's coarser 1ms. A pool based generator gives a dozen.",
-    bell: "Measured on a labelled corpus rather than simulated. Human: 0.9417 to 0.9849 across five logs from 122 to 202wpm. Every generated log in that corpus came in below 0.9235, including one built to look human on purpose. The two ends do not overlap, which no other single stat here manages.",
-    skew: "Human: strongly positive, often 2+ once pauses are included. Uniform or gaussian generator: about 0.",
-  },
-  duration: {
-    n: "One value per keypress, minus any key that was never released.",
-    percentiles:
-      "Human hold times are roughly 60-120ms and vary far less with speed than spacing does. Synthetic traces often reuse one constant hold.",
-    mean: "Human: close to the median, hold times have a much shorter tail than spacing. Generated: identical to the median.",
-    sd: "Human: roughly 15-40ms. A constant hold gives 0.",
-    cv: "Human: roughly 0.2-0.4. A constant hold gives ~0.",
-    runs: "Same reading as for spacing. No real measurements yet.",
-    drift:
-      "Hold times drift with fatigue too, though probably less than spacing does.",
-    acf1: "Hold times should carry momentum for the same reason spacing does - the same hand is speeding up and slowing down - but nobody has measured it. Gathering numbers.",
-    quantum:
-      "Worth comparing against the spacing reading. Both banded on the same period means the clock or timer is quantised globally; only spacing banded points at keydown scheduling - polling or frame alignment - instead.",
-    distinct:
-      "Hold times cover a narrower range than spacing, so expect fewer distinct values, but still well into the hundreds on a fine clock.",
-    spreadLow:
-      "Human: 0.23 and 0.36 on real tests. A generator holding every key for near enough the same time measures 0.12. Tighter margin than the spacing version, so treat a lone flag here as weaker evidence.",
-    spreadHigh: "Human: 0.35 to 0.39 on real tests. Not flagged.",
-    bell: "Human: 0.8627 to 0.9783 measured. Weaker than the spacing version and it points both ways - a generator drawing holds from a clean lognormal overshoots to 0.9952, straighter than any real hand, so a low reading here is evidence while a very high one is its own kind of odd.",
-    skew: "Human: mildly positive. Symmetric generator: about 0.",
-  },
+type TooltipInfo = {
+  /** full name of the stat or chart */
+  name: string;
+  /** lowest and highest possible value, left out where there is no one value */
+  min?: string;
+  max?: string;
+  description: string;
+  /** what real typing and bots look like, when known */
+  realistic?: string;
 };
+
+function formatTooltip(tooltip: TooltipInfo): string {
+  const range = [
+    tooltip.min === undefined ? "" : `min: ${tooltip.min}`,
+    tooltip.max === undefined ? "" : `max: ${tooltip.max}`,
+  ];
+  return [
+    tooltip.name,
+    range.filter((line) => line !== "").join("\n"),
+    tooltip.description,
+    tooltip.realistic ?? "",
+  ]
+    .filter((part) => part !== "")
+    .join("\n\n");
+}
+
+type StatTooltip = Omit<TooltipInfo, "realistic"> & {
+  realistic: Record<MetricKind, string>;
+};
+
+// "legit" and "bots" are the labelled logs: 6 legit (61 to 265wpm) and 5
+// bots, all time 60. Few enough that the ranges are a guide, not a verdict
+const STAT_TOOLTIPS = {
+  n: {
+    name: "Sample size",
+    min: "0",
+    max: "none",
+    description:
+      "How many values the other stats are built from: gaps between keydowns for spacing, released keys for duration.",
+    realistic: {
+      spacing: "A 60s test at 100wpm gives around 500, a 15s test around 125.",
+      duration: "One per keypress, minus keys that were never released.",
+    },
+  },
+  percentiles: {
+    name: "10th, 50th (median) and 90th percentile",
+    min: "0ms",
+    max: "none",
+    description:
+      "The three markers on the chart. The median is the typical value, p10 to p90 is the body.",
+    realistic: {
+      spacing:
+        "Median is roughly 12000/wpm: 120ms at 100wpm, 60ms at 200wpm. A fixed interval bot puts all three on the same number.",
+      duration:
+        "Legit medians: 60 to 90ms at any speed. Bots: 40 to 64ms. A constant hold puts all three on the same number.",
+    },
+  },
+  max: {
+    name: "Largest value",
+    min: "0ms",
+    max: "none",
+    description:
+      "The last bucket of the chart is open ended, so this is the only place an extreme outlier shows up.",
+    realistic: {
+      spacing:
+        "Legit: 155 to 630ms. Bots: 115 to 299ms. Real typists stop somewhere in a test.",
+      duration:
+        "Legit: 146 to 302ms. Bots: 94 to 187ms. Real typists hold a key too long now and then.",
+    },
+  },
+  mean: {
+    name: "Mean (average)",
+    min: "0ms",
+    max: "none",
+    description:
+      "Sits above the median when there is a long tail of slow values.",
+    realistic: {
+      spacing:
+        "Legit: 1.01 to 1.12× the median. Bots: 0.98 to 1.19×. Doesn't separate them.",
+      duration:
+        "Legit: 1.00 to 1.20× the median. Bots: 1.00 to 1.32×. Doesn't separate them.",
+    },
+  },
+  sd: {
+    name: "Standard deviation",
+    min: "0ms",
+    max: "none",
+    description: "Absolute spread around the mean. Long pauses inflate it.",
+    realistic: {
+      spacing: "Legit: 23 to 66ms. Bots: 16 to 25ms. A fixed interval gives 0.",
+      duration: "Legit: 17 to 37ms. Bots: 15 to 30ms. A constant hold gives 0.",
+    },
+  },
+  cv: {
+    name: "Coefficient of variation",
+    min: "0",
+    max: "none",
+    description:
+      "sd / mean: spread relative to speed. Pauses inflate it, so a bot with pauses added can match a human. Trust lo and hi over this.",
+    realistic: {
+      spacing: "Legit: 0.34 to 0.81. Bots: 0.35 to 0.61.",
+      duration: "Legit: 0.25 to 0.45. Bots: 0.26 to 0.58.",
+    },
+  },
+  iqr: {
+    name: "Interquartile range, relative",
+    min: "0",
+    max: "none",
+    description:
+      "(p75 - p25) / p50: width of the middle half relative to the median. Like cv, but pauses can't inflate it.",
+    realistic: {
+      spacing: "Legit: 0.38 to 0.82. Bots: 0 to 0.49.",
+      duration: "Legit: 0.27 to 0.72. Bots: 0 to 0.58.",
+    },
+  },
+  maxOverMedian: {
+    name: "Largest value over the median",
+    min: "1×",
+    max: "none",
+    description:
+      "How far the longest value is from the typical one. Hands hesitate somewhere in a test, a bot without pauses keeps this small.",
+    realistic: {
+      spacing: "Legit: 3.0 to 13.5×. Bots: 2.2 to 8.5×.",
+      duration: "Legit: 2.1 to 4.4×. Bots: 1.5 to 4.7×.",
+    },
+  },
+  spreadLow: {
+    name: "Lower spread",
+    min: "0",
+    max: "1",
+    description:
+      "(p50 - p10) / p50: how wide the fast half of the body is. Pauses can't touch it, so it stays pinched when a bot types most of a test and a human the rest.",
+    realistic: {
+      spacing: "Legit: 0.37 to 0.67. Bots: 0 to 0.49.",
+      duration: "Legit: 0.26 to 0.36. Bots: 0 to 0.53.",
+    },
+  },
+  spreadHigh: {
+    name: "Upper spread",
+    min: "0",
+    max: "none",
+    description:
+      "(p90 - p50) / p50: how wide the slow half of the body is. Mostly reflects how much the typist slowed down or paused.",
+    realistic: {
+      spacing: "Legit: 0.41 to 1.01. Bots: 0 to 0.83.",
+      duration: "Legit: 0.37 to 0.94. Bots: 0 to 1.57.",
+    },
+  },
+  tailLow: {
+    name: "Lower tail",
+    min: "0",
+    max: "1",
+    description:
+      "(p10 - p1) / p50: how far the fastest tenth trails below the body. Hands tail off, a bot drawing from a fixed range stops at a hard floor and reads near 0. p1 rather than the minimum, so one stray key can't set the edge.",
+    realistic: {
+      spacing: "Legit: 0.24 to 0.38. Bots: 0 to 0.21.",
+      duration:
+        "Legit: 0.23 to 0.39. Bots: 0 to 0.79. Double letters cut holds short and can hide a floor.",
+    },
+  },
+  tailHigh: {
+    name: "Upper tail",
+    min: "0",
+    max: "none",
+    description:
+      "(p99 - p90) / p50: how far the slowest tenth trails above the body. A bot with a hard ceiling reads near 0. p99 rather than the maximum, so one long pause can't hide a ceiling.",
+    realistic: {
+      spacing: "Legit: 0.47 to 1.67. Bots: 0.38 to 2.46.",
+      duration:
+        "Legit: 0.31 to 0.98. Bots: 0.88 to 1.70, and 0.09 for one drawing holds from a fixed range.",
+    },
+  },
+  acf1: {
+    name: "Lag-1 autocorrelation",
+    min: "-1",
+    max: "1",
+    description:
+      "Does a slow value follow a slow one? Positive: yes. Negative: slow and fast alternate. 0: no memory, which is what a bot drawing every value fresh gives. Unlike the other stats in this row, it depends on the order. Brackets: how many standard errors from 0.",
+    realistic: {
+      spacing:
+        "Legit: -0.15 to -0.10 at 130wpm and up, 0.20 at 61wpm. Bots: -0.11 to 0.06, and 0.80 for one that switched to slower typing.",
+      duration:
+        "Legit: -0.05 to 0.20. Bots: -0.04 to 0.12, and 0.90 for one that switched to slower typing.",
+    },
+  },
+  runs: {
+    name: "Runs test (Wald-Wolfowitz)",
+    min: "none",
+    max: "none",
+    description:
+      "How often the series crosses its own median, against chance, as a z score. Negative: slow and fast values clump. Positive: they alternate. Around 0, within about 2: no different from random.",
+    realistic: {
+      spacing:
+        "Legit: 3.0 to 6.1σ at 130wpm and up, -3.1σ at 61wpm. Bots: -1.4 to 1.6σ.",
+      duration:
+        "Legit: -5.1 to 2.0σ. Bots: -2.0 to 2.9σ. Doesn't separate them.",
+    },
+  },
+  drift: {
+    name: "Drift",
+    min: "0",
+    max: "none",
+    description:
+      "Median of the last third of the test over the median of the first third. Above 1 is slowing down, below 1 is speeding up.",
+    realistic: {
+      spacing:
+        "Legit: 0.86 to 1.12. Bots: 0.95 to 1.03. Real typists can land on 1.00 too.",
+      duration: "Legit: 0.98 to 1.18. Bots: 0.95 to 1.02.",
+    },
+  },
+  quantum: {
+    name: "Quantum (timing grid)",
+    min: "0.5ms (0.3)",
+    max: "30ms (1)",
+    description:
+      "The grid the values sit on and, in brackets, how tightly. A dash means no grid was found. 1ms is firefox's clock, 8ms a 125Hz keyboard, 6.94 or 16.67ms a display's refresh, 10ms a typical timer bot.",
+    realistic: {
+      spacing:
+        "Hardware and browsers put real typing on grids too: one legit log reads 16.84ms (0.91). If only spacing has a grid, the cause is in how the keydowns are scheduled, not in the clock.",
+      duration:
+        "Hardware and browsers put real typing on grids too: one legit log reads 16.88ms (0.90). The same grid on spacing points at the clock or the frame rate.",
+    },
+  },
+  distinct: {
+    name: "Distinct values",
+    min: "1",
+    max: "n",
+    description:
+      "How many different values appear. Real timings are nearly all unique on a fine clock, a bot picking from a short list gives a tiny count.",
+    realistic: {
+      spacing:
+        "Legit: 225 to 651. Bots: 87 to 554. Firefox's whole ms clock gives around 100 for anyone.",
+      duration:
+        "Legit: 183 to 607. Bots: 84 to 635. Firefox's whole ms clock gives around 100 for anyone.",
+    },
+  },
+  bell: {
+    name: "Bellness (normal probability plot correlation)",
+    min: "0",
+    max: "1",
+    description:
+      "How closely the sorted values line up with a bell curve's. Spacing is measured on its logs. Drops for lopsided or spiky shapes but can't see flatness: a perfectly flat range still scores 0.98, so read it next to kurt.",
+    realistic: {
+      spacing:
+        "Legit: 0.911 to 0.983. Bots: 0.530 to 0.982. They overlap, and the limit flags two of the legit logs.",
+      duration: "Legit: 0.954 to 0.996. Bots: 0.538 to 0.985.",
+    },
+  },
+  kurtosis: {
+    name: "Excess kurtosis",
+    min: "-2",
+    max: "none",
+    description:
+      "How heavy the tails are. A bell reads 0, a flat range between two hard limits -1.20. Pauses are left out. A high value means little, a few outliers are enough.",
+    realistic: {
+      spacing:
+        "Legit: -0.41 to 1.14. Bots: -0.18 to 26. Slower gaps around spaces hide a flat range, so a normal value clears nobody.",
+      duration:
+        "Legit: -0.11 to 1.80. Bots: -0.15 to 18. Double letters hide a flat range, so a normal value clears nobody.",
+    },
+  },
+  skew: {
+    name: "Skewness",
+    min: "none",
+    max: "none",
+    description:
+      "Lopsidedness. 0 is symmetric, positive is a long tail of slow values, negative a long tail of fast ones.",
+    realistic: {
+      spacing:
+        "Legit: 0.70 to 7.07, mostly from pauses. Bots: 0.29 to 5.54. A bot that never pauses sits near 0.",
+      duration:
+        "Legit: 0.12 to 1.27. Bots: -0.41 to 3.92. The limit flags one of the legit logs.",
+    },
+  },
+} satisfies Record<string, StatTooltip>;
 
 /**
  * Every one of these flags a value that is too LOW. All the shape stats point
@@ -1833,44 +2035,38 @@ const SUSPICIOUS: Record<MetricKind, SuspicionLimits> = {
 // below this the shape stats are too noisy to accuse anyone with
 const MIN_SAMPLE_FOR_FLAGS = 100;
 
-function statBalloon(
-  stat: keyof typeof STAT_DEFINITIONS,
+// between a flat range (-1.20) and the lowest human measured (-0.41 on
+// spacing, -0.11 on holds)
+const SUSPICIOUS_KURTOSIS = -0.8;
+
+function statTooltip(
+  stat: keyof typeof STAT_TOOLTIPS,
   kind: MetricKind,
-): string {
-  return `${STAT_DEFINITIONS[stat]} ${STAT_EXAMPLES[kind][stat]}${flagNote(stat, kind)}`;
+): TooltipInfo {
+  const { realistic, ...tooltip }: StatTooltip = STAT_TOOLTIPS[stat];
+  return {
+    ...tooltip,
+    realistic: `${realistic[kind]} ${flagNote(stat, kind)}`,
+  };
 }
 
-function flagNote(
-  stat: keyof typeof STAT_DEFINITIONS,
-  kind: MetricKind,
-): string {
+function flagNote(stat: keyof typeof STAT_TOOLTIPS, kind: MetricKind): string {
   const limits = SUSPICIOUS[kind];
   switch (stat) {
     case "cv":
-      return ` Flagged red below ${limits.cv}.`;
     case "spreadLow":
-      return ` Flagged red below ${limits.spreadLow}.`;
-    case "spreadHigh":
-      return " Not flagged. A short test with no pauses legitimately has very little upper half, and a generator that never stops to think is already caught by skew.";
-    case "runs":
-    case "drift":
-      return " Not flagged. Gathering numbers first.";
-    case "acf1":
-      return " Not flagged. The generator side of this test is exact, but whether real typists reliably sit well above zero has not been measured yet - so it reports until there are numbers to set a threshold from.";
-    case "quantum":
-      return " Not flagged. A 125Hz USB keyboard polls every 8ms and a display can align input to its refresh, so legitimate hardware puts real typing on exactly the kind of grid a timer driven bot would - same period, opposite verdict. Reported so it can be read, not acted on.";
     case "distinct":
-      return ` Flagged red below ${limits.distinct} distinct values.`;
     case "bell":
-      return ` Flagged red below ${limits.bell}, set between the lowest human and the highest generated log measured so far. Five human logs is not many, and all of them come from a handful of machines - treat a lone flag here as a reason to look, not a verdict.`;
     case "skew":
-      return ` Flagged red below ${limits.skew}.`;
+      return `Red below ${limits[stat]}.`;
+    case "kurtosis":
+      return `Red below ${SUSPICIOUS_KURTOSIS}.`;
     case "percentiles":
-      return ` Flagged red when the median is under ${limits.median}ms.`;
+      return `Red when the median is under ${limits.median}ms.`;
     case "n":
-      return ` Under ${MIN_SAMPLE_FOR_FLAGS} samples the shape stats are too noisy to accuse anyone with, so nothing is flagged and this number turns amber instead.`;
+      return `Amber under ${MIN_SAMPLE_FOR_FLAGS}: too few to flag anything.`;
     default:
-      return "";
+      return "Never flagged.";
   }
 }
 
@@ -1964,7 +2160,11 @@ function ResultPanel(props: { ctx: EventLog }): JSXElement {
     <div class="bg-bg-secondary flex shrink-0 flex-col gap-2 rounded-lg p-3">
       <Balloon
         class="cursor-help self-start text-xs tracking-wider text-sub uppercase"
-        text="Recomputed from the whole log with the same code that builds the saved result, so it ignores the playhead."
+        text={formatTooltip({
+          name: "Final result",
+          description:
+            "Recomputed from the whole log with the same code that builds the saved result, so it ignores the playhead.",
+        })}
         position="up"
         length="large"
         break
@@ -1975,67 +2175,148 @@ function ResultPanel(props: { ctx: EventLog }): JSXElement {
         <Stat
           label="mode"
           value={`${context().mode} ${context().mode2}${context().bailedOut ? " (bailed out)" : ""}`}
-          balloon="Mode and mode2 from the log context."
+          balloon={{
+            name: "Test mode",
+            description:
+              "Mode and mode2 from the log, and whether the test was bailed out.",
+          }}
         />
         <Stat
           label="wpm"
           value={stats().wpm.toFixed(2)}
-          balloon="Correct characters of fully correct words (plus spaces), per 5, per minute."
+          balloon={{
+            name: "Words per minute",
+            min: "0",
+            max: "none",
+            description:
+              "Characters of fully correct words, plus spaces, divided by 5, per minute.",
+          }}
         />
         <Stat
           label="raw"
           value={stats().rawWpm.toFixed(2)}
-          balloon="Every typed character - correct, incorrect and extra - per 5, per minute."
+          balloon={{
+            name: "Raw words per minute",
+            min: "0",
+            max: "none",
+            description:
+              "Every typed character, correct or not, divided by 5, per minute.",
+          }}
         />
         <Stat
           label="acc"
           value={`${stats().acc.toFixed(2)}%`}
-          balloon="Correct inputs over all inputs, counting ones later deleted."
+          balloon={{
+            name: "Accuracy",
+            min: "0%",
+            max: "100%",
+            description:
+              "Correct inputs over all inputs, counting ones deleted later.",
+            realistic: "Legit: 91 to 99%. Bots: 98 to 100%.",
+          }}
         />
         <Stat
           label="time"
           value={`${stats().testDuration.toFixed(2)}s`}
-          balloon="Test duration."
+          balloon={{
+            name: "Test duration",
+            min: "0s",
+            max: "none",
+            description: "From the start of the test to its end.",
+          }}
         />
         <Stat
           label="chars"
           value={stats().charStats.join("/")}
-          balloon="correct / incorrect / extra / missed"
+          balloon={{
+            name: "Characters",
+            min: "0",
+            max: "none",
+            description: "correct / incorrect / extra / missed",
+          }}
         />
         <Stat
           label="consistency"
           value={`${stats().consistency}%`}
-          balloon="Consistency of raw wpm per second (kogasa of the coefficient of variation)."
+          balloon={{
+            name: "Raw consistency",
+            min: "0%",
+            max: "100%",
+            description:
+              "How even the raw wpm is from second to second. 100% is perfectly even.",
+            realistic: "Legit: 81 to 91%. Bots: 76 to 93%.",
+          }}
         />
         <Stat
           label="wpm cons"
           value={`${stats().wpmConsistency}%`}
-          balloon="Consistency of the wpm chart."
+          balloon={{
+            name: "Wpm consistency",
+            min: "0%",
+            max: "100%",
+            description: "How even the wpm chart is. 100% is perfectly even.",
+            realistic:
+              "Legit: 89 to 97%. Bots: 94 to 98%. Doesn't separate them.",
+          }}
         />
         <Stat
           label="key cons"
           value={`${stats().keyConsistency}%`}
-          balloon="Consistency of key spacing, last gap dropped."
+          balloon={{
+            name: "Key consistency",
+            min: "0%",
+            max: "100%",
+            description:
+              "How even the gaps between keys are, last gap dropped. 100% is perfectly even.",
+            realistic:
+              "Legit: 21 to 66%. Bots: 39 to 65%. Doesn't separate them.",
+          }}
         />
         <Stat
           label="afk"
           value={`${stats().afkDuration}s`}
-          balloon="Seconds with no keypresses."
+          balloon={{
+            name: "Time away from keyboard",
+            min: "0s",
+            max: "test duration",
+            description: "Seconds with no keypresses.",
+          }}
         />
         <Stat
           label="first key"
           value={`${stats().startToFirstKey.toFixed(0)}ms`}
-          balloon="Test start to first keypress."
+          balloon={{
+            name: "Start to first key",
+            min: "0ms",
+            max: "test duration",
+            description:
+              "Time from the start of the test to the first keypress.",
+            realistic:
+              "0ms in every labelled log: the first keypress starts the test.",
+          }}
         />
         <Stat
           label="last key"
           value={`${stats().lastKeyToEnd.toFixed(0)}ms`}
-          balloon="Last keypress to test end."
+          balloon={{
+            name: "Last key to end",
+            min: "0ms",
+            max: "test duration",
+            description: "Time from the last keypress to the end of the test.",
+            realistic: "Legit: 8 to 636ms. Bots: 11 to 161ms.",
+          }}
         />
         <Stat
           label="overlap"
           value={`${stats().keyOverlap.toFixed(0)}ms`}
-          balloon="Total time two or more keys were held at once."
+          balloon={{
+            name: "Key overlap time",
+            min: "0ms",
+            max: "test duration",
+            description: "Total time two or more keys were held at once.",
+            realistic:
+              "Grows with speed. Legit, in 60s: 0.2s at 61wpm, 15s at 131wpm, 56s at 265wpm. Bots at 205 to 288wpm: 1 to 32s.",
+          }}
         />
       </div>
     </div>
@@ -2109,7 +2390,13 @@ function DistributionPanel(props: {
       <div class="flex items-center justify-between">
         <Balloon
           class="cursor-help text-xs tracking-wider text-sub uppercase"
-          text="Hover any stat for what it measures and what human versus generated data looks like. Red means the value sits below the human range and is worth a look; amber on n means the sample is too small to flag anything. Every threshold is one sided - nothing above the human range is suspicious, a long tail is just someone thinking."
+          text={formatTooltip({
+            name: "Key timing distribution",
+            description:
+              "How the gaps between keydowns (keySpacing) and the hold times (keyDuration) are spread. Hover any stat for what it measures.",
+            realistic:
+              "Red: below the usual human range, worth a look. Amber on n: too few keys to flag anything. The legit and bot ranges come from 6 legit logs (61 to 265wpm) and 5 bots, so treat them as a guide.",
+          })}
           position="up"
           length="xlarge"
           break
@@ -2152,7 +2439,15 @@ function DistributionPanel(props: {
                 ? "-"
                 : `${(cross().lag0 as Significant).r.toFixed(2)} (${(cross().lag0 as Significant).sigmas.toFixed(1)}σ)`
             }
-            balloon="Correlation between how long a key was held and the gap that followed it, on logs. The two arrays are index aligned - duration[i] and spacing[i] describe the same keypress - so one shared speed state in a hand should couple them. A generator drawing the two arrays from separate distributions sits at zero. Not flagged: the generator side is exact but nobody has measured the human side yet."
+            balloon={{
+              name: "Hold vs next gap correlation",
+              min: "-1",
+              max: "1",
+              description:
+                "Are keys held longer when the gap after them is longer? Measured on logs. Brackets: how many standard errors from 0.",
+              realistic:
+                "Legit: -0.06 to 0.20. Bots: 0.53 to 0.64 when they release each key on the next press, 0.86 for one that switched to slower typing, 0.07 when holds and gaps are drawn separately. Never flagged.",
+            }}
           />
           <Stat
             label="xcorr1"
@@ -2161,7 +2456,15 @@ function DistributionPanel(props: {
                 ? "-"
                 : `${(cross().lag1 as Significant).r.toFixed(2)} (${(cross().lag1 as Significant).sigmas.toFixed(1)}σ)`
             }
-            balloon="The same correlation shifted by one key: the gap before a key against that key's hold. This is the part that is awkward to fake. Matching a single correlation is easy; being non zero at several lags at once needs the two series to actually come from one process rather than two."
+            balloon={{
+              name: "Previous gap vs hold correlation",
+              min: "-1",
+              max: "1",
+              description:
+                "Are keys held longer when the gap before them was longer? Measured on logs. Brackets: how many standard errors from 0.",
+              realistic:
+                "Legit: -0.19 to 0.21. Bots: -0.08 to 0.08, and 0.85 for one that switched to slower typing. Never flagged.",
+            }}
           />
           <Stat
             label="overlap"
@@ -2170,7 +2473,15 @@ function DistributionPanel(props: {
                 ? "-"
                 : `${((cross().overlapRate as number) * 100).toFixed(0)}%`
             }
-            balloon="Share of keypresses still held when the next key went down - genuine rollover, derived from duration[i] > spacing[i]. Rollover is not optional at speed: gaps shrink as 12000/wpm while holds stay near 70ms, so most keystrokes must overlap at 200wpm and almost none at 60wpm. A fast result with no overlap describes a physically impossible hand."
+            balloon={{
+              name: "Overlap rate (rollover)",
+              min: "0%",
+              max: "100%",
+              description:
+                "Share of keys still held when the next key went down.",
+              realistic:
+                "Legit: 62 to 85% at 130wpm and up, 2% at 61wpm. Bots at 205 to 288wpm: 3 to 17%, and 83% for one. Fast typing with almost no overlap isn't realistic. Never flagged.",
+            }}
           />
           <Stat
             label="ovl runs"
@@ -2179,7 +2490,15 @@ function DistributionPanel(props: {
                 ? "-"
                 : `${(cross().overlapRunsZ as number).toFixed(1)}σ`
             }
-            balloon="Runs test on that overlap series. Rolling comes in bursts - through a familiar sequence you roll, elsewhere you do not - so the binary series should clump, giving a negative z. A generator whose holds and gaps are independent produces overlaps at random and sits near zero. Being binary this gets the exact runs test null for free."
+            balloon={{
+              name: "Overlap runs test (Wald-Wolfowitz)",
+              min: "none",
+              max: "none",
+              description:
+                "Do overlapping keypresses come in bursts? A z score against chance. Negative: they clump. Positive: they alternate. Around 0, within about 2: random.",
+              realistic:
+                "Legit: -1.9 to 6.9σ. Bots: -14.4 to 7.2σ. Doesn't separate them. Never flagged.",
+            }}
           />
         </div>
         <div class="flex flex-wrap gap-x-3 gap-y-1 font-mono text-xs">
@@ -2187,28 +2506,68 @@ function DistributionPanel(props: {
           <Stat
             label="in-word cv"
             value={words()?.inWordCv.toFixed(2) ?? "-"}
-            balloon="Spread of the gaps between two letters of the same word, sd/mean, pauses over 2.5× the median left out. Read it against the two space ratios: a hand types the inside of a word as one chunk and slows at the boundary, so the boundary slowdown stands out of this spread. A generator drawing every gap from one distribution has no boundary. Not flagged."
+            balloon={{
+              name: "Coefficient of variation inside words",
+              min: "0",
+              max: "none",
+              description:
+                "sd / mean of the gaps between two letters of the same word, with pauses over 2.5× the median left out.",
+              realistic:
+                "Legit: 0.27 to 0.57. Bots: 0.18 to 0.37. Never flagged.",
+            }}
           />
           <Stat
             label="→space"
             value={ratio(words()?.intoSpace)}
-            balloon="Median gap from the last letter of a word into the space, over the in-word median. Above 1 means the typist slows down going into the space. Not flagged."
+            balloon={{
+              name: "Slowdown into the space",
+              min: "0×",
+              max: "none",
+              description:
+                "Median gap from the last letter of a word to the space, over the median gap inside words. Above 1 is slower.",
+              realistic:
+                "Legit: 0.83 to 1.49×. Bots: 0.99 to 1.19×. A bot that ignores word boundaries sits at 1. Never flagged.",
+            }}
           />
           <Stat
             label="space→"
             value={ratio(words()?.outOfSpace)}
-            balloon="Median gap from the space to the first letter of the next word, over the in-word median - the word onset, where the next word gets read and planned. Humans are usually slowest here. Not flagged."
+            balloon={{
+              name: "Slowdown out of the space",
+              min: "0×",
+              max: "none",
+              description:
+                "Median gap from the space to the first letter of the next word, over the median gap inside words. Above 1 is slower.",
+              realistic:
+                "Legit: 1.02 to 1.98×. Bots: 1.00 to 1.78×. A bot that ignores word boundaries sits at 1. Never flagged.",
+            }}
           />
           <span class="text-sub">os tick</span>
           <Stat
             label="down"
             value={lock(tickDown())}
-            balloon="Phase lock of the keydown timestamps to Windows' 15.625ms (64Hz) timer tick: how tightly the timestamps sit on one phase of that tick, 0 to 1, with the Rayleigh z (about 1 by chance, p ≈ e^-z). A bot sleeping between keys on Windows wakes on the scheduler tick, so its events share a phase however long each sleep was; a hand has no reason to. Unlike quantum, which looks at the gaps, this looks at the timestamps themselves. Not flagged."
+            balloon={{
+              name: "Keydown lock to the Windows timer tick",
+              min: "0",
+              max: "1",
+              description:
+                "How tightly keydown timestamps sit on one phase of Windows' 15.625ms tick. A bot sleeping between keys on Windows can wake on that tick. Brackets: Rayleigh z, about 1 by chance.",
+              realistic:
+                "Legit: 0.01 to 0.03 (z up to 1.1). Bots: 0.01 to 0.03 (z up to 1.5). No labelled bot locks to it yet. Never flagged.",
+            }}
           />
           <Stat
             label="up"
             value={lock(tickUp())}
-            balloon="The same phase lock for keyup timestamps. A bot that schedules releases with the same sleep locks here too. Not flagged."
+            balloon={{
+              name: "Keyup lock to the Windows timer tick",
+              min: "0",
+              max: "1",
+              description:
+                "The same for keyup timestamps: a bot that schedules its releases with the same sleep can lock here too. Brackets: Rayleigh z, about 1 by chance.",
+              realistic:
+                "Legit: 0.01 to 0.05 (z up to 3.4). Bots: 0.01 to 0.06 (z up to 3.9). No labelled bot locks to it yet. Never flagged.",
+            }}
           />
         </div>
       </Show>
@@ -2402,40 +2761,40 @@ function DistributionChart(props: {
               <Stat
                 label="n"
                 value={String(s().n)}
-                balloon={statBalloon("n", props.kind)}
+                balloon={statTooltip("n", props.kind)}
                 warn={s().n < MIN_SAMPLE_FOR_FLAGS}
               />
               <Stat
                 label="p10/50/90"
                 value={`${s().p10.toFixed(1)}/${s().p50.toFixed(1)}/${s().p90.toFixed(1)}ms`}
-                balloon={statBalloon("percentiles", props.kind)}
+                balloon={statTooltip("percentiles", props.kind)}
                 bad={isLow(s().p50, limits().median)}
               />
               <Stat
                 label="max"
                 value={`${s().max.toFixed(0)}ms`}
-                balloon="Largest value in the sample. The last bucket is open ended, so this is the only place an extreme outlier shows up - a long pause, or a key that was held down while the typist did something else."
+                balloon={statTooltip("max", props.kind)}
               />
               <Stat
                 label="mean"
                 value={`${s().mean.toFixed(1)}ms`}
-                balloon={statBalloon("mean", props.kind)}
+                balloon={statTooltip("mean", props.kind)}
               />
               <Stat
                 label="sd"
                 value={`${s().sd.toFixed(1)}ms`}
-                balloon={statBalloon("sd", props.kind)}
+                balloon={statTooltip("sd", props.kind)}
               />
               <Stat
                 label="cv"
                 value={s().cv.toFixed(2)}
-                balloon={statBalloon("cv", props.kind)}
+                balloon={statTooltip("cv", props.kind)}
                 bad={isLow(s().cv, limits().cv)}
               />
               <Stat
                 label="iqr"
                 value={s().iqrRelative?.toFixed(2) ?? "-"}
-                balloon="(p75-p25)/p50 - the middle half's width relative to the median. The robust partner of cv: built from percentiles, so pauses can't inflate it. Not flagged."
+                balloon={statTooltip("iqr", props.kind)}
               />
               <Stat
                 label="max/med"
@@ -2444,28 +2803,28 @@ function DistributionChart(props: {
                     ? "-"
                     : `${(s().maxOverMedian as number).toFixed(1)}×`
                 }
-                balloon="Longest value over the median. Real hands pause and hesitate somewhere in a test, so the longest gap is many medians long; a generator that never stops keeps this small. Not flagged."
+                balloon={statTooltip("maxOverMedian", props.kind)}
               />
               <Stat
                 label="lo"
                 value={s().spreadLow?.toFixed(2) ?? "-"}
-                balloon={statBalloon("spreadLow", props.kind)}
+                balloon={statTooltip("spreadLow", props.kind)}
                 bad={isLow(s().spreadLow, limits().spreadLow)}
               />
               <Stat
                 label="hi"
                 value={s().spreadHigh?.toFixed(2) ?? "-"}
-                balloon={statBalloon("spreadHigh", props.kind)}
+                balloon={statTooltip("spreadHigh", props.kind)}
               />
               <Stat
                 label="tail lo"
                 value={s().tailLow?.toFixed(2) ?? "-"}
-                balloon="(p10-p1)/p50 - how far the fastest tenth trails below the body, relative to the median. Hands tail off gradually; a generator drawing from a fixed range stops at a hard floor and reads near 0. p1 rather than the minimum, so one stray key can't set the edge. Labelled logs: humans 0.23 to 0.39 (spacing and holds alike), two release-on-press generators 0.02 and 0.03 on spacing. Not flagged yet - gathering numbers."
+                balloon={statTooltip("tailLow", props.kind)}
               />
               <Stat
                 label="tail hi"
                 value={s().tailHigh?.toFixed(2) ?? "-"}
-                balloon="(p99-p90)/p50 - the same for the slowest tenth: how far it trails above the body. A generator with a hard ceiling reads near 0; hands hesitate, so the slow tail is usually long. p99 rather than the maximum, so one long pause can't hide a ceiling. Labelled logs: humans 0.31 to 1.67, no generator with a ceiling yet. Not flagged."
+                balloon={statTooltip("tailHigh", props.kind)}
               />
               <Stat
                 label="acf1"
@@ -2474,7 +2833,7 @@ function DistributionChart(props: {
                     ? "-"
                     : `${(s().autocorrelation as { r: number; sigmas: number }).r.toFixed(2)} (${(s().autocorrelation as { r: number; sigmas: number }).sigmas.toFixed(1)}σ)`
                 }
-                balloon={statBalloon("acf1", props.kind)}
+                balloon={statTooltip("acf1", props.kind)}
               />
               <Stat
                 label="runs"
@@ -2483,12 +2842,12 @@ function DistributionChart(props: {
                     ? "-"
                     : `${(s().runsZ as number).toFixed(1)}σ`
                 }
-                balloon={statBalloon("runs", props.kind)}
+                balloon={statTooltip("runs", props.kind)}
               />
               <Stat
                 label="drift"
                 value={s().drift?.toFixed(2) ?? "-"}
-                balloon={statBalloon("drift", props.kind)}
+                balloon={statTooltip("drift", props.kind)}
               />
               <Stat
                 label="quantum"
@@ -2497,24 +2856,30 @@ function DistributionChart(props: {
                     ? "-"
                     : `${(s().quantum as NonNullable<QuantumFit>).periodMs.toFixed(2)}ms (${(s().quantum as NonNullable<QuantumFit>).strength.toFixed(2)})`
                 }
-                balloon={statBalloon("quantum", props.kind)}
+                balloon={statTooltip("quantum", props.kind)}
               />
               <Stat
                 label="distinct"
                 value={String(s().distinctCount)}
-                balloon={statBalloon("distinct", props.kind)}
+                balloon={statTooltip("distinct", props.kind)}
                 bad={isLow(s().distinctCount, limits().distinct)}
               />
               <Stat
                 label="bell"
                 value={bell()?.toFixed(3) ?? "-"}
-                balloon={statBalloon("bell", props.kind)}
+                balloon={statTooltip("bell", props.kind)}
                 bad={isLow(bell(), limits().bell)}
+              />
+              <Stat
+                label="kurt"
+                value={s().kurtosis?.toFixed(2) ?? "-"}
+                balloon={statTooltip("kurtosis", props.kind)}
+                bad={isLow(s().kurtosis, SUSPICIOUS_KURTOSIS)}
               />
               <Stat
                 label="skew"
                 value={s().skew.toFixed(2)}
-                balloon={statBalloon("skew", props.kind)}
+                balloon={statTooltip("skew", props.kind)}
                 bad={isLow(s().skew, limits().skew)}
               />
             </div>
@@ -2832,7 +3197,12 @@ function ScatterPanel(props: {
       <div class="flex items-center justify-between">
         <Balloon
           class="cursor-help text-xs tracking-wider text-sub uppercase"
-          text="Scatter views of the same key timing. These read as shape rather than numbers - they get useful around 500 keystrokes (a 60s test) and are only suggestive on a short one."
+          text={formatTooltip({
+            name: "Timing scatter",
+            description: "The same key timing as shapes instead of numbers.",
+            realistic:
+              "Useful from around 500 keystrokes (a 60s test), only suggestive on a short one.",
+          })}
           position="up"
           length="xlarge"
           break
@@ -2850,7 +3220,12 @@ function ScatterPanel(props: {
         <div class="grid max-h-[50vh] grid-cols-1 gap-3 overflow-auto md:grid-cols-2 xl:grid-cols-3">
           <ScatterChart
             title="1. lag plot"
-            balloon="Each gap against the one after it. Human typing is autocorrelated - slow keys follow slow keys - so the cloud tilts along the diagonal. An independent random generator gives a round featureless blob, and a timer driven one gives a visible grid of dots because both axes only take discrete values."
+            balloon={{
+              name: "Lag plot",
+              description: "Each gap against the one after it.",
+              realistic:
+                "Humans give an uneven cloud that thins out at the edges. A bot drawing gaps from a fixed range gives a block with hard edges, and one on a timer a grid of dots. A whole ms clock (firefox) also gives a grid.",
+            }}
             points={lagPoints()}
             xTitle="spacing i (ms)"
             yTitle="spacing i+1 (ms)"
@@ -2859,7 +3234,12 @@ function ScatterPanel(props: {
           />
           <ScatterChart
             title="2. spacing over time"
-            balloon="Every gap in order. Humans drift - warming up, tiring, pausing - so the band wanders and throws isolated spikes. A bot draws a flat ribbon of constant thickness, and a timer driven one shows horizontal striping where values land on discrete levels."
+            balloon={{
+              name: "Spacing over time",
+              description: "Every gap in order.",
+              realistic:
+                "Humans give a fuzzy band that wanders, with isolated spikes. A bot gives a ribbon of constant thickness with a hard lower edge, or horizontal stripes when it runs on a timer.",
+            }}
             points={indexPoints()}
             xTitle="keystroke"
             yTitle="spacing (ms)"
@@ -2867,7 +3247,13 @@ function ScatterPanel(props: {
           />
           <ScatterChart
             title="3. hold vs flight"
-            balloon="How long each key was held against the gap that followed it. Points above the dashed line are genuine rollover - the next key went down before this one came up - which is where keyOverlap comes from. Fast typists live above the line. A constant hold generator draws a flat horizontal band."
+            balloon={{
+              name: "Hold vs flight",
+              description:
+                "How long each key was held against the gap to the next key. Points above the dashed line overlap: the next key went down before this one came up.",
+              realistic:
+                "Fast typists sit mostly above the line. Points packed on the line mean keys are released on the next press, which no hand does. A constant hold gives a flat horizontal band.",
+            }}
             points={holdFlightPoints()}
             xTitle="spacing to next key (ms)"
             yTitle="hold (ms)"
@@ -2877,7 +3263,13 @@ function ScatterPanel(props: {
           />
           <ScatterChart
             title="4. hold per key"
-            balloon="One column of hold times per physical key, in keyboard order, for keys pressed at least 3 times. Humans show real structure - home row tighter and faster than the outer keys. A generator makes every column statistically identical, which is hard to fake without a per key model."
+            balloon={{
+              name: "Hold per key",
+              description:
+                "One column of hold times per physical key, in keyboard order, for keys pressed at least 3 times.",
+              realistic:
+                "Humans hold some keys longer than others, so the columns differ. A bot usually gives every column the same range.",
+            }}
             points={holdPerKey().points}
             xTitle="key"
             yTitle="hold (ms)"
@@ -2886,7 +3278,15 @@ function ScatterPanel(props: {
           />
           <ScatterChart
             title={`5. Q-Q vs lognormal${lognormalFit().sigma === null ? "" : ` (σ ${(lognormalFit().sigma as number).toFixed(2)})`}`}
-            balloon="Observed spacing against what a lognormal with the same log mean and log spread predicts. Sigma in the title is the spread of that fit, on a log scale - human key spacing runs about 0.3 to 0.7. A straight line along the dashed diagonal means the fit describes the data; systematic curves away from it show exactly where the shape departs, and a step means two different mechanisms are mixed together."
+            balloon={{
+              name: "Quantile-quantile plot against a lognormal",
+              min: "σ 0",
+              max: "none",
+              description:
+                "Observed gaps against what a lognormal with the same spread predicts. On the dashed line is a perfect fit. σ in the title is the spread on a log scale.",
+              realistic:
+                "Human σ runs about 0.3 to 0.7. A curve away from the line shows where the shape differs, a step means two kinds of timing are mixed.",
+            }}
             points={lognormalFit().points}
             xTitle="lognormal quantile (ms)"
             yTitle="observed (ms)"
@@ -2896,7 +3296,13 @@ function ScatterPanel(props: {
           />
           <ScatterChart
             title="6. spacing by char position"
-            balloon="Time to type each character against its position in the word. Humans show a clear spike at position 0 - word initiation costs real time - decaying across the word. A per character loop knows nothing about word boundaries, so it draws a flat band."
+            balloon={{
+              name: "Spacing by character position",
+              description:
+                "Time to type each character against its position in the word.",
+              realistic:
+                "Humans are usually slower at position 0, where a new word starts. A bot that ignores word boundaries gives a flat band, but some add a delay there.",
+            }}
             points={charPositionPoints()}
             xTitle="char index in word"
             yTitle="spacing (ms)"
@@ -2904,7 +3310,13 @@ function ScatterPanel(props: {
           />
           <ScatterChart
             title="7. spacing per key"
-            balloon="One column of gaps per physical key, in keyboard order, for keys pressed at least 3 times. This is the gap that follows each key, so it reads as how long that key takes to move away from rather than how long it is held. Expect far more structure than the hold version: the cost depends on what comes next, so a key reached by an awkward same hand digraph sits high while one that alternates hands sits low. A generator draws every gap from one distribution regardless of which key it just pressed, making every column the same."
+            balloon={{
+              name: "Spacing per key",
+              description:
+                "One column of gaps per physical key, in keyboard order, for keys pressed at least 3 times. It's the gap after each key, so how long that key takes to move on from.",
+              realistic:
+                "Humans differ a lot per key, since the next key may be easy or awkward to reach. A bot usually gives every column the same range, except maybe space.",
+            }}
             points={spacingPerKey().points}
             xTitle="key"
             yTitle="spacing to next key (ms)"
@@ -2913,7 +3325,12 @@ function ScatterPanel(props: {
           />
           <NearZeroHistogram
             title="8. release vs next press"
-            balloon={`When each key came up relative to the next keypress: hold minus gap to the next key, in ${NEAR_ZERO_STEP_MS}ms bins. Left of 0 the key was released before the next press, right of 0 it was still held (rollover). The first and last bars also count everything further out, so they show how many releases sit well clear of the next press. A human's releases land anywhere, so the bars run smoothly across 0 with both sides filled. A bot that times releases against presses piles up on one side and leaves the other empty - a spike just left of 0 is the release on next press tool, a band left of 0 with nothing right of it is the same trick with a random lead. A coarse clock (frame batching, firefox's whole ms) gives regular spikes on both sides, which is the clock, not the typist.`}
+            balloon={{
+              name: "Release vs next press",
+              description: `Hold minus the gap to the next key, in ${NEAR_ZERO_STEP_MS}ms bins. Left of 0 the key was released before the next press, right of 0 it was still held. The first and last bars also count everything further out.`,
+              realistic:
+                "Humans run smoothly across 0 with both sides filled. A spike just left of 0, or one side empty, means releases are timed against presses. Regular spikes on both sides are the clock (frame batching, firefox's whole ms).",
+            }}
             stats={
               releaseBalance() === null
                 ? undefined
@@ -2946,7 +3363,12 @@ function ScatterPanel(props: {
           />
           <NearZeroHistogram
             title="9. press / release intervals"
-            balloon={`Time between neighbouring key events of different types, whatever the keys, below ${KEY_EVENT_INTERVAL_RANGE_MS}ms in ${NEAR_ZERO_STEP_MS}ms bins. press → release is a key coming up right after some key went down, release → press the other way round. At speed a human has plenty of both near 0. A tool that keeps releases away from presses leaves press → release empty for the first few ms while release → press piles up there.`}
+            balloon={{
+              name: "Press / release intervals",
+              description: `Time between neighbouring key events of different types, whatever the keys, below ${KEY_EVENT_INTERVAL_RANGE_MS}ms in ${NEAR_ZERO_STEP_MS}ms bins. press → release: a key came up right after a key went down. release → press: the other way round.`,
+              realistic:
+                "At speed, humans have plenty of both near 0. A tool that keeps releases away from presses leaves press → release empty for the first few ms.",
+            }}
             stats={`under ${RELEASE_WINDOW_MS}ms: press → release ${countBelow(keyEventIntervals().pressToRelease, RELEASE_WINDOW_MS)} of ${keyEventIntervals().pressToRelease.length}, release → press ${countBelow(keyEventIntervals().releaseToPress, RELEASE_WINDOW_MS)} of ${keyEventIntervals().releaseToPress.length}`}
             starts={intervalBins().pressToRelease.starts}
             series={[
@@ -2971,7 +3393,7 @@ function ScatterPanel(props: {
 
 function ScatterChart(props: {
   title: string;
-  balloon: string;
+  balloon: TooltipInfo;
   points: ScatterPoint[];
   xTitle: string;
   yTitle: string;
@@ -3001,7 +3423,7 @@ function ScatterChart(props: {
     <div class="flex flex-col gap-1">
       <Balloon
         class="cursor-help font-mono text-xs text-text underline decoration-sub decoration-dotted underline-offset-2"
-        text={props.balloon}
+        text={formatTooltip(props.balloon)}
         position="up"
         length="xlarge"
         break
@@ -3105,7 +3527,7 @@ const RELEASE_WINDOW_MS = 4;
  */
 function NearZeroHistogram(props: {
   title: string;
-  balloon: string;
+  balloon: TooltipInfo;
   /** one line of numbers under the title */
   stats?: string;
   /** bin start values, in ms */
@@ -3146,7 +3568,7 @@ function NearZeroHistogram(props: {
       <div class="flex items-center justify-between gap-2">
         <Balloon
           class="cursor-help font-mono text-xs text-text underline decoration-sub decoration-dotted underline-offset-2"
-          text={props.balloon}
+          text={formatTooltip(props.balloon)}
           position="up"
           length="xlarge"
           break
@@ -3451,7 +3873,13 @@ function WpmPanel(props: {
       <div class="flex items-center justify-between gap-2">
         <Balloon
           class="cursor-help text-xs tracking-wider text-sub uppercase"
-          text="Speed at every typed character over the whole test, against how many keys had been pressed, like the result graph: wpm (counted like the result: a word left with a mistake in it counts for nothing) and raw (every character) since the start, burst one point per word from the previous space to this one, and errors on the wpm line at every incorrect character - a cross if it stayed, a triangle if it was deleted. Backspaces and modifiers count as time, not characters. Click a line's name to hide it. Humans warm up, so wpm and raw usually climb early and burst wanders; a generator with a fixed target tends to start at speed and hold a flat band. Follows the playhead."
+          text={formatTooltip({
+            name: "Wpm over the test",
+            description:
+              "Speed at every typed character, against how many keys had been pressed. wpm counts like the result (a word left with a mistake counts for nothing), raw counts every character, burst is one point per word. Errors sit on the wpm line: a cross if it stayed, a triangle if it was deleted. Click a line's name to hide it. Follows the playhead.",
+            realistic:
+              "Humans usually climb early and their burst wanders. A bot with a fixed target tends to start at speed and hold a flat band.",
+          })}
           position="up"
           length="xlarge"
           break
@@ -3607,7 +4035,11 @@ function NgramPanel(props: { ctx: EventLog }): JSXElement {
       <div class="flex items-center justify-between gap-2">
         <Balloon
           class="cursor-help text-xs tracking-wider text-sub uppercase"
-          text="How long each 2 and 3 character sequence took, from its first character to its last (median over repeats), and that as a typing speed. Only unbroken runs of correct typed characters count, so corrected typos don't show up as slow sequences. Spaces are shown as ␣. Follows the playhead."
+          text={formatTooltip({
+            name: "N-gram speed",
+            description:
+              "How long each 2 and 3 character sequence took from its first character to its last (median over repeats), and that as a typing speed. Only unbroken runs of correct characters count. Spaces are shown as ␣. Follows the playhead.",
+          })}
           position="up"
           length="xlarge"
           break
@@ -3695,7 +4127,7 @@ function NgramTable(props: { title: string; rows: NgramTiming[] }): JSXElement {
 function Stat(props: {
   label: string;
   value: string;
-  balloon: string;
+  balloon: TooltipInfo;
   /** outside the human range */
   bad?: boolean;
   /** not wrong, just not enough data to judge */
@@ -3704,7 +4136,7 @@ function Stat(props: {
   return (
     <Balloon
       class="flex cursor-help gap-1"
-      text={props.balloon}
+      text={formatTooltip(props.balloon)}
       position="up"
       length="xlarge"
       break
