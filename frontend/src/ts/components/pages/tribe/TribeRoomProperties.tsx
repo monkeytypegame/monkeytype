@@ -4,6 +4,10 @@ import { canEditRoom, getRoom, isLeader } from "../../../states/tribe";
 import tribeSocket from "../../../tribe/tribe-socket";
 import { Button } from "../../common/Button";
 
+// the tribe server refuses longer names (MAX_ROOM_NAME_LENGTH in its
+// src/routes/room/updateName.ts): change both together
+const MAX_ROOM_NAME_LENGTH = 100;
+
 /** room name and visibility, editable by the leader */
 export function TribeRoomProperties(): JSXElement {
   const isPrivate = (): boolean => getRoom()?.isPrivate ?? false;
@@ -23,6 +27,7 @@ export function TribeRoomProperties(): JSXElement {
       <input
         type="text"
         class="w-full"
+        maxLength={MAX_ROOM_NAME_LENGTH}
         value={getRoom()?.name ?? ""}
         disabled={!canEdit()}
         onChange={(e) => saveName(e.currentTarget.value)}
