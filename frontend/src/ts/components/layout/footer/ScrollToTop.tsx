@@ -8,6 +8,8 @@ import { Fa } from "../../common/Fa";
 export function ScrollToTop(): JSXElement {
   const [visible, setVisible] = createSignal(false);
 
+  let cancelScroll: (() => void) | undefined;
+
   const handleScroll = (): void => {
     if (getRoutePage() === "test") return;
 
@@ -22,6 +24,7 @@ export function ScrollToTop(): JSXElement {
 
   onCleanup(() => {
     window.removeEventListener("scroll", handleScroll);
+    cancelScroll?.();
   });
 
   return (
@@ -40,8 +43,8 @@ export function ScrollToTop(): JSXElement {
         tabIndex="-1"
         type="button"
         onClick={() => {
-          setVisible(false);
-          scrollToTop();
+          cancelScroll?.();
+          cancelScroll = scrollToTop();
         }}
       >
         <Fa icon="fa-angle-double-up" />
