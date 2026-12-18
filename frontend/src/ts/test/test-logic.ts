@@ -1,3 +1,4 @@
+import { hashConfig } from "../tribe/config-hash";
 import { getLocalPB } from "../queries/user";
 import {
   getRememberLazyMode,
@@ -1046,7 +1047,7 @@ function sendTribeResult(
     },
     resolve,
     // a failsafe: the server checks it against the room's
-    config: getTribeConfig(),
+    configHash: hashConfig(getTribeConfig()),
   });
 }
 

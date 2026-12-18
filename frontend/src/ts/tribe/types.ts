@@ -33,10 +33,11 @@ export type Result = {
 };
 
 /**
- * room_result sent: the result, and the room config the test ran with (the
- * server doesn't rank a result whose config isn't the room's).
+ * room_result sent: the result, and a hash of the room config the test ran
+ * with (hashConfig: the server doesn't rank a result whose config isn't the
+ * room's).
  */
-export type ResultOut = Result & { config: RoomConfig };
+export type ResultOut = Result & { configHash: number };
 
 type LoggedInDontSave = {
   login: true;
