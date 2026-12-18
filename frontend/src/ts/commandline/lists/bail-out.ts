@@ -1,27 +1,23 @@
-import { getConfig } from "../../config/store";
-import { getCustomTextIndicator } from "../../states/core";
-import * as CustomText from "../../test/engine/custom-text";
+import { getTestSettings } from "../../test/engine/test-settings";
 import * as TestLogic from "../../test/test-logic";
 import { Command, CommandsSubgroup } from "../types";
 
 function canBailOut(): boolean {
+  const settings = getTestSettings();
+  const limit = settings.customText.limit;
   return (
-    (getConfig.mode === "custom" &&
-      getCustomTextIndicator()?.isLong === true) ||
-    (getConfig.mode === "custom" &&
-      (CustomText.getLimitMode() === "word" ||
-        CustomText.getLimitMode() === "section") &&
-      (CustomText.getLimit().value >= 5000 ||
-        CustomText.getLimit().value === 0)) ||
-    (getConfig.mode === "custom" &&
-      CustomText.getLimitMode() === "time" &&
-      (CustomText.getLimitValue() >= 3600 ||
-        CustomText.getLimitValue() === 0)) ||
-    (getConfig.mode === "words" && getConfig.words >= 5000) ||
-    getConfig.words === 0 ||
-    (getConfig.mode === "time" &&
-      (getConfig.time >= 3600 || getConfig.time === 0)) ||
-    getConfig.mode === "zen"
+    (settings.mode === "custom" && settings.savedCustomText?.isLong === true) ||
+    (settings.mode === "custom" &&
+      (limit.mode === "word" || limit.mode === "section") &&
+      (limit.value >= 5000 || limit.value === 0)) ||
+    (settings.mode === "custom" &&
+      limit.mode === "time" &&
+      (limit.value >= 3600 || limit.value === 0)) ||
+    (settings.mode === "words" && settings.words >= 5000) ||
+    settings.words === 0 ||
+    (settings.mode === "time" &&
+      (settings.time >= 3600 || settings.time === 0)) ||
+    settings.mode === "zen"
   );
 }
 
