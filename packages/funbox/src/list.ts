@@ -166,6 +166,7 @@ const list: Record<FunboxName, FunboxMetadata> = {
     canGetPb: true,
     difficultyLevel: 0,
     properties: ["hasCssFile", "ignoreReducedMotion"],
+    frontendFunctions: ["applyConfig", "rememberSettings"],
     name: "space_balls",
     cssModifications: ["body"],
   },

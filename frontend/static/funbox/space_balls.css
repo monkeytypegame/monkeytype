@@ -3,6 +3,7 @@
   --main-color: #ffffff;
   --caret-color: #ffffff;
   --sub-color: rgba(255, 255, 255, 0.1);
+  --sub-alt-color: rgba(255, 255, 255, 0.1);
   --text-color: #ffd100;
   --error-color: #da3333;
   --error-extra-color: #791717;
@@ -21,6 +22,10 @@ main {
   overflow: hidden;
 }
 
-main .page {
+main > div:first-of-type {
   transform: rotateX(35deg);
+}
+
+body .customBackground {
+  display: none;
 }
