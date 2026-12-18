@@ -440,9 +440,6 @@ const configMetadataEntries = {
     changeRequiresRestart: false,
     group: "tribe",
     description: `Display the speed difference to the leader / person in second place (depending on your position in the race).`,
-    isBlocked: () => {
-      return getTribeMode() === "disabled";
-    },
     commandline: {
       minimumSearchQuery: "tribe",
       available: (): boolean => getTribeMode() !== "disabled",
@@ -459,9 +456,6 @@ const configMetadataEntries = {
     group: "tribe",
     description:
       "Display carets for other players during the race, with their names, their discord avatars, both, or neither.",
-    isBlocked: () => {
-      return getTribeMode() === "disabled";
-    },
     commandline: {
       minimumSearchQuery: "tribe",
       available: (): boolean => getTribeMode() !== "disabled",
@@ -481,9 +475,6 @@ const configMetadataEntries = {
     optionsMetadata: {
       true: { displayString: "save" },
       false: { displayString: "don't save" },
-    },
-    isBlocked: () => {
-      return getTribeMode() === "disabled";
     },
     commandline: {
       minimumSearchQuery: "tribe",
