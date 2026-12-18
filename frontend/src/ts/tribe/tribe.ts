@@ -409,6 +409,7 @@ export function readyUp(): void {
 }
 
 async function connect(): Promise<void> {
+  TribeSound.load();
   setSocketId(TribeSocket.getId());
   const versionCheck =
     await TribeSocket.out.system.versionCheck(expectedVersion);
