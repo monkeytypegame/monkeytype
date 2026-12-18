@@ -1018,6 +1018,10 @@ function onResult({
   }
 }
 
+// the tribe server refuses messages over 48 KB: a chart point a second, so
+// an hour of each series keeps a result at about 40 KB
+const TRIBE_MAX_CHART_POINTS = 3600;
+
 /** Sends the finished test's result to the tribe room, if in one. */
 function sendTribeResult(
   completedEvent: CompletedEvent,
@@ -1034,10 +1038,11 @@ function sendTribeResult(
     consistency: completedEvent.consistency,
     testDuration: completedEvent.testDuration,
     charStats: completedEvent.charStats,
+    // longer tests send their last hour
     chartData: {
-      wpm: [...chartData.wpm],
-      burst: [...chartData.burst],
-      err: [...chartData.err],
+      wpm: chartData.wpm.slice(-TRIBE_MAX_CHART_POINTS),
+      burst: chartData.burst.slice(-TRIBE_MAX_CHART_POINTS),
+      err: chartData.err.slice(-TRIBE_MAX_CHART_POINTS),
     },
     resolve,
     // a failsafe: the server checks it against the room's
