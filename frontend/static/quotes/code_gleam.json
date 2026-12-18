@@ -1,0 +1,155 @@
+{
+  "language": "code_gleam",
+  "groups": [
+    [0, 100],
+    [101, 300],
+    [301, 600],
+    [601, 9999]
+  ],
+  "quotes": [
+    {
+      "text": "import gleam/io\n\npub fn main() {\n\tio.println(\"Hello from Gleam!\")\n}",
+      "source": "Gleam Language Tour - Hello world",
+      "id": 1,
+      "length": 67
+    },
+    {
+      "text": "pub fn greeting(name: String) -> String {\n\tlet prefix: String = \"Hi, \"\n\tprefix <> name\n}",
+      "source": "Gleam Language Tour - Type annotations",
+      "id": 2,
+      "length": 88
+    },
+    {
+      "text": "pub fn teammates(captain: String) -> List(String) {\n\t[captain, \"Avery\", \"Sam\"]\n}",
+      "source": "Gleam Language Tour - Lists",
+      "id": 3,
+      "length": 80
+    },
+    {
+      "text": "pub fn tax_calculator(rate: Float) -> fn(Float) -> Float {\n\tfn(price) { price *. rate }\n}",
+      "source": "Gleam Language Tour - Anonymous functions",
+      "id": 4,
+      "length": 89
+    },
+    {
+      "text": "import gleam/string\n\npub fn join_with_bar() -> fn(List(String)) -> String {\n\tstring.join(_, \" | \")\n}",
+      "source": "Gleam Language Tour - Function captures",
+      "id": 5,
+      "length": 100
+    },
+    {
+      "text": "import gleam/list\nimport gleam/string\n\npub fn badge_row(names: List(String)) -> String {\n\tnames\n\t|> list.map(badge(_, prefix: \"@\"))\n\t|> string.join(\", \")\n}\n\nfn badge(name: String, prefix prefix: String) -> String {\n\tprefix <> string.lowercase(name)\n}",
+      "source": "Gleam Language Tour - Pipelines and labelled arguments",
+      "id": 6,
+      "length": 250
+    },
+    {
+      "text": "import gleam/string\n\npub fn strip_tag(tag: String) -> String {\n\tcase string.trim(tag) {\n\t\t\"#\" <> name -> name\n\t\tname -> name\n\t}\n}",
+      "source": "Gleam Language Tour - String patterns",
+      "id": 7,
+      "length": 129
+    },
+    {
+      "text": "pub type Trend {\n\tNoReadings\n\tRising(previous: Int, current: Int)\n\tFalling(previous: Int, current: Int)\n\tSteady(level: Int)\n}\n\npub fn latest_trend(readings: List(Int)) -> Trend {\n\tcase readings {\n\t\t[current, previous, ..] if current > previous -> Rising(previous, current)\n\t\t[current, previous, ..] if current < previous -> Falling(previous, current)\n\t\t[current, ..] -> Steady(current)\n\t\t[] -> NoReadings\n\t}\n}",
+      "source": "Gleam Language Tour - List patterns and guards",
+      "id": 8,
+      "length": 409
+    },
+    {
+      "text": "import gleam/string\n\npub fn count_nonempty(lines: List(String)) -> Int {\n\tcount_remaining(lines, 0)\n}\n\nfn count_remaining(lines: List(String), count: Int) -> Int {\n\tcase lines {\n\t\t[] -> count\n\t\t[line, ..rest] -> {\n\t\t\tlet next_count = case string.trim(line) {\n\t\t\t\t\"\" -> count\n\t\t\t\t_ -> count + 1\n\t\t\t}\n\t\t\tcount_remaining(rest, next_count)\n\t\t}\n\t}\n}",
+      "source": "Gleam Language Tour - Tail calls",
+      "id": 9,
+      "length": 344
+    },
+    {
+      "text": "pub type Delivery {\n\tPickup\n\tLocal(address: String)\n\tPostal(address: String, postcode: String)\n}\n\npub fn local_delivery(address: String) -> Delivery {\n\tLocal(address:)\n}",
+      "source": "Gleam Language Tour - Custom types",
+      "id": 10,
+      "length": 169
+    },
+    {
+      "text": "pub type Counter {\n\tCounter(label: String, current: Int, limit: Int)\n}\n\npub fn increment(counter: Counter) -> Counter {\n\tcase counter.current < counter.limit {\n\t\tTrue -> Counter(..counter, current: counter.current + 1)\n\t\tFalse -> counter\n\t}\n}",
+      "source": "Gleam Language Tour - Record updates",
+      "id": 11,
+      "length": 242
+    },
+    {
+      "text": "import gleam/int\nimport gleam/string\n\npub type PortError {\n\tNotAnInteger\n\tOutsidePortRange\n}\n\npub fn parse_port(input: String) -> Result(Int, PortError) {\n\tcase int.parse(string.trim(input)) {\n\t\tOk(port) if port >= 1 && port <= 65_535 -> Ok(port)\n\t\tOk(_) -> Error(OutsidePortRange)\n\t\tError(Nil) -> Error(NotAnInteger)\n\t}\n}",
+      "source": "Gleam Language Tour - Results",
+      "id": 12,
+      "length": 322
+    },
+    {
+      "text": "import gleam/list\nimport gleam/string\n\npub fn search_terms(query: String) -> List(String) {\n\tquery\n\t|> string.lowercase\n\t|> string.split(\" \")\n\t|> list.filter(fn(term) { term != \"\" })\n\t|> list.unique\n}",
+      "source": "Gleam Language Tour - List module",
+      "id": 13,
+      "length": 200
+    },
+    {
+      "text": "import gleam/dict.{type Dict}\nimport gleam/result\n\npub fn stock_count(stock: Dict(String, Int), sku: String) -> Int {\n\tdict.get(stock, sku)\n\t|> result.unwrap(0)\n}",
+      "source": "Gleam Language Tour - Dict module",
+      "id": 14,
+      "length": 162
+    },
+    {
+      "text": "import gleam/option.{type Option}\n\npub fn display_name(name: Option(String)) -> String {\n\toption.unwrap(name, \"Guest\")\n}",
+      "source": "Gleam Language Tour - Option module",
+      "id": 15,
+      "length": 120
+    },
+    {
+      "text": "import gleam/int\nimport gleam/result\nimport gleam/string\n\npub fn box_volume(\n\twidth width: String,\n\theight height: String,\n\tdepth depth: String,\n) -> Result(Int, Nil) {\n\tuse w <- result.try(parse_dimension(width))\n\tuse h <- result.try(parse_dimension(height))\n\tuse d <- result.try(parse_dimension(depth))\n\tOk(w * h * d)\n}\n\nfn parse_dimension(input: String) -> Result(Int, Nil) {\n\tcase int.parse(string.trim(input)) {\n\t\tOk(size) if size > 0 -> Ok(size)\n\t\t_ -> Error(Nil)\n\t}\n}",
+      "source": "Gleam Language Tour - Use",
+      "id": 16,
+      "length": 474
+    },
+    {
+      "text": "pub opaque type Percentage {\n\tPercentage(Int)\n}\n\npub fn percentage(value: Int) -> Result(Percentage, Nil) {\n\tcase value >= 0 && value <= 100 {\n\t\tTrue -> Ok(Percentage(value))\n\t\tFalse -> Error(Nil)\n\t}\n}\n\npub fn apply_discount(price: Int, discount: Percentage) -> Int {\n\tlet Percentage(value) = discount\n\tprice - price * value / 100\n}",
+      "source": "Gleam Language Tour - Opaque types",
+      "id": 17,
+      "length": 332
+    },
+    {
+      "text": "pub fn first_step(steps: List(String)) -> String {\n\tlet assert [first, ..] = steps\n\tfirst\n}",
+      "source": "Gleam Language Tour - Let assert",
+      "id": 18,
+      "length": 91
+    },
+    {
+      "text": "import gleam/int\nimport gleam/string\n\npub fn positive_integer(input: String) -> Result(Int, Nil) {\n\tcase int.parse(string.trim(input)) {\n\t\tOk(value) if value > 0 -> Ok(value)\n\t\t_ -> Error(Nil)\n\t}\n}",
+      "source": "Parse a positive integer",
+      "id": 19,
+      "length": 197
+    },
+    {
+      "text": "import gleam/string\n\npub fn normalize_username(input: String) -> String {\n\tinput\n\t|> string.trim\n\t|> string.lowercase\n\t|> string.replace(\" \", \"_\")\n}",
+      "source": "Normalize a username",
+      "id": 20,
+      "length": 148
+    },
+    {
+      "text": "import gleam/list\n\npub type CartItem {\n\tCartItem(quantity: Int, unit_price_cents: Int)\n}\n\npub fn total_cents(items: List(CartItem)) -> Int {\n\tlist.fold(items, 0, fn(total, item) {\n\t\ttotal + item.quantity * item.unit_price_cents\n\t})\n}",
+      "source": "Total a shopping cart",
+      "id": 21,
+      "length": 233
+    },
+    {
+      "text": "import gleam/dict.{type Dict}\nimport gleam/list\nimport gleam/result\nimport gleam/string\n\npub fn word_frequencies(text: String) -> Dict(String, Int) {\n\ttext\n\t|> string.lowercase\n\t|> separate_words\n\t|> list.fold(dict.new(), count_word)\n}\n\nfn separate_words(text: String) -> List(String) {\n\tlet separators = [\".\", \",\", \"!\", \"?\", \"\\n\", \"\\r\", \"\\t\"]\n\tseparators\n\t|> list.fold(text, fn(text, separator) {\n\t\tstring.replace(text, separator, \" \")\n\t})\n\t|> string.split(\" \")\n}\n\nfn count_word(counts: Dict(String, Int), word: String) -> Dict(String, Int) {\n\tcase word {\n\t\t\"\" -> counts\n\t\t_ -> {\n\t\t\tlet count = dict.get(counts, word) |> result.unwrap(0)\n\t\t\tdict.insert(counts, word, count + 1)\n\t\t}\n\t}\n}",
+      "source": "Count word frequencies",
+      "id": 22,
+      "length": 687
+    },
+    {
+      "text": "import gleam/dict.{type Dict}\nimport gleam/list\nimport gleam/result\n\npub type Status {\n\tTodo\n\tInProgress\n\tDone\n}\n\npub type Task {\n\tTask(title: String, status: Status)\n}\n\npub fn group_tasks(tasks: List(Task)) -> Dict(Status, List(String)) {\n\tlist.fold(list.reverse(tasks), dict.new(), fn(groups, task) {\n\t\tlet existing = dict.get(groups, task.status) |> result.unwrap([])\n\t\tdict.insert(groups, task.status, [task.title, ..existing])\n\t})\n}",
+      "source": "Group tasks by status",
+      "id": 23,
+      "length": 437
+    },
+    {
+      "text": "import gleam/result\nimport gleam/string\n\npub type Config {\n\tConfig(host: String, port: Int, workers: Int)\n}\n\npub type ConfigError {\n\tMissingHost\n\tInvalidPort\n\tInvalidWorkerCount\n}\n\npub fn validate(config: Config) -> Result(Config, ConfigError) {\n\tuse host <- result.try(validate_host(config.host))\n\tuse _ <- result.try(validate_port(config.port))\n\tcase config.workers > 0 {\n\t\tTrue -> Ok(Config(..config, host:))\n\t\tFalse -> Error(InvalidWorkerCount)\n\t}\n}\n\nfn validate_host(host: String) -> Result(String, ConfigError) {\n\tcase string.trim(host) {\n\t\t\"\" -> Error(MissingHost)\n\t\thost -> Ok(host)\n\t}\n}\n\nfn validate_port(port: Int) -> Result(Nil, ConfigError) {\n\tcase port >= 1 && port <= 65_535 {\n\t\tTrue -> Ok(Nil)\n\t\tFalse -> Error(InvalidPort)\n\t}\n}",
+      "source": "Validate a configuration record",
+      "id": 24,
+      "length": 743
+    }
+  ]
+}
