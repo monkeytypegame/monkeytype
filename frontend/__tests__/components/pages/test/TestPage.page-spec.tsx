@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import * as CustomText from "../../../../src/ts/test/engine/custom-text";
+import { getInputForWord } from "../../../../src/ts/test/engine/events/data";
 import {
   cleanupTestPage,
   renderTestPage,
@@ -208,6 +209,17 @@ describe("TestPage", () => {
       { char: "か", state: "correct" },
       { char: "な", state: "untyped" },
     ]);
+  });
+
+  it("commits a multi-character IME composition only once on quick end", async () => {
+    const page = await renderTestPage({ words: ["cửa", "cửa"] });
+
+    await page.compose(["c", "cử", "cửa"]);
+    await page.type(" ");
+    await page.compose(["c", "cử", "cửa"]);
+
+    expect(getInputForWord(1)).toBe("cửa");
+    expect(page.phase()).toBe("finished");
   });
 
   it("ticks live stats every second", async () => {
