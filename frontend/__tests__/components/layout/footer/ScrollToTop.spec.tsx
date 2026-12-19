@@ -76,19 +76,32 @@ describe("ScrollToTop", () => {
     expect(button).toHaveClass("opacity-0");
   });
 
-  it("scrolls to top and hides button on click", async () => {
+  it("animates to the top on click and stays visible while scrolling", async () => {
+    vi.useFakeTimers({
+      toFake: [
+        "setTimeout",
+        "clearTimeout",
+        "requestAnimationFrame",
+        "cancelAnimationFrame",
+        "performance",
+      ],
+    });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const scrollToSpy = vi.fn();
     window.scrollTo = scrollToSpy;
     const { button } = renderElement();
     scrollTo(150);
 
-    await userEvent.click(button);
+    await user.click(button);
+    vi.advanceTimersByTime(500);
 
-    expect(scrollToSpy).toHaveBeenCalledWith({
-      top: 0,
-      behavior: "smooth",
-    });
+    expect(scrollToSpy.mock.calls.length).toBeGreaterThan(1);
+    expect(button).not.toHaveClass("opacity-0");
+
+    scrollTo(0);
     expect(button).toHaveClass("opacity-0");
+
+    vi.useRealTimers();
   });
 
   it("cleans up scroll listener on unmount", () => {
