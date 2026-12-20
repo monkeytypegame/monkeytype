@@ -15,6 +15,10 @@
   }
 }
 
+@layer clean-mode {
+  @import "clean-mode";
+}
+
 @layer custom-styles {
   @import "buttons", "test-activity", "animations", "caret", "core", "fonts",
     "inputs", "scroll", "test", "media-queries";

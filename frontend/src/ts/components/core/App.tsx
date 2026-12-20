@@ -7,6 +7,7 @@ import { createEffect, JSXElement } from "solid-js";
 
 import { queryClient } from "../../queries";
 import { router } from "../../router/app-router";
+import { isCleanTest } from "../../states/clean-mode";
 import { getGlobalOffsetTop, isAppReady } from "../../states/core";
 import { isFocusMode } from "../../states/test";
 import { cn } from "../../utils/cn";
@@ -34,18 +35,25 @@ export function App(): JSXElement {
   createEffect(() => {
     document.documentElement.toggleAttribute("data-focused", isFocusMode());
   });
+  createEffect(() => {
+    document.documentElement.toggleAttribute("data-clean-test", isCleanTest());
+  });
 
   return (
     <Providers>
       <AnimeEngine />
       <Overlays />
       <FocusModeExit />
-      <CustomBackground />
+      <div class="contents" data-clean-chrome>
+        <CustomBackground />
+      </div>
       <Theme />
       <Font />
       <PreventSpaceScroll />
-      <Funbox />
-      <BarTimerProgress />
+      <div class="contents" data-clean-chrome>
+        <Funbox />
+        <BarTimerProgress />
+      </div>
       <div id="solidmodals">
         <Modals />
       </div>
@@ -75,7 +83,9 @@ export function App(): JSXElement {
         <Footer />
         <Advertisement id="ad-footer" visible={"sellout"} />
       </Anime>
-      <DevTools />
+      <div class="contents" data-clean-chrome>
+        <DevTools />
+      </div>
       <NoCssDetails />
     </Providers>
   );
