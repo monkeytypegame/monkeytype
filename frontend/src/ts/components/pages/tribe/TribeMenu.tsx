@@ -9,6 +9,7 @@ import {
 
 import type { SystemStats } from "../../../tribe/types";
 
+import { isAuthenticated } from "../../../auth/state";
 import { showModal } from "../../../states/modals";
 import { getRoutePage } from "../../../states/router";
 import { getMatchmakingQueues } from "../../../states/tribe";
@@ -154,11 +155,18 @@ export function TribeMenu(): JSXElement {
           <MenuButton
             icon="fa-users"
             text="Create room"
-            subtext={`Rooms: ${stats()?.rooms[0] ?? 0}`}
-            disabled={isCreatingRoom()}
+            subtext={
+              isAuthenticated()
+                ? `Rooms: ${stats()?.rooms[0] ?? 0}`
+                : "Sign in to create a room"
+            }
+            // the tribe server refuses guests: room_create
+            disabled={isCreatingRoom() || !isAuthenticated()}
             onClick={() => {
               setIsCreatingRoom(true);
               tribeSocket.out.room.create(getTribeConfig());
+              // a refused create (a notice says why) leaves the menu open
+              setTimeout(() => setIsCreatingRoom(false), 5000);
             }}
           />
           <MenuButton
