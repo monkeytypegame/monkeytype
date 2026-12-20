@@ -308,18 +308,6 @@
       "text": "fn compose<A, B, C>(f: impl Fn(A) -> B, g: impl Fn(B) -> C) -> impl Fn(A) -> C {\n\tmove |x| g(f(x))\n}"
     },
     {
-      "id": 52,
-      "length": 147,
-      "source": "First-class function : generic composition - programming-idioms.org",
-      "text": "fn compose<'a, A, B, C, G, F>(f: F, g: G) -> Box<dyn Fn(A) -> C + 'a>\n\twhere F: 'a + Fn(A) -> B, G: 'a + Fn(B) -> C\n{\n\tBox::new(move |x| g(f(x)))\n}"
-    },
-    {
-      "id": 53,
-      "length": 100,
-      "source": "First-class function : generic composition - programming-idioms.org",
-      "text": "fn compose<A, B, C>(f: impl Fn(A) -> B, g: impl Fn(B) -> C) -> impl Fn(A) -> C {\n\tmove |x| g(f(x))\n}"
-    },
-    {
       "id": 54,
       "length": 71,
       "source": "Currying - programming-idioms.org",
