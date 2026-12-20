@@ -46,8 +46,8 @@ function convert(options: {
 }): KeyboardDefinition {
   const isShowAllKeys = options.convertOptions.showAllKeys ?? false;
 
-  return options.keymap.map((keys) =>
-    keys
+  return options.keymap.map((keys, rowIndex) => {
+    const converted = keys
       .map((keyDef) => {
         const layoutLegend =
           keyDef.layoutPosition?.row &&
@@ -94,8 +94,97 @@ function convert(options: {
         } satisfies KeyDefinition;
       })
       //filter skipped keys
-      .filter((it) => it !== undefined),
-  );
+      .filter((it) => it !== undefined);
+
+    if (rowIndex === 4 && options.legends.row5.length > 1) {
+      return applyMultiKeyRow5(converted, options.legends.row5);
+    }
+
+    return converted;
+  });
+}
+
+function isSpaceKeyDef(key: KeyDefinition): boolean {
+  return key.isLayoutIndicator === true || key.code === "Space";
+}
+
+function toRow5Key(
+  legends: KeyLegends,
+  base: Omit<KeyDefinition, "legends" | "code" | "isLayoutIndicator">,
+): KeyDefinition {
+  const isSpace = legends[0] === " ";
+  return {
+    ...base,
+    legends: isSpace ? buildLegends(" ") : buildLegends(legends),
+    ...(isSpace ? { code: "Space", isLayoutIndicator: true } : {}),
+  };
+}
+
+/**
+ * Maps multi-key `row5` layouts (e.g. `[["i", "I"], [" "]]` or `[[" "], ["e", "E"]]`)
+ * onto the bottom row's space/thumb slots while preserving overall row geometry.
+ */
+function applyMultiKeyRow5(
+  keys: KeyDefinition[],
+  row5: KeyLegends[],
+): KeyDefinition[] {
+  const spaceSlotIndices = keys.reduce<number[]>((acc, key, idx) => {
+    if (isSpaceKeyDef(key)) acc.push(idx);
+    return acc;
+  }, []);
+
+  // Split/alice styles already define two thumb slots; populate them directly.
+  if (spaceSlotIndices.length >= row5.length) {
+    return keys.map((key, idx) => {
+      const slotOrder = spaceSlotIndices.indexOf(idx);
+      if (slotOrder === -1) return key;
+      const row5Legends = row5[slotOrder];
+      if (row5Legends === undefined) return key;
+      const { legends: _l, code: _c, isLayoutIndicator: _i, ...geom } = key;
+      return toRow5Key(row5Legends, geom);
+    });
+  }
+
+  // Single-spacebar styles (staggered, matrix): split the single spacebar slot
+  // into the thumb key + spacebar while keeping total row width and leading x-offset.
+  const spaceIdx = spaceSlotIndices[0];
+  if (spaceIdx === undefined || row5.length !== 2) return keys;
+
+  const slot = keys[spaceIdx];
+  const first = row5[0];
+  const second = row5[1];
+  if (slot === undefined || first === undefined || second === undefined) {
+    return keys;
+  }
+
+  const totalWidth = slot.width ?? 1;
+  const thumbWidth = totalWidth >= 6.25 ? 1.25 : 1;
+  const spaceWidth = Math.max(1, totalWidth - thumbWidth);
+  const {
+    legends: _l,
+    code: _c,
+    isLayoutIndicator: _i,
+    width: _w,
+    x: slotX,
+    ...restGeom
+  } = slot;
+
+  const firstWidth = first[0] === " " ? spaceWidth : thumbWidth;
+  const secondWidth = second[0] === " " ? spaceWidth : thumbWidth;
+
+  const expanded: KeyDefinition[] = [
+    toRow5Key(first, {
+      ...restGeom,
+      width: firstWidth,
+      ...(slotX !== undefined ? { x: slotX } : {}),
+    }),
+    toRow5Key(second, {
+      ...restGeom,
+      width: secondWidth,
+    }),
+  ];
+
+  return [...keys.slice(0, spaceIdx), ...expanded, ...keys.slice(spaceIdx + 1)];
 }
 
 /** codes of the keys drawn with a fixed legend */
