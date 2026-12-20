@@ -23,6 +23,10 @@ type BaseProps = {
   dataset?: Record<string, string>;
   tabIndex?: number | string;
   id?: string;
+  "aria-label"?: string;
+  "aria-expanded"?: boolean;
+  "aria-controls"?: string;
+  "aria-pressed"?: boolean;
 };
 
 export type ButtonProps = BaseProps & {
@@ -100,6 +104,7 @@ function ButtonAnchor(props: ButtonAnchorProps): JSXElement {
     "children",
     "balloon",
     "dataset",
+    "aria-label",
   ]);
   const variant = () => local.variant ?? "button";
 
@@ -111,6 +116,7 @@ function ButtonAnchor(props: ButtonAnchorProps): JSXElement {
         active: false,
         class: local.class,
       })}
+      aria-label={local["aria-label"]}
       {...buildBalloonHtmlProperties(local.balloon)}
       data-ui-variant={variant()}
       data-ui-element="button"
@@ -189,6 +195,10 @@ function PlainButton(props: ButtonProps | AnchorProps): JSXElement {
           onClick={(e) => props.onClick?.(e)}
           onMouseEnter={(e) => props.onMouseEnter?.(e)}
           onMouseLeave={(e) => props.onMouseLeave?.(e)}
+          aria-label={props["aria-label"]}
+          aria-expanded={props["aria-expanded"]}
+          aria-controls={props["aria-controls"]}
+          aria-pressed={props["aria-pressed"]}
           {...balloonHtmlProps()}
           disabled={props.disabled ?? false}
           data-ui-variant={variant()}
@@ -207,6 +217,7 @@ function PlainButton(props: ButtonProps | AnchorProps): JSXElement {
           href={props.href}
           target={isExternal() ? "_blank" : undefined}
           rel={isExternal() ? "noreferrer noopener" : undefined}
+          aria-label={props["aria-label"]}
           {...balloonHtmlProps()}
           onClick={(e) => props.onClick?.(e)}
           onMouseEnter={(e) => props.onMouseEnter?.(e)}

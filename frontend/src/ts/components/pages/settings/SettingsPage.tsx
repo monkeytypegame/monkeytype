@@ -304,6 +304,7 @@ function AccountSettingsNotice(): JSXElement {
 
 function Section(props: { title: string; children: JSXElement }): JSXElement {
   const [isOpen, setIsOpen] = createSignal(true);
+  const panelId = () => `section_${wordsToCamelCase(props.title)}`;
 
   return (
     <div
@@ -316,6 +317,8 @@ function Section(props: { title: string; children: JSXElement }): JSXElement {
     >
       <Button
         variant="text"
+        aria-expanded={isOpen() || isSettingsSearchActive()}
+        aria-controls={panelId()}
         class={cn(
           "mb-8 w-max gap-4 p-0 text-4xl",
           isSettingsSearchActive() && "hidden",
@@ -338,7 +341,9 @@ function Section(props: { title: string; children: JSXElement }): JSXElement {
         animateOnMount={false}
         class="grid gap-8"
       >
-        {props.children}
+        <div id={panelId()} class="grid gap-8">
+          {props.children}
+        </div>
         <div class={cn("h-16", isSettingsSearchActive() && "hidden")}></div>
       </AnimeShow>
     </div>
