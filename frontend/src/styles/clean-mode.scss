@@ -1,0 +1,39 @@
+:root[data-clean-test] {
+  [data-clean-chrome],
+  #app > header,
+  #app > footer {
+    display: none;
+  }
+
+  #app {
+    grid-template-rows: 1fr;
+    row-gap: 0;
+  }
+
+  #app > main {
+    grid-row: 1 / -1;
+  }
+
+  #pageTest {
+    grid-template-rows: auto;
+    align-content: safe center;
+  }
+
+  #typingTest
+    > :not(
+      #wordsWrapper,
+      [data-clean-progress],
+      [data-clean-composition],
+      [data-ui-element="restartTestButton"]
+    ),
+  #wordsWrapper > .contents,
+  #paceCaret {
+    display: none;
+  }
+
+  // Losing focus must not replace the words with an instructional overlay.
+  #words.blurred {
+    opacity: 1;
+    filter: none;
+  }
+}

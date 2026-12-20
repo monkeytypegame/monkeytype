@@ -14,9 +14,11 @@ import { clearAllSounds, playFartReverb } from "../../../audio";
 import { getConfig } from "../../../config/store";
 import { blurInputElement } from "../../../input/input-element";
 import { destroyResultAds, renderResultAds } from "../../../integrations/ads";
+import { isCleanModeEnabled } from "../../../states/clean-mode";
 import { isOnline, showOfflineBanner } from "../../../states/connection";
 import { getGlarsesMode } from "../../../states/glarses-mode";
 import { skipBreakdownEvent } from "../../../states/header";
+import { getTimerText } from "../../../states/live-stats";
 import { listenForModifierKeys } from "../../../states/modifiers";
 import { listenForMonkeyKeys } from "../../../states/monkey";
 import { listenForPressedKeys } from "../../../states/pressed-keys";
@@ -46,6 +48,7 @@ import {
   isTestFinished,
 } from "../../../test/engine/state";
 import {
+  getTestTimeLimit,
   getTestSettings,
   isLongTest,
 } from "../../../test/engine/test-settings";
@@ -389,11 +392,14 @@ export function TestPage(): JSXElement {
   const isFullWidth = (): boolean =>
     getConfig.maxLineWidth === 0 || getConfig.tapeMode !== "off";
   const fontSize = (): string => `${getConfig.fontSize}rem`;
+  const hasTimer = (): boolean => getTestTimeLimit() !== undefined;
 
   return (
     <>
-      <MonkeyPower />
-      <div class="full-width">
+      <div class="contents" data-clean-chrome>
+        <MonkeyPower />
+      </div>
+      <div class="full-width" data-clean-chrome>
         <TestConfig />
       </div>
 
@@ -410,6 +416,20 @@ export function TestPage(): JSXElement {
           "font-size": fontSize(),
         }}
       >
+        <Show
+          when={
+            isCleanModeEnabled() &&
+            (hasTimer() || getTestSettings().mode === "words")
+          }
+        >
+          <div
+            class="absolute inset-x-0 bottom-full mb-2 text-center leading-none text-main tabular-nums"
+            data-clean-progress
+            role={hasTimer() ? "timer" : undefined}
+          >
+            {getTimerText()}
+          </div>
+        </Show>
         <div>
           <CapsWarning />
         </div>
@@ -436,7 +456,7 @@ export function TestPage(): JSXElement {
           </div>
         </TestPageWords>
 
-        <div>
+        <div data-clean-composition>
           <CompositionDisplay />
         </div>
         <div>

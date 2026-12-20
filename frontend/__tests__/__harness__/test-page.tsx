@@ -72,6 +72,7 @@ import { setConfig } from "../../src/ts/config/setters";
 import { __testing as configTesting } from "../../src/ts/config/testing";
 import { compose, deleteWord, typeText } from "../../src/ts/dev/typing-driver";
 import { setRouter } from "../../src/ts/router/instance";
+import { setCleanModeEnabled } from "../../src/ts/states/clean-mode";
 import { isRestartAnimating, isTestFadedOut } from "../../src/ts/states/test";
 import * as CustomText from "../../src/ts/test/engine/custom-text";
 import { paceCaretTarget } from "../../src/ts/test/engine/pace-caret";
@@ -103,6 +104,8 @@ vi.hoisted(() => {
 export type PagePhase = "ready" | "active" | "finished" | "restarting";
 
 export type RenderTestPageOptions = {
+  /** Enables the optional clean test view. */
+  cleanMode?: boolean;
   /** The test shows exactly these words, in order (a custom test). */
   words?: string[];
   config?: Partial<ConfigSchema>;
@@ -166,6 +169,7 @@ async function frame(): Promise<void> {
 export async function renderTestPage(
   options: RenderTestPageOptions = {},
 ): Promise<TestPageHarness> {
+  setCleanModeEnabled(options.cleanMode ?? false);
   if (options.words !== undefined) {
     // as the custom text modal's simple mode
     CustomText.setMode("repeat");
