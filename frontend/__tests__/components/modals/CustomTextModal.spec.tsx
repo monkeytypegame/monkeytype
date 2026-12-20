@@ -100,10 +100,7 @@ describe("components/modals/CustomTextModal.tsx", () => {
   }
 
   it("pre-fills the delimiter option from a saved pipe text and keeps sections intact", async () => {
-    localStorage.setItem(
-      "customText",
-      JSON.stringify({ saved: { text: PIPE_TEXT, isPipeDelimiter: true } }),
-    );
+    CustomText.setCustomText("saved", PIPE_TEXT, false, true);
 
     showModal("CustomText");
     render(() => <CustomTextModal />);
@@ -118,18 +115,19 @@ describe("components/modals/CustomTextModal.tsx", () => {
 
     // the test gets sections, "b c d" is not split up
     await waitFor(() => {
-      expect(CustomText.getText()).toStrictEqual(["a", "b c d", "e"]);
+      expect(CustomText.getCustomTextSettings().text).toStrictEqual([
+        "a",
+        "b c d",
+        "e",
+      ]);
     });
-    expect(CustomText.getPipeDelimiter()).toBe(true);
-    expect(CustomText.getLimitMode()).toBe("section");
-    expect(CustomText.getLimitValue()).toBe(3);
+    expect(CustomText.getCustomTextSettings().pipeDelimiter).toBe(true);
+    expect(CustomText.getCustomTextSettings().limit.mode).toBe("section");
+    expect(CustomText.getCustomTextSettings().limit.value).toBe(3);
   });
 
   it("splits sections into words when the user switches the delimiter to space", async () => {
-    localStorage.setItem(
-      "customText",
-      JSON.stringify({ saved: { text: PIPE_TEXT, isPipeDelimiter: true } }),
-    );
+    CustomText.setCustomText("saved", PIPE_TEXT, false, true);
 
     showModal("CustomText");
     render(() => <CustomTextModal />);
@@ -143,9 +141,15 @@ describe("components/modals/CustomTextModal.tsx", () => {
     fireEvent.click(screen.getByText("ok"));
 
     await waitFor(() => {
-      expect(CustomText.getText()).toStrictEqual(["a", "b", "c", "d", "e"]);
+      expect(CustomText.getCustomTextSettings().text).toStrictEqual([
+        "a",
+        "b",
+        "c",
+        "d",
+        "e",
+      ]);
     });
-    expect(CustomText.getPipeDelimiter()).toBe(false);
+    expect(CustomText.getCustomTextSettings().pipeDelimiter).toBe(false);
   });
 
   it("saves text with pipes and stores the pipe delimiter flag", async () => {
@@ -173,10 +177,7 @@ describe("components/modals/CustomTextModal.tsx", () => {
   });
 
   it("saves long text with pipes and the pipe delimiter flag", async () => {
-    localStorage.setItem(
-      "customText",
-      JSON.stringify({ saved: { text: PIPE_TEXT, isPipeDelimiter: true } }),
-    );
+    CustomText.setCustomText("saved", PIPE_TEXT, false, true);
 
     showModal("CustomText");
     render(() => <CustomTextModal />);
