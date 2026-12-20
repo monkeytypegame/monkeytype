@@ -18,6 +18,11 @@ type UrlActionBase<T> = {
   // a method: the actions with different values share one list (apply.ts)
   /** throws if applying failed */
   apply(value: T): void | Promise<void>;
+  /**
+   * The param carries no value: `?param` on its own is the link, `?param=1`
+   * works too and is read as the empty value.
+   */
+  valueless?: boolean;
 };
 
 /**
@@ -88,6 +93,13 @@ export function readUrlAction<T>(
   action: UrlAction<T>,
   params: Record<string, string>,
 ): { success: true; data: T } | { success: false; error: string } {
+  if (action.valueless === true) {
+    // the value is whatever the schema makes of the empty string
+    const parsed = action.schema.safeParse("");
+    if (parsed.success) return { success: true, data: parsed.data };
+    return { success: false, error: issuesMessage(parsed.error, []) };
+  }
+
   if (action.in === "hash") {
     const parsed = action.schema.safeParse(params);
     if (parsed.success) return { success: true, data: parsed.data };

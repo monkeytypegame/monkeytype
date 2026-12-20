@@ -2,6 +2,7 @@ import { JSXElement } from "solid-js";
 
 import { ViewApeKeyModal } from "./account-settings/ViewApeKeyModal";
 import { AlertsModal } from "./alerts/AlertsModal";
+import { BotDetectedHelpModal } from "./bot-detected-help/BotDetectedHelpModal";
 import { CommandlineModal } from "./CommandlineModal";
 import { ContactModal } from "./ContactModal";
 import { CookiesModal } from "./CookiesModal";
@@ -60,6 +61,7 @@ export function Modals(): JSXElement {
       <UserReportModal />
       <EditResultTagsModal />
       <TheRestModal />
+      <BotDetectedHelpModal />
     </>
   );
 }
