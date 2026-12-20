@@ -29,6 +29,8 @@ import {
   isInARoom,
   isMatchInProgress,
   isMatchmakingRoom,
+  isPracticeShown,
+  setPracticeShown,
   isMatchmakingSpectating,
   isMatchmakingWaiting,
   isRaceParticipant,
@@ -589,8 +591,20 @@ TribeSocket.in.system.notification((data) => {
 // every join (room_join, dev_room, matchmaking) sends room_joined; a
 // room_join's response brings the room again (onRoomJoined runs twice)
 TribeSocket.in.room.joined((data) => {
-  // joinMatchmaking's response brings the room with its race
-  if (data.room.type === "mm") return;
+  if (data.room.type === "mm") {
+    // joinMatchmaking's response brings the room with its race. Otherwise
+    // the server moved us: our waiting room was left with just us, so we
+    // joined another waiting room of the queue (same settings, no race
+    // yet). The practice goes on; the countdown comes as room_countdown
+    if (!isMatchmakingJoining() && isMatchmakingRoom()) {
+      // setRoom would hide the practice, which goes on
+      const practiceShown = isPracticeShown();
+      setRoom(data.room);
+      setPracticeShown(practiceShown);
+      updateRoomState(data.room.state);
+    }
+    return;
+  }
   void onRoomJoined(data.room, data.race);
 });
 
