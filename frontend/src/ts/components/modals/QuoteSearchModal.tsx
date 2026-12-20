@@ -295,7 +295,8 @@ export function QuoteSearchModal(): JSXElement {
       });
       matchedQueryTerms = [
         ...exactSearchMatchedQueryTerms,
-        ...matchedQueryTerms,
+        // highlightMatches builds a regex, tokens can contain + or | (e.g. C++)
+        ...matchedQueryTerms.map(Misc.escapeRegExp),
       ];
     }
 
