@@ -69,6 +69,7 @@ import {
 import { buildEventLog, getCurrentInput } from "../test/engine/events/data";
 import { startSending, stopSending } from "./progress-sender";
 import { describeConnectError, describeDisconnect } from "./connection-errors";
+import { releaseTabLock, takeTabLock } from "./tab-lock";
 import { syncClock } from "./tribe-clock";
 import { addPositions, clearPositions, startRace } from "./tribe-positions";
 import {
@@ -167,8 +168,23 @@ export async function init(): Promise<void> {
   TribeSocket.setTicket(getTribeTicket);
 
   setTimeout(() => {
-    TribeSocket.connect();
+    void connectIfOnlyTab();
   }, 500);
+}
+
+async function connectIfOnlyTab(): Promise<void> {
+  // dev: one browser often plays several players, in tabs
+  if (!isDevEnvironment() && !(await takeTabLock())) {
+    setPreloader({
+      icon: "fa-times",
+      spin: false,
+      text: "Tribe is open in another tab",
+      subtext: "Close it, then reconnect here.",
+      showReconnectButton: true,
+    });
+    return;
+  }
+  TribeSocket.connect();
 }
 
 // clears everything tied to the current room
@@ -190,6 +206,7 @@ function reset(): void {
 }
 
 function onDisconnected(text: string, subtext: string): void {
+  releaseTabLock();
   setSocketId(undefined);
   // the result stays: its tribe parts go with the room
   setRoom(undefined, { freeze: false });
