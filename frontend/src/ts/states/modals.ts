@@ -38,6 +38,7 @@ export type ModalId =
   | "ForgotPassword"
   | "UserReport"
   | "EditResultTags"
+  | "BatchEditResultTags"
   | "TheRest";
 
 export type ModalVisibility = {

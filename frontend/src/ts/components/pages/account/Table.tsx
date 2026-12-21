@@ -23,6 +23,12 @@ import {
 } from "../../common/table/DataTable";
 import { MiniResultChart } from "./MiniResultChart";
 
+/** Batch tag editing: a checkbox column, shift-click selects a range */
+type TableSelection = {
+  selectedIds: Accessor<ReadonlySet<string>>;
+  onChange: (selectedIds: Set<string>) => void;
+};
+
 type Sorting = {
   field: keyof NormalizedLocalResult<Mode>;
   direction: "asc" | "desc";
@@ -34,20 +40,51 @@ export function Table<M extends Mode>(props: {
   selectedRowId: Accessor<string | null>;
   /** Tracked: each change scrolls the selected row into view */
   scrollToSelectedRow: () => void;
+  /** Shows the batch selection column when set */
+  selection?: TableSelection;
 }): JSXElement {
   const [selectedResult, setSelectedResult] = createSignal<string | undefined>(
     undefined,
   );
 
-  const columns = createMemo(() =>
-    getColumns<M>({
+  // anchor for shift-click range selection
+  let lastToggledId: string | undefined;
+
+  const toggleSelected = (id: string, range: boolean): void => {
+    const selection = props.selection;
+    if (selection === undefined) return;
+    const selected = new Set(selection.selectedIds());
+    const select = !selected.has(id);
+
+    const ids = props.data.map((it) => it._id);
+    const from =
+      range && lastToggledId !== undefined ? ids.indexOf(lastToggledId) : -1;
+    const to = ids.indexOf(id);
+    const rangeIds =
+      from === -1
+        ? [id]
+        : ids.slice(Math.min(from, to), Math.max(from, to) + 1);
+
+    for (const rangeId of rangeIds) {
+      if (select) selected.add(rangeId);
+      else selected.delete(rangeId);
+    }
+    lastToggledId = id;
+    selection.onChange(selected);
+  };
+
+  const columns = createMemo(() => {
+    const columns = getColumns<M>({
       tags: getTags(),
       onMiniResultChartSelected: (id) => {
         setSelectedResult(id);
         if (id !== undefined) showModal("MiniResultChartModal");
       },
-    }),
-  );
+    });
+    const selection = props.selection;
+    if (selection === undefined) return columns;
+    return [getSelectColumn<M>(selection, toggleSelected), ...columns];
+  });
 
   return (
     <>
@@ -295,6 +332,43 @@ function getColumns<M extends Mode>({
     }),
   ];
   return columns;
+}
+
+function getSelectColumn<M extends Mode>(
+  selection: TableSelection,
+  onToggle: (id: string, range: boolean) => void,
+): DataTableColumnDef<NormalizedLocalResult<M>> {
+  const defineColumn = createColumnHelper<
+    DataTableFeatures,
+    NormalizedLocalResult<M>
+  >().display;
+  return defineColumn({
+    id: "select",
+    header: "",
+    cell: (info) => {
+      const id = info.row.original._id;
+      const isSelected = (): boolean => selection.selectedIds().has(id);
+      return (
+        <Button
+          variant="text"
+          class="p-0"
+          active={isSelected()}
+          fa={
+            isSelected()
+              ? { icon: "fa-check-square", fixedWidth: true }
+              : { variant: "regular", icon: "fa-square", fixedWidth: true }
+          }
+          balloon={{ text: "shift-click to select a range" }}
+          onClick={(e) => onToggle(id, e.shiftKey)}
+        />
+      );
+    },
+    meta: {
+      cellMeta: {
+        class: "w-0 pl-4",
+      },
+    },
+  });
 }
 
 function difficultyIcon(difficulty: Difficulty): FaProps {
