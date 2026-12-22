@@ -1,5 +1,5 @@
 import { cleanup, render, waitFor } from "@solidjs/testing-library";
-import { JSXElement } from "solid-js";
+import type { JSXElement } from "solid-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as AuthState from "../../../../../src/ts/auth/state";
