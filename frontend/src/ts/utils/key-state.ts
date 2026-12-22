@@ -7,9 +7,16 @@ export function listenForKeyState(
   signal: AbortSignal,
   onKey: (event: KeyboardEvent, isKeyDown: boolean) => void,
   reset: () => void,
+  capture = false,
 ): void {
   reset();
-  document.addEventListener("keydown", (e) => onKey(e, true), { signal });
-  document.addEventListener("keyup", (e) => onKey(e, false), { signal });
+  document.addEventListener("keydown", (e) => onKey(e, true), {
+    signal,
+    capture,
+  });
+  document.addEventListener("keyup", (e) => onKey(e, false), {
+    signal,
+    capture,
+  });
   signal.addEventListener("abort", reset);
 }
