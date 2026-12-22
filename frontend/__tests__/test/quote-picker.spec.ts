@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import * as numbers from "@monkeytype/util/numbers";
 import { QuoteData } from "@monkeytype/schemas/quotes";
 import { buildLanguageQuotes } from "../../src/ts/constants/quotes";
 import {
@@ -67,6 +68,17 @@ describe("pickQueuedQuote", () => {
 });
 
 describe("pickFavoriteQuote", () => {
+  it("ignores missing favourites when another favourite is available", () => {
+    const languageQuotes = buildLanguageQuotes(data);
+    const random = vi.spyOn(numbers, "randomIntFromRange").mockReturnValue(0);
+
+    try {
+      expect(pickFavoriteQuote(languageQuotes, ["99", "4"])?.id).toBe(4);
+    } finally {
+      random.mockRestore();
+    }
+  });
+
   it("picks one of the favourites", () => {
     const languageQuotes = buildLanguageQuotes(data);
     expect(pickFavoriteQuote(languageQuotes, ["4"])?.id).toBe(4);
