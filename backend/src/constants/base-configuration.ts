@@ -22,6 +22,12 @@ export const BASE_CONFIGURATION: Configuration = {
       premiumUser: 10000,
     },
     maxBatchSize: 1000,
+    savedEventLog: {
+      enabled: false,
+      required: false,
+      minWpm: 130,
+      keys: ["time60"],
+    },
   },
   quotes: {
     reporting: {
@@ -215,6 +221,34 @@ export const CONFIGURATION_FORM_SCHEMA: ObjectSchema<Configuration> = {
           type: "number",
           label: "results endpoint max batch size",
           min: 1,
+        },
+        savedEventLog: {
+          type: "object",
+          label: "Saved event log",
+          fields: {
+            enabled: {
+              type: "boolean",
+              label: "Enabled",
+            },
+            required: {
+              type: "boolean",
+              label: "Required (reject qualifying results without one)",
+            },
+            minWpm: {
+              type: "number",
+              label: "Minimum wpm",
+              min: 0,
+            },
+            keys: {
+              type: "array",
+              label:
+                "Keys (slots, first match wins): time60 for any language, englishtime60 for one",
+              items: {
+                type: "string",
+                label: "Key",
+              },
+            },
+          },
         },
       },
     },

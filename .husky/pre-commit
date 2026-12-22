@@ -1,4 +1,12 @@
 #!/usr/bin/env sh
 . "$(dirname -- "$0")/_/husky.sh"
 
+# the private anticheat repo can be cloned into this gitignored folder; never
+# let it into a commit, even through `git add -f`
+if git diff --cached --name-only | grep -q '^backend/src/anticheat/private/'; then
+  echo "Refusing to commit files from backend/src/anticheat/private (private anticheat module)."
+  echo "Unstage them with: git restore --staged backend/src/anticheat/private"
+  exit 1
+fi
+
 npm run pre-commit
