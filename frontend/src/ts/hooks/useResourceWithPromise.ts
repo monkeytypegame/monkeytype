@@ -1,10 +1,10 @@
-import { Accessor, createEffect, createResource } from "solid-js";
+import { Accessor, createEffect, createResource, Resource } from "solid-js";
 import { promiseWithResolvers } from "../utils/misc";
 
 export function useResourceWithPromise<TSource, TData>(
   source: Accessor<TSource>,
   loader: (source: TSource) => Promise<TData>,
-): [() => TData | undefined, { promise: Promise<void>; reset: () => void }] {
+): [Resource<TData>, { promise: Promise<void>; reset: () => void }] {
   const [resource] = createResource(source, loader);
   const { promise, reset, resolve, reject } = promiseWithResolvers();
 

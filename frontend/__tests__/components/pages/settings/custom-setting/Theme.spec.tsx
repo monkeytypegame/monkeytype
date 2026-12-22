@@ -1,10 +1,10 @@
 import { cleanup, render, waitFor } from "@solidjs/testing-library";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import * as CustomThemes from "../../../../../src/ts/collections/custom-themes";
+import * as AuthState from "../../../../../src/ts/auth/state";
 import { Theme } from "../../../../../src/ts/components/pages/settings/custom-setting/Theme";
 import { setConfigStore } from "../../../../../src/ts/config/store";
-import * as CoreState from "../../../../../src/ts/states/core";
+import * as CustomThemes from "../../../../../src/ts/queries/custom-themes";
 import * as SimpleModal from "../../../../../src/ts/states/simple-modal";
 
 const { customTheme } = vi.hoisted(() => ({
@@ -26,8 +26,8 @@ const { customTheme } = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("../../../../../src/ts/collections/custom-themes", () => ({
-  useCustomThemesLiveQuery: () => () => [customTheme],
+vi.mock("../../../../../src/ts/queries/custom-themes", () => ({
+  getCustomThemes: () => [customTheme],
   addCustomTheme: vi.fn(),
   editCustomTheme: vi.fn(),
   deleteCustomTheme: vi.fn(),
@@ -50,7 +50,7 @@ vi.mock("../../../../../src/ts/controllers/theme-controller", () => ({
 
 describe("Theme setting", () => {
   const showSimpleModalMock = vi.spyOn(SimpleModal, "showSimpleModal");
-  const isAuthenticatedMock = vi.spyOn(CoreState, "isAuthenticated");
+  const isAuthenticatedMock = vi.spyOn(AuthState, "isAuthenticated");
   const editCustomThemeMock = vi.mocked(CustomThemes.editCustomTheme);
   const deleteCustomThemeMock = vi.mocked(CustomThemes.deleteCustomTheme);
 
@@ -87,9 +87,8 @@ describe("Theme setting", () => {
 
   describe("edit custom theme", () => {
     it("shows the error when the update fails", async () => {
-      editCustomThemeMock.mockRejectedValue(
-        new Error("Failed to edit custom theme: name taken"),
-      );
+      const error = new Error("Failed to edit custom theme: name taken");
+      editCustomThemeMock.mockResolvedValue({ data: null, error });
       const modal = await openModal(0);
 
       const result = await modal.execFn({
@@ -99,12 +98,13 @@ describe("Theme setting", () => {
 
       expect(result).toEqual({
         status: "error",
-        message: "Failed to edit custom theme: name taken",
+        message: "Failed to update custom theme",
+        notificationOptions: { error },
       });
     });
 
     it("reports success once the update is saved", async () => {
-      editCustomThemeMock.mockResolvedValue();
+      editCustomThemeMock.mockResolvedValue({ data: undefined, error: null });
       const modal = await openModal(0);
 
       const result = await modal.execFn({
@@ -123,21 +123,21 @@ describe("Theme setting", () => {
 
   describe("delete custom theme", () => {
     it("shows the error when the delete fails", async () => {
-      deleteCustomThemeMock.mockRejectedValue(
-        new Error("Failed to delete custom theme: not found"),
-      );
+      const error = new Error("Failed to delete custom theme: not found");
+      deleteCustomThemeMock.mockResolvedValue({ data: null, error });
       const modal = await openModal(1);
 
       const result = await modal.execFn({});
 
       expect(result).toEqual({
         status: "error",
-        message: "Failed to delete custom theme: not found",
+        message: "Failed to delete custom theme",
+        notificationOptions: { error },
       });
     });
 
     it("reports success once the delete is saved", async () => {
-      deleteCustomThemeMock.mockResolvedValue();
+      deleteCustomThemeMock.mockResolvedValue({ data: undefined, error: null });
       const modal = await openModal(1);
 
       const result = await modal.execFn({});
