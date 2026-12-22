@@ -43,8 +43,8 @@ export function positionWordsInput(
 /**
  * Scrolls the window so the active word is in its center, if the words
  * wrapper doesn't fit on it and the word is below the center (unless
- * allowed to scroll up). Only during a test: before it, TestPage keeps the
- * test in view.
+ * allowed to scroll up, or upside down). Only during a test: before it,
+ * TestPage keeps the test in view.
  */
 export function scrollWindowToActiveWord(
   activeWord: HTMLElement | undefined,
@@ -61,8 +61,11 @@ export function scrollWindowToActiveWord(
   const activeWordBelowCenter =
     activeWord.getBoundingClientRect().top > windowHeight / 2;
 
+  // the page is rotated: the next lines are above, not below
+  const isUpsideDown = getConfig.funbox.includes("upside_down");
+
   // only scroll down unless allowed to scroll up
-  if (!activeWordBelowCenter && !allowScrollUp) return;
+  if (!activeWordBelowCenter && !allowScrollUp && !isUpsideDown) return;
 
   activeWord.scrollIntoView({ block: "center" });
 }
