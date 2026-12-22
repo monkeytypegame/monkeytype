@@ -1,4 +1,5 @@
 import { cleanup, render, waitFor } from "@solidjs/testing-library";
+import { JSXElement } from "solid-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as AuthState from "../../../../../src/ts/auth/state";
@@ -31,6 +32,18 @@ vi.mock("../../../../../src/ts/queries/custom-themes", () => ({
   addCustomTheme: vi.fn(),
   editCustomTheme: vi.fn(),
   deleteCustomTheme: vi.fn(),
+}));
+
+vi.mock("../../../../../src/ts/components/pages/settings/SearchableSetting", () => ({
+  SearchableSetting: (props: {
+    inputs: JSXElement;
+    fullWidthInputs: JSXElement;
+  }) => (
+    <div>
+      {props.inputs}
+      {props.fullWidthInputs}
+    </div>
+  ),
 }));
 
 vi.mock("../../../../../src/ts/utils/json-data", async (importOriginal) => ({
