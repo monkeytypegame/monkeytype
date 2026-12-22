@@ -125,6 +125,8 @@ export async function getResults(
     .find(condition, {
       projection: {
         chartData: 0,
+        // no longer in the schema, but results saved before the bot check
+        // moved to the event log still have them
         keySpacingStats: 0,
         keyDurationStats: 0,
         name: 0,

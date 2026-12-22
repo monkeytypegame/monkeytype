@@ -22,6 +22,7 @@ import * as DailyLeaderboards from "../../../src/utils/daily-leaderboards";
 import * as LeaderboardDal from "../../../src/dal/leaderboards";
 import GeorgeQueue from "../../../src/queues/george-queue";
 import * as DiscordUtils from "../../../src/utils/discord";
+import * as TribeTicket from "../../../src/utils/tribe-ticket";
 import * as Captcha from "../../../src/utils/captcha";
 import * as FirebaseAdmin from "../../../src/init/firebase-admin";
 import * as ApeKeysDal from "../../../src/dal/ape-keys";
@@ -34,6 +35,7 @@ import { MonkeyMail, UserStreak } from "@monkeytype/schemas/users";
 import MonkeyError, { isFirebaseError } from "../../../src/utils/error";
 import * as WeeklyXpLeaderboard from "../../../src/services/weekly-xp-leaderboard";
 import * as ConnectionsDal from "../../../src/dal/connections";
+import * as EventLogsDal from "../../../src/dal/event-logs";
 import { pb } from "../../__testData__/users";
 import Test from "supertest/lib/test";
 
@@ -41,6 +43,11 @@ const { mockApp, uid, mockAuth } = setup();
 const configuration = Configuration.getCachedConfiguration();
 
 describe("user controller test", () => {
+  const deleteEventLogsMock = vi.spyOn(EventLogsDal, "deleteAll");
+  beforeEach(() => {
+    deleteEventLogsMock.mockClear().mockResolvedValue();
+  });
+
   describe("user signup", () => {
     const blocklistContainsMock = vi.spyOn(BlocklistDal, "contains");
     const firebaseDeleteUserMock = vi.spyOn(AuthUtils, "deleteUser");
@@ -709,6 +716,7 @@ describe("user controller test", () => {
       );
       expect(logsDeleteUserMock).toHaveBeenCalledWith(uid);
       expect(georgeUnlinkDiscordMock).toHaveBeenCalledWith(user.discordId, uid);
+      expect(deleteEventLogsMock).toHaveBeenCalledWith(uid);
     });
 
     it("should delete user without adding to blocklist if not banned", async () => {
@@ -950,6 +958,7 @@ describe("user controller test", () => {
         deleteAllPresetsMock,
         deleteAllResultsMock,
         deleteConfigMock,
+        deleteEventLogsMock,
       ]) {
         expect(it).toHaveBeenCalledWith(uid);
       }
@@ -1192,6 +1201,7 @@ describe("user controller test", () => {
         data: null,
       });
       expect(clearPbMock).toHaveBeenCalledWith(uid);
+      expect(deleteEventLogsMock).toHaveBeenCalledWith(uid);
       expect(purgeUserFromDailyLeaderboardsMock).toHaveBeenCalledWith(
         uid,
         (await Configuration.getLiveConfiguration()).dailyLeaderboards,
@@ -1582,6 +1592,57 @@ describe("user controller test", () => {
       expect(body.message).toEqual(
         "Discord integration is not available at this time",
       );
+    });
+  });
+  describe("get tribe ticket", () => {
+    const getPartialUserMock = vi.spyOn(UserDal, "getPartialUser");
+    const signTribeTicketMock = vi.spyOn(TribeTicket, "signTribeTicket");
+    const user = {
+      name: "Bob",
+      discordId: "123456789012345678",
+      discordAvatar: "a".repeat(32),
+    };
+    beforeEach(() => {
+      getPartialUserMock.mockClear().mockResolvedValue(user as any);
+      signTribeTicketMock.mockClear().mockResolvedValue("ticket");
+    });
+
+    it("signs the user's name and discord pair", async () => {
+      //WHEN
+      const { body } = await mockApp
+        .get("/users/tribeTicket")
+        .set("Authorization", `Bearer ${uid}`)
+        .expect(200);
+
+      //THEN
+      expect(body).toEqual({
+        message: "Tribe ticket generated",
+        data: { ticket: "ticket" },
+      });
+      expect(getPartialUserMock).toHaveBeenCalledWith(uid, "get tribe ticket", [
+        "name",
+        "discordId",
+        "discordAvatar",
+      ]);
+      expect(signTribeTicketMock).toHaveBeenCalledWith(uid, user);
+    });
+
+    it("returns no ticket when tickets are not configured", async () => {
+      //GIVEN
+      signTribeTicketMock.mockResolvedValue(undefined);
+
+      //WHEN
+      const { body } = await mockApp
+        .get("/users/tribeTicket")
+        .set("Authorization", `Bearer ${uid}`)
+        .expect(200);
+
+      //THEN
+      expect(body.data).toEqual({});
+    });
+
+    it("requires sign in", async () => {
+      await mockApp.get("/users/tribeTicket").expect(401);
     });
   });
   describe("link discord", () => {
@@ -2215,6 +2276,7 @@ describe("user controller test", () => {
         data: null,
       });
       expect(removeTagPbMock).toHaveBeenLastCalledWith(uid, tagId);
+      expect(deleteEventLogsMock).not.toHaveBeenCalled();
     });
   });
 

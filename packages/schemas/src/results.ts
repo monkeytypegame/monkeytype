@@ -12,6 +12,11 @@ import { Mode, Mode2, Mode2Schema, ModeSchema } from "./shared";
 import { DifficultySchema, FunboxSchema } from "./configs";
 import { ChallengeNameSchema } from "./challenges";
 
+// 7 days, enough for multi-day challenge runs
+export const MAX_TEST_DURATION_SECONDS = 7 * 24 * 60 * 60;
+// tests longer than this send "toolong" instead of chart data
+export const TOOLONG_MIN_TEST_DURATION_SECONDS = 122;
+
 export const IncompleteTestSchema = z.object({
   acc: PercentageSchema,
   seconds: z.number().nonnegative(),
@@ -31,12 +36,6 @@ export const ChartDataSchema = z.object({
   err: z.array(z.number().nonnegative()).max(122),
 });
 export type ChartData = z.infer<typeof ChartDataSchema>;
-
-export const KeyStatsSchema = z.object({
-  average: z.number().nonnegative(),
-  sd: z.number().nonnegative(),
-});
-export type KeyStats = z.infer<typeof KeyStatsSchema>;
 
 export const CompletedEventCustomTextSchema = z.object({
   textLen: z.number().int().nonnegative(),
@@ -99,8 +98,6 @@ const ResultBaseSchema = z.object({
 
 export const ResultSchema = ResultBaseSchema.extend({
   _id: IdSchema,
-  keySpacingStats: KeyStatsSchema.optional(),
-  keyDurationStats: KeyStatsSchema.optional(),
   name: z.string(),
   isPb: z.boolean().optional(), //true or undefined
 });
@@ -115,8 +112,6 @@ export type Result<M extends Mode> = Omit<
 
 export const ResultMinifiedSchema = ResultSchema.omit({
   name: true,
-  keySpacingStats: true,
-  keyDurationStats: true,
   chartData: true,
 });
 export type ResultMinified = z.infer<typeof ResultMinifiedSchema>;
@@ -140,16 +135,44 @@ export const CompletedEventSchema = ResultBaseSchema.required({
     challenge: ChallengeNameSchema.optional(),
     customText: CompletedEventCustomTextSchema.optional(),
     hash: token().max(100),
-    keyDuration: z.array(z.number().nonnegative()).or(z.literal("toolong")),
-    keySpacing: z.array(z.number().nonnegative()).or(z.literal("toolong")),
     keyOverlap: z.number().nonnegative(),
     lastKeyToEnd: z.number().nonnegative(),
     startToFirstKey: z.number().nonnegative(),
     wpmConsistency: PercentageSchema,
     stopOnLetter: z.boolean(),
     incompleteTests: z.array(IncompleteTestSchema),
+    testDuration: z.number().min(1).max(MAX_TEST_DURATION_SECONDS),
+    charStats: z.tuple([
+      z.number().int().safe().nonnegative(),
+      z.number().int().safe().nonnegative(),
+      z.number().int().safe().nonnegative(),
+      z.number().int().safe().nonnegative(),
+    ]),
   })
-  .strict();
+  .strict()
+  .superRefine((result, ctx) => {
+    if (
+      result.mode === "time" &&
+      parseInt(result.mode2) > MAX_TEST_DURATION_SECONDS
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["mode2"],
+        message: `Time mode can't exceed ${MAX_TEST_DURATION_SECONDS} seconds`,
+      });
+    }
+    // the client only drops chart data on long tests
+    if (
+      result.testDuration <= TOOLONG_MIN_TEST_DURATION_SECONDS &&
+      result.chartData === "toolong"
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["chartData"],
+        message: `Only allowed for tests longer than ${TOOLONG_MIN_TEST_DURATION_SECONDS} seconds`,
+      });
+    }
+  });
 
 export type CompletedEvent = z.infer<typeof CompletedEventSchema>;
 

@@ -1,7 +1,7 @@
-import { describe, it, expect, beforeAll, beforeEach } from "vitest";
-import { setActivePage } from "../../src/ts/states/core";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   getModifierState,
+  listenForModifierKeys,
   resetModifierState,
 } from "../../src/ts/states/modifiers";
 import { isUsingOppositeShift } from "../../src/ts/test/shift-tracker";
@@ -21,8 +21,14 @@ function press(
 }
 
 describe("modifiers", () => {
+  const controller = new AbortController();
+
   beforeAll(() => {
-    setActivePage("test");
+    listenForModifierKeys(controller.signal);
+  });
+
+  afterAll(() => {
+    controller.abort();
   });
 
   beforeEach(() => {
