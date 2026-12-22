@@ -365,26 +365,22 @@ function CustomThemeButton(props: { theme: CustomTheme }): JSXElement {
                   message: "Name is required",
                 };
               }
-              void editCustomTheme({
+              const { error } = await editCustomTheme({
                 themeId: props.theme._id,
                 name,
                 colors: updateColors
                   ? convertThemeToCustomColors(untrack(() => getTheme()))
                   : [...untrack(() => props.theme.colors)],
-              }).then(({ error }) => {
-                if (error !== null) {
-                  showErrorNotification("Failed to update custom theme", {
-                    error,
-                  });
-                  return;
-                }
-                showSuccessNotification("Updated");
               });
+              if (error !== null) {
+                return {
+                  status: "error",
+                  message: "Failed to update custom theme",
+                  notificationOptions: { error },
+                };
+              }
 
-              return {
-                status: "success",
-                showNotification: false,
-              };
+              return { status: "success", message: "Updated" };
             },
           });
         }}
@@ -418,6 +414,7 @@ function CustomThemeButton(props: { theme: CustomTheme }): JSXElement {
                   notificationOptions: { error },
                 };
               }
+
               return {
                 status: "success",
                 message: "Custom theme deleted",
