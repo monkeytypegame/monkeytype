@@ -17,6 +17,8 @@ type BaseProps = {
   variant?: "text" | "button";
   children?: JSXElement;
   balloon?: BalloonProps;
+  // accessible name for icon-only buttons; balloon text takes precedence
+  "aria-label"?: string;
   onClick?: (e: MouseEvent) => void;
   onMouseEnter?: (e: MouseEvent) => void;
   onMouseLeave?: (e: MouseEvent) => void;
@@ -189,6 +191,7 @@ function PlainButton(props: ButtonProps | AnchorProps): JSXElement {
           onClick={(e) => props.onClick?.(e)}
           onMouseEnter={(e) => props.onMouseEnter?.(e)}
           onMouseLeave={(e) => props.onMouseLeave?.(e)}
+          aria-label={props["aria-label"]}
           {...balloonHtmlProps()}
           disabled={props.disabled ?? false}
           data-ui-variant={variant()}
@@ -207,6 +210,7 @@ function PlainButton(props: ButtonProps | AnchorProps): JSXElement {
           href={props.href}
           target={isExternal() ? "_blank" : undefined}
           rel={isExternal() ? "noreferrer noopener" : undefined}
+          aria-label={props["aria-label"]}
           {...balloonHtmlProps()}
           onClick={(e) => props.onClick?.(e)}
           onMouseEnter={(e) => props.onMouseEnter?.(e)}

@@ -32,6 +32,7 @@ export function Navigation(props: {
         <LoadingCircle color="sub" class="text-2xl" />
       </Show>
       <Button
+        aria-label="First page"
         onClick={() => changePage(0)}
         fa={{ icon: "fa-crown", fixedWidth: true }}
         disabled={props.currentPage === 0}
@@ -39,6 +40,7 @@ export function Navigation(props: {
       />
       <Show when={props.userPage !== undefined}>
         <Button
+          aria-label="Go to your rank"
           onClick={() =>
             changePage(props.userPage as number, { scrollToUser: true })
           }
@@ -50,6 +52,7 @@ export function Navigation(props: {
         />
       </Show>
       <Button
+        aria-label="Previous page"
         onClick={() => {
           const newPage = Math.max(
             0,
@@ -93,6 +96,7 @@ export function Navigation(props: {
         {props.currentPage + 1}
       </Button>
       <Button
+        aria-label="Next page"
         onClick={() => changePage(props.currentPage + 1)}
         fa={{ icon: "fa-chevron-right", fixedWidth: true }}
         disabled={props.currentPage + 1 >= props.lastPage}
