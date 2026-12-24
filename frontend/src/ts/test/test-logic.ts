@@ -42,6 +42,7 @@ import {
 import { showConfetti } from "../elements/confetti";
 import * as Arrays from "../utils/arrays";
 import { getGlarsesMode } from "../states/glarses-mode";
+import { getPbConfetti } from "../states/pb-confetti";
 import { getSarcasticResultMessage } from "../states/sarcastic-result-message";
 import { getCustomTextIndicator } from "../states/core";
 import { getUserId, isAuthenticated } from "../auth/state";
@@ -1079,7 +1080,7 @@ async function saveResult(
       getFunbox(result.funbox),
     );
 
-    if (localPb !== undefined) {
+    if (localPb !== undefined && getPbConfetti()) {
       showConfetti();
     }
     setCrownType("normal");
