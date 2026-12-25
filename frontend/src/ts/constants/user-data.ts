@@ -57,6 +57,7 @@ const defaultSnap = {
   quoteRatings: undefined,
   quoteMod: false,
   favoriteQuotes: {},
+  weakspot: {},
   addedAt: 0,
   xp: 0,
   inboxUnreadSize: 0,
