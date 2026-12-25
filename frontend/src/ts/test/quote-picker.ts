@@ -1,5 +1,5 @@
 import { randomElementFromArray, shuffle } from "../utils/arrays";
-import { Quote, getQuoteById, LanguageQuotes } from "../constants/quotes";
+import { Quote, LanguageQuotes } from "../constants/quotes";
 
 // no-repeat queue: the quotes of the selected length groups, shuffled, taken
 // in order and reshuffled once used up. Rebuilt on the next pick when the
@@ -44,8 +44,9 @@ export function pickFavoriteQuote(
   ids: string[],
 ): Quote | null {
   if (ids.length === 0) return null;
-  return (
-    getQuoteById(languageQuotes, parseInt(randomElementFromArray(ids), 10)) ??
-    null
+  const favoriteIds = new Set(ids.map((id) => id.trim()));
+  const favorites = languageQuotes.quotes.filter((quote) =>
+    favoriteIds.has(quote.id.toString()),
   );
+  return favorites.length === 0 ? null : randomElementFromArray(favorites);
 }
