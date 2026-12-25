@@ -1,5 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { getCommitCharacterType } from "../../../src/ts/input/helpers/util";
+import {
+  getCommitCharacterType,
+  normalizeData,
+} from "../../../src/ts/input/helpers/util";
 import * as FunboxList from "../../../src/ts/test/engine/funbox/list";
 
 vi.mock("../../../src/ts/test/engine/funbox/list", () => ({
@@ -9,6 +12,12 @@ vi.mock("../../../src/ts/test/engine/funbox/list", () => ({
 const isFunboxActiveWithProperty = vi.mocked(
   FunboxList.isFunboxActiveWithProperty,
 );
+
+describe("normalizeData", () => {
+  it("normalizes decomposed characters to NFC", () => {
+    expect(normalizeData("가", "", "가")).toBe("가");
+  });
+});
 
 describe("getCommitCharacterType", () => {
   beforeEach(() => {

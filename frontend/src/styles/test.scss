@@ -476,6 +476,12 @@
     display: inline-block;
   }
 
+  // Keep combining marks in the same inline formatting context as their base
+  // glyph; inline-block splits the cluster and makes marks overlap.
+  &.hasCombiningMarks letter {
+    display: inline;
+  }
+
   .wordInputHighlight {
     opacity: 1;
     white-space: nowrap;

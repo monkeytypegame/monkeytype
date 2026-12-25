@@ -43,6 +43,8 @@ export function Word(props: {
     if (isIncorrect()) return "typedIncorrectly";
     return props.word.isTyped ? "typed" : "untyped";
   };
+  const hasCombiningMarks = (): boolean =>
+    /\p{Mark}/u.test(props.word.text) || /\p{Mark}/u.test(props.word.input);
   let wordRef: HTMLDivElement | undefined;
   // the rendered letters in order, filled by their refs
   const letterRefs: HTMLElement[] = [];
@@ -73,6 +75,7 @@ export function Word(props: {
         active: props.isActive(props.word.index),
         typed: props.word.isTyped,
         error: isIncorrect(),
+        hasCombiningMarks: hasCombiningMarks(),
         // letters run in the word's direction, so the caret can rely on it
         "[unicode-bidi:bidi-override]": props.word.direction !== undefined,
       })}
