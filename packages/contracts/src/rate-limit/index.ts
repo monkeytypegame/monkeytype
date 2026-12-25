@@ -211,6 +211,11 @@ export const limits = {
     max: 60,
   },
 
+  userUpdateWeakspot: {
+    window: "minute",
+    max: 30,
+  },
+
   userUpdateEmail: {
     window: "hour",
     max: 60,

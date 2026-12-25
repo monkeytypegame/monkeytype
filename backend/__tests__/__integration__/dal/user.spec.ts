@@ -1616,6 +1616,46 @@ describe("UserDal", () => {
       );
     });
   });
+  describe("updateWeakspot", () => {
+    it("should return error if uid not found", async () => {
+      await expect(
+        UserDAL.updateWeakspot("non existing uid", "english", []),
+      ).rejects.toThrow("User not found\nStack: update weakspot");
+    });
+
+    it("saves one language without touching the others", async () => {
+      //GIVEN
+      const { uid } = await UserTestData.createUser({});
+      await UserDAL.updateWeakspot(uid, "german", [["ü", 700, 20]]);
+
+      //WHEN
+      await UserDAL.updateWeakspot(uid, "english", [
+        ["q", 900, 10],
+        [".", 400, 50],
+      ]);
+      await UserDAL.updateWeakspot(uid, "english", [["q", 800, 11]]);
+
+      //THEN
+      const read = await UserDAL.getUser(uid, "read");
+      expect(read.weakspot).toStrictEqual({
+        german: [["ü", 700, 20]],
+        english: [["q", 800, 11]],
+      });
+    });
+
+    it("is cleared by resetUser", async () => {
+      //GIVEN
+      const { uid } = await UserTestData.createUser({});
+      await UserDAL.updateWeakspot(uid, "english", [["q", 900, 10]]);
+
+      //WHEN
+      await UserDAL.resetUser(uid);
+
+      //THEN
+      const read = await UserDAL.getUser(uid, "read");
+      expect(read.weakspot).toStrictEqual({});
+    });
+  });
   describe("updateLbMemory", () => {
     it("should return error if uid not found", async () => {
       // when, then

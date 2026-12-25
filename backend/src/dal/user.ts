@@ -26,7 +26,9 @@ import {
   User,
   CountByYearAndDay,
   Friend,
+  WeakspotLanguageScores,
 } from "@monkeytype/schemas/users";
+import { Language } from "@monkeytype/schemas/languages";
 import {
   Mode,
   Mode2,
@@ -140,6 +142,7 @@ export async function resetUser(uid: string): Promise<void> {
           socialProfiles: {},
         },
         favoriteQuotes: {},
+        weakspot: {},
         customThemes: [],
         tags: [],
         xp: 0,
@@ -455,6 +458,22 @@ export async function updateLbMemory(
     { uid },
     { $set: partialUpdate },
     { stack: "update lb memory" },
+  );
+}
+
+/**
+ * Replaces one language's weakspot scores. Other languages stay as they are,
+ * so two devices typing different languages don't overwrite each other.
+ */
+export async function updateWeakspot(
+  uid: string,
+  language: Language,
+  scores: WeakspotLanguageScores,
+): Promise<void> {
+  await updateUser(
+    { uid },
+    { $set: { [`weakspot.${language}`]: scores } },
+    { stack: "update weakspot" },
   );
 }
 

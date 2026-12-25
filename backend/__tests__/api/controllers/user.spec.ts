@@ -2474,6 +2474,110 @@ describe("user controller test", () => {
       });
     });
   });
+  describe("update weakspot", () => {
+    const updateWeakspotMock = vi.spyOn(UserDal, "updateWeakspot");
+    beforeEach(() => {
+      updateWeakspotMock.mockClear().mockResolvedValue();
+    });
+
+    it("should update weakspot scores", async () => {
+      //WHEN
+      const { body } = await mockApp
+        .patch("/users/weakspot")
+        .send({
+          language: "english",
+          scores: [
+            ["q", 900, 10],
+            [".", 400, 50],
+          ],
+        })
+        .set("Authorization", `Bearer ${uid}`)
+        .expect(200);
+
+      //THEN
+      expect(body).toEqual({
+        message: "Weakspot scores updated",
+        data: null,
+      });
+      expect(updateWeakspotMock).toHaveBeenCalledWith(uid, "english", [
+        ["q", 900, 10],
+        [".", 400, 50],
+      ]);
+    });
+
+    it("should fail without authentication", async () => {
+      await mockApp
+        .patch("/users/weakspot")
+        .send({ language: "english", scores: [] })
+        .expect(401);
+      expect(updateWeakspotMock).not.toHaveBeenCalled();
+    });
+
+    it("should fail without mandatory properties", async () => {
+      //WHEN
+      const { body } = await mockApp
+        .patch("/users/weakspot")
+        .set("Authorization", `Bearer ${uid}`)
+        .expect(422);
+
+      //THEN
+      expect(body).toEqual({
+        message: "Invalid request data schema",
+        validationErrors: ['"language" Required', '"scores" Required'],
+      });
+    });
+
+    it("should fail with invalid scores", async () => {
+      await mockApp
+        .patch("/users/weakspot")
+        .set("Authorization", `Bearer ${uid}`)
+        .send({
+          language: "english",
+          scores: [["q", -1, 10]],
+        })
+        .expect(422);
+      await mockApp
+        .patch("/users/weakspot")
+        .set("Authorization", `Bearer ${uid}`)
+        .send({
+          language: "english",
+          scores: [["q", 100, 51]],
+        })
+        .expect(422);
+      expect(updateWeakspotMock).not.toHaveBeenCalled();
+    });
+
+    it("should fail with too many scores", async () => {
+      await mockApp
+        .patch("/users/weakspot")
+        .set("Authorization", `Bearer ${uid}`)
+        .send({
+          language: "english",
+          scores: Array.from({ length: 151 }, (_, i) => [
+            String.fromCharCode(0x4e00 + i),
+            100,
+            1,
+          ]),
+        })
+        .expect(422);
+      expect(updateWeakspotMock).not.toHaveBeenCalled();
+    });
+
+    it("should fail with unknown properties", async () => {
+      //WHEN
+      const { body } = await mockApp
+        .patch("/users/weakspot")
+        .set("Authorization", `Bearer ${uid}`)
+        .send({ language: "english", scores: [], extra: "value" })
+        .expect(422);
+
+      //THEN
+      expect(body).toEqual({
+        message: "Invalid request data schema",
+        validationErrors: ["Unrecognized key(s) in object: 'extra'"],
+      });
+    });
+  });
   describe("get custom themes", () => {
     const getThemesMock = vi.spyOn(UserDal, "getThemes");
     beforeEach(() => {
