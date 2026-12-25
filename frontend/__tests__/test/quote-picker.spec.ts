@@ -79,6 +79,34 @@ describe("pickFavoriteQuote", () => {
     }
   });
 
+  it("accepts whitespace around a favourite id", () => {
+    const languageQuotes = buildLanguageQuotes(data);
+    expect(pickFavoriteQuote(languageQuotes, [" \t4 "])?.id).toBe(4);
+  });
+
+  it("ignores malformed and stale ids without matching numeric prefixes", () => {
+    const languageQuotes = buildLanguageQuotes(data);
+    const invalid = ["", "  ", "invalid", "1abc", "2.5", "99"];
+
+    expect(pickFavoriteQuote(languageQuotes, invalid)).toBeNull();
+    expect(pickFavoriteQuote(languageQuotes, [...invalid, "4"])?.id).toBe(4);
+  });
+
+  it("gives duplicate favourites only one slot in the random selection", () => {
+    const languageQuotes = buildLanguageQuotes(data);
+    const ids = ["1", "1", " 1 ", "4"];
+    const random = vi.spyOn(numbers, "randomIntFromRange");
+
+    try {
+      random.mockReturnValueOnce(0).mockReturnValueOnce(1);
+      expect(pickFavoriteQuote(languageQuotes, ids)?.id).toBe(1);
+      expect(pickFavoriteQuote(languageQuotes, ids)?.id).toBe(4);
+      expect(random).toHaveBeenCalledWith(0, 1);
+    } finally {
+      random.mockRestore();
+    }
+  });
+
   it("picks one of the favourites", () => {
     const languageQuotes = buildLanguageQuotes(data);
     expect(pickFavoriteQuote(languageQuotes, ["4"])?.id).toBe(4);

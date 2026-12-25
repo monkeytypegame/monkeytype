@@ -44,7 +44,7 @@ export function pickFavoriteQuote(
   ids: string[],
 ): Quote | null {
   if (ids.length === 0) return null;
-  const favoriteIds = new Set(ids);
+  const favoriteIds = new Set(ids.map((id) => id.trim()));
   const favorites = languageQuotes.quotes.filter((quote) =>
     favoriteIds.has(quote.id.toString()),
   );
