@@ -1,6 +1,7 @@
 {
   "name": "thai",
   "noLazyMode": true,
+  "joiningScript": true,
   "bcp47": "th-TH",
   "words": [
     "ที่",

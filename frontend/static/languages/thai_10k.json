@@ -1,6 +1,7 @@
 {
   "name": "thai_10k",
   "noLazyMode": true,
+  "joiningScript": true,
   "bcp47": "th-TH",
   "words": [
     "กุ้งเต้น",

@@ -1,6 +1,7 @@
 {
   "name": "thai_20k",
   "noLazyMode": true,
+  "joiningScript": true,
   "bcp47": "th-TH",
   "words": [
     "กก",
