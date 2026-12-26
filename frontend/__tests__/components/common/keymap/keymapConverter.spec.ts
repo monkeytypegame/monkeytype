@@ -73,6 +73,27 @@ describe("keymap converter", () => {
       const keyY = row2?.find((key) => key.code === "KeyY");
       expect(keyY?.legends[0]).toEqual("z");
     });
+
+    it("gives modifier keys their side's code", () => {
+      const rows = convertLayoutToKeymap(qwertyLayout as LayoutObject, {
+        keymapStyle: "staggered",
+        showAllKeys: true,
+      });
+      const codes = rows.map((row) => row.map((key) => key.code));
+      expect(codes[2]?.[0]).toEqual("CapsLock");
+      expect(codes[3]?.[0]).toEqual("ShiftLeft");
+      expect(codes[3]?.at(-1)).toEqual("ShiftRight");
+      expect(codes[4]).toEqual([
+        "ControlLeft",
+        "MetaLeft",
+        "AltLeft",
+        "Space",
+        "AltRight",
+        "MetaRight",
+        "ContextMenu",
+        "ControlRight",
+      ]);
+    });
   });
 
   describe("convertLayoutToKeymap", () => {

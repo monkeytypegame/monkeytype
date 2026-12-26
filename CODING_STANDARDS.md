@@ -35,6 +35,18 @@ Missing either → modal never shows.
 
 - API request/response shapes come from `@monkeytype/contracts` (bodies: `<Name>Response`, base: `util/api`); domain shapes from `@monkeytype/schemas`. A diff that writes such a shape inline reuses or derives from those instead.
 
+## Exports
+
+- Export a function/type/variable only if it's used in another file. If the sole reason for exporting is testing, collect it in a `__testing` object at the bottom of the file instead:
+
+  ```ts
+  export const __testing = {
+    myFunction, myOtherFunction,
+  };
+  ```
+
+- Tests then import `{ __testing }` and call `__testing.myFunction()`. Put every test-only export in `__testing`; anything genuinely used by other files stays a regular export.
+
 ## Comments
 
 - A diff that changes behaviour updates the comments describing it: search comments for every name the diff removes or renames (functions, components, files, docs).

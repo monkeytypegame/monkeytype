@@ -10,15 +10,15 @@ import {
 } from "../states/notifications";
 import { showSimpleModal } from "../states/simple-modal";
 import * as Strings from "../utils/strings";
-import * as CustomText from "./custom-text";
+import * as CustomText from "./engine/custom-text";
 import {
   getCorrectedWordsHistory,
   getInputHistory,
   getMissedWords,
   getWordBurstHistory,
-} from "./engine/events/stats";
+} from "@monkeytype/event-log/stats";
 import * as TestWords from "./engine/test-words";
-import { EventLog } from "./engine/events/types";
+import { EventLog } from "@monkeytype/schemas/event-log";
 
 const [isWordsHistoryOpen, setWordsHistoryOpen] = createSignal(false);
 const [isWordsHistoryAnimated, setWordsHistoryAnimated] = createSignal(true);

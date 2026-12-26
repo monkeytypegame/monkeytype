@@ -27,6 +27,9 @@ function makeField(overrides: {
       hasWarning: overrides.hasWarning ?? false,
       warnings: overrides.warnings ?? [],
     }),
+    store: {
+      subscribe: () => ({ unsubscribe: () => undefined }),
+    },
   } as unknown as AnyFieldApi;
 }
 

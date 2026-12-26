@@ -1,25 +1,30 @@
 import { getTestSettings } from "../test-settings";
 import {
-  CompositionTestEvent,
   CompositionTestEventData,
-  EVENT_LOG_VERSION,
   EventLog,
-  InputEvent,
   InputEventData,
-  KeydownEvent,
   KeydownEventData,
-  KeyupEvent,
   KeyupEventData,
-  TestEvent,
   TestEventData,
   TestEventNoMs,
   TestEventType,
-  TimerEvent,
   TimerEventData,
+  EVENT_LOG_VERSION,
+} from "@monkeytype/schemas/event-log";
+import {
+  CompositionTestEvent,
+  InputEvent,
+  KeydownEvent,
+  KeyupEvent,
+  TestEvent,
+  TimerEvent,
 } from "./types";
-import { getEventsForWord, getInputFromDom } from "./helpers";
+import {
+  getEventsForWord,
+  getInputFromDom,
+} from "@monkeytype/event-log/helpers";
 import { recordEventForCache, resetLiveCache } from "./live-cache";
-import { Keycode } from "../../../constants/keys";
+import type { Keycode } from "@monkeytype/schemas/keys";
 import { isSafeNumber, mean, roundTo2 } from "@monkeytype/util/numbers";
 import * as TestWords from "../test-words";
 import { getMode2 } from "../../../utils/misc";
@@ -52,8 +57,8 @@ export function buildEventLog(): EventLog {
 
   return {
     version: EVENT_LOG_VERSION,
-    events: getAllTestEvents(),
     context,
+    events: getAllTestEvents(),
   };
 }
 

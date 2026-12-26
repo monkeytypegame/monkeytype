@@ -32,8 +32,11 @@ vi.mock("../../src/ts/test/engine/events/data", async (importOriginal) => ({
 
 import { Caret } from "../../src/ts/components/pages/test/caret";
 import { focusWordsEvent } from "../../src/ts/components/pages/test/focus-words";
-import { Words } from "../../src/ts/components/pages/test/Words";
-import { wouldActiveWordOverflow } from "../../src/ts/components/pages/test/words-layout";
+import { TestPageWords } from "../../src/ts/components/pages/test/TestPageWords";
+import {
+  __testing as layoutTesting,
+  wouldActiveWordOverflow,
+} from "../../src/ts/components/pages/test/words-layout";
 import { WordsInput } from "../../src/ts/components/pages/test/WordsInput";
 import { applyConfig } from "../../src/ts/config/lifecycle";
 import { setConfig } from "../../src/ts/config/setters";
@@ -49,9 +52,8 @@ import {
   resetWordsRender,
   setActiveWord,
   setWordInput,
-  wordsRenderState,
 } from "../../src/ts/states/words-render";
-import * as CustomText from "../../src/ts/test/custom-text";
+import * as CustomText from "../../src/ts/test/engine/custom-text";
 import {
   incrementActiveWordIndex,
   resetActiveWordIndex,
@@ -92,19 +94,20 @@ function mount(): {
   input: HTMLTextAreaElement;
 } {
   const typingTest = document.createElement("div");
-  const wordsWrapper = document.createElement("div");
-  typingTest.append(wordsWrapper);
   document.body.append(typingTest);
 
   const controller = new AbortController();
-  const disposeInput = render(() => <WordsInput />, wordsWrapper);
-  const input = wordsWrapper.querySelector<HTMLTextAreaElement>("#wordsInput");
-  if (input === null) throw new Error("WordsInput not mounted");
   const disposeWords = render(
-    () => <Words wordsWrapperRef={() => wordsWrapper} />,
-    wordsWrapper,
+    () => (
+      <TestPageWords>
+        <WordsInput />
+      </TestPageWords>
+    ),
+    typingTest,
   );
-  const words = wordsWrapper.querySelector<HTMLElement>("#words");
+  const input = typingTest.querySelector<HTMLTextAreaElement>("#wordsInput");
+  if (input === null) throw new Error("WordsInput not mounted");
+  const words = typingTest.querySelector<HTMLElement>("#words");
   if (words === null) {
     throw new Error("Words not mounted");
   }
@@ -114,7 +117,6 @@ function mount(): {
       controller.abort();
       dispose();
       disposeWords();
-      disposeInput();
       typingTest.remove();
     });
   });
@@ -408,7 +410,9 @@ describe("after-input words rendering", () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
 
       // nothing left to lay out: no lines removed
-      expect(wordsRenderState.firstRenderedWordIndex).toBe(0);
+      expect(
+        layoutTesting.getTestPageShownWords()?.firstRenderedWordIndex(),
+      ).toBe(0);
       expect(words.children).toHaveLength(0);
     });
   });
@@ -421,15 +425,12 @@ describe("after-input words rendering", () => {
     // restarts the test (async, outliving the test). That restart's layout of
     // the new words isn't the config effect's
     function mountWithWords(): void {
-      const wordsWrapper = document.createElement("div");
-      document.body.append(wordsWrapper);
-      const dispose = render(
-        () => <Words wordsWrapperRef={() => wordsWrapper} />,
-        wordsWrapper,
-      );
+      const container = document.createElement("div");
+      document.body.append(container);
+      const dispose = render(() => <TestPageWords />, container);
       cleanups.push(() => {
         dispose();
-        wordsWrapper.remove();
+        container.remove();
       });
       replaceWords([{ display: "a" }, { display: "b" }, { display: "c" }], {
         activeWordIndex: 0,

@@ -16,7 +16,7 @@ import {
   isResultPending,
   isTestActive,
 } from "../test/engine/state";
-import { isFunboxActive } from "../test/funbox/list";
+import { isFunboxActive } from "../test/engine/funbox/list";
 import { leaveTestPage } from "../test/test-logic";
 import { finishLoadingBar } from "./loading-bar";
 import { type RouterContext, routeTree } from "./routes";

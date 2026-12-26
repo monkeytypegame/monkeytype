@@ -1,10 +1,10 @@
+import { getAccuracy } from "@monkeytype/event-log/stats";
+import { EventLog } from "@monkeytype/schemas/event-log";
 import { createMemo, JSXElement } from "solid-js";
 
 import { getConfig } from "../../../../config/store";
 import { CrownType, resultState } from "../../../../states/result";
 import { CompletedResult } from "../../../../states/test";
-import { getAccuracy } from "../../../../test/engine/events/stats";
-import { EventLog } from "../../../../test/engine/events/types";
 import { cn } from "../../../../utils/cn";
 import {
   formatAccuracy,

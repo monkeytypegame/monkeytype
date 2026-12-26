@@ -6,7 +6,7 @@ import {
 } from "../../../src/ts/input/helpers/fail-or-finish";
 import { __testing } from "../../../src/ts/config/testing";
 import * as Misc from "../../../src/ts/utils/misc";
-import * as Strings from "../../../src/ts/utils/strings";
+import * as Strings from "@monkeytype/util/strings";
 
 const { replaceConfig } = __testing;
 
@@ -19,9 +19,9 @@ vi.mock("../../../src/ts/utils/misc", async (importOriginal) => {
   };
 });
 
-vi.mock("../../../src/ts/utils/strings", async (importOriginal) => {
+vi.mock("@monkeytype/util/strings", async (importOriginal) => {
   const actual =
-    await importOriginal<typeof import("../../../src/ts/utils/strings")>();
+    await importOriginal<typeof import("@monkeytype/util/strings")>();
   return {
     ...actual,
     isSpace: vi.fn(),

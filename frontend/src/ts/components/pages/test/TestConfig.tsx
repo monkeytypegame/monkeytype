@@ -48,6 +48,8 @@ export function TestConfig(): JSXElement {
       <Button
         class={cn(
           "mx-auto flex place-self-center px-4 py-2 text-sub md:hidden",
+          (isFocusMode() || isTestFinished()) &&
+            "pointer-events-none opacity-0",
         )}
         variant="button"
         onClick={() => {

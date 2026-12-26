@@ -141,3 +141,6 @@ frontend/.env.sentry-build-plugin
 keylogs
 frontend/scripts/keylog-report.ts
 .scratch/
+
+# private anticheat repo, cloned here for local development
+backend/src/anticheat/private/

@@ -29,6 +29,7 @@
     "@leonabcd123/modern-caps-lock": "3.1.3",
     "@monkeytype/challenges": "workspace:*",
     "@monkeytype/contracts": "workspace:*",
+    "@monkeytype/event-log": "workspace:*",
     "@monkeytype/funbox": "workspace:*",
     "@monkeytype/schemas": "workspace:*",
     "@monkeytype/util": "workspace:*",

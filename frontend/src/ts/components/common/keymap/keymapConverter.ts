@@ -63,11 +63,15 @@ function convert(options: {
           return undefined;
         }
 
-        const code = keyDef.layoutPosition?.row
-          ? options.codes[keyDef.layoutPosition.row][keyDef.layoutPosition.col]
-          : keyDef.isLayoutIndicator === true
-            ? "Space"
-            : FIXED_LEGEND_CODES[String(keyDef.legend)];
+        const code =
+          keyDef.code ??
+          (keyDef.layoutPosition?.row
+            ? options.codes[keyDef.layoutPosition.row][
+                keyDef.layoutPosition.col
+              ]
+            : keyDef.isLayoutIndicator === true
+              ? "Space"
+              : FIXED_LEGEND_CODES[String(keyDef.legend)]);
 
         const final = {
           ...keyDef,
@@ -102,6 +106,10 @@ const FIXED_LEGEND_CODES: Record<string, string | undefined> = {
   [EnterShort]: "Enter",
   [Backspace]: "Backspace",
   [BackspaceShort]: "Backspace",
+  Caps: "CapsLock",
+  Esc: "Escape",
+  PgUp: "PageUp",
+  PgDn: "PageDown",
 };
 
 const emptyLegends = ["", "", "", ""];

@@ -2,7 +2,7 @@ import { batch } from "solid-js";
 import { isSafeNumber } from "@monkeytype/util/numbers";
 import { getConfig } from "../../config/store";
 import { isDevEnvironment } from "../../utils/env";
-import { getWordBurst } from "./events/stats";
+import { getWordBurst } from "@monkeytype/event-log/stats";
 import {
   buildEventLog,
   cleanupData,

@@ -2,7 +2,7 @@ import * as db from "../init/db";
 import { v4 as uuidv4 } from "uuid";
 import Logger from "../utils/logger";
 import MonkeyError, { getErrorMessage } from "../utils/error";
-import { incrementBadAuth } from "./rate-limit";
+import { getKey, incrementBadAuth } from "./rate-limit";
 import type { NextFunction, Response } from "express";
 import { isCustomCode } from "../constants/monkey-status-codes";
 
@@ -12,7 +12,7 @@ import {
 } from "../utils/prometheus";
 import { isDevEnvironment } from "../utils/misc";
 import { version } from "../version";
-import { addLog } from "../dal/logs";
+import { addLogWithoutPrinting } from "../dal/logs";
 import { ExpressRequestWithContext } from "../api/types";
 
 type DBError = {
@@ -31,6 +31,65 @@ type ErrorData = {
   errorId?: string;
   uid: string;
 };
+
+function getErrorDetails(error: Error): { message: string; stack: string } {
+  let message = error.message;
+  let stack = error.stack ?? "";
+
+  if (
+    error instanceof MonkeyError &&
+    message === `Internal Server Error ${error.errorId}`
+  ) {
+    // MonkeyError hides the message of server errors from the client and moves
+    // it to the first line of the stack
+    const [cause, ...rest] = stack.split("\n");
+    message = cause ?? message;
+    stack = rest.join("\n");
+  } else {
+    // native stacks start by repeating the name and message
+    const header = `${error.name}: ${message}`;
+    if (stack.startsWith(header)) stack = stack.slice(header.length);
+    if (error.name !== "Error") message = header;
+  }
+
+  return { message: message.replace(/\s+/g, " "), stack: stack.trim() };
+}
+
+/**
+ * The log pipeline parses this format, see api/alloy/config.alloy in the
+ * infrastructure repo. Change both together.
+ */
+function formatLogLine(
+  error: Error,
+  req: ExpressRequestWithContext,
+  res: Response,
+  status: number,
+  { errorId, uid }: Partial<ErrorData>,
+): string {
+  // values come from the client, keep them short and free of separators
+  const clean = (value: string): string =>
+    value.replace(/\s+/g, "").slice(0, 200);
+
+  // query strings can contain sensitive data
+  const path = req.originalUrl.split("?")[0] ?? "";
+  const clientVersion = req.headers["x-client-version"];
+
+  const info = [
+    `${status}`,
+    req.method,
+    clean(path),
+    `ip=${clean(getKey(req, res))}`,
+  ];
+  if (uid !== undefined && uid !== "") info.push(`uid=${clean(uid)}`);
+  if (typeof clientVersion === "string" && clientVersion !== "") {
+    info.push(`client=${clean(clientVersion)}`);
+  }
+  // the client only gets to see the id of server errors
+  if (status >= 500 && errorId !== undefined) info.push(`id=${errorId}`);
+
+  const { message, stack } = getErrorDetails(error);
+  return `Error: ${message}\t${info.join(" ")}${stack === "" ? "" : ` Stack: ${stack}`}`;
+}
 
 async function errorHandlingMiddleware(
   error: Error,
@@ -65,6 +124,14 @@ async function errorHandlingMiddleware(
       recordClientErrorByVersion(req.headers["x-client-version"] as string);
     }
 
+    const line = formatLogLine(error, req, res, status, data);
+    if (status < 500) {
+      // the client's fault, we handled it as intended
+      Logger.warning(line);
+    } else {
+      Logger.error(line);
+    }
+
     if (!isDevEnvironment() && status >= 500 && status !== 503) {
       recordServerErrorByVersion(version);
 
@@ -74,7 +141,7 @@ async function errorHandlingMiddleware(
       };
 
       try {
-        await addLog(
+        await addLogWithoutPrinting(
           "system_error",
           `${status} ${errorId} ${error.message} ${error.stack}`,
           uid,
@@ -95,8 +162,6 @@ async function errorHandlingMiddleware(
         Logger.error(getErrorMessage(e) ?? "Unknown error");
         console.error(e);
       }
-    } else {
-      Logger.error(`Error: ${error.message} Stack: ${error.stack}`);
     }
 
     if (status < 500) {

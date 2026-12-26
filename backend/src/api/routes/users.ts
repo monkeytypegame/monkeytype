@@ -80,6 +80,9 @@ export default s.router(usersContract, {
   getDiscordOAuth: {
     handler: async (r) => callController(UserController.getOauthLink)(r),
   },
+  getTribeTicket: {
+    handler: async (r) => callController(UserController.getTribeTicket)(r),
+  },
   linkDiscord: {
     handler: async (r) => callController(UserController.linkDiscord)(r),
   },

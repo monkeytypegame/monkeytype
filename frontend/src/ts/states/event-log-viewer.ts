@@ -1,6 +1,15 @@
 import { createSignal } from "solid-js";
 
-import type { EventLog, TestEventType } from "../test/engine/events/types";
+import {
+  type EventLog,
+  EventLogSchema,
+  type TestEventType,
+} from "@monkeytype/schemas/event-log";
+import {
+  compressEventLog,
+  decompressEventLog,
+  isCompressedEventLog,
+} from "@monkeytype/event-log/compress";
 
 /**
  * State for the dev event log viewer, deliberately kept outside the component.
@@ -47,6 +56,7 @@ export const [getVideoUrl, setVideoUrlSignal] = createSignal<string | null>(
 
 export const [getDistributionOpen, setDistributionOpen] = createSignal(true);
 export const [getScatterOpen, setScatterOpen] = createSignal(true);
+export const [getNgramOpen, setNgramOpen] = createSignal(true);
 
 let markSerial = 0;
 export function nextMarkId(): string {
@@ -67,10 +77,26 @@ export function setEventLog(log: EventLog): void {
   setCurrentMs(getEventLogMaxMs(log));
 }
 
+/**
+ * A compressed event log, a plain `EventLog` as JSON, or a compressed log as
+ * a mongo shell prints it: `BinData(0, 'MTEVENTLOG//…')` or
+ * `Binary.createFromBase64('MTEVENTLOG//…', 0)`. The backend stores the
+ * compressed string base64-decoded, so the shell's base64 is the string itself.
+ */
+export async function parseEventLogInput(raw: string): Promise<EventLog> {
+  const trimmed = raw.trim();
+  const quoted = /^[\w.]+\([^'"]*['"]([^'"]+)['"][^)]*\)$/.exec(trimmed)?.[1];
+  const unwrapped = quoted?.replace(/\s/g, "") ?? trimmed;
+  if (isCompressedEventLog(unwrapped)) {
+    return decompressEventLog(unwrapped);
+  }
+  return EventLogSchema.parse(JSON.parse(trimmed));
+}
+
 /** Opens `log` in the viewer's preview, as its "Load latest data" does. */
 export function showEventLogInViewer(log: EventLog): void {
-  setRaw(JSON.stringify(log));
   setEventLog(log);
+  void compressEventLog(log).then(setRaw);
   setError(null);
   setStage("preview");
 }

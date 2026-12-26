@@ -24,21 +24,27 @@ export function handleResult(
   field: AnyFieldApi,
   results: ValidationResult[] | undefined,
 ): undefined | string[] {
-  if (results === undefined || results.length === 0) return undefined;
-
-  const byType = Object.groupBy(results, (it) => it.type);
-
-  if ((byType.warning?.length ?? 0) > 0) {
-    field.setMeta((meta) => ({
-      ...meta,
-      hasWarning: true,
-      warnings: byType.warning?.map((it) => it.message),
+  const byType = Object.groupBy(results ?? [], (it) => it.type);
+  const warnings = byType.warning?.map((it) => it.message) ?? [];
+  // sync (or clear) the warning meta on every validation pass, but only write
+  // it when it actually changes, so unchanged passes don't wake every
+  // FieldIndicator subscriber on each keystroke
+  const meta = field.getMeta() as {
+    hasWarning?: boolean;
+    warnings?: string[];
+  };
+  if (
+    meta.hasWarning !== warnings.length > 0 ||
+    !meta.warnings?.every((it, i) => it === warnings[i]) ||
+    (meta.warnings?.length ?? 0) !== warnings.length
+  ) {
+    field.setMeta((m) => ({
+      ...m,
+      hasWarning: warnings.length > 0,
+      warnings,
     }));
   }
-  if ((byType.error?.length ?? 0) > 0) {
-    return byType.error?.map((it) => it.message);
-  }
-  return undefined;
+  return byType.error?.map((it) => it.message);
 }
 
 type ValidatorCallback<T> = (args: { value: T }) => string | undefined;

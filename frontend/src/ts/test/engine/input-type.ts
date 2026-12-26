@@ -1,9 +1,7 @@
-export type InsertInputType =
-  | "insertText"
-  | "insertCompositionText"
-  | "insertFromComposition" // safari firing a deprecated input type - thanks apple!
-  | "insertLineBreak";
-export type DeleteInputType = "deleteWordBackward" | "deleteContentBackward";
+import type {
+  DeleteInputType,
+  InsertInputType,
+} from "@monkeytype/schemas/event-log";
 
 type SupportedInputType = InsertInputType | DeleteInputType;
 const SUPPORTED_INPUT_TYPES: Set<SupportedInputType> = new Set([

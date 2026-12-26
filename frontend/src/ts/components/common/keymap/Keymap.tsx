@@ -192,12 +192,19 @@ function Key(
   // already there on mount count as played: a remount replays nothing
   const [playedTicks, setPlayedTicks] = createSignal(untrack(currentTicks));
 
-  // the flash to play: one whose tick changed since it last played
-  const pendingFlash = createMemo((): KeyFlash | undefined => {
-    if (isSteno()) return undefined;
-    const played = playedTicks();
-    return flashes().find(([name, flash]) => flash.tick !== played[name])?.[1];
-  });
+  // the flash to play: one whose tick changed since it last played. A copy,
+  // compared by value: a store updates a flash in place, so the same object
+  // would hide a new tick and a flash raised mid-play would never restart
+  const pendingFlash = createMemo(
+    (): KeyFlash | undefined => {
+      if (isSteno()) return undefined;
+      const played = playedTicks();
+      const flash = flashes().find(([name, f]) => f.tick !== played[name])?.[1];
+      return flash && { tick: flash.tick, correct: flash.correct };
+    },
+    undefined,
+    { equals: (a, b) => a?.tick === b?.tick && a?.correct === b?.correct },
+  );
 
   const bgColor = (): string =>
     isFilled() ? getTheme().main : getTheme().subAlt;

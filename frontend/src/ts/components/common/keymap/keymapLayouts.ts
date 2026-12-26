@@ -55,19 +55,19 @@ type LayoutKey = Omit<KeyDefinition, "legends"> & {
 export type KeymapLayout = LayoutKey[][];
 
 const staggeredBottomRow: LayoutKey[] = [
-  { legend: Ctrl, width: 1.25, isExtraKey: true },
-  { legend: Meta, width: 1.25, isExtraKey: true },
-  { legend: Alt, width: 1.25, isExtraKey: true },
+  { legend: Ctrl, code: "ControlLeft", width: 1.25, isExtraKey: true },
+  { legend: Meta, code: "MetaLeft", width: 1.25, isExtraKey: true },
+  { legend: Alt, code: "AltLeft", width: 1.25, isExtraKey: true },
   {
     isLayoutIndicator: true,
     width: 6,
     x: 3.5,
     extraKeysOverride: { width: 6.25, x: 0 },
   },
-  { legend: Alt, width: 1.25, isExtraKey: true },
-  { legend: Meta, width: 1.25, isExtraKey: true },
-  { legend: Hyper, width: 1.25, isExtraKey: true },
-  { legend: Ctrl, width: 1.25, isExtraKey: true },
+  { legend: Alt, code: "AltRight", width: 1.25, isExtraKey: true },
+  { legend: Meta, code: "MetaRight", width: 1.25, isExtraKey: true },
+  { legend: Hyper, code: "ContextMenu", width: 1.25, isExtraKey: true },
+  { legend: Ctrl, code: "ControlRight", width: 1.25, isExtraKey: true },
 ];
 
 const staggeredAnsi: KeymapLayout = [
@@ -98,10 +98,10 @@ const staggeredAnsi: KeymapLayout = [
     { legend: Enter, width: 2.25, isExtraKey: true },
   ]),
   buildRow("row4", [
-    { legend: Shift, width: 2.25, isExtraKey: true },
+    { legend: Shift, code: "ShiftLeft", width: 2.25, isExtraKey: true },
     { layoutPosition: { col: 0 }, x: 1.5, extraKeysOverride: { x: 0 } },
     ...addLayoutKeys(9, { start: 1 }),
-    { legend: Shift, width: 2.75, isExtraKey: true },
+    { legend: Shift, code: "ShiftRight", width: 2.75, isExtraKey: true },
   ]),
   staggeredBottomRow,
 ];
@@ -134,10 +134,10 @@ const staggeredIso: KeymapLayout = [
     { layoutPosition: { col: 11 } },
   ]),
   buildRow("row4", [
-    { legend: Shift, width: 1.25, isExtraKey: true },
+    { legend: Shift, code: "ShiftLeft", width: 1.25, isExtraKey: true },
     { layoutPosition: { col: 0 }, x: 0.25, extraKeysOverride: { x: 0 } },
     ...addLayoutKeys(10, { start: 1 }),
-    { legend: Shift, width: 2.75, isExtraKey: true },
+    { legend: Shift, code: "ShiftRight", width: 2.75, isExtraKey: true },
   ]),
   staggeredBottomRow,
 ];
@@ -237,18 +237,18 @@ const stenoMatrix: KeymapLayout = [
 ];
 
 const matrixBottomRow: LayoutKey[] = [
-  { legend: Ctrl, isExtraKey: true },
-  { legend: Meta, isExtraKey: true },
-  { legend: Alt, isExtraKey: true },
+  { legend: Ctrl, code: "ControlLeft", isExtraKey: true },
+  { legend: Meta, code: "MetaLeft", isExtraKey: true },
+  { legend: Alt, code: "AltLeft", isExtraKey: true },
   {
     isLayoutIndicator: true,
     width: 4,
     x: 3,
     extraKeysOverride: { width: 6, x: 0 },
   },
-  { legend: Alt, isExtraKey: true },
-  { legend: HyperShort, isExtraKey: true },
-  { legend: Ctrl, isExtraKey: true },
+  { legend: Alt, code: "AltRight", isExtraKey: true },
+  { legend: HyperShort, code: "ContextMenu", isExtraKey: true },
+  { legend: Ctrl, code: "ControlRight", isExtraKey: true },
 ];
 
 const matrix: KeymapLayout = [
@@ -273,7 +273,7 @@ const matrix: KeymapLayout = [
     { layoutPosition: { col: 10 }, isExtraKey: true },
   ]),
   buildRow("row4", [
-    { legend: Shift, isExtraKey: true },
+    { legend: Shift, code: "ShiftLeft", isExtraKey: true },
     ...addLayoutKeys(10),
     { legend: EnterShort, isExtraKey: true },
   ]),
@@ -301,8 +301,16 @@ const splitMatrix: KeymapLayout = [
 ];
 
 const aliceBottomRow: LayoutKey[] = [
-  { legend: Ctrl, width: 1.5, isExtraKey: true, x: 1 },
-  { legend: Alt, width: 1.5, isExtraKey: true, rotation: 10, x: 1, y: 0.25 },
+  { legend: Ctrl, code: "ControlLeft", width: 1.5, isExtraKey: true, x: 1 },
+  {
+    legend: Alt,
+    code: "AltLeft",
+    width: 1.5,
+    isExtraKey: true,
+    rotation: 10,
+    x: 1,
+    y: 0.25,
+  },
   {
     legend: " ",
     width: 3,
@@ -311,7 +319,14 @@ const aliceBottomRow: LayoutKey[] = [
     x: 2.3,
     extraKeysOverride: { x: 0, y: 0.6, width: 2 },
   },
-  { legend: Meta, width: 1.5, isExtraKey: true, rotation: 10, y: 0.9 },
+  {
+    legend: Meta,
+    code: "MetaLeft",
+    width: 1.5,
+    isExtraKey: true,
+    rotation: 10,
+    y: 0.9,
+  },
   {
     isLayoutIndicator: true,
     width: 3,
@@ -320,8 +335,15 @@ const aliceBottomRow: LayoutKey[] = [
     y: 0.7,
     extraKeysOverride: { x: 0.65, y: 0.7, width: 2.75 },
   },
-  { legend: Alt, width: 1.5, isExtraKey: true, rotation: -10, y: 0.3 },
-  { legend: Ctrl, width: 1.5, isExtraKey: true, x: 2.25 },
+  {
+    legend: Alt,
+    code: "AltRight",
+    width: 1.5,
+    isExtraKey: true,
+    rotation: -10,
+    y: 0.3,
+  },
+  { legend: Ctrl, code: "ControlRight", width: 1.5, isExtraKey: true, x: 2.25 },
 ];
 
 const alice: KeymapLayout = [
@@ -376,7 +398,7 @@ const alice: KeymapLayout = [
     { legend: Enter, width: 2.25, isExtraKey: true },
   ]),
   buildRow("row4", [
-    { legend: Shift, width: 2.25, isExtraKey: true, x: 1 },
+    { legend: Shift, code: "ShiftLeft", width: 2.25, isExtraKey: true, x: 1 },
     { layoutPosition: { col: 0 }, x: 0.45, extraKeysOverride: { x: 0 } },
     { layoutPosition: { col: 1 }, rotation: 10, y: 0.25 },
     { layoutPosition: { col: 2 }, rotation: 10, y: 0.45 },
@@ -388,7 +410,7 @@ const alice: KeymapLayout = [
     { layoutPosition: { col: 7 }, rotation: -10, y: 0.2 },
     { layoutPosition: { col: 8 } },
     { layoutPosition: { col: 9 } },
-    { legend: Shift, width: 1.75, isExtraKey: true },
+    { legend: Shift, code: "ShiftRight", width: 1.75, isExtraKey: true },
     { legend: "fn", isExtraKey: true },
   ]),
   aliceBottomRow,
@@ -446,7 +468,7 @@ const aliceIso: KeymapLayout = [
     { layoutPosition: { col: 11 } },
   ]),
   buildRow("row4", [
-    { legend: Shift, width: 1.25, isExtraKey: true, x: 1 },
+    { legend: Shift, code: "ShiftLeft", width: 1.25, isExtraKey: true, x: 1 },
     { layoutPosition: { col: 0 }, isExtraKey: true },
     { layoutPosition: { col: 1 }, x: 0.45, extraKeysOverride: { x: 0 } },
     { layoutPosition: { col: 2 }, rotation: 10, y: 0.25 },
@@ -460,7 +482,7 @@ const aliceIso: KeymapLayout = [
     { layoutPosition: { col: 9 } },
     { layoutPosition: { col: 10 } },
 
-    { legend: Shift, width: 1.75, isExtraKey: true },
+    { legend: Shift, code: "ShiftRight", width: 1.75, isExtraKey: true },
     { legend: "fn", isExtraKey: true },
   ]),
   aliceBottomRow,

@@ -7,12 +7,9 @@ import {
   on,
 } from "solid-js";
 
+import type { RenderedWord } from "../../../states/words-render";
+
 import { getConfig } from "../../../config/store";
-import {
-  RenderedWord,
-  trackTypoHintsLayout,
-  wordsRenderState,
-} from "../../../states/words-render";
 import {
   createTypoHints,
   MergedTypoHint,
@@ -67,10 +64,14 @@ export function TypoHints(props: {
   word: RenderedWord;
   /** the word's rendered letter `index` */
   getLetter: (index: number) => HTMLElement | undefined;
+  /** zen: no text to hint */
+  rendersLettersFromInput: boolean;
+  /** re-runs the caller whenever the hints have to re-measure */
+  trackLayout: () => void;
 }): JSXElement {
   const hints = createMemo(
     () =>
-      wordsRenderState.rendersLettersFromInput
+      props.rendersLettersFromInput
         ? []
         : createTypoHints(
             props.word.text,
@@ -82,7 +83,7 @@ export function TypoHints(props: {
   );
   // anything that can move the word's letters re-measures
   const measureKey = createMemo<MeasureKey>(() => {
-    trackTypoHintsLayout();
+    props.trackLayout();
     return {
       hints: hints(),
       input: props.word.input,

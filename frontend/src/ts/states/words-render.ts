@@ -1,22 +1,20 @@
 import { batch } from "solid-js";
 import { createStore, produce } from "solid-js/store";
-import { createTrigger } from "../hooks/createTrigger";
 import { createFrameBuffer } from "../utils/frame-buffer";
 import type { Direction } from "../utils/strings";
 
 /**
- * Display state of the test words (#words). A view cache: the event log stays
- * the source of truth for input, TestWords for the words themselves.
+ * What a Words component renders: the words and the progress of the player it
+ * follows on them (input, active word). A view cache: for the local test, the
+ * event log stays the source of truth for input, TestWords for the words.
  *
  * Writers (input path) only touch a plain buffer. One shared animation frame
  * applies the buffer to the reactive store inside a batch, then runs the
- * onWordsFlushed hook against the updated DOM. replaceWords (restart, not the
- * input path) renders and runs the hook right away.
+ * flushed hooks against the updated DOM. replaceWords (restart, not the input
+ * path) renders and runs the hooks right away.
  *
- * Exceptions, applied immediately: the first rendered word/line break indices
- * are only raised by layout code (line jump, tape scroll), so it can measure
- * the result. The typo hints layout is only invalidated outside the input
- * path (font, resize, layout).
+ * Which words and lines a Words shows (line jump, tape scroll) is that Words'
+ * own layout state, not part of this.
  */
 
 /** What rendering needs from a test word. */
@@ -41,15 +39,13 @@ export type RenderedWord = {
   endsLine: boolean;
 };
 
-type WordsRenderState = {
+export type WordsRenderState = {
   words: RenderedWord[];
-  /** words below this index are not rendered (line jump, tape scroll) */
-  firstRenderedWordIndex: number;
   /**
-   * line breaks of words below this index are not rendered (line jump). Tape
-   * scroll hides words only, their line breaks keep the lines in place
+   * bumped whenever the words are replaced or reset: layout state kept for
+   * the previous words (first rendered word and line) no longer applies
    */
-  firstRenderedLineBreakIndex: number;
+  generation: number;
   /**
    * hidden words keep their line breaks: set once a word ends a line this test
    * (zen: typed newline), stays set after zen backspace
@@ -62,24 +58,6 @@ type WordsRenderState = {
    */
   rendersLettersFromInput: boolean;
 };
-
-const [store, setStore] = createStore<WordsRenderState>(emptyState());
-
-/** Read-only reactive view for the Words component. */
-export const wordsRenderState: Readonly<WordsRenderState> = store;
-
-const [trackTypoHintsLayout, triggerTypoHintsLayout] = createTrigger();
-
-/** Re-runs the caller whenever typo hints have to re-measure their letters. */
-export { trackTypoHintsLayout };
-
-/**
- * Letter widths may have changed (font, resize): typo hints re-measure. Not
- * part of the input path, applies immediately.
- */
-export function invalidateTypoHintsLayout(): void {
-  triggerTypoHintsLayout();
-}
 
 type Buffer = {
   truncateTo: number | undefined;
@@ -103,236 +81,259 @@ export type WordsFlush = {
   updatedWords: number[];
 };
 
-const buffer = createFrameBuffer<Buffer>(
-  () => ({
-    truncateTo: undefined,
-    appended: [],
-    inputs: new Map(),
-    activeWordIndex: undefined,
-    wordChange: undefined,
-    typed: new Map(),
-  }),
-  applyBuffer,
-);
-let flushedHook: ((flushed: WordsFlush) => void) | undefined;
+/** A Words' render source: its reactive state and its writers. */
+export type WordsRender = {
+  /** Read-only reactive view for the Words component. */
+  state: Readonly<WordsRenderState>;
+  /**
+   * Runs `hook` after every flush and replaceWords, once the DOM reflects the
+   * state. Returns the unregister.
+   */
+  onFlushed: (hook: (flushed: WordsFlush) => void) => () => void;
+  /** Input written for a word that hasn't been flushed yet. */
+  getPendingWordInput: (index: number) => string | undefined;
+  appendRenderedWord: (word: WordToRender) => void;
+  setWordInput: (
+    index: number,
+    input: string,
+    composition?: string,
+    /** stop on letter: `input` includes the blocked letter, this excludes it */
+    acceptedLength?: number,
+  ) => void;
+  setActiveWord: (index: number, change?: "forward" | "back") => void;
+  setWordTyped: (index: number, isTyped: boolean) => void;
+  /** Drops all words from `length` on (zen backspace). */
+  truncateWords: (length: number) => void;
+  /**
+   * Replaces the words (restart). Not for the input path: cancels a pending
+   * flush, renders now and runs the flushed hooks, so the new words can be
+   * measured right after. Call it outside a batch or effect: Solid holds the
+   * DOM updates until those end, and the hooks would measure the old words.
+   */
+  replaceWords: (
+    words: WordToRender[],
+    options: {
+      activeWordIndex: number;
+      /** letters come from the input */
+      zen?: boolean;
+    },
+  ) => void;
+  /** Frees the words: cancels a pending flush, empties the state. */
+  reset: () => void;
+};
 
-/**
- * Runs `hook` after every flush and replaceWords, once the DOM reflects the
- * store. Returns the unregister.
- */
-export function onWordsFlushed(
-  hook: (flushed: WordsFlush) => void,
-): () => void {
-  flushedHook = hook;
-  return () => {
-    // a remount may have registered a new hook already
-    if (flushedHook === hook) flushedHook = undefined;
-  };
-}
-
-function createRenderedWord(index: number, word: WordToRender): RenderedWord {
-  const text = word.display;
-  return {
-    index,
-    text,
-    direction: word.direction,
-    input: "",
-    acceptedLength: 0,
-    composition: "",
-    isTyped: false,
-    // zen: from the input
-    endsLine: !store.rendersLettersFromInput && text.includes("\n"),
-  };
-}
-
-function applyBuffer(b: Buffer): void {
-  batch(() => {
-    let endsLine = false;
-    // 1. structure: truncate, then append
-    setStore(
-      "words",
-      produce((words) => {
-        if (b.truncateTo !== undefined && b.truncateTo < words.length) {
-          words.length = b.truncateTo;
-        }
-        for (const appended of b.appended) {
-          const word = createRenderedWord(words.length, appended);
-          endsLine ||= word.endsLine;
-          words.push(word);
-        }
-      }),
-    );
-    // 2. letters
-    for (const [index, { input, composition, acceptedLength }] of b.inputs) {
-      if (store.words[index] === undefined) continue;
-      if (store.rendersLettersFromInput) {
-        const inputEndsLine = input.includes("\n");
-        endsLine ||= inputEndsLine;
-        setStore("words", index, {
-          input,
-          acceptedLength,
-          composition,
-          endsLine: inputEndsLine,
-        });
-      } else {
-        setStore("words", index, { input, acceptedLength, composition });
-      }
-    }
-    if (endsLine && !store.keepsLineBreaks) setStore("keepsLineBreaks", true);
-    // 3. active index, typed
-    if (b.activeWordIndex !== undefined) {
-      setStore("renderedActiveWordIndex", b.activeWordIndex);
-    }
-    for (const [index, isTyped] of b.typed) {
-      if (store.words[index] === undefined) continue;
-      setStore("words", index, "isTyped", isTyped);
-    }
-  });
-
-  // 4. imperative layout against the updated DOM
-  flushedHook?.({
-    newWords: false,
-    wordChange: b.wordChange,
-    updatedWords: [...b.inputs.keys()],
-  });
-}
-
-/** Input written for a word that hasn't been flushed yet. */
-export function getPendingWordInput(index: number): string | undefined {
-  return buffer.peek().inputs.get(index)?.input;
-}
-
-export function appendRenderedWord(word: WordToRender): void {
-  buffer.write((b) => b.appended.push(word));
-}
-
-export function setWordInput(
-  index: number,
-  input: string,
-  composition = "",
-  /** stop on letter: `input` includes the blocked letter, this excludes it */
-  acceptedLength = input.length,
-): void {
-  buffer.write((b) =>
-    b.inputs.set(index, { input, composition, acceptedLength }),
-  );
-}
-
-export function setActiveWord(
-  index: number,
-  change?: "forward" | "back",
-): void {
-  buffer.write((b) => {
-    b.activeWordIndex = index;
-    if (change !== undefined) b.wordChange = change;
-  });
-}
-
-export function setWordTyped(index: number, isTyped: boolean): void {
-  buffer.write((b) => b.typed.set(index, isTyped));
-}
-
-/**
- * Tape scroll: stops rendering words below `index`, keeping their line breaks.
- * Not for the input path: renders synchronously so the caller can measure the
- * updated DOM.
- */
-export function setFirstRenderedWordIndex(index: number): void {
-  setStore("firstRenderedWordIndex", (current) => Math.max(current, index));
-}
-
-/**
- * Line jump: stops rendering words below `index` and their line breaks. Not
- * for the input path, renders synchronously like setFirstRenderedWordIndex.
- */
-export function setFirstRenderedLine(index: number): void {
-  batch(() => {
-    setFirstRenderedWordIndex(index);
-    setStore("firstRenderedLineBreakIndex", (current) =>
-      Math.max(current, index),
-    );
-  });
-}
-
-/** Whether the word is rendered, as of the last flush. Reactive. */
-export function isWordRendered(index: number): boolean {
-  return index >= store.firstRenderedWordIndex;
-}
-
-/**
- * First word with anything mounted: its word, or only its line break (tape).
- * Reactive.
- */
-export function firstMountedIndex(): number {
-  // without line breaks, hidden words mount nothing
-  return store.keepsLineBreaks
-    ? store.firstRenderedLineBreakIndex
-    : store.firstRenderedWordIndex;
-}
-
-/** Drops all words from `length` on (zen backspace). */
-export function truncateWords(length: number): void {
-  const pending = buffer.peek();
-  const committed = pending.truncateTo ?? store.words.length;
-  if (length >= committed + pending.appended.length) return;
-  buffer.write((b) => {
-    if (length < committed) {
-      b.truncateTo = length;
-      b.appended = [];
-    } else {
-      b.appended.length = length - committed;
-    }
-    for (const index of [...b.inputs.keys()]) {
-      if (index >= length) b.inputs.delete(index);
-    }
-    for (const index of [...b.typed.keys()]) {
-      if (index >= length) b.typed.delete(index);
-    }
-  });
-}
-
-function emptyState(options: { zen?: boolean } = {}): WordsRenderState {
+function emptyState(
+  generation: number,
+  options: { zen?: boolean } = {},
+): WordsRenderState {
   return {
     words: [],
-    firstRenderedWordIndex: 0,
-    firstRenderedLineBreakIndex: 0,
+    generation,
     keepsLineBreaks: false,
     renderedActiveWordIndex: 0,
     rendersLettersFromInput: options.zen ?? false,
   };
 }
 
-/**
- * Replaces the words (restart). Not for the input path: cancels a pending
- * flush, renders now and runs the onWordsFlushed hook, so the new words can be
- * measured right after. Call it outside a batch or effect: Solid holds the DOM
- * updates until those end, and the hook would measure the old words.
- */
-export function replaceWords(
-  words: WordToRender[],
-  options: {
-    activeWordIndex: number;
-    /** letters come from the input */
-    zen?: boolean;
-  },
-): void {
-  buffer.clear();
-  batch(() => {
-    setStore(emptyState(options));
-    const rendered = words.map((word, index) =>
-      createRenderedWord(index, word),
-    );
-    setStore({
-      words: rendered,
-      keepsLineBreaks: rendered.some((word) => word.endsLine),
-      renderedActiveWordIndex: options.activeWordIndex,
+/** Creates a render source for a Words component. */
+export function createWordsRender(): WordsRender {
+  const [store, setStore] = createStore<WordsRenderState>(emptyState(0));
+  const flushedHooks = new Set<(flushed: WordsFlush) => void>();
+
+  function runFlushedHooks(flushed: WordsFlush): void {
+    for (const hook of flushedHooks) hook(flushed);
+  }
+
+  function createRenderedWord(index: number, word: WordToRender): RenderedWord {
+    const text = word.display;
+    return {
+      index,
+      text,
+      direction: word.direction,
+      input: "",
+      acceptedLength: 0,
+      composition: "",
+      isTyped: false,
+      // zen: from the input
+      endsLine: !store.rendersLettersFromInput && text.includes("\n"),
+    };
+  }
+
+  function applyBuffer(b: Buffer): void {
+    batch(() => {
+      let endsLine = false;
+      // 1. structure: truncate, then append
+      setStore(
+        "words",
+        produce((words) => {
+          if (b.truncateTo !== undefined && b.truncateTo < words.length) {
+            words.length = b.truncateTo;
+          }
+          for (const appended of b.appended) {
+            const word = createRenderedWord(words.length, appended);
+            endsLine ||= word.endsLine;
+            words.push(word);
+          }
+        }),
+      );
+      // 2. letters
+      for (const [index, { input, composition, acceptedLength }] of b.inputs) {
+        if (store.words[index] === undefined) continue;
+        if (store.rendersLettersFromInput) {
+          const inputEndsLine = input.includes("\n");
+          endsLine ||= inputEndsLine;
+          setStore("words", index, {
+            input,
+            acceptedLength,
+            composition,
+            endsLine: inputEndsLine,
+          });
+        } else {
+          setStore("words", index, { input, acceptedLength, composition });
+        }
+      }
+      if (endsLine && !store.keepsLineBreaks) setStore("keepsLineBreaks", true);
+      // 3. active index, typed
+      if (b.activeWordIndex !== undefined) {
+        setStore("renderedActiveWordIndex", b.activeWordIndex);
+      }
+      for (const [index, isTyped] of b.typed) {
+        if (store.words[index] === undefined) continue;
+        setStore("words", index, "isTyped", isTyped);
+      }
     });
-  });
-  flushedHook?.({ newWords: true, wordChange: undefined, updatedWords: [] });
+
+    // 4. imperative layout against the updated DOM
+    runFlushedHooks({
+      newWords: false,
+      wordChange: b.wordChange,
+      updatedWords: [...b.inputs.keys()],
+    });
+  }
+
+  const buffer = createFrameBuffer<Buffer>(
+    () => ({
+      truncateTo: undefined,
+      appended: [],
+      inputs: new Map(),
+      activeWordIndex: undefined,
+      wordChange: undefined,
+      typed: new Map(),
+    }),
+    applyBuffer,
+  );
+
+  return {
+    state: store,
+    onFlushed(hook) {
+      flushedHooks.add(hook);
+      return () => flushedHooks.delete(hook);
+    },
+    getPendingWordInput(index) {
+      return buffer.peek().inputs.get(index)?.input;
+    },
+    appendRenderedWord(word) {
+      buffer.write((b) => b.appended.push(word));
+    },
+    setWordInput(index, input, composition = "", acceptedLength) {
+      buffer.write((b) =>
+        b.inputs.set(index, {
+          input,
+          composition,
+          acceptedLength: acceptedLength ?? input.length,
+        }),
+      );
+    },
+    setActiveWord(index, change) {
+      buffer.write((b) => {
+        b.activeWordIndex = index;
+        if (change !== undefined) b.wordChange = change;
+      });
+    },
+    setWordTyped(index, isTyped) {
+      buffer.write((b) => b.typed.set(index, isTyped));
+    },
+    truncateWords(length) {
+      const pending = buffer.peek();
+      const committed = pending.truncateTo ?? store.words.length;
+      if (length >= committed + pending.appended.length) return;
+      buffer.write((b) => {
+        if (length < committed) {
+          b.truncateTo = length;
+          b.appended = [];
+        } else {
+          b.appended.length = length - committed;
+        }
+        for (const index of [...b.inputs.keys()]) {
+          if (index >= length) b.inputs.delete(index);
+        }
+        for (const index of [...b.typed.keys()]) {
+          if (index >= length) b.typed.delete(index);
+        }
+      });
+    },
+    replaceWords(words, options) {
+      buffer.clear();
+      batch(() => {
+        setStore(emptyState(store.generation + 1, options));
+        const rendered = words.map((word, index) =>
+          createRenderedWord(index, word),
+        );
+        setStore({
+          words: rendered,
+          keepsLineBreaks: rendered.some((word) => word.endsLine),
+          renderedActiveWordIndex: options.activeWordIndex,
+        });
+      });
+      runFlushedHooks({
+        newWords: true,
+        wordChange: undefined,
+        updatedWords: [],
+      });
+    },
+    reset() {
+      buffer.clear();
+      setStore(emptyState(store.generation + 1));
+    },
+  };
 }
 
-/** Frees the words (result shown): cancels a pending flush, empties the store. */
-export function resetWordsRender(): void {
-  buffer.clear();
-  setStore(emptyState());
+let testWordRenderedCheck: ((index: number) => boolean) | undefined;
+
+/**
+ * Registers the test page's Words' check of which words it renders (line
+ * jump, tape scroll). Returns the unregister.
+ */
+export function registerTestWordRenderedCheck(
+  check: (index: number) => boolean,
+): () => void {
+  testWordRenderedCheck = check;
+  return () => {
+    // a remount may have registered a new check already
+    if (testWordRenderedCheck === check) testWordRenderedCheck = undefined;
+  };
 }
+
+/**
+ * Whether the local test's word `index` is rendered on the test page (not
+ * removed by a line jump or tape scroll). True with no Words mounted.
+ */
+export function isWordRendered(index: number): boolean {
+  return testWordRenderedCheck?.(index) ?? true;
+}
+
+/** The local test's render source, fed by the input path. */
+export const localWordsRender = createWordsRender();
+
+// the local test's writers, for the input path and the test page
+export const wordsRenderState = localWordsRender.state;
+export const {
+  appendRenderedWord,
+  setWordInput,
+  setActiveWord,
+  setWordTyped,
+  truncateWords,
+  replaceWords,
+  getPendingWordInput,
+} = localWordsRender;
+export const resetWordsRender = localWordsRender.reset;

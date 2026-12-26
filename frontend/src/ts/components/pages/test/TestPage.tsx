@@ -19,13 +19,13 @@ import { getGlarsesMode } from "../../../states/glarses-mode";
 import { skipBreakdownEvent } from "../../../states/header";
 import { listenForModifierKeys } from "../../../states/modifiers";
 import { listenForMonkeyKeys } from "../../../states/monkey";
+import { listenForPressedKeys } from "../../../states/pressed-keys";
 import { setHighlightedWordRange } from "../../../states/result";
 import {
   isFocusMode,
   getLayoutfluidTimerText,
   isLayoutfluidTimerVisible,
   isTestInitFailed,
-  isWordsWrapperHidden,
   resetIncompleteTests,
   setFocusMode,
   setLayoutfluidTimerVisible,
@@ -35,6 +35,7 @@ import {
   setTestFadedOut,
 } from "../../../states/test";
 import { replaceWords, resetWordsRender } from "../../../states/words-render";
+import * as Funbox from "../../../test/engine/funbox/funbox";
 import {
   getActiveWordIndex,
   getRestartOptions,
@@ -49,7 +50,6 @@ import {
   isLongTest,
 } from "../../../test/engine/test-settings";
 import * as TestWords from "../../../test/engine/test-words";
-import * as Funbox from "../../../test/funbox/funbox";
 import {
   leaveTestPage,
   onRestartButtonClick,
@@ -83,7 +83,7 @@ import { TestResult } from "./result/TestResult";
 import { TestConfig } from "./TestConfig";
 import { TestInitFailed } from "./TestInitFailed";
 import { TestKeymap } from "./TestKeymap";
-import { Words, wordsModeClasses } from "./Words";
+import { TestPageWords } from "./TestPageWords";
 import { WordsInput } from "./WordsInput";
 
 /**
@@ -98,7 +98,6 @@ export function TestPage(): JSXElement {
   onCleanup(leaveTestPage);
 
   let typingTestRef: HTMLDivElement | undefined;
-  let wordsWrapperRef: HTMLDivElement | undefined;
   let resultRef: HTMLDivElement | undefined;
 
   onMount(() => {
@@ -114,6 +113,7 @@ export function TestPage(): JSXElement {
     markTestPageMounted(signal);
     listenForModifierKeys(signal);
     listenForMonkeyKeys(signal);
+    listenForPressedKeys(signal);
     // any previously rendered words are gone, start a fresh test
     void restartTest({ noAnim: true });
 
@@ -429,22 +429,12 @@ export function TestPage(): JSXElement {
         <div class="full-width">
           <LiveStatsMini />
         </div>
-        <div
-          id="wordsWrapper"
-          data-ui-element="wordsWrapper"
-          ref={(el) => (wordsWrapperRef = el)}
-          class={cn("content-grid full-width", wordsModeClasses(), {
-            hidden: isWordsWrapperHidden(),
-          })}
-          translate="no"
-          onClick={() => focusWordsEvent.dispatch({ force: false })}
-        >
+        <TestPageWords>
           <WordsInput />
           <div class="contents">
             <OutOfFocusWarning />
           </div>
-          <Words wordsWrapperRef={() => wordsWrapperRef} />
-        </div>
+        </TestPageWords>
 
         <div>
           <CompositionDisplay />

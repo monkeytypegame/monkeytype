@@ -1,11 +1,8 @@
-import { getTestSettings } from "../../../test/engine/test-settings";
 import { CaretStyle } from "@monkeytype/schemas/configs";
 import { EasingParam, JSAnimation } from "animejs";
 import { createSignal } from "solid-js";
 
 import { getConfig } from "../../../config/store";
-import { setMainCaretPosition } from "../../../states/test";
-import * as TestWords from "../../../test/engine/test-words";
 import { ElementWithUtils } from "../../../utils/dom";
 import { getTotalInlineMargin } from "../../../utils/misc";
 import type { Direction } from "../../../utils/strings";
@@ -76,6 +73,13 @@ export class Caret {
   private readyToResetMarginTop: boolean = false;
   private readyToResetMarginLeft: boolean = false;
   private isMainCaret: boolean;
+  private getWord: (
+    index: number,
+  ) => { text: string; direction: Direction | undefined } | undefined;
+  private isZen: () => boolean;
+  private onPosition:
+    | ((position: { x: number; y: number }) => void)
+    | undefined;
   private cumulativeTapeMarginCorrection: number = 0;
 
   private posAnimation: JSAnimation | null = null;
@@ -91,10 +95,21 @@ export class Caret {
       wordsWrapper: () => HTMLElement;
       /** the elements of the words it goes to */
       wordRegistry: WordRegistry;
+      /** the text and direction of word `index` */
+      getWord: (
+        index: number,
+      ) => { text: string; direction: Direction | undefined } | undefined;
+      /** zen: words have no text, letters come from the input */
+      isZen: () => boolean;
+      /** main caret: where it's heading, in page coordinates */
+      onPosition?: (position: { x: number; y: number }) => void;
     },
   ) {
     this.element = new ElementWithUtils(element);
     this.wordRegistry = options.wordRegistry;
+    this.getWord = options.getWord;
+    this.isZen = options.isZen;
+    this.onPosition = options.onPosition;
     this.isMainCaret = options.isMainCaret;
     this.getStyle = options.style;
     this.getWordsWrapper = options.wordsWrapper;
@@ -297,8 +312,8 @@ export class Caret {
     // the main caret still measures while off: monkey power sparks where it
     // would be
     if (this.style === "off" && !this.isMainCaret) return;
-    const testWord = TestWords.words.get(options.wordIndex);
-    const wordLength = Array.from(testWord?.display ?? "").length;
+    const testWord = this.getWord(options.wordIndex);
+    const wordLength = Array.from(testWord?.text ?? "").length;
     // the typed letters, before clamping to the word's letters below
     const inputLength = options.letterIndex;
 
@@ -309,7 +324,7 @@ export class Caret {
     // we also clamp the letterIndex to be within the range of actual letters
     // anything beyond just goes to the edge of the word
     let side: "beforeLetter" | "afterLetter" = "beforeLetter";
-    if (getTestSettings().mode === "zen") {
+    if (this.isZen()) {
       if (options.letterIndex > 0) {
         side = "afterLetter";
         options.letterIndex -= 1;
@@ -406,10 +421,11 @@ export class Caret {
 
   /** Publishes where the caret is heading (`left`/`top` in its offset parent). */
   private publishPosition(left: number, top: number): void {
+    if (this.onPosition === undefined) return;
     const parent = this.element.native.offsetParent;
     if (parent === null) return;
     const rect = parent.getBoundingClientRect();
-    setMainCaretPosition({
+    this.onPosition({
       x: rect.left + window.scrollX + left,
       y: rect.top + window.scrollY + top + this.getHeight() / 2,
     });
