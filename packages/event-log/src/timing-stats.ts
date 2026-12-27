@@ -34,6 +34,12 @@ export type DistStats = {
   // half alone still sits in generator territory
   spreadLow: number | null;
   spreadHigh: number | null;
+  // how far the values trail past the body, each side, relative to the
+  // median: (p10-p1)/p50 and (p99-p90)/p50. hands tail off; a generator
+  // drawing from a fixed range stops at a hard floor or ceiling and reads
+  // near 0. p1/p99 rather than min/max, so one stray key can't set the edge
+  tailLow: number | null;
+  tailHigh: number | null;
   // correlation between each value and the one before it. the only thing here
   // that is not order invariant - every other stat is identical if the array is
   // shuffled. sigmas is how far from zero that sits under the independence
@@ -471,11 +477,13 @@ export function computeDistStats(values: number[]): DistStats | null {
   const quantile = (p: number): number =>
     sorted[Math.floor(p * (sorted.length - 1))] as number;
 
+  const p1 = quantile(0.01);
   const p10 = quantile(0.1);
   const p25 = quantile(0.25);
   const p50 = quantile(0.5);
   const p75 = quantile(0.75);
   const p90 = quantile(0.9);
+  const p99 = quantile(0.99);
 
   const mean = values.reduce((a, b) => a + b, 0) / values.length;
   const m2 = values.reduce((a, b) => a + (b - mean) ** 2, 0) / values.length;
@@ -496,6 +504,8 @@ export function computeDistStats(values: number[]): DistStats | null {
     maxOverMedian: p50 > 0 ? (sorted[sorted.length - 1] as number) / p50 : null,
     spreadLow: p50 > 0 ? (p50 - p10) / p50 : null,
     spreadHigh: p50 > 0 ? (p90 - p50) / p50 : null,
+    tailLow: p50 > 0 ? (p10 - p1) / p50 : null,
+    tailHigh: p50 > 0 ? (p99 - p90) / p50 : null,
     autocorrelation: computeAutocorrelation(values),
     runsZ: computeRunsZ(values),
     drift: computeDrift(values),

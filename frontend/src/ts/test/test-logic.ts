@@ -42,6 +42,7 @@ import {
 import { showConfetti } from "../elements/confetti";
 import * as Arrays from "../utils/arrays";
 import { getGlarsesMode } from "../states/glarses-mode";
+import { getPbConfetti } from "../states/pb-confetti";
 import { getSarcasticResultMessage } from "../states/sarcastic-result-message";
 import { getCustomTextIndicator } from "../states/core";
 import { getUserId, isAuthenticated } from "../auth/state";
@@ -55,7 +56,7 @@ import {
   resetIncompleteTests,
   setIsPaceRepeat,
   setIsRepeated,
-  setLastSignedOutResult,
+  setLastSignedOutData,
   isRestartAnimating,
   setTestInitError,
   setTestInitFailed,
@@ -911,8 +912,15 @@ function onResult({
     // logged out
     void logAnalyticsEvent("testCompletedNoLogin");
     if (!dontSave) {
-      // if its valid save it for later
-      setLastSignedOutResult(completedEvent);
+      // if its valid save it for later; the log always goes with it: whether
+      // the server needs it depends on the user who signs in
+      setLastSignedOutData({
+        result: completedEvent,
+        compressedEventLog: compressEventLog(eventLog).catch((e: unknown) => {
+          console.error("Failed to encode the event log", e);
+          return undefined;
+        }),
+      });
     }
     dontSave = true;
   }
@@ -1072,7 +1080,7 @@ async function saveResult(
       getFunbox(result.funbox),
     );
 
-    if (localPb !== undefined) {
+    if (localPb !== undefined && getPbConfetti()) {
       showConfetti();
     }
     setCrownType("normal");

@@ -8,7 +8,7 @@ export async function setup(): Promise<void> {
 
   //use testcontainer to start mongodb
   console.log("\x1b[36mMongoDB starting...\x1b[0m");
-  const mongoContainer = new GenericContainer("mongo:5.0.13")
+  const mongoContainer = new GenericContainer("mongo:5.0.32")
     .withExposedPorts(27017)
     .withWaitStrategy(Wait.forListeningPorts());
 
