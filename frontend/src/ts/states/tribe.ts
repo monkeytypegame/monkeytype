@@ -772,6 +772,17 @@ export function hasAnyRaceParticipantFinished(): boolean {
   );
 }
 
+/** The race is over, but a racer still in the room has no result yet. */
+export function isAwaitingResults(): boolean {
+  if (store.room?.state !== TribeTypes.ROOM_STATE.RACE_AWAITING_RESULTS) {
+    return false;
+  }
+  return store.race.participants.some((participant) => {
+    const user = store.room?.users[participant.id];
+    return user !== undefined && user.isFinished !== true;
+  });
+}
+
 export function getRacePosition(userId: string): RacePosition | undefined {
   return store.race.positions[userId];
 }

@@ -5,6 +5,7 @@ import {
   getRaceCountdown,
   getResultsTimer,
   getRoomState,
+  isAwaitingResults,
 } from "../../../states/tribe";
 import { ROOM_STATE } from "../../../tribe/types";
 import { cn } from "../../../utils/cn";
@@ -25,8 +26,9 @@ function finishCountdown(): string | undefined {
 /**
  * room countdowns, faded out while nothing counts down: the race start (and,
  * with `largeFinish`, the time left to finish) as a large number, the others
- * as a pill with their label, in the same spot. `muted`: sub colored, while
- * typing in focus mode
+ * as a pill with their label, in the same spot. The pill also says when the
+ * room waits for a racer's result. `muted`: sub colored, while typing in focus
+ * mode
  */
 export function TribeTimer(props: {
   class?: string;
@@ -35,28 +37,23 @@ export function TribeTimer(props: {
 }): JSXElement {
   const large = (): string | undefined =>
     raceStart() ?? (props.largeFinish === true ? finishCountdown() : undefined);
-  // the pill's countdown: to the next race of a match, else the results
-  // timer (finish, get ready). None while the large number counts
-  const currentTimer = (): { label: string; value: string | undefined } => {
+  // the pill's text: the countdown to the next race of a match, the wait for
+  // results, else the results timer (finish, get ready). None while the large
+  // number counts, nor for a label without a count (the finish timer's, set
+  // before anyone finishes)
+  const pill = createMemo((): string | undefined => {
     const nextRace = getNextRaceCountdown();
-    if (nextRace !== undefined) {
-      return { label: "Next race in", value: nextRace };
-    }
-    if (large() !== undefined) return { label: "", value: undefined };
-    return getResultsTimer();
-  };
-  // while fading out, keep the last countdown's text instead of whatever
-  // timer label falls through
-  const shown = createMemo<{ label: string; value: string | undefined }>(
-    (previous) => {
-      const timer = currentTimer();
-      // a label without a count (the finish timer's, set before anyone
-      // finishes) would widen the hidden pill and shift the header's right side
-      return timer.value !== undefined ? timer : previous;
-    },
-    { label: "", value: undefined },
+    if (nextRace !== undefined) return `Next race in: ${nextRace}s`;
+    if (isAwaitingResults()) return "Waiting for everyone's results";
+    if (large() !== undefined) return undefined;
+    const { label, value } = getResultsTimer();
+    return value !== undefined ? `${label}: ${value}s` : undefined;
+  });
+  // the last text stays while fading out: another would change the hidden
+  // pill's width and shift the header's right side
+  const shownPill = createMemo<string | undefined>(
+    (previous) => pill() ?? previous,
   );
-  const isCounting = (): boolean => currentTimer().value !== undefined;
   // the last number stays while fading out
   const shownLarge = createMemo<string | undefined>(
     (previous) => large() ?? previous,
@@ -68,11 +65,11 @@ export function TribeTimer(props: {
         class={cn(
           "rounded bg-main px-4 py-2 text-bg transition-[opacity,background-color] duration-125 [grid-area:1/1]",
           props.muted && "bg-sub",
-          !isCounting() && "opacity-0",
+          pill() === undefined && "opacity-0",
         )}
         data-ui-element="tribeResultsTimer"
       >
-        {shown().label}: {shown().value ?? "-"}s
+        {shownPill()}
       </div>
       <div
         class={cn(

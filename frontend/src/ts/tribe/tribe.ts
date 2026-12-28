@@ -148,6 +148,9 @@ function updateRoomState(state: TribeTypes.RoomState): void {
       label: "Time left for everyone to finish",
       value: undefined,
     });
+  } else if (state === TribeTypes.ROOM_STATE.RACE_AWAITING_RESULTS) {
+    // the time left to finish no longer counts
+    setResultsTimer({ ...getResultsTimer(), value: undefined });
   } else if (state === TribeTypes.ROOM_STATE.SHOWING_RESULTS) {
     setResultsTimer({
       label: "Time left for everyone to get ready",

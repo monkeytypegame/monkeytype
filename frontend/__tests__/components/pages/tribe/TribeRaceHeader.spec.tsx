@@ -214,6 +214,30 @@ describe("TribeRaceHeader", () => {
     TribeState.setResultsTimer({ label: "", value: undefined });
   });
 
+  it("says it waits for results while a racer's is missing", () => {
+    enterRoom([makeUser("a"), makeUser("b")]);
+    startRace();
+    const { container } = render(() => <TribeRaceHeader />);
+    const timer = container.querySelector(
+      '[data-ui-element="tribeResultsTimer"]',
+    );
+    // the finish timer ran out: its last count is still set
+    TribeState.setResultsTimer({
+      label: "Time left for everyone to finish",
+      value: "0",
+    });
+
+    TribeState.setRoomState(ROOM_STATE.RACE_AWAITING_RESULTS);
+    expect(timer).toHaveTextContent(/^Waiting for everyone's results$/);
+    expect(timer).not.toHaveClass("opacity-0");
+
+    TribeState.setResultsTimer({ label: "", value: undefined });
+    TribeState.setUserResult("a", undefined);
+    expect(timer).not.toHaveClass("opacity-0");
+    TribeState.setUserResult("b", undefined);
+    expect(timer).toHaveClass("opacity-0");
+  });
+
   it("with largeFinish, counts the time left to finish as a large number", () => {
     const timer = (container: HTMLElement): HTMLElement | null =>
       container.querySelector('[data-ui-element="tribeResultsTimer"]');
