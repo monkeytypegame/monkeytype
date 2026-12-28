@@ -195,10 +195,18 @@ export function TribeMenu(): JSXElement {
           onClick={() => void tribeSocket.out.dev?.room()}
         />
       </Show>
-      <div class="col-span-2 mt-8 text-sub">
-        Remember: things will break, and the server will go down randomly.
-        Results are not saved here. If you find a problem please report it
-        (ideally with steps on how to reproduce the issue).
+      <div class="col-span-2 mt-8 grid gap-4 text-sub">
+        <p>
+          Tribe is in beta, which means this is just the beginning! There are
+          more things to come. If you have any ideas or suggestions, please send
+          them via email or on Discord.
+        </p>
+        <p>
+          If you find an issue please report it, ideally with steps on how to
+          reproduce it.
+        </p>
+        <p>Hope you have fun!</p>
+        <p class="text-right">Miodec</p>
       </div>
     </div>
   );
