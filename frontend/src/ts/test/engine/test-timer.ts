@@ -14,6 +14,7 @@ import {
 } from "./events/live-cache";
 import { getChars } from "@monkeytype/event-log/stats";
 import { getActiveWordIndex, isTestActive, setTimerLiveStats } from "./state";
+import { isTribeTest } from "../../states/tribe";
 
 export type TimerHandlers = {
   onFinish: () => void;
@@ -256,15 +257,17 @@ function timerStep(now: number, catchingUp: boolean): void {
     const failed = checkIfFailed(wpmAndRaw, acc);
     if (!failed) checkIfTimeIsUp(testTime);
 
-    // a test started without a keypress (tribe race) and nothing typed:
-    // finish it. Per-second counts only cover completed intervals, so check
-    // the whole log
-    const hasKeypresses = eventLog.events.some(
-      (e) => e.type === "input" && e.data.inputType === "insertText",
-    );
-
-    if (testTime >= 3 && !hasKeypresses) {
-      onFinish();
+    // a tribe race starts without a keypress: if nothing was typed, finish
+    // it. Other tests start on the first input, so this never applies to
+    // them. An IME composing its first word (composition events) counts as typing. Per-second
+    // counts only cover completed intervals, so check the whole log
+    if (isTribeTest() && testTime >= 3) {
+      const hasTyped = eventLog.events.some(
+        (e) =>
+          (e.type === "input" && e.data.inputType === "insertText") ||
+          e.type === "composition",
+      );
+      if (!hasTyped) onFinish();
     }
   }
 
