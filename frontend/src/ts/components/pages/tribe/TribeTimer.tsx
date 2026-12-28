@@ -64,6 +64,8 @@ export function TribeTimer(props: {
       <div
         class={cn(
           "rounded bg-main px-4 py-2 text-bg transition-[opacity,background-color] duration-125 [grid-area:1/1]",
+          // leaves a phone's header room for its title
+          "max-sm:max-w-[10rem] max-sm:px-2 max-sm:text-xs",
           props.muted && "bg-sub",
           pill() === undefined && "opacity-0",
         )}

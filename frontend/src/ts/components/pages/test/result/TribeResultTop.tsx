@@ -107,7 +107,7 @@ export function TribeResultTop(props: {
         </Show>
         <table class="w-full border-collapse">
           <thead class="text-xs text-sub">
-            <tr class="[&_span]:opacity-50 [&>td]:px-2 [&>td]:text-right [&>td:first-child]:pl-0 [&>td:first-child]:text-left">
+            <tr class="[&_span]:opacity-50 [&>td]:px-2 [&>td]:text-right max-sm:[&>td]:px-1 [&>td:first-child]:pl-0 [&>td:first-child]:text-left">
               <td></td>
               <Show when={getWinsDotsCount() !== undefined}>
                 <td class="text-left!">wins</td>
@@ -118,7 +118,7 @@ export function TribeResultTop(props: {
               {/* mid-match the wins (or health) are the standings */}
               <Show when={!isMatchInProgress()}>
                 <td>position</td>
-                <td></td>
+                <td class="max-sm:hidden"></td>
               </Show>
               <Show when={isInfinite()}>
                 <td>time</td>
@@ -128,17 +128,18 @@ export function TribeResultTop(props: {
                 <br />
                 <span>accuracy</span>
               </td>
-              <td>
+              {/* a phone has room for the standings and the wpm */}
+              <td class="max-sm:hidden">
                 raw
                 <br />
                 <span>consistency</span>
               </td>
-              <td>
+              <td class="max-sm:hidden">
                 characters
                 <br />
                 <span>other</span>
               </td>
-              <td></td>
+              <td class="max-sm:hidden"></td>
             </tr>
           </thead>
           <tbody>
@@ -255,7 +256,7 @@ function ResultRow(props: {
   return (
     <tr
       class={cn(
-        "group text-text [&>td]:px-2 [&>td]:text-right [&>td]:transition-opacity [&>td:first-child]:pl-0 [&>td:first-child]:text-left [&>td:last-child]:pr-0",
+        "group text-text [&>td]:px-2 [&>td]:text-right [&>td]:transition-opacity max-sm:[&>td]:px-1 [&>td:first-child]:pl-0 [&>td:first-child]:text-left [&>td:last-child]:pr-0",
         isMe() && "text-main",
         // the name cell fades its name only: quick chats stay clear
         isFaded() &&
@@ -267,13 +268,13 @@ function ResultRow(props: {
           <TribeQuickChats userId={id()} />
           <div
             class={cn(
-              "flex items-center gap-2 transition-opacity",
+              "flex items-center gap-2 transition-opacity max-sm:max-w-[7rem]",
               isFaded() && "opacity-25 group-hover:opacity-100",
             )}
           >
             {/* tribe sends no xp; a guest has no discord avatar: the fallback icon */}
             <User
-              class="justify-start"
+              class="min-w-0 justify-start max-sm:[&>div:last-child]:max-w-full max-sm:[&>div:last-child]:truncate"
               avatarFallback="user-circle"
               user={{
                 uid: id(),
@@ -321,9 +322,9 @@ function ResultRow(props: {
           <td>
             {/* members who left lost their health */}
             <Show when={user()?.health !== undefined}>
-              <div class="flex items-center gap-2">
+              <div class="flex items-center gap-2 max-sm:gap-1">
                 <TribeHealthBar
-                  class="w-24"
+                  class="w-24 max-sm:w-12"
                   health={user()?.health ?? 0}
                   startingHealth={startingHealth()}
                 />
@@ -337,14 +338,14 @@ function ResultRow(props: {
         )}
       </Show>
       <Show when={!isMatchInProgress()}>
-        <td class="w-16">
+        <td class="w-16 max-sm:w-auto">
           <div class="block text-[1.4rem] leading-[1.4rem]">
             {position() !== undefined
               ? getOrdinalNumberString(position()?.position ?? 0)
               : "-"}
           </div>
         </td>
-        <td>
+        <td class="max-sm:hidden">
           <div
             class={cn("relative w-5", !isWinner() && "invisible")}
             {...(isDominating()
@@ -378,7 +379,7 @@ function ResultRow(props: {
           <MiniCrown userId={id()} stat="acc" />
         </div>
       </td>
-      <td>
+      <td class="max-sm:hidden">
         <div class={statClass}>
           <span>{hasResult() ? result()?.raw : "-"}</span>
           <MiniCrown userId={id()} stat="raw" />
@@ -390,11 +391,11 @@ function ResultRow(props: {
           <MiniCrown userId={id()} stat="consistency" />
         </div>
       </td>
-      <td>
+      <td class="max-sm:hidden">
         <div>{hasResult() ? result()?.charStats.join("/") : "-"}</div>
         <div class="opacity-50">{other()}</div>
       </td>
-      <td class="w-1/3">
+      <td class="w-1/3 max-sm:hidden">
         <Show
           when={hasResult()}
           fallback={

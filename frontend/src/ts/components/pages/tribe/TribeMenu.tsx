@@ -138,10 +138,10 @@ export function TribeMenu(): JSXElement {
       <div class="col-span-2 my-4 h-1 rounded bg-sub-alt"></div>
       <Show when={getMatchmakingQueues().length > 0}>
         {/* titles sit nearer their buttons than the section above */}
-        <div class="col-span-2 grid grid-rows-[auto_8rem] gap-2">
+        <div class="col-span-2 grid gap-2 sm:grid-rows-[auto_8rem]">
           <div class="text-sub">matchmaking</div>
           {/* as many queues as the server has, sharing the row */}
-          <div class="flex gap-4">
+          <div class="flex flex-col gap-4 sm:flex-row">
             <For each={getMatchmakingQueues()}>
               {(queue) => (
                 <MenuButton
@@ -157,9 +157,9 @@ export function TribeMenu(): JSXElement {
           </div>
         </div>
       </Show>
-      <div class="col-span-2 mt-4 grid grid-rows-[auto_8rem] gap-2">
+      <div class="col-span-2 mt-4 grid gap-2 sm:grid-rows-[auto_8rem]">
         <div class="text-sub">custom rooms</div>
-        <div class="grid grid-cols-3 gap-4">
+        <div class="grid gap-4 sm:grid-cols-3">
           <MenuButton
             icon="fa-users"
             text="Create room"

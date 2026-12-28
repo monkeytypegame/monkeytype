@@ -54,7 +54,7 @@ export function TribeBrowsePublicRoomsModal(): JSXElement {
             {(room) => (
               <button
                 type="button"
-                class="grid grid-cols-[1fr_1fr_3fr_auto] gap-2 rounded p-4 text-left text-sub [grid-template-areas:'name_name_name_chevron''state_players_config_chevron'] hover:bg-sub-alt"
+                class="grid grid-cols-[1fr_1fr_3fr_auto] justify-items-start gap-2 rounded p-4 text-left text-sub [grid-template-areas:'name_name_name_chevron''state_players_config_chevron'] hover:bg-sub-alt max-sm:grid-cols-[auto_auto_1fr_auto]"
                 onClick={() => {
                   joinRoom(room.id, true);
                   hideModal(modalId);

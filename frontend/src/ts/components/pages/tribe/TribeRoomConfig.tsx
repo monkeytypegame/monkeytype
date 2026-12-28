@@ -337,7 +337,7 @@ export function TribeRoomConfig(props: { class?: string }): JSXElement {
 function SettingRow(props: { item: RoomDisplay }): JSXElement {
   const value = (): string => itemValue(props.item);
   return (
-    <div class="grid grid-cols-[1fr_10rem] items-center gap-4">
+    <div class="grid grid-cols-[1fr_10rem] items-center gap-4 max-sm:grid-cols-[1fr_8rem] max-sm:gap-2">
       <div class="flex items-center gap-[0.5em] text-sub">
         <Fa icon={props.item.icon} fixedWidth />
         {props.item.name}

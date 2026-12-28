@@ -111,9 +111,13 @@ export function TribeLobby(): JSXElement {
         </Show>
         <RoomHeader />
         <TribeRoomSettingsBar />
-        <div class="grid h-[25rem] grid-cols-[3fr_1fr] gap-8">
-          <TribeChat isActive={getRoutePage() === "tribe"} />
-          <TribeUserPills />
+        <div class="grid gap-8 sm:h-[25rem] sm:grid-cols-[3fr_1fr]">
+          <TribeChat
+            class="max-sm:h-[20rem]"
+            isActive={getRoutePage() === "tribe"}
+          />
+          {/* above the chat on a phone */}
+          <TribeUserPills class="max-sm:-order-1 max-sm:max-h-[15rem]" />
         </div>
         <TribeInviteLink />
       </div>
@@ -136,7 +140,7 @@ function MatchmakingSpectate(): JSXElement {
         <TribeResultTop hideTimer />
       </Show>
       {/* as large as the lobby's start button */}
-      <div class="grid grid-flow-col justify-center gap-4">
+      <div class="grid justify-center gap-4 sm:grid-flow-col">
         <Show when={!isMatchInProgress()}>
           <Button
             class="h-[4.5em] w-[14rem]"
@@ -161,6 +165,7 @@ function RoomHeader(): JSXElement {
   const userCount = (): number => Object.keys(getRoom()?.users ?? {}).length;
   return (
     <TribeHeader
+      class="max-sm:grid-cols-1 max-sm:gap-4"
       title={getRoom()?.name}
       subtitle={
         <>
@@ -172,7 +177,7 @@ function RoomHeader(): JSXElement {
       right={() => (
         <TribeRoomButtons
           location="lobby"
-          class="grid-flow-col grid-cols-[14rem_auto_auto]"
+          class="grid-flow-col grid-cols-[14rem_auto_auto] max-sm:grid-cols-[1fr_auto_auto]"
         />
       )}
     />

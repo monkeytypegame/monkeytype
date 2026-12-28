@@ -20,7 +20,10 @@ export function TribeHeader(props: {
   const muted = (): boolean => props.mutesInFocus === true && isFocusMode();
   return (
     <div
-      class={cn("grid grid-cols-[1fr_auto] items-center gap-8", props.class)}
+      class={cn(
+        "grid grid-cols-[1fr_auto] items-center gap-8 max-sm:gap-4",
+        props.class,
+      )}
       data-ui-element={props["data-ui-element"]}
     >
       <div class="grid">

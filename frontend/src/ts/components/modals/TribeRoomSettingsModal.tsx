@@ -12,7 +12,7 @@ export function TribeRoomSettingsModal(): JSXElement {
       title={isLeader() ? "Room settings" : "Room info"}
       modalClass="max-w-2xl"
     >
-      <div class="grid gap-4">
+      <div class="grid grid-cols-1 gap-4">
         <TribeRoomProperties />
         <div class="h-1 rounded bg-sub-alt"></div>
         <TribeRoomConfig />
