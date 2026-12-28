@@ -25,22 +25,31 @@ import { AppRoute, AppRouter } from "@ts-rest/core";
 
 export const REQUEST_MULTIPLIER = isDevEnvironment() ? 100 : 1;
 
-export const customHandler = (
+function createLimitHandler(
+  source: string,
+): (
   req: ExpressRequestWithContext,
-  _res: Response,
-  _next: NextFunction,
-  _options: Options,
-): void => {
-  if (req.ctx.decodedToken.type === "ApeKey") {
+  res: Response,
+  next: NextFunction,
+  options: Options,
+) => void {
+  return (req) => {
+    if (req.ctx.decodedToken.type === "ApeKey") {
+      throw new MonkeyError(
+        statuses.APE_KEY_RATE_LIMIT_EXCEEDED.code,
+        statuses.APE_KEY_RATE_LIMIT_EXCEEDED.message,
+        source,
+      );
+    }
     throw new MonkeyError(
-      statuses.APE_KEY_RATE_LIMIT_EXCEEDED.code,
-      statuses.APE_KEY_RATE_LIMIT_EXCEEDED.message,
+      429,
+      "Request limit reached, please try again later.",
+      source,
     );
-  }
-  throw new MonkeyError(429, "Request limit reached, please try again later.");
-};
+  };
+}
 
-const getKey = (req: Request, _res: Response): string => {
+export const getKey = (req: Request, _res: Response): string => {
   const ip =
     (req.headers["cf-connecting-ip"] as string) ||
     (req.headers["x-forwarded-for"] as string) ||
@@ -63,17 +72,20 @@ const getKeyWithUid = (
 function initialiseLimiters(): Record<RateLimiterId, RateLimitRequestHandler> {
   const keys = Object.keys(limits) as RateLimiterId[];
 
-  const convert = (options: RateLimitOptions): RateLimitRequestHandler => {
+  const convert = (
+    id: RateLimiterId,
+    options: RateLimitOptions,
+  ): RateLimitRequestHandler => {
     return rateLimit({
       windowMs: convertWindowToMs(options.window),
       limit: options.max * REQUEST_MULTIPLIER,
-      handler: customHandler,
+      handler: createLimitHandler(id),
       keyGenerator: getKeyWithUid,
     });
   };
 
   return keys.reduce((output, key) => {
-    output[key] = convert(limits[key]);
+    output[key] = convert(key, limits[key]);
     return output;
   }, {}) as Record<RateLimiterId, RateLimitRequestHandler>;
 }
@@ -147,6 +159,7 @@ export const rootRateLimiter = rateLimit({
     throw new MonkeyError(
       429,
       "Maximum API request (root) limit reached. Please try again later.",
+      "root rate limit",
     );
   },
 });
@@ -177,6 +190,7 @@ export async function badAuthRateLimiterHandler(
       throw new MonkeyError(
         429,
         "Too many bad authentication attempts, please try again later.",
+        "bad authentication rate limit",
       );
     }
   } catch (error) {
@@ -209,5 +223,5 @@ export const webhookLimit = rateLimit({
   windowMs: 1000,
   limit: 1 * REQUEST_MULTIPLIER,
   keyGenerator: getKeyWithUid,
-  handler: customHandler,
+  handler: createLimitHandler("webhookLimit"),
 });
