@@ -100,7 +100,7 @@ export function TribeMenu(): JSXElement {
         class="col-span-2"
         title={
           <>
-            Welcome to <span class="text-main">Tribe</span>
+            Welcome to <span class="text-main">Tribe</span> Beta
           </>
         }
         subtitle={
