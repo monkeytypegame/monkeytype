@@ -91,18 +91,20 @@ monkeytype. Change both together.
 - [ ] **Deploys end every race.** Creating a room, joining matchmaking and
       starting a race are refused during the 60 s warning
       (`src/utils/restarting.ts`). Still to do: decide on a rollout strategy.
-- [ ] **CI** that runs build, lint, tests and the audit, for both repos. Today
+- [ ] **CI** (not for now) that runs build, lint, tests and the audit, for both repos. Today
       only local pre-push hooks do.
-- [ ] **Documented `.env.example`** (`TRIBE_TICKET_PUBLIC_KEYS`, `LOG_LEVEL`,
-      `PACKED_PACKETS`) and startup validation of the env (server).
-- [ ] **Clean up.**
-  - Server: delete `index_old.js` and `src/handlers/exception.ts`; set
-    `serveClient: false`; stop sending `X-Powered-By: Express`; move
-    `pino-pretty` to devDependencies (the last audit warning, via fast-copy).
-  - Client: `frontend/test-commandline.js`, the root `deploy-dev` script (it
-    calls a script that doesn't exist), the `console.log`s in
-    `utils/random.ts` and `tribe-chart-controller.ts:460`, `createTribeRoom`
-    on `window` (`console-globals.ts:33`), unused `#devButtons` styles.
+- [x] **Documented `.env.example`** and startup validation of the env (server).
+      Done: every setting is checked on start (`src/utils/settings.ts`), a bad
+      one stops the server with a message naming it.
+- [x] **Clean up.** Done: the dead server and client files, `pino-pretty` out
+      of the production image (`pnpm audit --prod` is clean), no socket.io
+      client or `X-Powered-By` from the server, the broken `deploy-dev`
+      script, the leftover `console.log`s, `createTribeRoom` on `window` and
+      the `#devButtons` styles.
+- [ ] **Bun reads messages up to 16 MB before they're refused** (server). The
+      limit in `src/server/bun-websocket-limit.ts` worked on Bun 1.3.10, not on
+      1.5: it logs a warning on start. The parser still refuses anything over
+      48 KB, but only once it's all in memory.
 - [ ] **Latency metrics** in monitoring.
 - [x] **`setReady(false)` and `setChatting(false)` broadcast to everyone, for
       every player** (server). Done: around a race they're reset silently, the
@@ -136,7 +138,7 @@ monkeytype. Change both together.
 **Server**
 
 - socket.io 4.8.4 (engine.io 6.6.13, ws 8.23.3), express 5.3.0, zod 4.6.7;
-  `pnpm audit --prod` down from 1 critical and 15 high to 1 moderate.
+  `pnpm audit --prod` down from 1 critical and 15 high to none.
 - An error in a room's timers, a result or a disconnect ends only that room
   (`RoomEntity.contain`); one user's error removes only that user. A bad
   outgoing event is logged and not sent.

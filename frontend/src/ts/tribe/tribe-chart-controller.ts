@@ -457,8 +457,6 @@ export async function updateChartMaxValues(): Promise<void> {
       ? 0
       : Math.floor(minValue / 10) * 10;
 
-  console.log("Updating tribe mini chart max values to ", chartmaxval);
-
   for (const userId of Object.keys(charts)) {
     if (charts[userId]) {
       const scales = charts[userId].options.scales;

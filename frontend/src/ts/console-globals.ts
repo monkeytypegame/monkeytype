@@ -30,7 +30,6 @@ Object.assign(window, {
   qsr,
   lastEventLog: () => getResultData()?.eventLog ?? null,
   currentEventLog: buildEventLog,
-  createTribeRoom: TribeSocket.out.room.create,
   ...(isDevEnvironment()
     ? {
         tribe: Tribe,
