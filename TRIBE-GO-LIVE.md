@@ -103,9 +103,9 @@ monkeytype. Change both together.
     `utils/random.ts` and `tribe-chart-controller.ts:460`, `createTribeRoom`
     on `window` (`console-globals.ts:33`), unused `#devButtons` styles.
 - [ ] **Latency metrics** in monitoring.
-- [ ] **`setReady(false)` and `setChatting(false)` broadcast to everyone, for
-      every player** (server, `user.ts`): 2,500 messages at the end of a race
-      in a room of 50. Send only when the value changes.
+- [x] **`setReady(false)` and `setChatting(false)` broadcast to everyone, for
+      every player** (server). Done: around a race they're reset silently, the
+      room's one combined update already has them.
 - [ ] **Matchmaking joins run one at a time and scan every room; the public
       room list and `system_stats` scan everything** (server). With 1,500
       players at most that's a few hundred rooms, fine for launch.
