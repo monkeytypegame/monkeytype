@@ -94,6 +94,8 @@ const ResultBaseSchema = z.object({
   difficulty: DifficultySchema.optional(),
   numbers: z.boolean().optional(),
   punctuation: z.boolean().optional(),
+  // a tribe race: the client sends true, else leaves it out
+  tribe: z.boolean().optional(),
 });
 
 export const ResultSchema = ResultBaseSchema.extend({

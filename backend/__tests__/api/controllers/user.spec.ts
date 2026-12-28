@@ -2001,6 +2001,7 @@ describe("user controller test", () => {
       _id: "66c61b7a2a65715e66a0cc95",
       name: "newPreset",
       pb: { no: true, yes: true },
+      tribe: { no: true, yes: true },
       difficulty: { normal: true, expert: false, master: false },
       mode: {
         words: false,
@@ -2102,6 +2103,7 @@ describe("user controller test", () => {
           '"_id" Required',
           '"name" Required',
           '"pb" Required',
+          '"tribe" Required',
           '"difficulty" Required',
           '"mode" Required',
           '"words" Required',

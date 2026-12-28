@@ -50,6 +50,7 @@ export function buildDbResult(
     isPb: isPb,
     bailedOut: ce.bailedOut,
     blindMode: ce.blindMode,
+    tribe: ce.tribe,
     name: userName,
   };
 
@@ -57,6 +58,7 @@ export function buildDbResult(
   //reduces object size on the database and on the rest api
   if (!ce.bailedOut) delete res.bailedOut;
   if (!ce.blindMode) delete res.blindMode;
+  if (ce.tribe !== true) delete res.tribe;
   if (!ce.lazyMode) delete res.lazyMode;
   if (ce.difficulty === "normal") delete res.difficulty;
   if (ce.funbox.length === 0) delete res.funbox;

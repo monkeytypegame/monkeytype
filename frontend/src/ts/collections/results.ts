@@ -68,6 +68,7 @@ export type NormalizedLocalResult<M extends Mode> = Omit<
   | "incompleteTestSeconds"
   | "afkDuration"
   | "tags"
+  | "tribe"
 > & {
   bailedOut: boolean;
   blindMode: boolean;
@@ -82,6 +83,7 @@ export type NormalizedLocalResult<M extends Mode> = Omit<
   incompleteTestSeconds: number;
   afkDuration: number;
   tags: string[];
+  tribe: boolean;
   //calculated values
   words: number;
   timeTyping: number;
@@ -98,6 +100,7 @@ export { getLastResult };
 export type ResultsQueryState = {
   difficulty: NormalizedLocalResult<Mode>["difficulty"][];
   pb: NormalizedLocalResult<Mode>["isPb"][];
+  tribe: NormalizedLocalResult<Mode>["tribe"][];
   mode: NormalizedLocalResult<Mode>["mode"][];
   words: ("10" | "25" | "50" | "100" | "custom")[];
   time: ("15" | "30" | "60" | "120" | "custom")[];
@@ -255,6 +258,7 @@ function normalizeResult(
   result.restartCount ??= 0;
   result.incompleteTestSeconds ??= 0;
   result.afkDuration ??= 0;
+  result.tribe ??= false;
 
   result.tags ??= [];
   if (knownTagIds !== undefined) {
@@ -529,6 +533,7 @@ export function buildResultsQuery(state: ResultsQueryState) {
     .where(({ r }) => gte(r.timestamp, state.timestamp))
     .where(({ r }) => inArray(r.difficulty, state.difficulty))
     .where(({ r }) => inArray(r.isPb, state.pb))
+    .where(({ r }) => inArray(r.tribe, state.tribe))
     .where(({ r }) => inArray(r.mode, state.mode))
     .where(({ r }) => inArray(r.punctuation, state.punctuation))
     .where(({ r }) => inArray(r.numbers, state.numbers))
@@ -566,6 +571,7 @@ export function createResultsQueryState(
   return {
     difficulty: valueFilter(filters.difficulty),
     pb: boolFilter(filters.pb),
+    tribe: boolFilter(filters.tribe),
     mode: valueFilter(filters.mode),
     words: valueFilter(filters.words),
     time: valueFilter(filters.time),

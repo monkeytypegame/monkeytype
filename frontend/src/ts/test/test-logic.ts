@@ -825,6 +825,8 @@ function onResult({
   const invalid = check !== "ok" && check !== "failed";
 
   const completedEvent = structuredClone(ce) as CompletedEvent;
+  // the account's results can be filtered by it
+  if (isTribeTest()) completedEvent.tribe = true;
 
   if (isRepeated() || difficultyFailed) {
     if (getConfig.resultSaving) {

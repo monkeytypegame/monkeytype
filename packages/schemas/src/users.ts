@@ -27,6 +27,13 @@ export const ResultFiltersSchema = z.object({
       yes: z.boolean(),
     })
     .strict(),
+  // tribe races. Older saved filters have none: the client fills in its default
+  tribe: z
+    .object({
+      no: z.boolean(),
+      yes: z.boolean(),
+    })
+    .strict(),
   difficulty: z.record(DifficultySchema, z.boolean()),
   mode: z.record(ModeSchema, z.boolean()),
   words: z.record(DefaultWordsModeSchema.or(z.literal("custom")), z.boolean()),

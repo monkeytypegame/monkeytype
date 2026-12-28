@@ -27,6 +27,10 @@ const mockResultFilter: ResultFilters = {
     no: true,
     yes: true,
   },
+  tribe: {
+    no: true,
+    yes: true,
+  },
   difficulty: {
     normal: true,
     expert: false,

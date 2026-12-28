@@ -12,12 +12,10 @@ monkeytype. Change both together.
 
 ## Blocks launch
 
-- [ ] **Results aren't saved, for anyone** (client branch, backend). The body
-      of `addResult` (`backend/src/api/controllers/result.ts`) is commented out
-      under `// todo remove`: it answers "Result added" and writes no results,
-      XP, PBs, streaks or leaderboard entries. `pathOverride` is hardcoded to
-      `""` (`backend/src/api/routes/index.ts:40`), which ignores
-      `API_PATH_OVERRIDE`. Neither is on master: restore both from it.
+- [x] **Results aren't saved, for anyone** (client branch, backend). Done:
+      `addResult` and `API_PATH_OVERRIDE` are restored from master, so every
+      result is saved again. Tribe races save `tribe: true` on the result, and
+      the account page filters by it.
 - [ ] **Ship the server and client together.**
   - Server: master has the race tick performance work, Bun 1.5, the admission
     queue and version 26.12.28, not pushed.

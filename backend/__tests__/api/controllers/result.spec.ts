@@ -678,6 +678,23 @@ describe("result controller test", () => {
         15.1 + 2 - 5, //duration + incompleteTestSeconds-afk
       );
     });
+    it("should save a tribe race as tribe, and leave the field out otherwise", async () => {
+      //WHEN
+      await mockApp
+        .post("/results")
+        .set("Authorization", `Bearer ${uid}`)
+        .send({ result: buildCompletedEvent({ tribe: true }) })
+        .expect(200);
+      await mockApp
+        .post("/results")
+        .set("Authorization", `Bearer ${uid}`)
+        .send({ result: buildCompletedEvent() })
+        .expect(200);
+
+      //THEN
+      expect(resultAddMock.mock.calls[0]?.[1]).toHaveProperty("tribe", true);
+      expect(resultAddMock.mock.calls[1]?.[1]).not.toHaveProperty("tribe");
+    });
     it("should add first result finished before signup within the grace", async () => {
       //GIVEN
       resultGetLastTimestampMock.mockRejectedValue(

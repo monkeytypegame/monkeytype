@@ -326,6 +326,7 @@ export function Filters(props: {
             <ButtonGroup text="time" icon="fa-clock" group="time" />
             <ButtonGroup text="punctuation" icon="fa-at" group="punctuation" />
             <ButtonGroup text="numbers" icon="fa-hashtag" group="numbers" />
+            <ButtonGroup text="tribe" icon="fa-satellite" group="tribe" />
 
             <Show when={getTags().length > 0}>
               <Dropdown
@@ -381,6 +382,8 @@ function fromCurrentSettings(tags: readonly Tag[]): ResultFilters {
 
   filters.pb.no = true;
   filters.pb.yes = true;
+  filters.tribe.no = true;
+  filters.tribe.yes = true;
 
   filters.difficulty[getConfig.difficulty] = true;
   filters.mode[getConfig.mode] = true;
