@@ -19,7 +19,7 @@ import { enterRoom, makeUser } from "../__harness__/tribe-room";
 
 const messages = (): string[] => getNotifications().map((it) => it.message);
 
-describe("tribe's time and word limits", () => {
+describe("tribe's config limits", () => {
   beforeEach(async () => {
     TribeState.setRoom(undefined);
     await applyConfig(getDefaultConfig());
@@ -57,6 +57,23 @@ describe("tribe's time and word limits", () => {
     expect(setConfig("time", MAX_TIME_SECONDS + 1)).toBe(false);
     expect(messages()).toEqual(["Tribe rooms are limited to 24 hours"]);
     expect(getConfig).toMatchObject({ mode, time, words });
+  });
+
+  it("refuses zen mode in a room, changing nothing", () => {
+    setConfig("punctuation", true);
+    leadRoom();
+    expect(setConfig("mode", "zen")).toBe(false);
+    expect(messages()).toEqual(["Zen mode isn't available in Tribe rooms"]);
+    expect(getConfig).toMatchObject({ mode: "time", punctuation: true });
+  });
+
+  it("creating a room from zen mode uses time, the user's own stays", () => {
+    expect(setConfig("mode", "zen")).toBe(true);
+    expect(getTribeConfig().mode).toBe("time");
+    expect(messages()).toEqual([
+      "Zen mode isn't available in Tribe rooms, using time mode",
+    ]);
+    expect(getConfig.mode).toBe("zen");
   });
 
   it("outside a room there is no limit", () => {

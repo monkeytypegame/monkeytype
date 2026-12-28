@@ -171,6 +171,15 @@ export function getTribeConfig(): TribeTypes.RoomConfig {
 
   test.customText = getLimitedCustomText();
 
+  // creating a room from zen mode, which tribe doesn't have
+  if (getConfig.mode === "zen") {
+    test.mode = "time";
+    showNoticeNotification(
+      "Zen mode isn't available in Tribe rooms, using time mode",
+      { important: true },
+    );
+  }
+
   // creating a room with more than it allows: in a room it can't be set
   for (const key of ["words", "time"] as const) {
     const value = getConfig[key];

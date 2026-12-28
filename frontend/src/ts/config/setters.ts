@@ -99,6 +99,13 @@ function setConfigUntracked<T extends keyof ConfigSchemas.Config>(
     return false;
   }
 
+  // the tribe server has no zen mode, same
+  if (getRoom() !== undefined && key === "mode" && value === "zen") {
+    showNoticeNotification("Zen mode isn't available in Tribe rooms");
+    console.warn(`Could not set config key "mode" to "zen" - in a tribe room.`);
+    return false;
+  }
+
   if (metadata.isBlocked?.({ value, currentConfig: getConfig })) {
     console.warn(
       `Could not set config key "${key}" with value "${JSON.stringify(
