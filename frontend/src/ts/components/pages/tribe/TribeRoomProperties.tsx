@@ -27,6 +27,7 @@ export function TribeRoomProperties(): JSXElement {
       <input
         type="text"
         class="w-full"
+        aria-label="Room name"
         maxLength={MAX_ROOM_NAME_LENGTH}
         value={getRoom()?.name ?? ""}
         disabled={!canEdit()}
@@ -36,7 +37,7 @@ export function TribeRoomProperties(): JSXElement {
         }}
       />
       <div class="mt-2 text-sub">visibility</div>
-      <div class="grid grid-cols-2 gap-2">
+      <div class="grid grid-cols-2 gap-2" role="group" aria-label="Visibility">
         <Button
           text="public"
           active={!isPrivate()}

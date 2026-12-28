@@ -75,6 +75,7 @@ function UserPill(props: { user: User }): JSXElement {
         {props.user.name}
         <Show when={props.user.isLeader}>
           <Fa icon="fa-star" class="ml-2 text-xs" />
+          <span class="sr-only"> (leader)</span>
         </Show>
       </div>
       <div
@@ -91,6 +92,7 @@ function UserPill(props: { user: User }): JSXElement {
           variant="text"
           class="col-start-3 row-span-2 row-start-1 p-0 text-xs"
           fa={{ icon: "fa-cog", fixedWidth: true }}
+          aria-label={`Settings for ${props.user.name}`}
           onClick={() => {
             setTribeUserSettingsUserId(props.user.id);
             showModal("TribeUserSettings");

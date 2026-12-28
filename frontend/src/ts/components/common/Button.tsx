@@ -23,6 +23,8 @@ type BaseProps = {
   dataset?: Record<string, string>;
   tabIndex?: number | string;
   id?: string;
+  /** what a screen reader says, for an icon without a balloon (which sets it) */
+  "aria-label"?: string;
 };
 
 export type ButtonProps = BaseProps & {
@@ -189,6 +191,7 @@ function PlainButton(props: ButtonProps | AnchorProps): JSXElement {
           onClick={(e) => props.onClick?.(e)}
           onMouseEnter={(e) => props.onMouseEnter?.(e)}
           onMouseLeave={(e) => props.onMouseLeave?.(e)}
+          aria-label={props["aria-label"]}
           {...balloonHtmlProps()}
           disabled={props.disabled ?? false}
           data-ui-variant={variant()}
@@ -207,6 +210,7 @@ function PlainButton(props: ButtonProps | AnchorProps): JSXElement {
           href={props.href}
           target={isExternal() ? "_blank" : undefined}
           rel={isExternal() ? "noreferrer noopener" : undefined}
+          aria-label={props["aria-label"]}
           {...balloonHtmlProps()}
           onClick={(e) => props.onClick?.(e)}
           onMouseEnter={(e) => props.onMouseEnter?.(e)}

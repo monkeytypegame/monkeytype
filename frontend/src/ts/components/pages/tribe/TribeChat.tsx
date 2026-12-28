@@ -124,6 +124,10 @@ export function TribeChat(props: {
       <div
         ref={(el) => (messagesEl = el)}
         class="overflow-y-scroll"
+        // a screen reader reads new messages out, once it's done talking
+        role="log"
+        aria-live="polite"
+        aria-label="Chat"
         onScroll={(e) => {
           const el = e.currentTarget;
           stickToBottom =
@@ -177,6 +181,7 @@ export function TribeChat(props: {
           type="text"
           class="my-[0.25em] w-full"
           placeholder="Send a message (press / to focus)"
+          aria-label="Chat message"
           value={getChatInput()}
           onInput={(e) => {
             setChatInput(e.currentTarget.value);
