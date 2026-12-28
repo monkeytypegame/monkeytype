@@ -88,8 +88,9 @@ monkeytype. Change both together.
 
 ## Soon after, or alongside
 
-- [ ] **Deploys end every race.** At least refuse new rooms and matchmaking
-      during the 60 s warning, and decide on a rollout strategy.
+- [ ] **Deploys end every race.** Creating a room, joining matchmaking and
+      starting a race are refused during the 60 s warning
+      (`src/utils/restarting.ts`). Still to do: decide on a rollout strategy.
 - [ ] **CI** that runs build, lint, tests and the audit, for both repos. Today
       only local pre-push hooks do.
 - [ ] **Documented `.env.example`** (`TRIBE_TICKET_PUBLIC_KEYS`, `LOG_LEVEL`,
