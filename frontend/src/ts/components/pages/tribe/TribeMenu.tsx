@@ -199,14 +199,11 @@ export function TribeMenu(): JSXElement {
         <p>
           Tribe is in beta, which means this is just the beginning! There are
           more things to come. If you have any ideas or suggestions, please send
-          them via email or on Discord.
-        </p>
-        <p>
-          If you find an issue please report it, ideally with steps on how to
-          reproduce it.
+          them via email or on Discord, and if you find an issue please report
+          it, ideally with steps on how to reproduce it.
         </p>
         <p>Hope you have fun!</p>
-        <p class="text-right">Miodec</p>
+        <p>- Miodec</p>
       </div>
     </div>
   );
