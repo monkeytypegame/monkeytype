@@ -1,4 +1,5 @@
 import Socket from "../socket";
+import { request } from "../request";
 import * as TribeTypes from "../../types";
 import { isDevEnvironment } from "../../../utils/env";
 import { logPackets } from "../packet-log";
@@ -11,31 +12,15 @@ type VersionCheckResponse = {
 async function versionCheck(
   expectedVersion: string,
 ): Promise<VersionCheckResponse> {
-  return new Promise((resolve) => {
-    Socket.emit(
-      "system_version_check",
-      { version: expectedVersion },
-      (response: VersionCheckResponse) => {
-        resolve(response);
-      },
-    );
-  });
+  return request("system_version_check", { version: expectedVersion });
 }
 
 async function stats(): Promise<TribeTypes.SystemStats> {
-  return new Promise((resolve) => {
-    Socket.emit("system_stats", (response: TribeTypes.SystemStats) => {
-      resolve(response);
-    });
-  });
+  return request("system_stats");
 }
 
 async function time(): Promise<{ serverTime: number }> {
-  return new Promise((resolve) => {
-    Socket.emit("system_time", (response: { serverTime: number }) => {
-      resolve(response);
-    });
-  });
+  return request("system_time");
 }
 
 function connect(callback: () => void): void {

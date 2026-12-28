@@ -2,6 +2,7 @@ import { createSignal, For, JSXElement, Show } from "solid-js";
 
 import { hideLoaderBar, showLoaderBar } from "../../states/loader-bar";
 import { hideModal } from "../../states/modals";
+import { showErrorNotification } from "../../states/notifications";
 import { joinRoom } from "../../tribe/tribe";
 import { getConfigString } from "../../tribe/tribe-config";
 import TribeSocket from "../../tribe/tribe-socket";
@@ -16,10 +17,18 @@ export function TribeBrowsePublicRoomsModal(): JSXElement {
 
   const load = (): void => {
     showLoaderBar();
-    void TribeSocket.out.room.getPublicRooms(0, "").then((r) => {
-      hideLoaderBar();
-      setRooms(r.rooms);
-    });
+    void TribeSocket.out.room.getPublicRooms(0, "").then(
+      (r) => {
+        hideLoaderBar();
+        setRooms(r.rooms);
+      },
+      () => {
+        hideLoaderBar();
+        showErrorNotification("Couldn't load the public rooms", {
+          customTitle: "Tribe",
+        });
+      },
+    );
   };
 
   return (

@@ -1,3 +1,4 @@
+import { tryCatch } from "@monkeytype/util/trycatch";
 import {
   createSignal,
   For,
@@ -14,11 +15,12 @@ import { showModal } from "../../../states/modals";
 import { getRoutePage } from "../../../states/router";
 import { getMatchmakingQueues } from "../../../states/tribe";
 import {
+  createRoom,
+  isCreatingRoom,
   isMatchmakingJoining,
   joinMatchmaking,
   showEnterRoomCodeModal,
 } from "../../../tribe/tribe";
-import { getTribeConfig } from "../../../tribe/tribe-config";
 import tribeSocket from "../../../tribe/tribe-socket";
 import { FaSolidIcon } from "../../../types/font-awesome";
 import { cn } from "../../../utils/cn";
@@ -46,8 +48,6 @@ const pingRefreshMs = 10000;
 export function TribeMenu(): JSXElement {
   const [stats, setStats] = createSignal<MenuStats | undefined>();
   const [isLoadingStats, setIsLoadingStats] = createSignal(false);
-  // disabled until the room is joined - the menu unmounts then
-  const [isCreatingRoom, setIsCreatingRoom] = createSignal(false);
 
   const applyStats = (
     data: Pick<SystemStats, "stats">,
@@ -69,8 +69,10 @@ export function TribeMenu(): JSXElement {
   const refreshStats = async (): Promise<void> => {
     setIsLoadingStats(true);
     const start = performance.now();
-    const data = await tribeSocket.out.system.stats();
+    const { data, error } = await tryCatch(tribeSocket.out.system.stats());
     setIsLoadingStats(false);
+    // no answer: the next refresh tries again
+    if (error) return;
     applyStats(data, Math.round(performance.now() - start));
   };
 
@@ -168,12 +170,7 @@ export function TribeMenu(): JSXElement {
             }
             // the tribe server refuses guests: room_create
             disabled={isCreatingRoom() || !isAuthenticated()}
-            onClick={() => {
-              setIsCreatingRoom(true);
-              tribeSocket.out.room.create(getTribeConfig());
-              // a refused create (a notice says why) leaves the menu open
-              setTimeout(() => setIsCreatingRoom(false), 5000);
-            }}
+            onClick={createRoom}
           />
           <MenuButton
             icon="fa-list"

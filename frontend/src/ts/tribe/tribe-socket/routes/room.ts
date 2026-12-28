@@ -1,4 +1,5 @@
 import Socket from "../socket";
+import { request } from "../request";
 import * as TribeTypes from "../../types";
 
 type GetPublicRoomsResponse = {
@@ -9,18 +10,7 @@ async function getPublicRooms(
   _page: number,
   search: string,
 ): Promise<GetPublicRoomsResponse> {
-  return new Promise((resolve) => {
-    Socket.emit(
-      "room_get_public_rooms",
-      {
-        page: 0,
-        search: search,
-      },
-      (e: GetPublicRoomsResponse) => {
-        resolve(e);
-      },
-    );
-  });
+  return request("room_get_public_rooms", { page: 0, search });
 }
 
 type JoinRoomResponse = {
@@ -32,15 +22,7 @@ async function join(
   roomId: string,
   fromBrowser: boolean,
 ): Promise<JoinRoomResponse> {
-  return new Promise((resolve) => {
-    Socket.emit(
-      "room_join",
-      { roomId, fromBrowser },
-      (res: JoinRoomResponse) => {
-        resolve(res);
-      },
-    );
-  });
+  return request("room_join", { roomId, fromBrowser });
 }
 
 function init(): void {
@@ -103,8 +85,12 @@ function result(result: TribeTypes.ResultOut): void {
   Socket.emit("room_result", { result });
 }
 
-function create(config: TribeTypes.RoomConfig, type?: string): void {
-  Socket.emit("room_create", { config, type });
+/** The answer says whether it worked; the room comes as room_joined. */
+async function create(
+  config: TribeTypes.RoomConfig,
+  type?: string,
+): Promise<{ status: "ok" | "failed" }> {
+  return request("room_create", { config, type });
 }
 
 function toggleVisibility(): void {

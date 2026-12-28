@@ -101,14 +101,19 @@ import {
   showQuickChat,
 } from "./quick-chat";
 import { startSpectating, stopSpectating } from "./spectator-words";
-import { apply as applyTribeConfig, isConfigInfinite } from "./tribe-config";
+import {
+  apply as applyTribeConfig,
+  getTribeConfig,
+  isConfigInfinite,
+} from "./tribe-config";
 import "./own-settings";
 import TribeSocket from "./tribe-socket";
+import { RequestDisconnectedError } from "./tribe-socket/request";
 import { playFartReverb } from "../audio/other";
 import * as TribeSound from "./tribe-sound";
 import * as TribeTypes from "./types";
 
-export const expectedVersion = isDevEnvironment() ? "dev" : "26.12.28";
+export const expectedVersion = isDevEnvironment() ? "dev" : "26.12.29";
 
 const roomCodeRegex = /^[0-9a-fA-F]{6}$/;
 const roomCodeMessage =
@@ -236,6 +241,8 @@ function onDisconnected(text: string, subtext: string): void {
   setRoom(undefined, { freeze: false });
   updateClientState(TribeTypes.CLIENT_STATE.DISCONNECTED);
   setIsJoiningRoom(false);
+  setIsMatchmakingJoining(false);
+  setIsCreatingRoom(false);
   setPreloader({
     icon: "fa-times",
     spin: false,
@@ -244,6 +251,25 @@ function onDisconnected(text: string, subtext: string): void {
     showReconnectButton: true,
   });
   reset();
+}
+
+/**
+ * A request the client can't go on without got no answer: disconnects. The
+ * server may have handled it (eg. put us in a room), this way both sides
+ * agree we're out.
+ */
+function onRequestFailed(error: unknown): void {
+  setIsMatchmakingJoining(false);
+  setIsCreatingRoom(false);
+  // the disconnect itself was already handled
+  if (error instanceof RequestDisconnectedError) return;
+  console.error(error);
+  TribeSocket.disconnect();
+  const text = "The tribe server didn't respond";
+  if (getRoutePage() !== "tribe") {
+    showErrorNotification(text, { customTitle: "Tribe", important: true });
+  }
+  onDisconnected(text, "Reconnect to try again.");
 }
 
 async function onRoomJoined(
@@ -298,7 +324,19 @@ export function joinRoom(roomId: string, fromBrowser = false): void {
         void navigateTribe("/tribe", { replace: true });
       }
     }
-  });
+  }, onRequestFailed);
+}
+
+const [isCreatingRoom, setIsCreatingRoom] = createSignal(false);
+export { isCreatingRoom };
+
+/** Creates a room; it comes as room_joined. A notice says why if refused. */
+export function createRoom(): void {
+  if (isCreatingRoom()) return;
+  setIsCreatingRoom(true);
+  void TribeSocket.out.room
+    .create(getTribeConfig())
+    .then(() => setIsCreatingRoom(false), onRequestFailed);
 }
 
 const [isMatchmakingJoining, setIsMatchmakingJoining] = createSignal(false);
@@ -326,6 +364,8 @@ export function joinMatchmaking(queue: number): void {
     if (countdown !== undefined) showCountdown(countdown);
     await applyTribeConfig(room.config);
     setIsMatchmakingJoining(false);
+    // disconnected or left meanwhile
+    if (getRoom()?.id !== room.id) return;
     if (seed === undefined) {
       startPractice();
     } else {
@@ -333,7 +373,7 @@ export function joinMatchmaking(queue: number): void {
       setMatchmakingLocked(true);
       void beginRace(seed);
     }
-  });
+  }, onRequestFailed);
 }
 
 /**
@@ -452,8 +492,13 @@ export function readyUp(): void {
 async function connect(): Promise<void> {
   TribeSound.load();
   setSocketId(TribeSocket.getId());
-  const versionCheck =
-    await TribeSocket.out.system.versionCheck(expectedVersion);
+  const { data: versionCheck, error: versionCheckError } = await tryCatch(
+    TribeSocket.out.system.versionCheck(expectedVersion),
+  );
+  if (versionCheckError) {
+    onRequestFailed(versionCheckError);
+    return;
+  }
 
   if (versionCheck.status !== "ok") {
     TribeSocket.disconnect();
@@ -466,10 +511,16 @@ async function connect(): Promise<void> {
     });
     return;
   }
-  await syncClock();
-  void TribeSocket.out.matchmaking
-    .queues()
-    .then((response) => setMatchmakingQueues(response.queues));
+  const { error: clockError } = await tryCatch(syncClock());
+  if (clockError) {
+    onRequestFailed(clockError);
+    return;
+  }
+  void TribeSocket.out.matchmaking.queues().then(
+    (response) => setMatchmakingQueues(response.queues),
+    // the menu works without them
+    (error: unknown) => console.error(error),
+  );
 
   // from here on the user's own settings are saved, not Tribe's
   holdOwnConfig();
@@ -852,7 +903,8 @@ async function beginRace(seed: number): Promise<void> {
   stopSending();
   clearPositions();
   // the clock drifts over a long session
-  void syncClock();
+  // no answer: the last offset stays
+  void syncClock().catch((error: unknown) => console.error(error));
   const room = getRoom();
   if (room !== undefined) await applyTribeConfig(room.config);
   // left or another race began meanwhile
