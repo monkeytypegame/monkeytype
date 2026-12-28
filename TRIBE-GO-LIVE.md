@@ -105,7 +105,10 @@ monkeytype. Change both together.
       connection by itself as soon as it announces a message over the limit.
       The workaround for 1.3 and its false warning are gone, a test checks
       real Bun.
-- [ ] **Latency metrics** in monitoring.
+- [x] **Latency metrics** in monitoring (server, infrastructure). Done, not
+      deployed: the share of race updates sent on time (alerts below 90%, about
+      97% is normal) and the players' ping round trip, both on the Tribe
+      dashboard. Deploy the server first, the graphs are empty until then.
 - [x] **`setReady(false)` and `setChatting(false)` broadcast to everyone, for
       every player** (server). Done: around a race they're reset silently, the
       room's one combined update already has them.
