@@ -14,6 +14,7 @@ import { getConfig, setConfigStore } from "./store";
 import { isConfigValueValid } from "./validation";
 import { FunboxName } from "@monkeytype/schemas/configs";
 import * as TribeConfigCheck from "../tribe/tribe-config-check";
+import { getRoom } from "../states/tribe";
 import * as TribeConfigSyncEvent from "../observables/tribe-config-sync-event";
 import { typedKeys } from "@monkeytype/util/objects";
 import { isTestActive } from "../test/engine/state";
@@ -123,6 +124,11 @@ function setConfigUntracked<T extends keyof ConfigSchemas.Config>(
     return false;
   }
 
+  // a leader's change to the room's settings isn't their own: never saved
+  const nosave =
+    (options?.nosave ?? false) ||
+    (metadata.tribeBlocked === true && getRoom() !== undefined);
+
   if (metadata.overrideConfig) {
     const targetConfig = metadata.overrideConfig({
       value,
@@ -138,7 +144,10 @@ function setConfigUntracked<T extends keyof ConfigSchemas.Config>(
         continue; // no need to set if the value is already the same
       }
 
-      const set = setConfig(targetKey, targetValue, options);
+      const set = setConfig(targetKey, targetValue, {
+        ...options,
+        nosave,
+      });
       if (!set) {
         throw new Error(
           `Failed to set config key "${targetKey}" with value "${targetValue}" for ${metadata.displayString} config override.`,
@@ -148,7 +157,7 @@ function setConfigUntracked<T extends keyof ConfigSchemas.Config>(
   }
 
   setConfigStore(key, value);
-  if (!options?.nosave) saveToLocalStorage(key, options?.nosave);
+  saveToLocalStorage(key, nosave);
   if (!options?.tribeOverride && metadata.tribeBlocked) {
     TribeConfigSyncEvent.dispatch();
   }
@@ -158,7 +167,7 @@ function setConfigUntracked<T extends keyof ConfigSchemas.Config>(
   }
 
   metadata.afterSet?.({
-    nosave: options?.nosave ?? false,
+    nosave,
     currentConfig: getConfig,
   });
   return true;
@@ -227,7 +236,8 @@ function toggleFunboxUntracked(
   }
 
   setConfigStore("funbox", newConfig);
-  saveToLocalStorage("funbox", nosave);
+  // in a room, the room's: never saved
+  saveToLocalStorage("funbox", nosave === true || getRoom() !== undefined);
   if (!tribeOverride) TribeConfigSyncEvent.dispatch();
 
   return true;

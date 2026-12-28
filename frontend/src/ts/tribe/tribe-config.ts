@@ -1,5 +1,10 @@
 import * as TribeConfigSyncEvent from "../observables/tribe-config-sync-event";
-import { getSelf, isInARoom, setIsConfigSyncing } from "../states/tribe";
+import {
+  getRoom,
+  getSelf,
+  isInARoom,
+  setIsConfigSyncing,
+} from "../states/tribe";
 import tribeSocket from "./tribe-socket";
 import * as TribeTypes from "./types";
 import { debounce } from "throttle-debounce";
@@ -90,7 +95,20 @@ export function isConfigInfinite(config: TribeTypes.RoomConfig): boolean {
   return timeModeInfinite || wordsModeInfinite || customModeInfinite;
 }
 
+// a room's settings are in use, also after leaving it until they're restored
+let roomSettingsApplied = false;
+
+export function areRoomSettingsApplied(): boolean {
+  return roomSettingsApplied;
+}
+
+/** The user's own settings are back in use. */
+export function clearRoomSettingsApplied(): void {
+  roomSettingsApplied = false;
+}
+
 export async function apply(roomConfig: TribeTypes.RoomConfig): Promise<void> {
+  roomSettingsApplied = true;
   // the room's config may come from the store (a proxy, not cloneable)
   const config = structuredClone(unwrap(roomConfig));
   // all of it: its mode, limit and delimiter too
@@ -129,7 +147,8 @@ const debouncedSync = debounce(1000, () => {
 function getLimitedCustomText(): CustomTextSettings {
   const { settings, trimmed } = limitCustomText(CustomText.getData());
   if (trimmed) {
-    CustomText.setData(settings, true);
+    // creating a room: the room's config brings it, the user's own stays
+    if (getRoom() !== undefined) CustomText.setData(settings, true);
     showNoticeNotification(
       `Custom text cut to fit Tribe's limit of ${MAX_CUSTOM_TEXT_ENTRIES} words and ${MAX_CUSTOM_TEXT_CHARACTERS.toLocaleString()} characters`,
       { important: true },

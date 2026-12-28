@@ -24,7 +24,7 @@ export type TestPhase = "idle" | "active" | "finished" | "restarting";
 
 // read through the helpers below; setter for engine/commands only
 const [getTestPhase, setTestPhase] = createSignal<TestPhase>("idle");
-export { setTestPhase };
+export { getTestPhase, setTestPhase };
 
 /** The test is running: typing, the timer runs. */
 export function isTestActive(): boolean {

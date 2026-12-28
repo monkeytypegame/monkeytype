@@ -30,6 +30,11 @@ export function save<T extends ConfigKey>(
   };
 }
 
+/** Forgets the remembered settings: the whole config was replaced. */
+export function clear(): void {
+  settingsMemory = {};
+}
+
 export function load(tribeOverride = false): void {
   Object.keys(settingsMemory).forEach((setting) => {
     const memory = settingsMemory[setting] as ValueAndSetFunction<ConfigValue>;

@@ -1,4 +1,5 @@
 import * as tribeConfigCheck from "../../tribe/tribe-config-check";
+import { getRoom } from "../../states/tribe";
 import * as TribeConfigSyncEvent from "../../observables/tribe-config-sync-event";
 import { CustomTextLimitMode, CustomTextMode } from "@monkeytype/schemas/util";
 import { LocalStorageWithSchema } from "../../utils/local-storage-with-schema";
@@ -86,14 +87,43 @@ const customTextSettings = new LocalStorageWithSchema({
   },
 });
 
+// a tribe room's custom text, while in it (and until its test is over): kept
+// in memory, the user's own stays saved
+let roomSettings: CustomTextSettings | undefined;
+
+function readSettings(): CustomTextSettings {
+  return roomSettings !== undefined
+    ? structuredClone(roomSettings)
+    : customTextSettings.get();
+}
+
+function writeSettings(settings: CustomTextSettings): void {
+  if (getRoom() !== undefined) {
+    roomSettings = structuredClone(settings);
+    return;
+  }
+  roomSettings = undefined;
+  customTextSettings.set(settings);
+}
+
+/** Back to the user's own custom text, after a tribe room. */
+export function clearRoomSettings(): void {
+  roomSettings = undefined;
+}
+
+/** The user's own custom text, also while a tribe room's is used. */
+export function getOwnData(): CustomTextSettings {
+  return customTextSettings.get();
+}
+
 export function getText(): string[] {
-  return customTextSettings.get().text;
+  return readSettings().text;
 }
 
 export function setText(txt: string[], tribeOverride = false): void {
   if (!tribeConfigCheck.canChangeConfig(tribeOverride)) return;
-  const currentSettings = customTextSettings.get();
-  customTextSettings.set({
+  const currentSettings = readSettings();
+  writeSettings({
     ...currentSettings,
     text: txt,
     limit: { value: txt.length, mode: currentSettings.limit.mode },
@@ -102,14 +132,14 @@ export function setText(txt: string[], tribeOverride = false): void {
 }
 
 export function getMode(): CustomTextMode {
-  const currentSettings = customTextSettings.get();
+  const currentSettings = readSettings();
   return currentSettings.mode;
 }
 
 export function setMode(val: CustomTextMode, tribeOverride = false): void {
   if (!tribeConfigCheck.canChangeConfig(tribeOverride)) return;
-  const currentSettings = customTextSettings.get();
-  customTextSettings.set({
+  const currentSettings = readSettings();
+  writeSettings({
     ...currentSettings,
     mode: val,
     limit: {
@@ -121,21 +151,21 @@ export function setMode(val: CustomTextMode, tribeOverride = false): void {
 }
 
 export function getLimit(): CustomTextLimit {
-  return customTextSettings.get().limit;
+  return readSettings().limit;
 }
 
 export function getLimitValue(): number {
-  return customTextSettings.get().limit.value;
+  return readSettings().limit.value;
 }
 
 export function getLimitMode(): CustomTextLimitMode {
-  return customTextSettings.get().limit.mode;
+  return readSettings().limit.mode;
 }
 
 export function setLimitValue(val: number, tribeOverride = false): void {
   if (!tribeConfigCheck.canChangeConfig(tribeOverride)) return;
-  const currentSettings = customTextSettings.get();
-  customTextSettings.set({
+  const currentSettings = readSettings();
+  writeSettings({
     ...currentSettings,
     limit: { value: val, mode: currentSettings.limit.mode },
   });
@@ -148,8 +178,8 @@ export function setLimitMode(
 ): void {
   if (!tribeConfigCheck.canChangeConfig(tribeOverride)) return;
 
-  const currentSettings = customTextSettings.get();
-  customTextSettings.set({
+  const currentSettings = readSettings();
+  writeSettings({
     ...currentSettings,
     limit: { value: currentSettings.limit.value, mode: val },
   });
@@ -157,13 +187,13 @@ export function setLimitMode(
 }
 
 export function getPipeDelimiter(): boolean {
-  return customTextSettings.get().pipeDelimiter;
+  return readSettings().pipeDelimiter;
 }
 
 export function setPipeDelimiter(val: boolean, tribeOverride = false): void {
   if (!tribeConfigCheck.canChangeConfig(tribeOverride)) return;
-  const currentSettings = customTextSettings.get();
-  customTextSettings.set({
+  const currentSettings = readSettings();
+  writeSettings({
     ...currentSettings,
     pipeDelimiter: val,
   });
@@ -171,7 +201,7 @@ export function setPipeDelimiter(val: boolean, tribeOverride = false): void {
 }
 
 export function getData(): CustomTextSettings {
-  return customTextSettings.get();
+  return readSettings();
 }
 
 /** Sets all the custom text settings at once (a tribe room's). */
@@ -180,7 +210,7 @@ export function setData(
   tribeOverride = false,
 ): void {
   if (!tribeConfigCheck.canChangeConfig(tribeOverride)) return;
-  customTextSettings.set(structuredClone(settings));
+  writeSettings(structuredClone(settings));
   if (!tribeOverride) TribeConfigSyncEvent.dispatch();
 }
 

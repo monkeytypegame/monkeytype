@@ -3,6 +3,7 @@ import { z } from "zod";
 import { batch, createEffect, createRoot, createSignal, on } from "solid-js";
 
 import { setConfig } from "../config/setters";
+import { holdOwnConfig } from "../config/persistence";
 import { getTestSettings } from "../test/engine/test-settings";
 import { getTribeTicket } from "./tribe-ticket";
 import { clearReconnectToken, setReconnectToken } from "./reconnect-token";
@@ -101,6 +102,7 @@ import {
 } from "./quick-chat";
 import { startSpectating, stopSpectating } from "./spectator-words";
 import { apply as applyTribeConfig, isConfigInfinite } from "./tribe-config";
+import "./own-settings";
 import TribeSocket from "./tribe-socket";
 import { playFartReverb } from "../audio/other";
 import * as TribeSound from "./tribe-sound";
@@ -469,6 +471,8 @@ async function connect(): Promise<void> {
     .queues()
     .then((response) => setMatchmakingQueues(response.queues));
 
+  // from here on the user's own settings are saved, not Tribe's
+  holdOwnConfig();
   setConfig("timerStyle", "mini", {
     nosave: true,
   });

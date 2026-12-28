@@ -4,8 +4,16 @@ import { applyConfig } from "../config/lifecycle";
 import { showSuccessNotification } from "../states/notifications";
 import * as TestLogic from "../test/test-logic";
 import { setActiveTags } from "../queries/tags";
-import { saveFullConfigToLocalStorage } from "../config/persistence";
-import { type PartialConfig } from "@monkeytype/schemas/configs";
+import {
+  getOwnConfig,
+  saveFullConfigToLocalStorage,
+  setOwnConfig,
+} from "../config/persistence";
+import { configMetadata } from "../config/metadata";
+import { migrateConfig } from "../config/utils";
+import { getRoom } from "../states/tribe";
+import { typedKeys } from "@monkeytype/util/objects";
+import { type Config, type PartialConfig } from "@monkeytype/schemas/configs";
 import { getPreset, type Preset } from "../queries/presets";
 
 export async function applyPreset(_id: string): Promise<void> {
@@ -19,6 +27,7 @@ export async function applyPreset(_id: string): Promise<void> {
 
   // applyConfig doesn't mutate its input
   const config = presetToApply.config as PartialConfig;
+  const ownConfig = getOwnConfig();
   if (isPartialPreset(presetToApply)) {
     await applyConfig({
       ...getConfigSnapshot(),
@@ -27,6 +36,15 @@ export async function applyPreset(_id: string): Promise<void> {
   } else {
     await applyConfig(config);
   }
+
+  setOwnConfig(
+    withoutRoomSettings(
+      isPartialPreset(presetToApply)
+        ? { ...ownConfig, ...config }
+        : migrateConfig(config),
+      ownConfig,
+    ),
+  );
 
   if (
     !isPartialPreset(presetToApply) ||
@@ -37,6 +55,18 @@ export async function applyPreset(_id: string): Promise<void> {
   void TestLogic.restartTest();
   showSuccessNotification("Preset applied", { durationMs: 2000 });
   saveFullConfigToLocalStorage();
+}
+
+/**
+ * In a tribe room a preset's test settings are for the room (its leader's
+ * change): the user's own stay as they were.
+ */
+function withoutRoomSettings(config: Config, ownConfig: Config): Config {
+  if (getRoom() === undefined) return config;
+  const roomSettings = typedKeys(configMetadata)
+    .filter((key) => configMetadata[key].tribeBlocked === true)
+    .map((key) => [key, ownConfig[key]]);
+  return { ...config, ...Object.fromEntries(roomSettings) } as Config;
 }
 
 function isPartialPreset(preset: Preset): boolean {

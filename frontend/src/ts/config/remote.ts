@@ -2,17 +2,16 @@ import * as ConfigSchemas from "@monkeytype/schemas/configs";
 
 import { migrateConfig } from "./utils";
 import { applyConfig } from "./lifecycle";
-import { saveFullConfigToLocalStorage } from "./persistence";
+import { getOwnConfig, saveFullConfigToLocalStorage } from "./persistence";
 import Ape from "../ape";
 import { UserDataLoadError } from "../utils/user-data-load-error";
 import { getDefaultConfig } from "../constants/default-config";
-import { getConfig } from "./store";
 
 export async function applyFromServer(
   remoteConfig: ConfigSchemas.Config,
 ): Promise<void> {
   const areConfigsEqual =
-    JSON.stringify(getConfig) === JSON.stringify(remoteConfig);
+    JSON.stringify(getOwnConfig()) === JSON.stringify(remoteConfig);
 
   if (!areConfigsEqual) {
     console.log("local and db configs are different - applying db");

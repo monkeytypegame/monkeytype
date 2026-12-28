@@ -2,6 +2,7 @@ import * as TestWords from "./test-words";
 import { showNoticeNotification } from "../../states/notifications";
 
 import { getConfig } from "../../config/store";
+import { getOwnConfig } from "../../config/persistence";
 import { setConfig } from "../../config/setters";
 import * as CustomText from "./custom-text";
 import { createEffectOn } from "../../hooks/effects";
@@ -151,13 +152,16 @@ export function init(
     }
   });
 
-  const mode = before.mode ?? getConfig.mode;
-  const punctuation = before.punctuation ?? getConfig.punctuation;
-  const numbers = before.numbers ?? getConfig.numbers;
+  // the user's own: after a tribe race they lost connection in, the config in
+  // use is still the room's
+  const ownConfig = getOwnConfig();
+  const mode = before.mode ?? ownConfig.mode;
+  const punctuation = before.punctuation ?? ownConfig.punctuation;
+  const numbers = before.numbers ?? ownConfig.numbers;
 
   let customText = null;
-  if (getConfig.mode === "custom") {
-    customText = CustomText.getData();
+  if (ownConfig.mode === "custom") {
+    customText = CustomText.getOwnData();
   }
 
   setConfig("mode", "custom", {

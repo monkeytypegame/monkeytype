@@ -6,8 +6,10 @@ import {
 } from "../states/notifications";
 import {
   configLS,
+  isOwnConfigHeld,
   saveToLocalStorage,
   saveFullConfigToLocalStorage,
+  setOwnConfig,
 } from "./persistence";
 import { setFullConfigStore } from "./store";
 import { getDefaultConfig } from "../constants/default-config";
@@ -78,6 +80,9 @@ export async function applyConfig(
   //migrate old values if needed, remove additional keys and merge with default config
   const fullConfig: ConfigSchemas.Config = migrateConfig(partialConfig);
 
+  // the user's whole config, unless a tribe room's
+  if (!(options.tribeOverride ?? false)) setOwnConfig(fullConfig);
+
   const configKeysToReset: (keyof ConfigSchemas.Config)[] = [];
 
   // batch so store effects run once, after the whole config is applied
@@ -102,6 +107,8 @@ export async function applyConfig(
     }
   });
 
+  // held: what gets saved isn't the config in use
+  if (isOwnConfigHeld()) return;
   for (const key of configKeysToReset) {
     saveToLocalStorage(key);
   }
