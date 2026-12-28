@@ -6,8 +6,8 @@ import {
   getSelf,
   isConfigSyncing,
   isLeader,
-  isMatchInProgress,
   isReadyRequested,
+  canGetReady,
 } from "../../../states/tribe";
 import { initRace, leaveRoom, readyUp } from "../../../tribe/tribe";
 import tribeSocket from "../../../tribe/tribe-socket";
@@ -49,12 +49,7 @@ export function TribeRoomButtons(props: {
       others.every((user) => user.isReady === true || user.isSpectating)
     );
   };
-  const readyPulse = (): boolean =>
-    isReadyRequested() &&
-    !isReady() &&
-    !isSpectating() &&
-    // no readying up until the match ends
-    !isMatchInProgress();
+  const readyPulse = (): boolean => isReadyRequested() && canGetReady();
   // in the lobby: one tall row, the secondary actions as icons
   const tall = (): string | undefined => (isLobby() ? "h-[4.5em]" : undefined);
   const iconOnly = (): string | undefined =>

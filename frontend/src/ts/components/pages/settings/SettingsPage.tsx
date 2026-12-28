@@ -191,6 +191,7 @@ export function SettingsPage(): JSXElement {
             <SearchableAutoSetting key="tribeDelta" />
             <SearchableAutoSetting key="tribeCarets" />
             <SearchableAutoSetting key="tribeSavePractice" />
+            <SearchableAutoSetting key="tribeSounds" />
           </Section>
         </Show>
         <Section title="danger zone">

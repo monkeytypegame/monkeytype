@@ -214,7 +214,7 @@ describe("quick chats", () => {
       showQuickChat({ userId: ME, set: "match", index: 0 });
       expect(playSound).not.toHaveBeenCalled();
       showQuickChat({ userId: OTHER, set: "match", index: 0 });
-      expect(playSound).toHaveBeenCalledWith("chat");
+      expect(playSound).toHaveBeenCalledWith("quick_chat");
     });
 
     it("the finished set never shows to a player still racing", () => {

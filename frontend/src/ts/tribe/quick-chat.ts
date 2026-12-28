@@ -122,7 +122,7 @@ export function showQuickChat(chat: TribeTypes.QuickChatIn): void {
     return;
   }
   // like chat messages: others' only
-  if (chat.userId !== getSocketId()) TribeSound.play("chat");
+  if (chat.userId !== getSocketId()) TribeSound.play("quick_chat");
   const key = nextKey++;
   setFloatingQuickChats((chats) => [
     ...chats,

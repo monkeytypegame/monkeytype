@@ -972,6 +972,19 @@ export function clearChatMessages(): void {
 // someone said "ready" in chat: the ready button pulses until the next race
 export const [isReadyRequested, setIsReadyRequested] = createSignal(false);
 
+/** Not ready yet, and could be: the leader starts the race instead. */
+export function canGetReady(): boolean {
+  const self = getSelf();
+  return (
+    self !== undefined &&
+    self.isLeader !== true &&
+    self.isReady !== true &&
+    self.isSpectating !== true &&
+    // no readying up until the match ends
+    !isMatchInProgress()
+  );
+}
+
 // shared between the lobby and result screen chat inputs
 export const [getChatInput, setChatInput] = createSignal("");
 

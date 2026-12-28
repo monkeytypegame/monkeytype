@@ -434,6 +434,7 @@ export const ConfigSchema = z
     tribeDelta: TribeDeltaSchema,
     tribeCarets: TribeCaretsSchema,
     tribeSavePractice: z.boolean(),
+    tribeSounds: z.boolean(),
 
     // behavior
     difficulty: DifficultySchema,

@@ -108,6 +108,7 @@ const obj: Config = {
   tribeDelta: "bar",
   tribeCarets: "on",
   tribeSavePractice: false,
+  tribeSounds: true,
   playTimeWarning: "off",
 };
 

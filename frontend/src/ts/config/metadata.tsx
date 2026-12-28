@@ -484,6 +484,22 @@ const configMetadataEntries = {
       },
     },
   },
+  tribeSounds: {
+    key: "tribeSounds",
+    fa: { icon: "fa-volume-up" },
+    displayString: "tribe sounds",
+    changeRequiresRestart: false,
+    group: "tribe",
+    description:
+      "Play sounds for what happens in Tribe: players joining, chat messages, the countdown, results and more. They follow the sound volume.",
+    commandline: {
+      minimumSearchQuery: "tribe",
+      available: (): boolean => getTribeMode() !== "disabled",
+      subgroup: {
+        options: "fromSchema",
+      },
+    },
+  },
 
   // behavior
   difficulty: {
