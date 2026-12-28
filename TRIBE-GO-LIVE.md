@@ -105,6 +105,21 @@ monkeytype. Change both together.
       connection by itself as soon as it announces a message over the limit.
       The workaround for 1.3 and its false warning are gone, a test checks
       real Bun.
+- [ ] **Modify the Tribe sounds** (Miodec, client,
+      `frontend/static/sound/tribe-sounds`).
+- [x] **Tribe sounds follow the volume setting** (client). Done: it's applied
+      to every sound from the start, also with the click and error sounds off.
+- [x] **Phones** (client). Done: below 721px the menu, lobby, result screen
+      and room settings fit; the results table keeps the standings and the
+      wpm. Checked at 375px in the built-in browser, not on a real phone nor
+      with its keyboard open.
+- [x] **Screen readers** (client). Done: the leader's cog, the room name and
+      the chat input have names, new chat messages are read out. Not tried
+      with a real screen reader.
+- [x] **Room cleanup** (server). Done: one state change at a time (two players
+      finishing together could end the race twice), one recheck after anyone
+      leaves, the race moved to `race.ts` and its ranking to
+      `race-results.ts`. Load tested locally under Bun, 300 players.
 - [x] **Latency metrics** in monitoring (server, infrastructure). Done, not
       deployed: the share of race updates sent on time (alerts below 90%, about
       97% is normal) and the players' ping round trip, both on the Tribe
@@ -125,19 +140,11 @@ monkeytype. Change both together.
 
 ## After launch
 
-1. **Allow only one state change at a time** in `RoomStateMachine`: its hooks
-   start work without waiting for it, the root of the repeated results bug.
-2. **Re-check the room in one place after anyone leaves**: the race-over check,
-   `readyCheck` and `endRaceIfLastMember` run from different places.
-3. **Split up `room.ts`**: move the race and its timers into their own module.
-4. **Phones**: the Tribe pages don't adapt to small screens.
-5. **Screen readers**: label the leader's cog button and the room name and
-   chat inputs, announce chat (`aria-live`).
-6. **Tribe sounds ignore the volume setting**, and the invite code's hover
-   colour can be invisible on some themes.
-7. **Shard if one core is outgrown**: one process per core, each room in one
-   process.
-8. **Deploys end every race still running after the 60 s warning** (server,
+1. **The invite code's hover colour** can be invisible on some themes.
+2. **Shard if one core is outgrown**: one process per core, each room in one
+   process. The droplet kept up with about 1,700 racing, `maxPlayers` is 1,500:
+   not before `TribeNearlyFull` alerts regularly.
+3. **Deploys end every race still running after the 60 s warning** (server,
    infrastructure). Plan: restart as soon as the last race or match ends, after
    5 minutes at most, with a 10 s warning. Needs a longer `stop_grace_period`
    in `tribe/compose.yml`. Not two versions side by side: friends could land on
