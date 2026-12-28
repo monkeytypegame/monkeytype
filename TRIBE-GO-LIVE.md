@@ -112,9 +112,11 @@ monkeytype. Change both together.
 - [x] **`setReady(false)` and `setChatting(false)` broadcast to everyone, for
       every player** (server). Done: around a race they're reset silently, the
       room's one combined update already has them.
-- [ ] **Matchmaking joins run one at a time and scan every room; the public
-      room list and `system_stats` scan everything** (server). With 1,500
-      players at most that's a few hundred rooms, fine for launch.
+- [x] **Matchmaking joins run one at a time and scan every room; the public
+      room list and `system_stats` scan everything** (server). Fast enough, left
+      as it is. Measured 2026-12-28 on an M5 Max under Bun with 1,500 rooms of
+      one player, the worst case: a whole join 0.08 ms, the stats 0.04 ms, a
+      search 0.03 ms. The room list now stops at a full page.
 
 ## Launch switch
 
