@@ -23,11 +23,13 @@ monkeytype. Change both together.
     not committed or tried in a browser. `expectedVersion` is still 26.12.19.
   - Deploy the backend before the frontend: the frontend saves the Tribe
     settings in the config, which an older backend refuses.
-- [ ] **A crafted result can stop anyone from joining a room** (server).
-      `acc`, `consistency` and `testDuration` have no range in `ResultSchema`
-      (`src/schemas/result.ts`). `testDuration: 1e308` becomes `Infinity` when
-      rounded and every later `room_joined` fails its schema check; `acc: 1e308`
-      wins tie-breaks. Fix: give them ranges.
+- [x] **A crafted result can stop anyone from joining a room** (server).
+      Done: `ResultSchema` (`src/schemas/result.ts`) refuses numbers out of
+      range: `acc` and `consistency` 0 to 100, `wpm` and `raw` 0 to 1,000,
+      `testDuration` 0 to 24 hours and a minute, `charStats` whole numbers
+      from 0, chart values from 0. zod already refused NaN and Infinity. The
+      caps sit above the plausibility check's (350 wpm, 420 for 10 words), so
+      that check still marks a fast result invalid instead of it being dropped.
 
 ## Fix before launch
 
