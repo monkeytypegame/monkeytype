@@ -101,10 +101,10 @@ monkeytype. Change both together.
       client or `X-Powered-By` from the server, the broken `deploy-dev`
       script, the leftover `console.log`s, `createTribeRoom` on `window` and
       the `#devButtons` styles.
-- [ ] **Bun reads messages up to 16 MB before they're refused** (server). The
-      limit in `src/server/bun-websocket-limit.ts` worked on Bun 1.3.10, not on
-      1.5: it logs a warning on start. The parser still refuses anything over
-      48 KB, but only once it's all in memory.
+- [x] **Bun and the message limit** (server). Not a problem: Bun 1.5 closes a
+      connection by itself as soon as it announces a message over the limit.
+      The workaround for 1.3 and its false warning are gone, a test checks
+      real Bun.
 - [ ] **Latency metrics** in monitoring.
 - [x] **`setReady(false)` and `setChatting(false)` broadcast to everyone, for
       every player** (server). Done: around a race they're reset silently, the
