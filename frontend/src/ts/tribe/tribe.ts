@@ -578,7 +578,8 @@ TribeSocket.in.system.disconnect((reason, details) => {
   const description = details?.["description"] as string | undefined;
   console.error("Tribe disconnected", reason, description);
   const message = describeDisconnect(reason);
-  if (getRoutePage() !== "tribe") {
+  // our own disconnect (eg. leaving the tribe page) is not an error
+  if (reason !== "io client disconnect" && getRoutePage() !== "tribe") {
     showErrorNotification(`Disconnected: ${message}`, {
       customTitle: "Tribe",
       important: true,
