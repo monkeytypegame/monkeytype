@@ -1,7 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import TribeSocket from "../../src/ts/tribe/tribe-socket";
 import Socket from "../../src/ts/tribe/tribe-socket/socket";
+import {
+  clearReconnectToken,
+  setReconnectToken,
+} from "../../src/ts/tribe/reconnect-token";
 
 /** What the next handshake sends as auth. */
 async function nextAuth(): Promise<unknown> {
@@ -35,6 +39,33 @@ describe("TribeSocket.setTicket", () => {
     TribeSocket.setTicket(async () => {
       throw new Error("offline");
     });
+    await expect(nextAuth()).resolves.toEqual({});
+  });
+});
+
+describe("handshake reconnect token", () => {
+  afterEach(() => clearReconnectToken());
+
+  it("sends the latest token with the ticket, on every connect", async () => {
+    TribeSocket.setTicket(async () => "ticket");
+    setReconnectToken("first");
+    setReconnectToken("second");
+    await expect(nextAuth()).resolves.toEqual({
+      ticket: "ticket",
+      reconnectToken: "second",
+    });
+    await expect(nextAuth()).resolves.toEqual({
+      ticket: "ticket",
+      reconnectToken: "second",
+    });
+  });
+
+  it("sends it as a guest, and nothing once cleared", async () => {
+    TribeSocket.setTicket(async () => undefined);
+    setReconnectToken("token");
+    await expect(nextAuth()).resolves.toEqual({ reconnectToken: "token" });
+
+    clearReconnectToken();
     await expect(nextAuth()).resolves.toEqual({});
   });
 });

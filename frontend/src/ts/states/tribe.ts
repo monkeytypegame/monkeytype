@@ -78,13 +78,25 @@ const [store, setStore] = createStore<{
   matchCancelReason: undefined,
 });
 
-export type TribeView = "preloader" | "menu" | "lobby";
+// the admission queue, from system_queue; undefined while disconnected
+export const [getQueue, setQueue] = createSignal<
+  TribeTypes.SystemQueue | undefined
+>(undefined);
+
+/** Waiting in the admission queue: joining, creating and matchmaking wait. */
+export function isWaitingInQueue(): boolean {
+  return getQueue()?.admitted === false;
+}
+
+export type TribeView = "preloader" | "queue" | "menu" | "lobby";
 
 export const getTribeView = createMemo((): TribeView => {
   const state = getClientState();
   if (state === TribeTypes.CLIENT_STATE.IN_ROOM) return "lobby";
-  if (state === TribeTypes.CLIENT_STATE.CONNECTED && !getIsJoiningRoom()) {
-    return "menu";
+  if (state === TribeTypes.CLIENT_STATE.CONNECTED) {
+    // before a pending join: it waits for the queue
+    if (isWaitingInQueue()) return "queue";
+    if (!getIsJoiningRoom()) return "menu";
   }
   return "preloader";
 });

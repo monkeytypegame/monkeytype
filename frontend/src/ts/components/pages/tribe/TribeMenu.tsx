@@ -29,6 +29,8 @@ import { TribeHeader } from "./TribeHeader";
 
 type MenuStats = {
   online: number;
+  // waiting in the admission queue
+  queued: number | undefined;
   racing: number | undefined;
   inRoom: number | undefined;
   version: string;
@@ -54,6 +56,7 @@ export function TribeMenu(): JSXElement {
     // a push keeps the last measured ping
     setStats((previous) => ({
       online: data.stats[0],
+      queued: data.stats[6],
       racing: data.stats[4],
       inRoom: data.stats[5],
       version: data.stats[3],
@@ -104,6 +107,9 @@ export function TribeMenu(): JSXElement {
               {(s) => (
                 <>
                   online <span class="text-text">{s().online}</span>
+                  <Show when={s().queued !== undefined}>
+                    {" · "}in queue <span class="text-text">{s().queued}</span>
+                  </Show>
                   <Show when={s().inRoom !== undefined}>
                     {" · "}in room <span class="text-text">{s().inRoom}</span>
                   </Show>

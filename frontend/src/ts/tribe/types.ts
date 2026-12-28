@@ -18,8 +18,24 @@ export type SystemStats = {
     racing?: number,
     // players in a room (missing from older servers)
     inRoom?: number,
+    // players waiting in the admission queue (missing from older servers)
+    queued?: number,
   ];
 };
+
+/** system_queue: whether this connection is in, or its place in line. */
+export type SystemQueue =
+  // the token lets this tab back in ahead of the line after a drop
+  | { admitted: true; reconnectToken: string }
+  | {
+      admitted: false;
+      // 1: next one in
+      position: number;
+      // players waiting
+      size: number;
+      // estimated wait, missing until the server has a pace to go on
+      etaSeconds?: number;
+    };
 
 export type Result = {
   wpm: number;

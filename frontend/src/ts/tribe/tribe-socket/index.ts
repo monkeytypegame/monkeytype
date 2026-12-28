@@ -4,17 +4,27 @@ import SystemRoutes from "./routes/system";
 import DevRoutes from "./routes/dev";
 import MatchmakingRoutes from "./routes/matchmaking";
 import Socket from "./socket";
+import { getReconnectToken } from "../reconnect-token";
 
-/** The handshake auth: the ticket, or nothing (a guest) when it fails. */
+type HandshakeAuth = { ticket?: string; reconnectToken?: string };
+
+/**
+ * The handshake auth: the ticket, or nothing (a guest) when it fails, and the
+ * admission queue's reconnect token when this tab has one.
+ */
 async function authFor(
   getTicket: () => Promise<string | undefined>,
-): Promise<{ ticket?: string }> {
+): Promise<HandshakeAuth> {
+  const auth: HandshakeAuth = {};
   try {
     const ticket = await getTicket();
-    return ticket === undefined ? {} : { ticket };
+    if (ticket !== undefined) auth.ticket = ticket;
   } catch {
-    return {};
+    // a guest
   }
+  const reconnectToken = getReconnectToken();
+  if (reconnectToken !== undefined) auth.reconnectToken = reconnectToken;
+  return auth;
 }
 
 /**

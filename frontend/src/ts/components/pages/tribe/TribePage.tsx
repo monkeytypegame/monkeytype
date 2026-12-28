@@ -6,6 +6,7 @@ import {
   isInARoom,
   resetPreloader,
 } from "../../../states/tribe";
+import { clearReconnectToken } from "../../../tribe/reconnect-token";
 import { init } from "../../../tribe/tribe";
 import tribeSocket from "../../../tribe/tribe-socket";
 import { CLIENT_STATE } from "../../../tribe/types";
@@ -14,6 +15,7 @@ import { AnimeMatch } from "../../common/anime/AnimeMatch";
 import { TribeLobby } from "./TribeLobby";
 import { TribeMenu } from "./TribeMenu";
 import { TribePreloader } from "./TribePreloader";
+import { TribeQueue } from "./TribeQueue";
 
 /**
  * The tribe page: the preloader, the menu or the room's lobby, from the
@@ -31,6 +33,8 @@ export function TribePage(): JSXElement {
     // page, the route page not updated yet): stays connected then
     if (!isInARoom() && !location.pathname.startsWith("/tribe")) {
       tribeSocket.disconnect();
+      // left on purpose: no skipping the line on the way back
+      clearReconnectToken();
       resetPreloader();
     }
   });
@@ -47,6 +51,9 @@ export function TribePage(): JSXElement {
       >
         <AnimeMatch when={getTribeView() === "preloader"}>
           <TribePreloader />
+        </AnimeMatch>
+        <AnimeMatch when={getTribeView() === "queue"}>
+          <TribeQueue />
         </AnimeMatch>
         <AnimeMatch when={getTribeView() === "menu"}>
           <TribeMenu />

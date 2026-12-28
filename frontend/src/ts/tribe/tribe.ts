@@ -5,6 +5,7 @@ import { batch, createEffect, createRoot, createSignal, on } from "solid-js";
 import { setConfig } from "../config/setters";
 import { getTestSettings } from "../test/engine/test-settings";
 import { getTribeTicket } from "./tribe-ticket";
+import { clearReconnectToken, setReconnectToken } from "./reconnect-token";
 import { getRoutePage } from "../states/router";
 import {
   showErrorNotification,
@@ -48,6 +49,8 @@ import {
   setMatchmakingQueues,
   setNextRaceCountdown,
   setPreloader,
+  setQueue,
+  isWaitingInQueue,
   setRaceCountdown,
   setResultsTimer,
   setRoom,
@@ -103,7 +106,7 @@ import { playFartReverb } from "../audio/other";
 import * as TribeSound from "./tribe-sound";
 import * as TribeTypes from "./types";
 
-export const expectedVersion = isDevEnvironment() ? "dev" : "26.12.19";
+export const expectedVersion = isDevEnvironment() ? "dev" : "26.12.28";
 
 const roomCodeRegex = /^[0-9a-fA-F]{6}$/;
 const roomCodeMessage =
@@ -207,9 +210,23 @@ function reset(): void {
   setIsReadyRequested(false);
 }
 
+// runs once the admission queue lets this connection in
+let onAdmitted: (() => void) | undefined;
+
+/** Runs `callback` now, or once the admission queue lets us in. */
+function whenAdmitted(callback: () => void): void {
+  if (isWaitingInQueue()) {
+    onAdmitted = callback;
+  } else {
+    callback();
+  }
+}
+
 function onDisconnected(text: string, subtext: string): void {
   releaseTabLock();
   setSocketId(undefined);
+  setQueue(undefined);
+  onAdmitted = undefined;
   // the result stays: its tribe parts go with the room
   setRoom(undefined, { freeze: false });
   updateClientState(TribeTypes.CLIENT_STATE.DISCONNECTED);
@@ -463,16 +480,19 @@ async function connect(): Promise<void> {
   }
   updateClientState(TribeTypes.CLIENT_STATE.CONNECTED);
   if (autoJoinCode !== undefined) {
-    setTimeout(() => {
-      if (
-        (autoJoinCode === "dev" || autoJoinCode === "claude") &&
-        isDevEnvironment()
-      ) {
-        void TribeSocket.out.dev?.room(autoJoinCode);
-      } else {
-        joinRoom(autoJoinCode);
-      }
-    }, 500);
+    // the server drops joins from players waiting in line
+    whenAdmitted(() => {
+      setTimeout(() => {
+        if (
+          (autoJoinCode === "dev" || autoJoinCode === "claude") &&
+          isDevEnvironment()
+        ) {
+          void TribeSocket.out.dev?.room(autoJoinCode);
+        } else {
+          joinRoom(autoJoinCode);
+        }
+      }, 500);
+    });
   }
 }
 
@@ -525,6 +545,21 @@ function buildProgress(
 
 TribeSocket.in.system.connect(() => {
   void connect();
+});
+
+TribeSocket.in.system.queue((data) => {
+  setQueue(data);
+  // each admission gives a new token; one moved back in line has none
+  if (data.admitted) {
+    setReconnectToken(data.reconnectToken);
+  } else {
+    clearReconnectToken();
+  }
+  if (data.admitted && onAdmitted !== undefined) {
+    const callback = onAdmitted;
+    onAdmitted = undefined;
+    callback();
+  }
 });
 
 TribeSocket.in.system.disconnect((reason, details) => {

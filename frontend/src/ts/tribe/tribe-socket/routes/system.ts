@@ -64,6 +64,14 @@ function statsUpdate(
   };
 }
 
+/**
+ * The server's admission queue: sent first on every connect, then while
+ * waiting on each move, and once more when let in.
+ */
+function queue(callback: (data: TribeTypes.SystemQueue) => void): void {
+  Socket.on("system_queue", callback);
+}
+
 function disconnect(
   callback: (reason: string, details?: unknown) => void,
 ): void {
@@ -106,6 +114,7 @@ export default {
     connectError,
     notification,
     statsUpdate,
+    queue,
   },
   out: {
     versionCheck,

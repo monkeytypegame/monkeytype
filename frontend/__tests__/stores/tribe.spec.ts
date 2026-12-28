@@ -453,3 +453,35 @@ describe("matchmaking room", () => {
     ]);
   });
 });
+
+describe("tribe view and the admission queue", () => {
+  beforeEach(() => {
+    TribeState.setRoom(undefined);
+    TribeState.setIsJoiningRoom(false);
+    TribeState.setQueue(undefined);
+    TribeState.setClientState("CONNECTED");
+  });
+
+  it("shows the menu once let in, and with no queue info", () => {
+    expect(TribeState.getTribeView()).toBe("menu");
+    TribeState.setQueue({ admitted: true, reconnectToken: "t" });
+    expect(TribeState.getTribeView()).toBe("menu");
+  });
+
+  it("shows the queue while waiting, even with a join pending", () => {
+    TribeState.setIsJoiningRoom(true);
+    TribeState.setQueue({ admitted: false, position: 2, size: 5 });
+    expect(TribeState.isWaitingInQueue()).toBe(true);
+    expect(TribeState.getTribeView()).toBe("queue");
+    TribeState.setQueue({ admitted: true, reconnectToken: "t" });
+    expect(TribeState.getTribeView()).toBe("preloader");
+  });
+
+  it("keeps the lobby and the preloader over the queue", () => {
+    TribeState.setQueue({ admitted: false, position: 1, size: 1 });
+    TribeState.setClientState("IN_ROOM");
+    expect(TribeState.getTribeView()).toBe("lobby");
+    TribeState.setClientState("DISCONNECTED");
+    expect(TribeState.getTribeView()).toBe("preloader");
+  });
+});

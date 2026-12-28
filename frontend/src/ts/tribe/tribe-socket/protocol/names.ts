@@ -229,4 +229,10 @@ export const NAMES: readonly string[] = [
   "outdated",
   "dev",
   "claude",
+  // the admission queue
+  "system_queue",
+  "admitted",
+  "position",
+  "etaSeconds",
+  "reconnectToken",
 ];
