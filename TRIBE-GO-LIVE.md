@@ -88,9 +88,9 @@ monkeytype. Change both together.
 
 ## Soon after, or alongside
 
-- [ ] **Deploys end every race.** Creating a room, joining matchmaking and
-      starting a race are refused during the 60 s warning
-      (`src/utils/restarting.ts`). Still to do: decide on a rollout strategy.
+- [x] **Nothing new starts during the restart warning** (server). Done:
+      creating a room, joining matchmaking and starting a race are refused for
+      those 60 s (`src/utils/restarting.ts`).
 - [ ] **CI** (not for now) that runs build, lint, tests and the audit, for both repos. Today
       only local pre-push hooks do.
 - [x] **Documented `.env.example`** and startup validation of the env (server).
@@ -137,6 +137,11 @@ monkeytype. Change both together.
    colour can be invisible on some themes.
 7. **Shard if one core is outgrown**: one process per core, each room in one
    process.
+8. **Deploys end every race still running after the 60 s warning** (server,
+   infrastructure). Plan: restart as soon as the last race or match ends, after
+   5 minutes at most, with a 10 s warning. Needs a longer `stop_grace_period`
+   in `tribe/compose.yml`. Not two versions side by side: friends could land on
+   different servers.
 
 ## Done
 
