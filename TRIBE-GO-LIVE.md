@@ -33,11 +33,6 @@ monkeytype. Change both together.
 
 ## Fix before launch
 
-- [ ] **Two matchmaking players can wait forever in separate rooms** (server).
-      The fix, moving a lone waiting player into another waiting room, is on
-      the server's `mm-room-merge` branch (55b4f38), not master, and conflicts
-      with master now. The client already follows the move (`newtribemerge`,
-      58add51ca). Rebase it and ship it in the same release.
 - [ ] **Other sites can open websockets to Tribe** (server). `ALLOWED_ORIGINS`
       only covers CORS: a websocket from `https://evil.example` connects, so any
       site could make its visitors join as guests. Accounts aren't exposed,
@@ -146,9 +141,11 @@ monkeytype. Change both together.
   result's reason messages, its charts.
 - A timed result shorter than its time is refused (a fake early one ended
   everyone's race). Only racers' results and ticks count.
-- Matchmaking results are sent once when a racer sends none; the race ends
-  when the last unfinished racer leaves; `readyCheck` runs after every
-  removal.
+- Matchmaking results are sent once when a racer sends none; a lone waiting
+  matchmaking player is moved into another waiting room of the queue (on
+  master, not released; the client follows the move on `newtribemerge`); the
+  race ends when the last unfinished racer leaves; `readyCheck` runs after
+  every removal.
 - Blocked `room_join` and `matchmaking_join` get an answer. IPv6 is grouped by
   /64 for every per-IP limit and ban; signed-in players get one connection.
   Invalid payloads are logged as warnings, without the payload.
