@@ -581,6 +581,7 @@ TribeSocket.in.system.disconnect((reason, details) => {
   if (getRoutePage() !== "tribe") {
     showErrorNotification(`Disconnected: ${message}`, {
       customTitle: "Tribe",
+      important: true,
     });
   }
   onDisconnected("Disconnected", message);
@@ -589,7 +590,10 @@ TribeSocket.in.system.disconnect((reason, details) => {
 TribeSocket.in.system.connectFailed((err) => {
   console.error(err);
   if (getRoutePage() !== "tribe") {
-    showErrorNotification("Connection failed", { customTitle: "Tribe" });
+    showErrorNotification("Connection failed", {
+      customTitle: "Tribe",
+      important: true,
+    });
   }
   onDisconnected("Connection failed", describeConnectError(err.message));
 });
@@ -597,7 +601,10 @@ TribeSocket.in.system.connectFailed((err) => {
 TribeSocket.in.system.connectError((err) => {
   console.error(err);
   if (getRoutePage() !== "tribe") {
-    showErrorNotification("Connection error", { customTitle: "Tribe" });
+    showErrorNotification("Connection error", {
+      customTitle: "Tribe",
+      important: true,
+    });
   }
   onDisconnected("Connection error", describeConnectError(err.message));
 });
@@ -624,7 +631,10 @@ TribeSocket.in.system.notification((data) => {
   } else if ((data.level ?? 0) === 0) {
     showNoticeNotification(data.message, { customTitle: "Tribe" });
   } else if (data.level === -1) {
-    showErrorNotification(data.message, { customTitle: "Tribe" });
+    showErrorNotification(data.message, {
+      customTitle: "Tribe",
+      important: true,
+    });
   }
 });
 
