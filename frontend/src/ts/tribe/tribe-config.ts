@@ -17,6 +17,7 @@ import { applyConfig } from "../config/lifecycle";
 import { configMetadata } from "../config/metadata";
 import { typedKeys } from "@monkeytype/util/objects";
 import { showNoticeNotification } from "../states/notifications";
+import { getExceededLimit, limitValue } from "./config-limits";
 import {
   MAX_CUSTOM_TEXT_CHARACTERS,
   MAX_CUSTOM_TEXT_ENTRIES,
@@ -169,6 +170,20 @@ export function getTribeConfig(): TribeTypes.RoomConfig {
   });
 
   test.customText = getLimitedCustomText();
+
+  // creating a room with more than it allows: in a room it can't be set
+  for (const key of ["words", "time"] as const) {
+    const value = getConfig[key];
+    const exceededLimit = getExceededLimit(key, value);
+    if (exceededLimit === undefined) continue;
+    test[key] = limitValue(key, value);
+    if (getConfig.mode === key) {
+      showNoticeNotification(
+        `Test cut to fit Tribe's limit of ${exceededLimit}`,
+        { important: true },
+      );
+    }
+  }
   return test as TribeTypes.RoomConfig;
 }
 

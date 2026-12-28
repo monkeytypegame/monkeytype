@@ -13,6 +13,7 @@ import { changeRequiresRestart, configMetadata } from "./metadata";
 import { getConfig, setConfigStore } from "./store";
 import { isConfigValueValid } from "./validation";
 import { FunboxName } from "@monkeytype/schemas/configs";
+import { getExceededLimit } from "../tribe/config-limits";
 import * as TribeConfigCheck from "../tribe/tribe-config-check";
 import { getRoom } from "../states/tribe";
 import * as TribeConfigSyncEvent from "../observables/tribe-config-sync-event";
@@ -81,6 +82,19 @@ function setConfigUntracked<T extends keyof ConfigSchemas.Config>(
       `Could not set config key "${key}" with value "${JSON.stringify(
         value,
       )}" - tribe config change not allowed.`,
+    );
+    return false;
+  }
+
+  // the tribe server disconnects a leader who sends more
+  const exceededLimit =
+    getRoom() !== undefined ? getExceededLimit(key, value) : undefined;
+  if (exceededLimit !== undefined) {
+    showNoticeNotification(`Tribe rooms are limited to ${exceededLimit}`);
+    console.warn(
+      `Could not set config key "${key}" with value "${JSON.stringify(
+        value,
+      )}" - over the tribe limit.`,
     );
     return false;
   }

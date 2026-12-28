@@ -19,7 +19,11 @@ export function CustomWordAmountModal(): JSXElement {
     },
     onSubmit: ({ value }) => {
       const val = value.words;
-      setConfig("words", val);
+      // refused (eg. over a tribe room's limit), a notice says why
+      if (!setConfig("words", val)) {
+        hideModalAndClearChain("CustomWordAmount");
+        return;
+      }
       void restartTest();
 
       if (val > 2000) {

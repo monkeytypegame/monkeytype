@@ -23,7 +23,11 @@ export function CustomTestDurationModal(): JSXElement {
         return;
       }
 
-      setConfig("time", val);
+      // refused (eg. over a tribe room's limit), a notice says why
+      if (!setConfig("time", val)) {
+        hideModalAndClearChain("TestDuration");
+        return;
+      }
       void restartTest();
 
       if (val >= 1800) {
