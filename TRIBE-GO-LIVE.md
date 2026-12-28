@@ -16,13 +16,27 @@ monkeytype. Change both together.
       `addResult` and `API_PATH_OVERRIDE` are restored from master, so every
       result is saved again. Tribe races save `tribe: true` on the result, and
       the account page filters by it.
-- [ ] **Ship the server and client together.**
-  - Server: master has the race tick performance work, Bun 1.5, the admission
-    queue and version 26.12.28, not pushed.
-  - Client: the queue screen and reconnect token are written and unit tested,
-    not committed or tried in a browser. `expectedVersion` is still 26.12.19.
+- [ ] **Try it in a browser**, client and server together, on
+      `newtribemerge` and master. None of these has been tried yet:
+  - The queue screen, and reconnecting past the line.
+  - Leave a room, and disconnect mid-race then finish and restart: your own
+    settings and custom text are back. Reload in a room.
+  - Leave the Tribe page: no error. Restart the server during a race: the
+    warnings show while typing.
+  - Create a room. Stop the server while joining matchmaking, reconnect.
+  - Zen mode: create a room from it, switch to it as leader. Over 24 hours or
+    100,000 words as leader.
+  - An infinite race down to its last racer, and "Waiting for everyone's
+    results" after a race.
+  - The menu's title and text.
+- [ ] **Ship the server and client together.** Both are version 26.12.29,
+      committed, not pushed.
   - Deploy the backend before the frontend: the frontend saves the Tribe
     settings in the config, which an older backend refuses.
+  - The infrastructure repo goes with the server: pull it on the droplet
+    before `pnpm release`. Pushing it deploys the monitoring part by itself.
+  - After the deploy, `ss -ltn '( sport = :2095 or sport = :9464 )'` shows
+    `127.0.0.1` for both, and Tribe's logs and metrics still reach Grafana.
 - [x] **A crafted result can stop anyone from joining a room** (server).
       Done: `ResultSchema` (`src/schemas/result.ts`) refuses numbers out of
       range: `acc` and `consistency` 0 to 100, `wpm` and `raw` 0 to 1,000,
@@ -33,51 +47,44 @@ monkeytype. Change both together.
 
 ## Fix before launch
 
-- [ ] **Other sites can open websockets to Tribe** (server). `ALLOWED_ORIGINS`
-      only covers CORS: a websocket from `https://evil.example` connects, so any
-      site could make its visitors join as guests. Accounts aren't exposed,
-      tickets aren't cookies. Fix: check the origin in engine.io's
-      `allowRequest`.
-- [ ] **Signed-in racers can be removed for a slow save** (client). They send
-      their race result only after it's saved to the account
-      (`test/test-logic.ts`, after `await saveResult`), and the server waits at
-      most 3 s (`resultsMaxWaitMs`) before removing a racer without one. Fix:
-      send it to the room first.
-- [ ] **Joining a room overwrites the player's own settings** (client).
-      `tribe-config.ts` saves the room's custom text over the player's, and the
-      next setting change saves the rest of the room's config,
-      `timerStyle: "mini"` included. Keep a copy on joining and restore it on
-      leaving or disconnecting. Per the 17 Dec review; no restore code found.
-- [ ] **Error and restart messages are hidden in focus mode**, so during races
-      (client). Tribe's `showErrorNotification` calls (`tribe.ts`) aren't
-      `important`, and focus mode hides the rest. Mark them `important: true`.
-- [ ] **Leaving the Tribe menu shows a red "Disconnected: You left tribe."
-      error** (client). The old page is still mounted when the check runs.
-      Ignore "io client disconnect". Per the 17 Dec review.
-- [ ] **Requests can hang** (client, server). The server now answers blocked
-      `room_join` and `matchmaking_join`, but the client sets no timeouts and
-      `room_create` never gets an answer. Use `socket.timeout(ms)` and clear
-      the waiting flags on disconnect.
-- [ ] **The client lets a leader set a time or word count over the server's
-      limits** (24 hours, 100,000 words). The server refuses the config and
-      disconnects the leader. Limit it in the client.
-- [ ] **The Tribe menu still says it's a beta and that results aren't saved**
-      (client, `TribeMenu.tsx`).
-- [ ] **Infinite races only end if the last racer's client agrees** (server).
-      `scheduleLastRacerFinish` asks its client to finish; a modified client
-      holds the room, or matchmaking queue 3, forever. Force the finish a few
-      seconds later.
-- [ ] **Take Docker's port proxy out of the path** (server, infrastructure).
-      Production goes nginx → docker-proxy → Tribe; at ~1,100 players the
-      proxy took about half a core of the two. Run the container with host
-      networking (`tribe/compose.yml`), after making the game and `/metrics`
-      servers listen on localhost only (`src/index.ts`,
-      `src/utils/metrics.ts`): today they listen on every interface.
 - [ ] **Reboot the live droplet** (operations). A kernel update has been
-      waiting since before 2026-12-17 (`/var/run/reboot-required`).
-- [ ] **Alert when the server is nearly full or players queue**
-      (infrastructure). `tribe_online_users` and `tribe_queued_users` exist;
-      nothing alerts on them.
+      waiting since before 2026-12-17 (`/var/run/reboot-required`). Best with
+      the deploy, both end every race.
+- [x] **Other sites can open websockets to Tribe** (server). Done: engine.io's
+      `allowRequest` refuses origins that aren't in `ALLOWED_ORIGINS`
+      (`src/server/origin-check.ts`). Clients without an origin aren't pages
+      and still connect.
+- [x] **Signed-in racers can be removed for a slow save** (client, server).
+      Done: the server waits up to 12 s for results (`resultsMaxWaitMs`),
+      longer than the save's 10 s timeout, and the client says it's waiting
+      for everyone's results. The result is still sent after saving.
+- [x] **Joining a room overwrites the player's own settings** (client). Done:
+      a room's settings and custom text are never saved, and the player's own
+      come back after the room, leaders' too (`tribe/own-settings.ts`).
+- [x] **Error and restart messages are hidden in focus mode** (client). Done:
+      Tribe's connection errors and the server's errors are `important`.
+- [x] **Leaving the Tribe menu shows a red "Disconnected: You left tribe."
+      error** (client). Done: our own disconnect shows no error.
+- [x] **Requests can hang** (client, server). Done: they fail after 10 s or on
+      a disconnect (`tribe-socket/request.ts`); connecting, joining and
+      creating then offer to reconnect. `room_create` answers.
+- [x] **The client lets a leader set a time or word count over the server's
+      limits** (client). Done: refused in a room, cut to the limit when
+      creating one (`tribe/config-limits.ts`). Zen mode, which the server
+      doesn't accept either, is refused too; a room created from it uses time.
+- [x] **The Tribe menu says results aren't saved** (client). Done: new text and
+      title. It still says beta, on purpose.
+- [x] **Infinite races only end if the last racer's client agrees** (server).
+      Done: the race ends 3 s after asking. Two modified clients in one race
+      can still keep it going.
+- [x] **Take Docker's port proxy out of the path** (server, infrastructure).
+      Done, not deployed: the container uses host networking and listens on
+      `LISTEN_HOST`, 127.0.0.1. An image from before that setting listens on
+      every interface, with only the firewalls in front.
+- [x] **Alert when the server is nearly full or players queue**
+      (infrastructure). Done, not deployed: `TribeNearlyFull` (1,200 players)
+      and `TribePlayersQueuing`, both after 5 minutes, to Discord. 1,200 is
+      80% of `maxPlayers`: change both together.
 
 ## Soon after, or alongside
 
@@ -133,7 +140,8 @@ monkeytype. Change both together.
   (`RoomEntity.contain`); one user's error removes only that user. A bad
   outgoing event is logged and not sent.
 - The firewall only lets Cloudflare reach port 443, and nginx sets
-  `CF-Connecting-IP`. Checked on the live server 2026-12-17.
+  `CF-Connecting-IP`. Checked on the live server 2026-12-17; both firewalls
+  again on 2026-12-28 (only 22 and 443 open, SSH by key only).
 - Messages over 48 KB are refused, also under Bun. Room names over 100
   characters are refused before the profanity check (a long one froze the
   server). Strings and arrays the server accepts have limits: `minWpm`,
@@ -150,7 +158,7 @@ monkeytype. Change both together.
   /64 for every per-IP limit and ban; signed-in players get one connection.
   Invalid payloads are logged as warnings, without the payload.
 - A destroyed room enters no new state; `removeUser` checks the room; up to
-  3 s grace for results after a force finish.
+  12 s grace for results after a force finish.
 - Race ticks are sent straight to each websocket and skip the outgoing schema
   check; every other outgoing event is still checked. Rate limits are counted
   synchronously.
@@ -166,7 +174,7 @@ monkeytype. Change both together.
 - Tribe sounds load on connecting to Tribe, not on every page.
 - The three Tribe settings are kept on page load.
 - The 3 s no-keypress rule only applies to Tribe races, not to normal tests
-  started with an IME (written, not committed yet).
+  started with an IME (committed, not released).
 
 ## Measurements
 
