@@ -1,4 +1,3 @@
-// oxlint-disable no-unused-vars -- addResult is temporarily stubbed on this branch
 import * as ResultDAL from "../../dal/result";
 import * as PublicDAL from "../../dal/public";
 import {
@@ -200,160 +199,150 @@ export async function updateTags(
 }
 
 export async function addResult(
-  _req: MonkeyRequest<undefined, AddResultRequest>,
+  req: MonkeyRequest<undefined, AddResultRequest>,
 ): Promise<AddResultResponse> {
-  // todo remove
-  return new MonkeyResponse("Result added", {
-    isPb: false,
-    tagPbs: [],
-    insertedId: "",
-    xp: 0,
-    dailyXpBonus: false,
-    xpBreakdown: {},
-    streak: 0,
-  });
-  // const { uid } = req.ctx.decodedToken;
-  // const config = req.ctx.configuration;
+  const { uid } = req.ctx.decodedToken;
+  const config = req.ctx.configuration;
 
-  // const user = await UserDAL.getUser(uid, "add result");
+  const user = await UserDAL.getUser(uid, "add result");
 
-  // const completedEvent = req.body.result;
-  // completedEvent.uid = uid;
+  const completedEvent = req.body.result;
+  completedEvent.uid = uid;
 
-  // validateCompletedEvent(completedEvent, user, config);
+  validateCompletedEvent(completedEvent, user, config);
 
-  // await logSuspiciousOrHighWpm(completedEvent, user);
+  await logSuspiciousOrHighWpm(completedEvent, user);
 
-  // const uploadedEventLog = await decompressEventLogIfUsed(
-  //   req,
-  //   completedEvent,
-  //   user,
-  // );
-  // // before checkResultSpacing: it zeroes incompleteTests (not restartCount)
-  // // when there is no previous result
-  // anticheatValidateResult(req, completedEvent, user, uploadedEventLog);
+  const uploadedEventLog = await decompressEventLogIfUsed(
+    req,
+    completedEvent,
+    user,
+  );
+  // before checkResultSpacing: it zeroes incompleteTests (not restartCount)
+  // when there is no previous result
+  anticheatValidateResult(req, completedEvent, user, uploadedEventLog);
 
-  // // lastResultTimestamp is also used in calculateXp later on
-  // const { data: lastResultTimestamp } = await tryCatch(
-  //   ResultDAL.getLastResultTimestamp(uid),
-  // );
-  // checkResultSpacing(completedEvent, user, lastResultTimestamp);
+  // lastResultTimestamp is also used in calculateXp later on
+  const { data: lastResultTimestamp } = await tryCatch(
+    ResultDAL.getLastResultTimestamp(uid),
+  );
+  checkResultSpacing(completedEvent, user, lastResultTimestamp);
 
-  // await anticheatDetectBot(completedEvent, user, config, uploadedEventLog);
-  // await checkDuplicateResult(completedEvent, user, config);
+  await anticheatDetectBot(completedEvent, user, config, uploadedEventLog);
+  await checkDuplicateResult(completedEvent, user, config);
 
-  // let isPb = false;
-  // let tagPbs: string[] = [];
+  let isPb = false;
+  let tagPbs: string[] = [];
 
-  // if (!completedEvent.bailedOut) {
-  //   [isPb, tagPbs] = await Promise.all([
-  //     UserDAL.checkIfPb(uid, user, completedEvent),
-  //     UserDAL.checkIfTagPb(uid, user, completedEvent),
-  //   ]);
-  // }
+  if (!completedEvent.bailedOut) {
+    [isPb, tagPbs] = await Promise.all([
+      UserDAL.checkIfPb(uid, user, completedEvent),
+      UserDAL.checkIfTagPb(uid, user, completedEvent),
+    ]);
+  }
 
-  // updateBananasAndDiscordRole(completedEvent, user, isPb);
-  // handleChallenge(completedEvent, user);
+  updateBananasAndDiscordRole(completedEvent, user, isPb);
+  handleChallenge(completedEvent, user);
 
-  // const totalDurationTypedSeconds = updateTypingStats(uid, completedEvent);
+  const totalDurationTypedSeconds = updateTypingStats(uid, completedEvent);
 
-  // const stopOnLetterAndInperfectAcc =
-  //   completedEvent.stopOnLetter && completedEvent.acc < 100;
+  const stopOnLetterAndInperfectAcc =
+    completedEvent.stopOnLetter && completedEvent.acc < 100;
 
-  // const userEligibleForLeaderboard = await isUserEligibleForLeaderboard(user);
+  const userEligibleForLeaderboard = await isUserEligibleForLeaderboard(user);
 
-  // const eligibleForDailyLeaderboard =
-  //   canFunboxGetPb(completedEvent) &&
-  //   !completedEvent.bailedOut &&
-  //   userEligibleForLeaderboard &&
-  //   !stopOnLetterAndInperfectAcc;
+  const eligibleForDailyLeaderboard =
+    canFunboxGetPb(completedEvent) &&
+    !completedEvent.bailedOut &&
+    userEligibleForLeaderboard &&
+    !stopOnLetterAndInperfectAcc;
 
-  // const selectedBadgeId = user.inventory?.badges?.find((b) => b.selected)?.id;
-  // const isPremium =
-  //   (await UserDAL.checkIfUserIsPremium(user.uid, user)) || undefined;
+  const selectedBadgeId = user.inventory?.badges?.find((b) => b.selected)?.id;
+  const isPremium =
+    (await UserDAL.checkIfUserIsPremium(user.uid, user)) || undefined;
 
-  // const dailyLeaderboardRank = eligibleForDailyLeaderboard
-  //   ? await addToDailyLeaderboard(
-  //       completedEvent,
-  //       user,
-  //       config.dailyLeaderboards,
-  //       selectedBadgeId,
-  //       isPremium,
-  //     )
-  //   : -1;
+  const dailyLeaderboardRank = eligibleForDailyLeaderboard
+    ? await addToDailyLeaderboard(
+        completedEvent,
+        user,
+        config.dailyLeaderboards,
+        selectedBadgeId,
+        isPremium,
+      )
+    : -1;
 
-  // const streak = await UserDAL.updateStreak(uid, completedEvent.timestamp);
-  // await awardStreakBadgeIfEarned(user, streak, config);
+  const streak = await UserDAL.updateStreak(uid, completedEvent.timestamp);
+  await awardStreakBadgeIfEarned(user, streak, config);
 
-  // const xpGained = await calculateXp(
-  //   completedEvent,
-  //   config.users.xp,
-  //   lastResultTimestamp,
-  //   user.xp ?? 0,
-  //   streak,
-  // );
-  // assertValidXp(xpGained, completedEvent, uid);
+  const xpGained = await calculateXp(
+    completedEvent,
+    config.users.xp,
+    lastResultTimestamp,
+    user.xp ?? 0,
+    streak,
+  );
+  assertValidXp(xpGained, completedEvent, uid);
 
-  // const weeklyXpLeaderboardRank =
-  //   userEligibleForLeaderboard && xpGained.xp > 0
-  //     ? await addToWeeklyXpLeaderboard(user, config.leaderboards.weeklyXp, {
-  //         xpGained: xpGained.xp,
-  //         timeTypedSeconds: totalDurationTypedSeconds,
-  //         selectedBadgeId,
-  //         isPremium,
-  //       })
-  //     : -1;
+  const weeklyXpLeaderboardRank =
+    userEligibleForLeaderboard && xpGained.xp > 0
+      ? await addToWeeklyXpLeaderboard(user, config.leaderboards.weeklyXp, {
+          xpGained: xpGained.xp,
+          timeTypedSeconds: totalDurationTypedSeconds,
+          selectedBadgeId,
+          isPremium,
+        })
+      : -1;
 
-  // const dbresult = buildDbResult(completedEvent, user.name, isPb);
+  const dbresult = buildDbResult(completedEvent, user.name, isPb);
 
-  // const addedResult = await ResultDAL.addResult(uid, dbresult);
-  // const resultId = addedResult.insertedId.toHexString();
+  const addedResult = await ResultDAL.addResult(uid, dbresult);
+  const resultId = addedResult.insertedId.toHexString();
 
-  // if (uploadedEventLog?.slot !== undefined) {
-  //   await saveEventLog(
-  //     completedEvent,
-  //     uploadedEventLog.compressed,
-  //     uploadedEventLog.slot,
-  //     resultId,
-  //   );
-  // }
+  if (uploadedEventLog?.slot !== undefined) {
+    await saveEventLog(
+      completedEvent,
+      uploadedEventLog.compressed,
+      uploadedEventLog.slot,
+      resultId,
+    );
+  }
 
-  // await UserDAL.incrementXp(uid, xpGained.xp);
-  // await UserDAL.incrementTestActivity(user, completedEvent.timestamp);
+  await UserDAL.incrementXp(uid, xpGained.xp);
+  await UserDAL.incrementTestActivity(user, completedEvent.timestamp);
 
-  // if (isPb) {
-  //   void addLog(
-  //     "user_new_pb",
-  //     `${`${completedEvent.mode} ${completedEvent.mode2}`} ${
-  //       completedEvent.wpm
-  //     } ${completedEvent.acc}% ${completedEvent.rawWpm} ${
-  //       completedEvent.consistency
-  //     }% (${resultId})`,
-  //     uid,
-  //   );
-  // }
+  if (isPb) {
+    void addLog(
+      "user_new_pb",
+      `${`${completedEvent.mode} ${completedEvent.mode2}`} ${
+        completedEvent.wpm
+      } ${completedEvent.acc}% ${completedEvent.rawWpm} ${
+        completedEvent.consistency
+      }% (${resultId})`,
+      uid,
+    );
+  }
 
-  // const data: PostResultResponse = {
-  //   isPb,
-  //   tagPbs,
-  //   insertedId: resultId,
-  //   xp: xpGained.xp,
-  //   dailyXpBonus: xpGained.dailyBonus ?? false,
-  //   xpBreakdown: xpGained.breakdown ?? {},
-  //   streak,
-  // };
+  const data: PostResultResponse = {
+    isPb,
+    tagPbs,
+    insertedId: resultId,
+    xp: xpGained.xp,
+    dailyXpBonus: xpGained.dailyBonus ?? false,
+    xpBreakdown: xpGained.breakdown ?? {},
+    streak,
+  };
 
-  // if (dailyLeaderboardRank !== -1) {
-  //   data.dailyLeaderboardRank = dailyLeaderboardRank;
-  // }
+  if (dailyLeaderboardRank !== -1) {
+    data.dailyLeaderboardRank = dailyLeaderboardRank;
+  }
 
-  // if (weeklyXpLeaderboardRank !== -1) {
-  //   data.weeklyXpLeaderboardRank = weeklyXpLeaderboardRank;
-  // }
+  if (weeklyXpLeaderboardRank !== -1) {
+    data.weeklyXpLeaderboardRank = weeklyXpLeaderboardRank;
+  }
 
-  // incrementResult(completedEvent, dbresult.isPb);
+  incrementResult(completedEvent, dbresult.isPb);
 
-  // return new MonkeyResponse("Result saved", data);
+  return new MonkeyResponse("Result saved", data);
 }
 
 function validateCompletedEvent(

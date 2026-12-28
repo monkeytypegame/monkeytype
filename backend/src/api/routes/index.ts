@@ -36,9 +36,7 @@ import { verifyPermissions } from "../../middlewares/permission";
 import { verifyRequiredConfiguration } from "../../middlewares/configuration";
 import { ExpressRequestWithContext } from "../types";
 
-// const pathOverride = process.env["API_PATH_OVERRIDE"];
-const pathOverride = "";
-
+const pathOverride = process.env["API_PATH_OVERRIDE"];
 const BASE_ROUTE = pathOverride !== undefined ? `/${pathOverride}` : "";
 const APP_START_TIME = Date.now();
 
