@@ -9,14 +9,12 @@ import {
 } from "../constants/sounds";
 import { randomElementFromArray } from "../utils/arrays";
 import { initErrorSounds } from "./error";
-import { getHowl, initHowlerVolume, playFromStart } from "./howler";
+import { getHowl, playFromStart } from "./howler";
 import { playNote, playScale, ScaleData } from "./synth";
 
 const loadedBundles: Set<PlaySoundOnClick> = new Set();
 
 export async function preloadSounds(): Promise<void> {
-  await initHowlerVolume();
-
   //preload error sounds
   await initErrorSounds();
 

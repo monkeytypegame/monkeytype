@@ -2,8 +2,15 @@ import type { Howl } from "howler";
 import { getConfig } from "../config/store";
 
 let howlerModulePromise: Promise<typeof import("howler")> | null = null;
+/**
+ * Howler, at the player's volume from the start: it applies to every sound.
+ * Later changes come through setVolume.
+ */
 export async function getHowlerModule(): Promise<typeof import("howler")> {
-  howlerModulePromise ??= import("howler");
+  howlerModulePromise ??= import("howler").then((module) => {
+    module.Howler.volume(getConfig.soundVolume);
+    return module;
+  });
   return howlerModulePromise;
 }
 
@@ -22,17 +29,6 @@ export function playFromStart(howl: Howl): void {
   howl.stop();
   howl.seek(0);
   howl.play();
-}
-
-let initPromise: Promise<void> | null = null;
-
-export async function initHowlerVolume(): Promise<void> {
-  initPromise ??= (async () => {
-    const { Howler } = await getHowlerModule();
-    Howler.volume(getConfig.soundVolume);
-  })();
-
-  await initPromise;
 }
 
 export async function setVolume(val: number): Promise<void> {

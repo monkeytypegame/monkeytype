@@ -2,7 +2,7 @@ import type { Howl } from "howler";
 import { PlaySoundOnError } from "@monkeytype/schemas/configs";
 import { getConfig } from "../config/store";
 import { randomElementFromArray } from "../utils/arrays";
-import { getHowl, getHowlerModule, playFromStart } from "./howler";
+import { getHowl, playFromStart } from "./howler";
 
 type ErrorSounds = Record<Exclude<PlaySoundOnError, "off">, Howl[]>;
 
@@ -19,7 +19,6 @@ export async function initErrorSounds(): Promise<ErrorSounds> {
       await getHowl("../sounds/error4/2.wav"),
     ],
   };
-  (await getHowlerModule()).Howler.volume(getConfig.soundVolume);
   return errorSounds;
 }
 
