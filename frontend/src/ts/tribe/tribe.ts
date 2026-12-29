@@ -317,6 +317,7 @@ async function spectateRaceUnderWay(
 export function joinRoom(roomId: string, fromBrowser = false): void {
   if (!roomCodeRegex.test(roomId)) {
     showNoticeNotification("Incorrect room code format");
+    onJoinRefused();
     return;
   }
 
@@ -324,12 +325,17 @@ export function joinRoom(roomId: string, fromBrowser = false): void {
     if (response.room) {
       void onRoomJoined(response.room);
     } else {
-      setIsJoiningRoom(false);
-      if (getRoutePage() === "tribe") {
-        void navigateTribe("/tribe", { replace: true });
-      }
+      onJoinRefused();
     }
   }, onRequestFailed);
+}
+
+/** Back to the menu, without the room in the url. */
+function onJoinRefused(): void {
+  setIsJoiningRoom(false);
+  if (getRoutePage() === "tribe") {
+    void navigateTribe("/tribe", { replace: true });
+  }
 }
 
 const [isCreatingRoom, setIsCreatingRoom] = createSignal(false);
@@ -539,29 +545,39 @@ async function connect(): Promise<void> {
   });
   const autoJoinCode = TribeAutoJoin.getAutoJoin();
   TribeAutoJoin.clearAutoJoin();
-  if (autoJoinCode !== undefined) {
-    setIsJoiningRoom(true);
-    setPreloader({
-      text: `Joining room ${autoJoinCode}`,
-      subtext: "Please wait...",
-    });
-  }
+  if (autoJoinCode !== undefined) joinRoomFromUrl(autoJoinCode);
   updateClientState(TribeTypes.CLIENT_STATE.CONNECTED);
   void TribeSound.playConnected();
-  if (autoJoinCode !== undefined) {
-    // the server drops joins from players waiting in line
-    whenAdmitted(() => {
-      setTimeout(() => {
-        if (
-          (autoJoinCode === "dev" || autoJoinCode === "claude") &&
-          isDevEnvironment()
-        ) {
-          void TribeSocket.out.dev?.room(autoJoinCode);
-        } else {
-          joinRoom(autoJoinCode);
-        }
-      }, 500);
-    });
+}
+
+function joinRoomFromUrl(code: string): void {
+  setIsJoiningRoom(true);
+  setPreloader({
+    text: `Joining room ${code}`,
+    subtext: "Please wait...",
+  });
+  // the server drops joins from players waiting in line
+  whenAdmitted(() => {
+    setTimeout(() => {
+      if ((code === "dev" || code === "claude") && isDevEnvironment()) {
+        void TribeSocket.out.dev?.room(code);
+      } else {
+        joinRoom(code);
+      }
+    }, 500);
+  });
+}
+
+/**
+ * A room's address was opened: joins it now if connected, else once connected.
+ * In a room already, it's ignored.
+ */
+export function openRoomUrl(code: string): void {
+  if (isInARoom()) return;
+  if (getClientState() === TribeTypes.CLIENT_STATE.CONNECTED) {
+    joinRoomFromUrl(code);
+  } else {
+    TribeAutoJoin.setAutoJoin(code);
   }
 }
 

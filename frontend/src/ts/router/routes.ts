@@ -60,7 +60,7 @@ import { applyUrlActions } from "../url-actions/apply";
 import { getRoomState, getSelf, isInARoom } from "../states/tribe";
 import tribeSocket from "../tribe/tribe-socket";
 import { ROOM_STATE } from "../tribe/types";
-import { setAutoJoin } from "../tribe/tribe-auto-join";
+import { openRoomUrl } from "../tribe/tribe";
 import { isTribeNavigation } from "../tribe/navigation-state";
 import { getAwaitedTribeMode, getTribeMode } from "../utils/tribe";
 
@@ -470,7 +470,7 @@ const tribe = createRoute({
       redirect({ to: "/", throw: true });
     }
     if (preload || isTribeNavigation(location.state)) return;
-    if (params.roomId !== undefined) setAutoJoin(params.roomId);
+    if (params.roomId !== undefined) openRoomUrl(params.roomId);
     leaderBackToLobby();
   },
 });
