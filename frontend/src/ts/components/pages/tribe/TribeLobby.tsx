@@ -28,6 +28,7 @@ import { TribeBars } from "./TribeBars";
 import { TribeChat } from "./TribeChat";
 import { TribeHeader } from "./TribeHeader";
 import { TribeInviteLink } from "./TribeInviteLink";
+import { TribeLobbyAd } from "./TribeLobbyAd";
 import { TribeRaceHeader } from "./TribeRaceHeader";
 import { TribeRoomButtons } from "./TribeRoomButtons";
 import { TribeRoomSettingsBar } from "./TribeRoomSettingsBar";
@@ -197,6 +198,7 @@ function JoinedRoom(): JSXElement {
           <TribeUserPills class="max-sm:-order-1 max-sm:max-h-[15rem]" />
         </div>
         <TribeInviteLink />
+        <TribeLobbyAd />
       </div>
     </Show>
   );

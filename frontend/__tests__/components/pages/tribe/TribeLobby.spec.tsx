@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../../../src/ts/states/router", () => ({
   getRoutePage: () => "tribe",
+  getVisiblePage: () => "tribe",
 }));
 const { joinMatchmaking, leaveRoom } = vi.hoisted(() => ({
   joinMatchmaking: vi.fn(),
@@ -24,6 +25,10 @@ const [getUserId, setUserId] = createSignal<string | null>("admin");
 vi.mock("../../../../src/ts/auth/state", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getUserId: () => getUserId(),
+}));
+
+vi.mock("../../../../src/ts/integrations/ads", () => ({
+  reinstateAds: vi.fn(),
 }));
 
 // links need a router

@@ -184,7 +184,7 @@ export function SettingsPage(): JSXElement {
           <SearchableAutoSetting key="showOutOfFocusWarning" />
           <SearchableAutoSetting key="capsLockWarning" />
           <SearchableAutoSetting key="showAverage" />
-          <SearchableAutoSetting key="ads" />
+          <SearchableAutoSetting key="ads" wide />
         </Section>
         <Show when={getTribeMode() !== "disabled"}>
           <Section title="tribe">

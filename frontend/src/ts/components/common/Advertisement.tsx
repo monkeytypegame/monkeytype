@@ -61,6 +61,7 @@ export function Advertisement(props: {
     | "ad-settings-1"
     | "ad-settings-2"
     | "ad-settings-3"
+    | "ad-tribe-1"
     | "ad-footer"
     | "ad-vertical-left"
     | "ad-vertical-right";

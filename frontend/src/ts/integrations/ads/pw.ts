@@ -8,7 +8,18 @@ import { getConfig } from "../../config/store";
 import { isTestPageHidingAds } from "../../states/ads";
 
 // Step 1: Create the Ramp Object, NOTE: selector id needed for tagged units only
+const tribeLobbyUnits = [
+  {
+    type: "leaderboard_btf",
+    selectorId: "ad-tribe-1-wrapper",
+  },
+  {
+    type: "med_rect_btf",
+    selectorId: "ad-tribe-1-small-wrapper",
+  },
+];
 const resultUnits = [
+  ...tribeLobbyUnits,
   {
     type: "leaderboard_atf",
     selectorId: "ad-result-wrapper",
@@ -19,6 +30,7 @@ const resultUnits = [
   },
 ];
 const onUnits = [
+  ...tribeLobbyUnits,
   {
     type: "leaderboard_atf",
     selectorId: "ad-result-wrapper",
@@ -37,6 +49,7 @@ const onUnits = [
   },
 ];
 const selloutUnits = [
+  ...tribeLobbyUnits,
   {
     type: "leaderboard_atf",
     selectorId: "ad-result-wrapper",
