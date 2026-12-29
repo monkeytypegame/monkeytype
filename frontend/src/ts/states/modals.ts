@@ -41,7 +41,8 @@ export type ModalId =
   | "TheRest"
   | "TribeUserSettings"
   | "TribeRoomSettings"
-  | "TribeBrowsePublicRooms";
+  | "TribeBrowsePublicRooms"
+  | "TribeCreateRoom";
 
 export type ModalVisibility = {
   visible: boolean;

@@ -342,11 +342,11 @@ const [isCreatingRoom, setIsCreatingRoom] = createSignal(false);
 export { isCreatingRoom };
 
 /** Creates a room; it comes as room_joined. A notice says why if refused. */
-export function createRoom(): void {
+export function createRoom(isPrivate: boolean): void {
   if (isCreatingRoom()) return;
   setIsCreatingRoom(true);
   void TribeSocket.out.room
-    .create(getTribeConfig())
+    .create(getTribeConfig(), isPrivate)
     .then(() => setIsCreatingRoom(false), onRequestFailed);
 }
 

@@ -88,9 +88,9 @@ function result(result: TribeTypes.ResultOut): void {
 /** The answer says whether it worked; the room comes as room_joined. */
 async function create(
   config: TribeTypes.RoomConfig,
-  type?: string,
+  isPrivate: boolean,
 ): Promise<{ status: "ok" | "failed" }> {
-  return request("room_create", { config, type });
+  return request("room_create", { config, isPrivate });
 }
 
 function toggleVisibility(): void {

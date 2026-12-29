@@ -160,7 +160,7 @@ describe("requests of the tribe page", () => {
   it("the buttons work again after a try while already disconnected", async () => {
     Socket.connected = false;
     joinMatchmaking(0);
-    createRoom();
+    createRoom(true);
     await flush();
     expect(isMatchmakingJoining()).toBe(false);
     expect(isCreatingRoom()).toBe(false);
@@ -175,8 +175,8 @@ describe("requests of the tribe page", () => {
   });
 
   it("creating a room waits for the answer, refused or not", async () => {
-    createRoom();
-    createRoom();
+    createRoom(true);
+    createRoom(true);
     expect(sent.filter((it) => it.event === "room_create")).toHaveLength(1);
     await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS - 1);
     expect(isCreatingRoom()).toBe(true);
@@ -187,7 +187,7 @@ describe("requests of the tribe page", () => {
   });
 
   it("creating a room without an answer disconnects", async () => {
-    createRoom();
+    createRoom(true);
     await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS);
     expectNoResponse();
     expect(isCreatingRoom()).toBe(false);

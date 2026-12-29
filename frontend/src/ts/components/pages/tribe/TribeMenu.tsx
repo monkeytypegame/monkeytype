@@ -15,19 +15,17 @@ import { showModal } from "../../../states/modals";
 import { getRoutePage } from "../../../states/router";
 import { getMatchmakingQueues } from "../../../states/tribe";
 import {
-  createRoom,
   isCreatingRoom,
   isMatchmakingJoining,
   joinMatchmaking,
   showEnterRoomCodeModal,
 } from "../../../tribe/tribe";
 import tribeSocket from "../../../tribe/tribe-socket";
-import { FaSolidIcon } from "../../../types/font-awesome";
-import { cn } from "../../../utils/cn";
 import { isDevEnvironment } from "../../../utils/env";
 import { Button } from "../../common/Button";
 import { Fa } from "../../common/Fa";
 import { TribeHeader } from "./TribeHeader";
+import { TribeMenuButton } from "./TribeMenuButton";
 
 type MenuStats = {
   online: number;
@@ -138,14 +136,13 @@ export function TribeMenu(): JSXElement {
       <div class="col-span-2 my-4 h-1 rounded bg-sub-alt"></div>
       <Show when={getMatchmakingQueues().length > 0}>
         {/* titles sit nearer their buttons than the section above */}
-        <div class="col-span-2 grid gap-2 sm:grid-rows-[auto_8rem]">
+        <div class="col-span-2 grid gap-2">
           <div class="text-sub">matchmaking</div>
-          {/* as many queues as the server has, sharing the row */}
-          <div class="flex flex-col gap-4 sm:flex-row">
+          {/* as many queues as the server has, sharing the row if it's wide */}
+          <div class="grid gap-4 sm:auto-rows-[minmax(8rem,auto)] sm:grid-cols-2 lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none">
             <For each={getMatchmakingQueues()}>
               {(queue) => (
-                <MenuButton
-                  class="flex-1"
+                <TribeMenuButton
                   icon="fa-bolt"
                   text={queue.name}
                   subtext={`${stats()?.mmPlayers[queue.id]?.waiting ?? 0} waiting · ${stats()?.mmPlayers[queue.id]?.racing ?? 0} typing`}
@@ -157,10 +154,10 @@ export function TribeMenu(): JSXElement {
           </div>
         </div>
       </Show>
-      <div class="col-span-2 mt-4 grid gap-2 sm:grid-rows-[auto_8rem]">
+      <div class="col-span-2 mt-4 grid gap-2">
         <div class="text-sub">custom rooms</div>
-        <div class="grid gap-4 sm:grid-cols-3">
-          <MenuButton
+        <div class="grid gap-4 sm:auto-rows-[minmax(8rem,auto)] sm:grid-cols-3">
+          <TribeMenuButton
             icon="fa-users"
             text="Create room"
             subtext={
@@ -170,16 +167,16 @@ export function TribeMenu(): JSXElement {
             }
             // the tribe server refuses guests: room_create
             disabled={isCreatingRoom() || !isAuthenticated()}
-            onClick={createRoom}
+            onClick={() => showModal("TribeCreateRoom")}
           />
-          <MenuButton
+          <TribeMenuButton
             icon="fa-list"
             text="Browse public rooms"
             subtext={`Rooms: ${stats()?.rooms[1] ?? 0}`}
             disabled={isCreatingRoom()}
             onClick={() => showModal("TribeBrowsePublicRooms")}
           />
-          <MenuButton
+          <TribeMenuButton
             icon="fa-code"
             text="Enter code"
             subtext="Join using a room code"
@@ -207,28 +204,5 @@ export function TribeMenu(): JSXElement {
         <p>- Miodec</p>
       </div>
     </div>
-  );
-}
-
-function MenuButton(props: {
-  icon: FaSolidIcon;
-  text: string;
-  subtext: string;
-  disabled: boolean;
-  onClick: () => void;
-  class?: string;
-}): JSXElement {
-  return (
-    <Button
-      class={cn("grid h-full content-center gap-1 p-4", props.class)}
-      disabled={props.disabled}
-      onClick={() => props.onClick()}
-    >
-      <div class="text-2xl leading-6">
-        <Fa icon={props.icon} />
-      </div>
-      <div>{props.text}</div>
-      <div class="text-xs leading-3 opacity-50">{props.subtext}</div>
-    </Button>
   );
 }
