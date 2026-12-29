@@ -84,6 +84,8 @@ export type DataTableProps<TData extends RowData, TValue> = {
   headerCellClass?: string;
   bodyCellClass?: string;
   onSortingChange?: (sorting: SortingState) => void;
+  /** Rows are clickable; put a button in one of the cells for the keyboard. */
+  onRowClick?: (row: TData) => void;
   noDataRow?:
     | true
     | {
@@ -364,11 +366,14 @@ export function DataTable<TData extends RowData, TValue = any>(
                   {...{
                     "data-state": row.getIsSelected() ? "selected" : undefined,
                   }}
-                  class={
+                  class={cn(
                     row.getIsSelected() && props.rowSelection
                       ? props.rowSelection.class
-                      : ""
-                  }
+                      : "",
+                    props.onRowClick !== undefined &&
+                      "cursor-pointer hover:opacity-75",
+                  )}
+                  onClick={() => props.onRowClick?.(row.original)}
                 >
                   <For each={row.getVisibleCells()}>
                     {(cell) => {
