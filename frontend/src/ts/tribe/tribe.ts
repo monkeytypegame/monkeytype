@@ -115,7 +115,7 @@ import { RequestDisconnectedError } from "./tribe-socket/request";
 import * as TribeSound from "./tribe-sound";
 import * as TribeTypes from "./types";
 
-export const expectedVersion = isDevEnvironment() ? "dev" : "26.12.29";
+export const expectedVersion = isDevEnvironment() ? "dev" : "26.12.30";
 
 // after the race's sound, mostly faded by then
 const extraResultSoundDelayMs = 800;

@@ -24,7 +24,7 @@ monkeytype. Change both together.
       a room's address opened while connected joined only on the next visit, and
       an invalid room code got stuck on "Joining room". Not covered: sounds,
       a real phone, the live site's binary packets.
-- [ ] **Ship the server and client together.** Both are version 26.12.29,
+- [ ] **Ship the server and client together.** Both are version 26.12.30,
       committed, not pushed.
   - Deploy the backend before the frontend: the frontend saves the Tribe
     settings in the config, which an older backend refuses.
