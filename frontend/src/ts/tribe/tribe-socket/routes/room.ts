@@ -3,7 +3,8 @@ import { request } from "../request";
 import * as TribeTypes from "../../types";
 
 type GetPublicRoomsResponse = {
-  rooms: TribeTypes.PublicRoomData[];
+  /** none when rate limited */
+  rooms?: TribeTypes.PublicRoomData[];
 };
 
 async function getPublicRooms(

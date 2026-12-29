@@ -24,63 +24,6 @@ import {
   limitCustomText,
 } from "./custom-text-limit";
 
-export function getConfigString(config: TribeTypes.RoomConfig): string {
-  const ret: string[] = [];
-
-  ret.push(config.mode);
-
-  if (config.mode === "time") {
-    ret.push(`${config.time}`);
-  } else if (config.mode === "words") {
-    ret.push(`${config.words}`);
-  } else if (config.mode === "custom") {
-    ret.push("custom");
-  } else if (config.mode === "quote") {
-    let quoteLengthString = "";
-    if (config.quoteLength.length === 4) {
-      quoteLengthString = "any";
-    } else {
-      config.quoteLength.forEach((ql: number) => {
-        if (ql === 0) {
-          quoteLengthString += "short,";
-        } else if (ql === 1) {
-          quoteLengthString += "medium,";
-        } else if (ql === 2) {
-          quoteLengthString += "long,";
-        } else if (ql === 3) {
-          quoteLengthString += "thicc,";
-        }
-      });
-      quoteLengthString = quoteLengthString.substring(
-        0,
-        quoteLengthString.length - 1,
-      );
-    }
-    ret.push(`${quoteLengthString}`);
-  } else {
-    ret.push("zen");
-  }
-
-  if (config.difficulty !== "normal") ret.push(config.difficulty);
-
-  ret.push(config.language);
-
-  if (config.punctuation) ret.push("punctuation");
-  if (config.numbers) ret.push("numbers");
-  if (config.funbox.length > 0) ret.push(config.funbox.join(","));
-  if (config.lazyMode) ret.push("lazy mode");
-  if (config.stopOnError !== "off") {
-    ret.push(`stop on ${config.stopOnError === "word" ? "word" : "letter"}`);
-  }
-  if (config.minWpm !== "off") ret.push(`min ${config.minWpmCustomSpeed}wpm`);
-  if (config.minAcc !== "off") ret.push(`min ${config.minAccCustom}% acc`);
-  if (config.minBurst !== "off") {
-    ret.push(`min ${config.minBurstCustomSpeed}wpm burst`);
-  }
-
-  return ret.join(" ");
-}
-
 export function isConfigInfinite(config: TribeTypes.RoomConfig): boolean {
   const timeModeInfinite = config.mode === "time" && config.time === 0;
   const wordsModeInfinite = config.mode === "words" && config.words === 0;
