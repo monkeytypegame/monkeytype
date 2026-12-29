@@ -41,6 +41,10 @@ export const GetUserResponseSchema = responseWithData(
   UserSchema.extend({
     inboxUnreadSize: z.number().int().nonnegative(),
     tribeTicket: z.string().optional(),
+    isAdmin: z
+      .literal(true)
+      .optional()
+      .describe("only for admins, while the admin endpoints are enabled"),
   }),
 );
 export type GetUserResponse = z.infer<typeof GetUserResponseSchema>;

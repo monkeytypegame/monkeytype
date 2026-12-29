@@ -27,6 +27,8 @@ export type UserData = Omit<
   inboxUnreadSize: number;
   /** Signed identity for the tribe server, when the backend issues one. */
   tribeTicket?: string;
+  /** Only to show admin links: the backend checks every admin request. */
+  isAdmin?: true;
   streak: number;
   maxStreak: number;
   isPremium: boolean;

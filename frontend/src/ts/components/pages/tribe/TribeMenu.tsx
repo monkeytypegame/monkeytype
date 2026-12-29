@@ -11,6 +11,7 @@ import {
 import type { SystemStats } from "../../../tribe/types";
 
 import { isAuthenticated } from "../../../auth/state";
+import { getUserData } from "../../../queries/user";
 import { showModal } from "../../../states/modals";
 import { getRoutePage } from "../../../states/router";
 import { getMatchmakingQueues } from "../../../states/tribe";
@@ -127,8 +128,17 @@ export function TribeMenu(): JSXElement {
           </>
         }
         right={() => (
-          <div class="text-5xl text-sub">
-            <Fa icon="fa-satellite" />
+          <div class="flex items-center gap-4 max-sm:flex-col-reverse max-sm:items-end">
+            <Show when={getUserData()?.isAdmin}>
+              <Button
+                to="/tribe/admin"
+                text="admin panel"
+                fa={{ icon: "fa-tools" }}
+              />
+            </Show>
+            <div class="text-5xl text-sub">
+              <Fa icon="fa-satellite" />
+            </div>
           </div>
         )}
       />

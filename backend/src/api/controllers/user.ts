@@ -33,6 +33,7 @@ import * as AuthUtil from "../../utils/auth";
 import * as Dates from "date-fns";
 import { UTCDateMini } from "@date-fns/utc";
 import * as BlocklistDal from "../../dal/blocklist";
+import { isAdmin } from "../../dal/admin-uids";
 import {
   AllTimeLbs,
   ResultFilters,
@@ -583,6 +584,10 @@ export async function getUser(req: MonkeyRequest): Promise<GetUserResponse> {
     ...userData,
     inboxUnreadSize: inboxUnreadSize,
     tribeTicket: await signTribeTicket(uid, userInfo),
+    // only for the site to show admin links: every admin endpoint checks again
+    ...(req.ctx.configuration.admin.endpointsEnabled && (await isAdmin(uid))
+      ? { isAdmin: true as const }
+      : {}),
   });
 }
 

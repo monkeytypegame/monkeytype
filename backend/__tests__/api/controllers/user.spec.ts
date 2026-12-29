@@ -13,6 +13,7 @@ import * as Configuration from "../../../src/init/configuration";
 import { generateCurrentTestActivity } from "../../../src/api/controllers/user";
 import * as UserDal from "../../../src/dal/user";
 import * as AuthUtils from "../../../src/utils/auth";
+import * as AdminUidsDal from "../../../src/dal/admin-uids";
 import * as BlocklistDal from "../../../src/dal/blocklist";
 import * as PresetDal from "../../../src/dal/preset";
 import * as ConfigDal from "../../../src/dal/config";
@@ -1592,6 +1593,51 @@ describe("user controller test", () => {
       expect(body.message).toEqual(
         "Discord integration is not available at this time",
       );
+    });
+  });
+  describe("get user", () => {
+    const getUserMock = vi.spyOn(UserDal, "getUser");
+    const isAdminMock = vi.spyOn(AdminUidsDal, "isAdmin");
+    beforeEach(() => {
+      getUserMock.mockResolvedValue({ uid, name: "Bob", addedAt: 0 } as any);
+      vi.spyOn(UserDal, "logIpAddress").mockResolvedValue();
+      vi.spyOn(UserDal, "checkIfUserIsPremium").mockResolvedValue(false);
+      vi.spyOn(LogDal, "addLog").mockResolvedValue();
+      vi.spyOn(LeaderboardDal, "getRank").mockResolvedValue(null);
+      vi.spyOn(LeaderboardDal, "getCount").mockResolvedValue(0);
+      vi.spyOn(TribeTicket, "signTribeTicket").mockResolvedValue(undefined);
+      isAdminMock.mockClear().mockResolvedValue(true);
+    });
+    afterEach(async () => {
+      getUserMock.mockReset();
+      isAdminMock.mockReset();
+      await enableAdminEndpoints(false);
+    });
+
+    const getData = async (): Promise<Record<string, unknown>> => {
+      const { body } = await mockApp
+        .get("/users")
+        .set("Authorization", `Bearer ${uid}`)
+        .expect(200);
+      return body.data as Record<string, unknown>;
+    };
+
+    it("tells admins that they are", async () => {
+      await enableAdminEndpoints(true);
+      expect((await getData())["isAdmin"]).toBe(true);
+      expect(isAdminMock).toHaveBeenCalledWith(uid);
+    });
+
+    it("tells nobody else", async () => {
+      await enableAdminEndpoints(true);
+      isAdminMock.mockResolvedValue(false);
+      expect(await getData()).not.toHaveProperty("isAdmin");
+    });
+
+    it("doesn't look while the admin endpoints are disabled", async () => {
+      await enableAdminEndpoints(false);
+      expect(await getData()).not.toHaveProperty("isAdmin");
+      expect(isAdminMock).not.toHaveBeenCalled();
     });
   });
   describe("get tribe ticket", () => {
@@ -4123,4 +4169,13 @@ async function expectFailForDisabledEndpoint(call: Test): Promise<void> {
   await enableConnectionsEndpoints(false);
   const { body } = await call.expect(503);
   expect(body.message).toEqual("Connections are not available at this time.");
+}
+
+async function enableAdminEndpoints(enabled: boolean): Promise<void> {
+  const mockConfig = await configuration;
+  mockConfig.admin = { ...mockConfig.admin, endpointsEnabled: enabled };
+
+  vi.spyOn(Configuration, "getCachedConfiguration").mockResolvedValue(
+    mockConfig,
+  );
 }
