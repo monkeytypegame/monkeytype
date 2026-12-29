@@ -1,4 +1,4 @@
-import { createSignal, JSXElement, Show } from "solid-js";
+import { createSignal, JSXElement, Show, untrack } from "solid-js";
 import { createStore } from "solid-js/store";
 
 import { cn } from "../../utils/cn";
@@ -15,7 +15,10 @@ export function DiscordAvatar(props: {
   fallbackIcon?: "user-circle" | "user";
 }): JSXElement {
   const cacheKey = (): string => `${props.discordId}/${props.discordAvatar}`;
-  const [showSpinner, setShowSpinner] = createSignal(true);
+  // loaded before: the browser has it, a spinner would only flash
+  const [showSpinner, setShowSpinner] = createSignal(
+    untrack(() => avatar[cacheKey()] !== true),
+  );
 
   const showDiscordAvatar = () =>
     props.discordId !== undefined &&
