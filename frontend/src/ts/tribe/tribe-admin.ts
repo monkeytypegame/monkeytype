@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import Ape from "../ape";
+import { getUserId } from "../auth/state";
 import { tribeServerUrl } from "./tribe-socket/socket";
 import { RoomState } from "./types";
 
@@ -61,19 +62,27 @@ export class AdminTicketError extends Error {
   }
 }
 
-let cached: { ticket: string; at: number } | undefined;
+// signing out doesn't reload the page: only ever for the user it was made for
+let cached: { ticket: string; at: number; userId: string | null } | undefined;
 
 /** Throws an Error with a message for the admin. */
 export async function getAdminTicket(): Promise<string> {
-  if (cached !== undefined && Date.now() - cached.at < TICKET_REFRESH_MS) {
+  const userId = getUserId();
+  if (cached?.userId === userId && Date.now() - cached.at < TICKET_REFRESH_MS) {
     return cached.ticket;
   }
+  cached = undefined;
   const response = await Ape.admin.getTribeTicket();
   if (response.status !== 200) {
     throw new AdminTicketError(response.body.message, response.status);
   }
-  cached = { ticket: response.body.data.ticket, at: Date.now() };
-  return cached.ticket;
+  const { ticket } = response.body.data;
+  // someone else signed in meanwhile
+  if (getUserId() !== userId) {
+    throw new AdminTicketError("Signed out meanwhile", 401);
+  }
+  cached = { ticket, at: Date.now(), userId };
+  return ticket;
 }
 
 async function request(path: string, body?: object): Promise<unknown> {

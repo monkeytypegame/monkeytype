@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { getTribeTicket } = vi.hoisted(() => ({ getTribeTicket: vi.fn() }));
+const { getTribeTicket, getUserId } = vi.hoisted(() => ({
+  getTribeTicket: vi.fn(),
+  getUserId: vi.fn(),
+}));
+vi.mock("../../src/ts/auth/state", () => ({ getUserId }));
 vi.mock("../../src/ts/ape", () => ({ default: { admin: { getTribeTicket } } }));
 
 import type { AdminPlayer, AdminRoom } from "../../src/ts/tribe/tribe-admin";
@@ -21,6 +25,7 @@ describe("requests", () => {
     fetchMock
       .mockReset()
       .mockImplementation(async () => Response.json(overview));
+    getUserId.mockReset().mockReturnValue("admin");
     getTribeTicket
       .mockReset()
       .mockResolvedValue({ status: 200, body: { data: { ticket: "t" } } });
@@ -52,6 +57,26 @@ describe("requests", () => {
     vi.advanceTimersByTime(4 * 60 * 1000);
     await getOverview();
     expect(getTribeTicket).toHaveBeenCalledTimes(2);
+  });
+
+  it("never uses one user's ticket for the next to sign in", async () => {
+    const { getOverview } = await load();
+    getUserId.mockReturnValue("admin");
+    await getOverview();
+    getUserId.mockReturnValue("someone else");
+    getTribeTicket.mockResolvedValue({
+      status: 403,
+      body: { message: "You don't have permission to do this." },
+    });
+    await expect(getOverview()).rejects.toThrow("You don't have permission");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops a ticket that arrives after its user signed out", async () => {
+    const { getOverview } = await load();
+    getUserId.mockReturnValueOnce("admin").mockReturnValue(null);
+    await expect(getOverview()).rejects.toThrow("Signed out meanwhile");
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("asks for a new ticket after the server refused one", async () => {

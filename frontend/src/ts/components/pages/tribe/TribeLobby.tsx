@@ -1,6 +1,9 @@
 import { JSXElement, Show } from "solid-js";
 
+import { getUserId } from "../../../auth/state";
 import { getConfig } from "../../../config/store";
+import { createEffectOn } from "../../../hooks/effects";
+import { navigate } from "../../../router/navigate";
 import { getRoutePage } from "../../../states/router";
 import {
   getRaceCountdown,
@@ -112,6 +115,11 @@ export function TribeLobby(): JSXElement {
 /** What an admin watching any room sees: nothing here acts on the room but
  * the chat, which writes as "Admin". */
 function WatchedRoom(): JSXElement {
+  // the admin signed out: leaving the page stops watching (TribePage)
+  createEffectOn(getUserId, () => void navigate({ to: "/login" }), {
+    defer: true,
+  });
+
   const userCount = (): number => Object.keys(getRoom()?.users ?? {}).length;
   const details = (): string =>
     [

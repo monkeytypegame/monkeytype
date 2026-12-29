@@ -1,6 +1,7 @@
 // static json (layouts...) read from disk, the test state module loads some
 import "../../../__harness__/mock-static";
 import { fireEvent, render, screen } from "@solidjs/testing-library";
+import { createSignal } from "solid-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../../../src/ts/states/router", () => ({
@@ -15,6 +16,14 @@ vi.mock("../../../../src/ts/tribe/tribe", () => ({
   readyUp: vi.fn(),
   joinMatchmaking,
   leaveRoom,
+}));
+
+const { navigate } = vi.hoisted(() => ({ navigate: vi.fn() }));
+vi.mock("../../../../src/ts/router/navigate", () => ({ navigate }));
+const [getUserId, setUserId] = createSignal<string | null>("admin");
+vi.mock("../../../../src/ts/auth/state", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  getUserId: () => getUserId(),
 }));
 
 // links need a router
@@ -125,6 +134,14 @@ describe("TribeLobby watching a room as an admin", () => {
       expect(screen.queryByRole("log") !== null).toBe(type === "custom");
     },
   );
+
+  it("leaves the page when the admin signs out", () => {
+    setUserId("admin");
+    watch("custom");
+    expect(navigate).not.toHaveBeenCalled();
+    setUserId(null);
+    expect(navigate).toHaveBeenCalledWith({ to: "/login" });
+  });
 
   it("isn't watching anymore in the next room", () => {
     watch("custom");
