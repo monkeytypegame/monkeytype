@@ -141,7 +141,7 @@ export function SettingsPage(): JSXElement {
         <Show when={getTribeMode() !== "disabled"}>
           <Section title="tribe">
             <SearchableAutoSetting key="tribeDelta" />
-            <SearchableAutoSetting key="tribeCarets" />
+            <SearchableAutoSetting key="tribeCarets" wide />
             <SearchableAutoSetting key="tribeSavePractice" />
             <SearchableAutoSetting key="tribeSounds" />
           </Section>

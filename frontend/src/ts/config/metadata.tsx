@@ -454,6 +454,13 @@ const configMetadataEntries = {
     displayString: "tribe carets",
     changeRequiresRestart: false,
     group: "tribe",
+    optionsMetadata: {
+      off: {},
+      noNames: { displayString: "no names" },
+      on: {},
+      avatars: {},
+      avatarsAndNames: { displayString: "avatars & names" },
+    },
     description:
       "Display carets for other players during the race, with their names, their discord avatars, both, or neither.",
     commandline: {
