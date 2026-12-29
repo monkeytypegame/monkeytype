@@ -1,4 +1,5 @@
 import type { Howl } from "howler";
+import { soundsHash } from "virtual:sounds-hash";
 import { getConfig } from "../config/store";
 
 let howlerModulePromise: Promise<typeof import("howler")> | null = null;
@@ -19,7 +20,10 @@ const howlers: Record<string, Promise<Howl>> = {};
 export async function getHowl(src: string): Promise<Howl> {
   howlers[src] ??= (async () => {
     const { Howl } = await getHowlerModule();
-    return new Howl({ src });
+    // browsers cache sounds: a changed one needs a new address
+    return new Howl({
+      src: soundsHash === "" ? src : `${src}?v=${soundsHash}`,
+    });
   })();
 
   return howlers[src];

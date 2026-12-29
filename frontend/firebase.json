@@ -62,6 +62,15 @@
         ]
       },
       {
+        "source": "/@(sound|sounds)/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "max-age=31536000"
+          }
+        ]
+      },
+      {
         "source": "**/*.min.@(js|css)",
         "headers": [
           {

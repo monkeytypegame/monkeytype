@@ -4,11 +4,13 @@ import { fileURLToPath } from "node:url";
 import { defineConfig, UserWorkspaceConfig } from "vitest/config";
 import { workspacePackagesAlias } from "./vite-plugins/workspace-packages";
 import { languageHashes } from "./vite-plugins/language-hashes";
+import { soundsHash } from "./vite-plugins/sounds-hash";
 import { envConfig } from "./vite-plugins/env-config";
 import solidPlugin from "vite-plugin-solid";
 
 const plugins = [
   languageHashes({ skip: true }),
+  soundsHash({ skip: true }),
   envConfig({ isDevelopment: true, clientVersion: "TESTING", env: {} }),
   solidPlugin({ hot: false }),
 ];

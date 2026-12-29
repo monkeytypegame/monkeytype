@@ -125,6 +125,24 @@ function stubVirtualLanguageHashes(): Plugin {
   };
 }
 
+function stubVirtualSoundsHash(): Plugin {
+  const id = "virtual:sounds-hash";
+  const resolved = `\0${id}`;
+  return {
+    name: "stub-virtual-sounds-hash",
+    resolveId(source) {
+      if (source === id) return resolved;
+      return undefined;
+    },
+    load(loadId) {
+      if (loadId === resolved) {
+        return `export const soundsHash = "";`;
+      }
+      return undefined;
+    },
+  };
+}
+
 export default defineMain({
   staticDirs: ["../../static"],
   framework: {
@@ -151,6 +169,7 @@ export default defineMain({
     config.plugins.push(tailwindcss());
     config.plugins.push(stubVirtualEnvConfig());
     config.plugins.push(stubVirtualLanguageHashes());
+    config.plugins.push(stubVirtualSoundsHash());
     config.plugins.push(patchQsrToNotThrow());
     config.plugins.push(patchAnimatedModalToNotThrow());
     config.plugins.push(stubChartController());

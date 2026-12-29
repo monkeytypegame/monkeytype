@@ -15,6 +15,7 @@ import { fontawesomeSubset } from "./vite-plugins/fontawesome-subset";
 import { fontPreview } from "./vite-plugins/font-preview";
 import { envConfig } from "./vite-plugins/env-config";
 import { languageHashes } from "./vite-plugins/language-hashes";
+import { soundsHash } from "./vite-plugins/sounds-hash";
 import { minifyJson } from "./vite-plugins/minify-json";
 import { versionFile } from "./vite-plugins/version-file";
 import { oxlintChecker } from "./vite-plugins/oxlint-checker";
@@ -102,6 +103,7 @@ function getPlugins({
   const plugins: PluginOption[] = [
     envConfig({ isDevelopment, clientVersion, env, resultSaving }),
     languageHashes({ skip: isDevelopment }),
+    soundsHash({ skip: isDevelopment }),
     injectHTML() as PluginOption,
     tailwindcss(),
 
