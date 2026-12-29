@@ -105,8 +105,9 @@ monkeytype. Change both together.
       connection by itself as soon as it announces a message over the limit.
       The workaround for 1.3 and its false warning are gone, a test checks
       real Bun.
-- [ ] **Modify the Tribe sounds** (Miodec, client,
-      `frontend/static/sound/tribe-sounds`).
+- [x] **Modify the Tribe sounds** (Miodec, client). Done: 20 new sounds,
+      written by `frontend/scripts/tribe-sounds.ts`, and a setting to turn
+      them off.
 - [x] **Tribe sounds follow the volume setting** (client). Done: it's applied
       to every sound from the start, also with the click and error sounds off.
 - [x] **Phones** (client). Done: below 721px the menu, lobby, result screen
@@ -192,7 +193,7 @@ monkeytype. Change both together.
 **Client**
 
 - Tribe sounds load on connecting to Tribe, not on every page.
-- The three Tribe settings are kept on page load.
+- The four Tribe settings are kept on page load.
 - The 3 s no-keypress rule only applies to Tribe races, not to normal tests
   started with an IME (committed, not released).
 
