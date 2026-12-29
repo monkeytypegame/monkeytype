@@ -17,7 +17,7 @@ export function TribeCreateRoomModal(): JSXElement {
   return (
     <AnimatedModal id={modalId} modalClass="max-w-md">
       {/* public a bit larger: the public rooms need rooms */}
-      <div class="grid grid-rows-[14rem_7rem] gap-4">
+      <div class="grid grid-rows-[15rem_5rem] gap-4">
         <TribeMenuButton
           icon="fa-lock-open"
           text="Public"
@@ -25,6 +25,7 @@ export function TribeCreateRoomModal(): JSXElement {
           onClick={() => create(false)}
         />
         <TribeMenuButton
+          class="text-[0.75em]"
           icon="fa-lock"
           text="Private"
           subtext="Join by code or link only"

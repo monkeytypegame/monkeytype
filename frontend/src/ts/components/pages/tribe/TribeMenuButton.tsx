@@ -20,11 +20,11 @@ export function TribeMenuButton(props: {
       disabled={props.disabled}
       onClick={() => props.onClick()}
     >
-      <div class="text-2xl leading-6">
+      <div class="text-em-2xl leading-6">
         <Fa icon={props.icon} />
       </div>
       <div>{props.text}</div>
-      <div class="text-xs leading-3 opacity-50">{props.subtext}</div>
+      <div class="text-em-xs leading-3 opacity-50">{props.subtext}</div>
     </Button>
   );
 }
