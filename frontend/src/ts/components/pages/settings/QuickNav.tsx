@@ -1,6 +1,7 @@
-import { JSXElement } from "solid-js";
+import { JSXElement, Show } from "solid-js";
 
 import { cn } from "../../../utils/cn";
+import { getTribeMode } from "../../../utils/tribe";
 import { Button } from "../../common/Button";
 
 export function QuickNav(props: { class?: string }): JSXElement {
@@ -50,6 +51,17 @@ export function QuickNav(props: { class?: string }): JSXElement {
             icon: "fa-i-cursor",
           }}
         />
+        <Show when={getTribeMode() !== "disabled"}>
+          <Button
+            class={buttonClass}
+            variant="text"
+            href="#group_tribe"
+            text="tribe"
+            fa={{
+              icon: "fa-satellite",
+            }}
+          />
+        </Show>
         <Button
           class={buttonClass}
           variant="text"

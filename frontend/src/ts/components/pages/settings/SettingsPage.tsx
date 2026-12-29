@@ -138,6 +138,14 @@ export function SettingsPage(): JSXElement {
           <SearchableAutoSetting key="repeatedPace" />
           <SearchableAutoSetting key="paceCaretStyle" wide />
         </Section>
+        <Show when={getTribeMode() !== "disabled"}>
+          <Section title="tribe">
+            <SearchableAutoSetting key="tribeDelta" />
+            <SearchableAutoSetting key="tribeCarets" />
+            <SearchableAutoSetting key="tribeSavePractice" />
+            <SearchableAutoSetting key="tribeSounds" />
+          </Section>
+        </Show>
         <Advertisement id="ad-settings-2" visible="sellout" />
         <Section title="appearance">
           <SearchableAutoSetting key="timerStyle" wide />
@@ -186,14 +194,6 @@ export function SettingsPage(): JSXElement {
           <SearchableAutoSetting key="showAverage" />
           <SearchableAutoSetting key="ads" wide />
         </Section>
-        <Show when={getTribeMode() !== "disabled"}>
-          <Section title="tribe">
-            <SearchableAutoSetting key="tribeDelta" />
-            <SearchableAutoSetting key="tribeCarets" />
-            <SearchableAutoSetting key="tribeSavePractice" />
-            <SearchableAutoSetting key="tribeSounds" />
-          </Section>
-        </Show>
         <Section title="danger zone">
           <ImportExport />
           <SearchableSetting
