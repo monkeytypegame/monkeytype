@@ -323,11 +323,8 @@ export function joinRoom(roomId: string, fromBrowser = false): void {
   }
 
   void TribeSocket.out.room.join(roomId, fromBrowser).then((response) => {
-    if (response.room) {
-      void onRoomJoined(response.room);
-    } else {
-      onJoinRefused();
-    }
+    // joined: the room came as room_joined, with its race
+    if (response.room === undefined) onJoinRefused();
   }, onRequestFailed);
 }
 
@@ -723,8 +720,7 @@ TribeSocket.in.system.notification((data) => {
 
 // room
 
-// every join (room_join, dev_room, matchmaking) sends room_joined; a
-// room_join's response brings the room again (onRoomJoined runs twice)
+// every join (room_join, dev_room, matchmaking) sends room_joined
 TribeSocket.in.room.joined((data) => {
   if (data.room.type === "mm") {
     // joinMatchmaking's response brings the room with its race. Otherwise
