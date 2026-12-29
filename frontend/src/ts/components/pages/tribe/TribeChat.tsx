@@ -14,6 +14,7 @@ import {
   getChatMessages,
   getChattingUserNames,
   getSocketId,
+  isWatchingRoom,
   setChatInput,
 } from "../../../states/tribe";
 import {
@@ -141,6 +142,7 @@ export function TribeChat(props: {
               const previous = getChatMessages()[i() - 1];
               return !(
                 previous !== undefined &&
+                previous.isAdmin === message.isAdmin &&
                 (previous.socketId === message.socketId ||
                   (previous.isSystem && message.isSystem))
               );
@@ -158,7 +160,10 @@ export function TribeChat(props: {
                   <div
                     class={cn(
                       "break-normal text-sub",
-                      message.socketId === getSocketId() && "text-main",
+                      message.isAdmin === true && "text-error",
+                      message.socketId !== undefined &&
+                        message.socketId === getSocketId() &&
+                        "text-main",
                     )}
                   >
                     {message.author}:
@@ -180,7 +185,11 @@ export function TribeChat(props: {
           ref={(el) => (inputEl = el)}
           type="text"
           class="my-[0.25em] w-full"
-          placeholder="Send a message (press / to focus)"
+          placeholder={
+            isWatchingRoom()
+              ? "Send a message as Admin (press / to focus)"
+              : "Send a message (press / to focus)"
+          }
           aria-label="Chat message"
           value={getChatInput()}
           onInput={(e) => {

@@ -31,21 +31,11 @@ const RoomSchema = z.object({
 });
 export type AdminRoom = z.infer<typeof RoomSchema>;
 
-const BlockSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  isGuest: z.boolean(),
-  until: z.number(),
-  by: z.string(),
-});
-export type AdminBlock = z.infer<typeof BlockSchema>;
-
 const OverviewSchema = z.object({
   /** the server's clock */
   now: z.number(),
   rooms: z.array(RoomSchema),
   roomless: z.array(PlayerSchema),
-  blocks: z.array(BlockSchema),
 });
 export type AdminOverview = z.infer<typeof OverviewSchema>;
 
@@ -53,8 +43,7 @@ const ErrorSchema = z.object({ message: z.string() });
 
 export type AdminAction =
   | { path: "kick"; body: { userId: string } }
-  | { path: "block"; body: { userId: string; minutes: 60 | 1440 } }
-  | { path: "unblock"; body: { blockId: string } }
+  | { path: "chat"; body: { roomId: string; message: string } }
   | { path: "close-room"; body: { roomId: string } };
 
 // tickets last 5 minutes
@@ -74,7 +63,8 @@ export class AdminTicketError extends Error {
 
 let cached: { ticket: string; at: number } | undefined;
 
-async function getTicket(): Promise<string> {
+/** Throws an Error with a message for the admin. */
+export async function getAdminTicket(): Promise<string> {
   if (cached !== undefined && Date.now() - cached.at < TICKET_REFRESH_MS) {
     return cached.ticket;
   }
@@ -87,7 +77,7 @@ async function getTicket(): Promise<string> {
 }
 
 async function request(path: string, body?: object): Promise<unknown> {
-  const ticket = await getTicket();
+  const ticket = await getAdminTicket();
   let response: Response;
   try {
     response = await fetch(`${tribeServerUrl}/admin/${path}`, {

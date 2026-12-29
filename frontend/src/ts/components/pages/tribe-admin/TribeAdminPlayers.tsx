@@ -5,7 +5,6 @@ import { Button } from "../../common/Button";
 
 export type PlayerActions = {
   onKick: (player: AdminPlayer) => void;
-  onBlock: (player: AdminPlayer, minutes: 60 | 1440) => void;
 };
 
 function getTags(player: AdminPlayer): string {
@@ -45,16 +44,6 @@ export function TribeAdminPlayers(
                 variant="text"
                 text="kick"
                 onClick={() => props.onKick(player)}
-              />
-              <Button
-                variant="text"
-                text="block 1h"
-                onClick={() => props.onBlock(player, 60)}
-              />
-              <Button
-                variant="text"
-                text="block 24h"
-                onClick={() => props.onBlock(player, 1440)}
               />
             </div>
           </div>

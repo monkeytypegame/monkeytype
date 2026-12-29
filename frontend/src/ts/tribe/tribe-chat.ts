@@ -4,12 +4,18 @@ import {
   InputSuggestionEntry,
   InputSuggestions,
 } from "../elements/input-suggestions";
-import { showNoticeNotification } from "../states/notifications";
+import {
+  showErrorNotification,
+  showNoticeNotification,
+} from "../states/notifications";
 import {
   addChatMessage,
   getChatGeneration,
   getRoom,
   getSocketId,
+  isWatchingRoom,
+  setChatInput,
+  getChatInput,
 } from "../states/tribe";
 import { getEmojiList } from "../utils/json-data";
 import * as Misc from "../utils/misc";
@@ -115,14 +121,18 @@ export async function receiveMessage(
   isSystem: boolean,
   socketId: string | undefined,
   html: string,
+  isAdmin = false,
 ): Promise<void> {
   // resolved now - the author might leave before the message is rendered again
-  const author =
-    socketId !== undefined ? getRoom()?.users[socketId]?.name : undefined;
+  const author = isAdmin
+    ? "Admin"
+    : socketId !== undefined
+      ? getRoom()?.users[socketId]?.name
+      : undefined;
   const generation = getChatGeneration();
   const withEmoji = await insertImageEmoji(html);
   if (getChatGeneration() !== generation) return;
-  addChatMessage({ isSystem, socketId, author, html: withEmoji });
+  addChatMessage({ isSystem, isAdmin, socketId, author, html: withEmoji });
 }
 
 /**
@@ -141,9 +151,30 @@ export function sendMessage(message: string): boolean {
     return false;
   }
   lastMessageTimestamp = performance.now();
+  if (isWatchingRoom()) {
+    void sendAsAdmin(msg);
+    return true;
+  }
   setChatting(false);
   tribeSocket.out.room.chatMessage(msg);
   return true;
+}
+
+/** An admin watching the room writes in its chat, as "Admin". */
+async function sendAsAdmin(message: string): Promise<void> {
+  const roomId = getRoom()?.id;
+  if (roomId === undefined) return;
+  try {
+    // only admins ever load it
+    const { runAction } = await import("./tribe-admin");
+    await runAction({ path: "chat", body: { roomId, message } });
+  } catch (e) {
+    showErrorNotification((e as Error).message, { customTitle: "Tribe" });
+    // back in the input, unless something else was typed or watched since
+    if (getRoom()?.id === roomId && getChatInput() === "") {
+      setChatInput(message);
+    }
+  }
 }
 
 // what the server was last told: "is typing" shows for others while true
@@ -155,6 +186,8 @@ let isChattingSent = false;
  * sent only on a change.
  */
 export function setChatting(isChatting: boolean): void {
+  // nobody knows an admin is there
+  if (isWatchingRoom()) return;
   if (isChatting === isChattingSent) return;
   isChattingSent = isChatting;
   tribeSocket.out.room.chattingUpdate(isChatting);

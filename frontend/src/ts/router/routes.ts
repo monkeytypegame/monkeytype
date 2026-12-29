@@ -57,7 +57,12 @@ import {
   runLoadingStep,
 } from "./loading-bar";
 import { applyUrlActions } from "../url-actions/apply";
-import { getRoomState, getSelf, isInARoom } from "../states/tribe";
+import {
+  getRoomState,
+  getSelf,
+  isInARoom,
+  isWatchingRoom,
+} from "../states/tribe";
 import tribeSocket from "../tribe/tribe-socket";
 import { ROOM_STATE } from "../tribe/types";
 import { openRoomUrl } from "../tribe/tribe";
@@ -235,6 +240,7 @@ const test = createRoute({
     if (
       getTribeMode() !== "disabled" &&
       isInARoom() &&
+      !isWatchingRoom() &&
       !isTribeNavigation(location.state)
     ) {
       leaderBackToLobby();

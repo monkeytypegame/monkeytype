@@ -14,18 +14,17 @@ import {
   showSuccessNotification,
 } from "../../../states/notifications";
 import { showSimpleModal } from "../../../states/simple-modal";
+import { watchRoom } from "../../../tribe/tribe";
 import {
   AdminAction,
   AdminOverview,
   AdminPlayer,
   AdminTicketError,
-  formatShortDuration,
   getOverview,
   runAction,
   searchPlayers,
   searchRooms,
 } from "../../../tribe/tribe-admin";
-import { Button } from "../../common/Button";
 import { H2, H3 } from "../../common/Headers";
 import { NotFoundPage } from "../404Page";
 import { TribeAdminPlayers } from "./TribeAdminPlayers";
@@ -38,7 +37,7 @@ function formatCount(count: number, noun: string): string {
 }
 
 /**
- * Every room on the tribe server, with its players, to close, kick or block.
+ * Every room on the tribe server, with its players, to watch, close or kick.
  * For admins: anyone else gets the 404 page.
  */
 export function TribeAdminPage(): JSXElement {
@@ -46,7 +45,6 @@ export function TribeAdminPage(): JSXElement {
     now: 0,
     rooms: [],
     roomless: [],
-    blocks: [],
   });
   const [hasLoaded, setHasLoaded] = createSignal(false);
   const [isNotAdmin, setIsNotAdmin] = createSignal(false);
@@ -134,21 +132,6 @@ export function TribeAdminPage(): JSXElement {
       { path: "kick", body: { userId: player.id } },
     );
 
-  const block = (player: AdminPlayer, minutes: 60 | 1440): void => {
-    const length = minutes === 60 ? "1 hour" : "24 hours";
-    confirm(
-      {
-        title: `Block ${player.name} for ${length}?`,
-        text: player.isGuest
-          ? "Blocks every guest on their network, but no signed-in player."
-          : "Blocks their account, and every guest on their network.",
-        buttonText: "block",
-        done: `Blocked ${player.name} for ${length}`,
-      },
-      { path: "block", body: { userId: player.id, minutes } },
-    );
-  };
-
   const rooms = createMemo(() => searchRooms(overview.rooms, search()));
   // only when looked for: the page is about the rooms
   const roomless = createMemo(() =>
@@ -194,38 +177,6 @@ export function TribeAdminPage(): JSXElement {
             />
           </div>
 
-          <Show when={overview.blocks.length > 0}>
-            <section>
-              <H3 text="blocked" fa={{ icon: "fa-ban" }} />
-              <For each={overview.blocks}>
-                {(it) => (
-                  <div class="flex items-center gap-4 rounded px-4 py-1 odd:bg-sub-alt">
-                    <div class="grow wrap-anywhere">
-                      {it.name}
-                      <span class="ml-2 text-xs text-sub">
-                        {it.isGuest ? "guest network" : "account"}, by {it.by}
-                      </span>
-                    </div>
-                    <div class="text-xs whitespace-nowrap text-sub">
-                      {formatShortDuration(it.until - overview.now)} left
-                    </div>
-                    <Button
-                      variant="text"
-                      class="text-xs"
-                      text="unblock"
-                      onClick={() =>
-                        void run(
-                          { path: "unblock", body: { blockId: it.id } },
-                          `Unblocked ${it.name}`,
-                        )
-                      }
-                    />
-                  </div>
-                )}
-              </For>
-            </section>
-          </Show>
-
           <section>
             <div>
               <For
@@ -244,7 +195,7 @@ export function TribeAdminPage(): JSXElement {
                     search={search()}
                     now={overview.now}
                     onKick={kick}
-                    onBlock={block}
+                    onWatch={() => watchRoom(room.id)}
                     onClose={() =>
                       confirm(
                         {
@@ -269,7 +220,6 @@ export function TribeAdminPage(): JSXElement {
                 players={roomless()}
                 now={overview.now}
                 onKick={kick}
-                onBlock={block}
               />
             </section>
           </Show>

@@ -13,6 +13,7 @@ export function TribeAdminRoom(
     search: string;
     /** the server's clock */
     now: number;
+    onWatch: () => void;
     onClose: () => void;
   },
 ): JSXElement {
@@ -52,6 +53,7 @@ export function TribeAdminRoom(
             fa={{ icon: isOpen() ? "fa-chevron-up" : "fa-chevron-down" }}
             onClick={() => setIsOpened(!isOpened())}
           />
+          <Button variant="text" text="watch" onClick={props.onWatch} />
           <Button variant="text" text="close room" onClick={props.onClose} />
         </div>
       </div>
@@ -61,7 +63,6 @@ export function TribeAdminRoom(
             players={props.room.players}
             now={props.now}
             onKick={props.onKick}
-            onBlock={props.onBlock}
           />
         </div>
       </Show>

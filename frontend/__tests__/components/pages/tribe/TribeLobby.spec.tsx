@@ -17,7 +17,16 @@ vi.mock("../../../../src/ts/tribe/tribe", () => ({
   leaveRoom,
 }));
 
+// links need a router
+vi.mock("@tanstack/solid-router", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  createLink: (component: unknown) => component,
+}));
+
+import type { Room } from "../../../../src/ts/tribe/types";
+
 import { TribeLobby } from "../../../../src/ts/components/pages/tribe/TribeLobby";
+import { getDefaultConfig } from "../../../../src/ts/constants/default-config";
 import * as TribeState from "../../../../src/ts/states/tribe";
 import {
   enterRoom,
@@ -81,5 +90,45 @@ describe("TribeLobby in a matchmaking room", () => {
     expect(TribeState.isMatchmakingSpectating()).toBe(false);
     fireEvent.click(screen.getByText("Queue again"));
     expect(joinMatchmaking).toHaveBeenCalledWith(2);
+  });
+});
+
+describe("TribeLobby watching a room as an admin", () => {
+  afterEach(() => {
+    TribeState.setRoom(undefined);
+  });
+
+  const watch = (type: "custom" | "mm"): HTMLElement => {
+    enterRoom([makeUser("b", { isLeader: true }), makeUser("c")], {
+      type,
+      state: "LOBBY",
+      config: getDefaultConfig() as unknown as Room["config"],
+    });
+    TribeState.setRoom(TribeState.getRoom(), { isWatching: true });
+    return render(() => <TribeLobby />).container;
+  };
+
+  it.each(["custom", "mm"] as const)(
+    "shows a %s room without anything that acts on it",
+    (type) => {
+      const container = watch(type);
+      expect(container.textContent).toContain("watching");
+      expect(container.textContent).toContain("2 players");
+      expect(screen.getByText("Stop watching")).toBeInTheDocument();
+      for (const text of ["Ready", "Start test", "Leave room", "Queue again"]) {
+        expect(screen.queryByText(text)).toBeNull();
+      }
+      // writes as "Admin"
+      expect(screen.queryByPlaceholderText(/as Admin/) !== null).toBe(
+        type === "custom",
+      );
+      expect(screen.queryByRole("log") !== null).toBe(type === "custom");
+    },
+  );
+
+  it("isn't watching anymore in the next room", () => {
+    watch("custom");
+    enterRoom([makeUser("a")], { config: TribeState.getRoom()?.config });
+    expect(TribeState.isWatchingRoom()).toBe(false);
   });
 });

@@ -236,4 +236,8 @@ export const NAMES: readonly string[] = [
   "etaSeconds",
   "reconnectToken",
   "key",
+  // admins watching a room, and writing in its chat
+  "room_watch",
+  "isWatching",
+  "isAdmin",
 ];

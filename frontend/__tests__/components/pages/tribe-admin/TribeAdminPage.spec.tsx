@@ -1,7 +1,11 @@
-import { render, screen } from "@solidjs/testing-library";
+import { fireEvent, render, screen } from "@solidjs/testing-library";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { getOverview } = vi.hoisted(() => ({ getOverview: vi.fn() }));
+const { getOverview, watchRoom } = vi.hoisted(() => ({
+  getOverview: vi.fn(),
+  watchRoom: vi.fn(),
+}));
+vi.mock("../../../../src/ts/tribe/tribe", () => ({ watchRoom }));
 vi.mock("../../../../src/ts/tribe/tribe-admin", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getOverview,
@@ -63,13 +67,14 @@ describe("TribeAdminPage", () => {
           },
         ],
         roomless: [],
-        blocks: [],
       })
       .mockRejectedValue(new Error("Couldn't reach the tribe server"));
     render(() => <TribeAdminPage />);
     await tick();
     expect(screen.getByText("Tribe admin")).toBeInTheDocument();
     expect(screen.getByText("Friday races")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("watch"));
+    expect(watchRoom).toHaveBeenCalledWith("abc123");
     await tick(5000);
     expect(screen.getByRole("alert")).toHaveTextContent("Couldn't reach");
     expect(screen.getByText("Friday races")).toBeInTheDocument();

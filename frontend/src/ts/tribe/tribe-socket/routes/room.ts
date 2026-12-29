@@ -26,6 +26,14 @@ async function join(
   return request("room_join", { roomId, fromBrowser });
 }
 
+/** An admin watches a room; it comes as room_joined. A notice says why not. */
+async function watch(
+  roomId: string,
+  ticket: string,
+): Promise<{ status: "ok" | "failed" }> {
+  return request("room_watch", { roomId, ticket });
+}
+
 function init(): void {
   Socket.emit("room_init_race");
 }
@@ -119,6 +127,8 @@ function joined(
     room: TribeTypes.Room;
     /** the race under way, when joining mid-race */
     race?: TribeTypes.RaceSnapshot;
+    /** an admin watching: not one of the room's users */
+    isWatching?: true;
   }) => void,
 ): void {
   Socket.on("room_joined", callback);
@@ -173,6 +183,7 @@ function chatMessage(
     message: string;
     from?: TribeTypes.User;
     isSystem: boolean;
+    isAdmin?: true;
   }) => void,
 ): void {
   Socket.on("room_chat_message", callback);
@@ -185,7 +196,8 @@ function quickChat(callback: (data: TribeTypes.QuickChatIn) => void): void {
 function configChanged(
   callback: (
     data: { config: TribeTypes.RoomConfig },
-    callback: (response: boolean) => void,
+    // none when watching: the server needs no answer
+    callback?: (response: boolean) => void,
   ) => void,
 ): void {
   Socket.on("room_config_changed", callback);
@@ -319,6 +331,7 @@ export default {
   out: {
     getPublicRooms,
     join,
+    watch,
     init,
     readyUpdate,
     initRace: initRaceOut,

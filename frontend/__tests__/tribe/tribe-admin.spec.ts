@@ -9,7 +9,7 @@ import {
   searchRooms,
 } from "../../src/ts/tribe/tribe-admin";
 
-const overview = { now: 1, rooms: [], roomless: [], blocks: [] };
+const overview = { now: 1, rooms: [], roomless: [] };
 
 describe("requests", () => {
   const fetchMock = vi.fn();

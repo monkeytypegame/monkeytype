@@ -3,6 +3,7 @@ import { JSXElement, Show } from "solid-js";
 import { getConfig } from "../../../config/store";
 import { getRoutePage } from "../../../states/router";
 import {
+  getRaceCountdown,
   getRaceParticipants,
   getRoom,
   getRoomState,
@@ -10,7 +11,9 @@ import {
   hasAnyRaceParticipantFinished,
   isMatchInProgress,
   isMatchmakingRoom,
+  isMatchmakingWaiting,
   isRaceParticipant,
+  isWatchingRoom,
 } from "../../../states/tribe";
 import { areSpectatorWordsReady } from "../../../tribe/spectator-words";
 import { joinMatchmaking, leaveRoom } from "../../../tribe/tribe";
@@ -99,6 +102,72 @@ function SpectatedRace(): JSXElement {
 }
 
 export function TribeLobby(): JSXElement {
+  return (
+    <Show when={!isWatchingRoom()} fallback={<WatchedRoom />}>
+      <JoinedRoom />
+    </Show>
+  );
+}
+
+/** What an admin watching any room sees: nothing here acts on the room but
+ * the chat, which writes as "Admin". */
+function WatchedRoom(): JSXElement {
+  const userCount = (): number => Object.keys(getRoom()?.users ?? {}).length;
+  const details = (): string =>
+    [
+      isMatchmakingRoom()
+        ? "matchmaking"
+        : getRoom()?.isPrivate
+          ? "private room"
+          : "public room",
+      `${userCount()} ${userCount() === 1 ? "player" : "players"}`,
+      ...(isMatchmakingWaiting() && (getRaceCountdown() ?? "") !== ""
+        ? [`starts in ${getRaceCountdown()}`]
+        : []),
+    ].join(" · ");
+
+  return (
+    <div class="grid gap-8" data-ui-element="tribeWatchedRoom">
+      <TribeHeader
+        class="max-sm:grid-cols-1"
+        title={getRoom()?.name}
+        subtitle={
+          <>
+            <Fa icon="fa-eye" /> watching · {details()}
+          </>
+        }
+        right={() => (
+          <Button
+            class="h-[4.5em] px-8"
+            text="Stop watching"
+            fa={{ icon: "fa-door-open" }}
+            to="/tribe/admin"
+          />
+        )}
+      />
+      {/* waiting for players: it counts the player's own wait */}
+      <Show when={isSpectatingRace() && !isMatchmakingWaiting()}>
+        <TribeRaceHeader />
+      </Show>
+      <SpectatedRace />
+      <TribeRoomSettingsBar />
+      <div class="grid gap-8 sm:h-[25rem] sm:grid-cols-[3fr_1fr]">
+        <Show
+          when={!isMatchmakingRoom()}
+          fallback={<div class="text-sub">Matchmaking has no chat</div>}
+        >
+          <TribeChat
+            class="max-sm:h-[20rem]"
+            isActive={getRoutePage() === "tribe"}
+          />
+        </Show>
+        <TribeUserPills class="max-sm:-order-1 max-sm:max-h-[15rem]" />
+      </div>
+    </div>
+  );
+}
+
+function JoinedRoom(): JSXElement {
   return (
     <Show when={!isMatchmakingRoom()} fallback={<MatchmakingSpectate />}>
       <div class="grid gap-8">

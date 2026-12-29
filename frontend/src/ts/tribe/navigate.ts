@@ -1,5 +1,5 @@
 import { navigate } from "../router/navigate";
-import { getRoom } from "../states/tribe";
+import { getRoom, isWatchingRoom } from "../states/tribe";
 import { getRoutePage } from "../states/router";
 import { restartTest } from "../test/test-logic";
 import { tribeNavigationState } from "./navigation-state";
@@ -24,7 +24,8 @@ export async function navigateTribe(
   }
   await navigate({
     to: "/tribe/{-$roomId}",
-    params: { roomId: getRoom()?.id },
+    // watching: the url would join it as a player
+    params: { roomId: isWatchingRoom() ? undefined : getRoom()?.id },
     ...common,
   });
 }

@@ -40,6 +40,7 @@ import {
   isMatchmakingSpectating,
   isMatchmakingWaiting,
   isRaceParticipant,
+  isWatchingRoom,
   removeTribeCaret,
   removeUser,
   resetUsersForRace,
@@ -293,9 +294,10 @@ function onRequestFailed(error: unknown): void {
 async function onRoomJoined(
   room: TribeTypes.Room,
   race?: TribeTypes.RaceSnapshot,
+  isWatching = false,
 ): Promise<void> {
   setIsJoiningRoom(false);
-  setRoom(room);
+  setRoom(room, { isWatching });
   updateClientState(TribeTypes.CLIENT_STATE.IN_ROOM);
   updateRoomState(room.state);
   // the race's words come from the room's config
@@ -337,6 +339,54 @@ export function joinRoom(roomId: string, fromBrowser = false): void {
   void TribeSocket.out.room.join(roomId, fromBrowser).then((response) => {
     // joined: the room came as room_joined, with its race
     if (response.room === undefined) onJoinRefused();
+  }, onRequestFailed);
+}
+
+// the room to watch once connected
+let pendingWatch: string | undefined;
+
+/**
+ * The admin page's watch button: opens the tribe page, connects and shows the
+ * room, without joining it.
+ */
+export function watchRoom(roomId: string): void {
+  if (isInARoom()) {
+    showNoticeNotification("Leave your room to watch another");
+    return;
+  }
+  pendingWatch = roomId;
+  if (getClientState() === TribeTypes.CLIENT_STATE.CONNECTED) {
+    startPendingWatch();
+  }
+  void navigateTribe("/tribe");
+}
+
+function startPendingWatch(): void {
+  const roomId = pendingWatch;
+  pendingWatch = undefined;
+  if (roomId === undefined) return;
+  setIsJoiningRoom(true);
+  setPreloader({
+    text: `Opening room ${roomId}`,
+    subtext: "Please wait...",
+  });
+  whenAdmitted(() => {
+    void requestWatch(roomId);
+  });
+}
+
+async function requestWatch(roomId: string): Promise<void> {
+  // only admins ever load it
+  const { data: ticket, error } = await tryCatch(
+    import("./tribe-admin").then(async (it) => it.getAdminTicket()),
+  );
+  if (error !== null) {
+    showErrorNotification(error.message, { customTitle: "Tribe" });
+    onJoinRefused();
+    return;
+  }
+  void TribeSocket.out.room.watch(roomId, ticket).then((response) => {
+    if (response.status !== "ok") onJoinRefused();
   }, onRequestFailed);
 }
 
@@ -555,7 +605,8 @@ async function connect(): Promise<void> {
   });
   const autoJoinCode = TribeAutoJoin.getAutoJoin();
   TribeAutoJoin.clearAutoJoin();
-  if (autoJoinCode !== undefined) joinRoomFromUrl(autoJoinCode);
+  if (pendingWatch !== undefined) startPendingWatch();
+  else if (autoJoinCode !== undefined) joinRoomFromUrl(autoJoinCode);
   updateClientState(TribeTypes.CLIENT_STATE.CONNECTED);
   void TribeSound.playConnected();
 }
@@ -662,7 +713,12 @@ TribeSocket.in.system.queue((data) => {
 TribeSocket.in.system.disconnect((reason, details) => {
   const roomId = getRoom()?.id;
   if (roomId !== undefined) {
-    TribeAutoJoin.setAutoJoin(roomId);
+    if (!isWatchingRoom()) {
+      TribeAutoJoin.setAutoJoin(roomId);
+    } else if (reason !== "io client disconnect") {
+      // reconnecting goes on watching, and never joins
+      pendingWatch = roomId;
+    }
   }
   //@ts-expect-error tribe
   const description = details?.["description"] as string | undefined;
@@ -734,6 +790,10 @@ TribeSocket.in.system.notification((data) => {
 
 // every join (room_join, dev_room, matchmaking) sends room_joined
 TribeSocket.in.room.joined((data) => {
+  if (data.isWatching === true) {
+    void onRoomJoined(data.room, data.race, true);
+    return;
+  }
   if (data.room.type === "mm") {
     // joinMatchmaking's response brings the room with its race. Otherwise
     // the server moved us: our waiting room was left with just us, so we
@@ -781,6 +841,13 @@ TribeSocket.in.room.playerLeft((data) => {
 });
 
 TribeSocket.in.room.left(() => {
+  if (isWatchingRoom()) {
+    showNoticeNotification("The room closed", { customTitle: "Tribe" });
+    setRoom(undefined);
+    updateClientState(TribeTypes.CLIENT_STATE.CONNECTED);
+    reset();
+    return;
+  }
   setRoom(undefined);
   updateClientState(TribeTypes.CLIENT_STATE.CONNECTED);
   // queue again: the next matchmaking room's race follows
@@ -845,8 +912,21 @@ TribeSocket.in.room.chatMessage((data) => {
     mentions.length > 0 ? new RegExp(mentions.join("|"), "gi") : undefined;
   if (data.isSystem) {
     TribeSound.playSystemChat();
-  } else if (data.from?.id === TribeSocket.getId()) {
+  } else if (
+    isWatchingRoom() ||
+    (data.isAdmin !== true && data.from?.id === TribeSocket.getId())
+  ) {
     TribeSound.play("chat");
+  } else if (data.isAdmin === true) {
+    // as loud as a mention
+    if (getRoutePage() !== "tribe" && getRoutePage() !== "test") {
+      showNoticeNotification(message, {
+        durationMs: 5000,
+        customTitle: "Admin",
+        useInnerHtml: true,
+      });
+    }
+    TribeSound.play("chat_mention");
   } else {
     const isReadyCall = /\bready\b/i.test(message);
     if (isReadyCall) setIsReadyRequested(true);
@@ -870,7 +950,12 @@ TribeSocket.in.room.chatMessage((data) => {
     }
   }
 
-  void receiveMessage(data.isSystem, data.from?.id, message);
+  void receiveMessage(
+    data.isSystem,
+    data.from?.id,
+    message,
+    data.isAdmin === true,
+  );
 });
 
 TribeSocket.in.room.configChanged(async (data, callback) => {
@@ -878,7 +963,7 @@ TribeSocket.in.room.configChanged(async (data, callback) => {
   setRoomConfig(data.config);
   await applyTribeConfig(data.config);
   setIsConfigSyncing(false);
-  callback(true);
+  callback?.(true);
 });
 
 TribeSocket.in.room.tribeModeChanged((data) => {
@@ -900,6 +985,7 @@ TribeSocket.in.room.matchEnded((data) => {
   // no result to show, out of the room
   if (
     isMatchmakingRoom() &&
+    !isWatchingRoom() &&
     (state === TribeTypes.ROOM_STATE.RACE_INIT ||
       state === TribeTypes.ROOM_STATE.RACE_COUNTDOWN)
   ) {
@@ -945,6 +1031,12 @@ TribeSocket.in.room.matchmakingUnlocked((data) => {
   setMatchmakingLocked(false);
   TribeSound.play("matchmaking_lost");
   showCountdown(data.time);
+  if (isWatchingRoom()) {
+    stopSpectating();
+    clearPositions();
+    clearTribeCarets();
+    return;
+  }
   startPractice();
 });
 
@@ -1151,6 +1243,8 @@ createRoot(() => {
       getRoutePage,
       (page, previous) => {
         if (!isMatchmakingRoom() || page === "test") return;
+        // the tribe page ends that
+        if (isWatchingRoom()) return;
         if (previous !== "test" && previous !== "tribe") return;
         if (page === "tribe" && isMatchmakingSpectating()) return;
         leaveRoom();

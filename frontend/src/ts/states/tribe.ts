@@ -53,6 +53,8 @@ function emptyRace(): Race {
 
 const [store, setStore] = createStore<{
   room: TribeTypes.Room | undefined;
+  // an admin watching the room: not one of its users
+  isWatching: boolean;
   race: Race;
   // health mode: the last match's eliminated members by the race that
   // eliminated them, the first eliminated first (each member its own group
@@ -70,6 +72,7 @@ const [store, setStore] = createStore<{
   matchCancelReason: string | undefined;
 }>({
   room: undefined,
+  isWatching: false,
   race: emptyRace(),
   eliminated: [],
   eliminatedNames: {},
@@ -170,6 +173,14 @@ export function isInARoom(): boolean {
   return store.room !== undefined;
 }
 
+/**
+ * An admin watching the room (from the admin page): isInARoom, but not one of
+ * its users, so there's no getSelf. Its players don't know.
+ */
+export function isWatchingRoom(): boolean {
+  return store.isWatching;
+}
+
 /** A matchmaking room: the server runs it, there's no leader and no chat. */
 export function isMatchmakingRoom(): boolean {
   return store.room?.type === "mm";
@@ -263,10 +274,11 @@ const RESULT_LEAVING_STATES = new Set<TribeTypes.RoomState>([
  * @param options.freeze leaving the room fades the result out: its tribe
  * parts freeze as they were. A disconnect keeps the result shown, so they go
  * (false)
+ * @param options.isWatching an admin watching the room, not in it
  */
 export function setRoom(
   room: TribeTypes.Room | undefined,
-  options: { freeze?: boolean } = {},
+  options: { freeze?: boolean; isWatching?: boolean } = {},
 ): void {
   if (
     room === undefined &&
@@ -280,6 +292,7 @@ export function setRoom(
   // root-level set replaces the room instead of merging into the previous one
   setStore({
     room,
+    isWatching: options.isWatching === true,
     race: emptyRace(),
     eliminated: (room?.match?.eliminated ?? []).map((id) => [id]),
     eliminatedNames: Object.fromEntries(
@@ -946,6 +959,8 @@ export const [isConfigSyncing, setIsConfigSyncing] = createSignal(false);
 export type ChatMessage = {
   id: number;
   isSystem: boolean;
+  /** written by an admin watching the room */
+  isAdmin?: boolean;
   socketId: string | undefined;
   author: string | undefined;
   // escaped by the server, may contain mention and emoji markup

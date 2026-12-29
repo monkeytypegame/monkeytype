@@ -4,6 +4,7 @@ import {
   getClientState,
   getTribeView,
   isInARoom,
+  isWatchingRoom,
   resetPreloader,
 } from "../../../states/tribe";
 import { clearReconnectToken } from "../../../tribe/reconnect-token";
@@ -31,7 +32,11 @@ export function TribePage(): JSXElement {
   onCleanup(() => {
     // cleaned up on the way back to the tribe page (left a room from the test
     // page, the route page not updated yet): stays connected then
-    if (!isInARoom() && !location.pathname.startsWith("/tribe")) {
+    const isStillOpen =
+      location.pathname.startsWith("/tribe") &&
+      !location.pathname.startsWith("/tribe/admin");
+    // watching a room lasts while it's on screen
+    if ((!isInARoom() || isWatchingRoom()) && !isStillOpen) {
       tribeSocket.disconnect();
       // left on purpose: no skipping the line on the way back
       clearReconnectToken();
