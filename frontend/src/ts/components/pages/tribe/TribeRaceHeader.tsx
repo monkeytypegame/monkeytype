@@ -10,6 +10,8 @@ import {
 
 import type { MatchStatus } from "../../../states/tribe";
 
+import { isAuthenticated } from "../../../auth/state";
+import { getConfig } from "../../../config/store";
 import {
   getMatchmakingJoinedAt,
   getMatchmakingRaceOutcome,
@@ -129,6 +131,14 @@ export function TribeRaceHeader(props: {
   );
 }
 
+/** Guests have nothing saved anyway. */
+function isPracticeSavingDisabled(): boolean {
+  return (
+    isAuthenticated() &&
+    (!getConfig.tribeSavePractice || !getConfig.resultSaving)
+  );
+}
+
 /** A matchmaking room before its match: open to joins until 5s are left. */
 function MatchmakingWaitingHeader(props: { class?: string }): JSXElement {
   const players = (): number => Object.keys(getRoom()?.users ?? {}).length;
@@ -177,6 +187,10 @@ function MatchmakingWaitingHeader(props: { class?: string }): JSXElement {
           >
             {" "}
             · type to practice
+            <Show when={isPracticeSavingDisabled()}>
+              {" "}
+              (saving disabled in the settings)
+            </Show>
           </Show>
         </>
       }

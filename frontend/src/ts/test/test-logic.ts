@@ -817,11 +817,10 @@ function onResult({
   } else if (check !== "ok") {
     showNoticeNotification(`Test invalid - ${invalidMessages[check]}`);
   }
-  let dontSave =
-    malformed ||
-    check !== "ok" ||
-    // a matchmaking practice is saved only if the user wants it
-    (isMatchmakingPractice() && !getConfig.tribeSavePractice);
+  // a matchmaking practice is saved only if the user wants it
+  const isUnsavedPractice =
+    isMatchmakingPractice() && !getConfig.tribeSavePractice;
+  let dontSave = malformed || check !== "ok" || isUnsavedPractice;
   const invalid = check !== "ok" && check !== "failed";
 
   const completedEvent = structuredClone(ce) as CompletedEvent;
@@ -907,6 +906,13 @@ function onResult({
   if (uid !== null) {
     // logged in
     if (dontSave) {
+      // a failed or invalid test has its own notification
+      if (isUnsavedPractice && check === "ok" && !malformed) {
+        showNoticeNotification("Result not saved: disabled in the settings", {
+          durationMs: 3000,
+          important: true,
+        });
+      }
       void logAnalyticsEvent("testCompletedInvalid");
       sendTribeResult(completedEvent, { login: true, ...tribeEnd });
     } else {

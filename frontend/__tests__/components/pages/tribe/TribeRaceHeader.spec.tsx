@@ -9,7 +9,15 @@ vi.mock("../../../../src/ts/states/test", () => ({
   isFocusMode: () => focusMode.get(),
 }));
 
+const { signedIn } = vi.hoisted(() => ({
+  signedIn: { get: (): boolean => false },
+}));
+vi.mock("../../../../src/ts/auth/state", () => ({
+  isAuthenticated: () => signedIn.get(),
+}));
+
 import { TribeRaceHeader } from "../../../../src/ts/components/pages/tribe/TribeRaceHeader";
+import { setConfigStore } from "../../../../src/ts/config/store";
 import * as TribeState from "../../../../src/ts/states/tribe";
 import { ROOM_STATE } from "../../../../src/ts/tribe/types";
 import {
@@ -27,6 +35,9 @@ function header(container: HTMLElement): string | undefined {
     ?.textContent?.replace(/\s+/g, " ")
     .trim();
 }
+
+const [isSignedIn, setSignedIn] = createSignal(false);
+signedIn.get = isSignedIn;
 
 describe("TribeRaceHeader", () => {
   beforeEach(() => {
@@ -332,6 +343,31 @@ describe("TribeRaceHeader", () => {
 
     TribeState.setPracticeShown(false);
     expect(header(container)).not.toContain("type to practice");
+  });
+
+  it("says a practice won't be saved", () => {
+    enterRoom([makeUser("a")], {
+      type: "mm",
+      name: "short quotes",
+      state: "RACE_COUNTDOWN",
+      tribeMode: firstTo3,
+    });
+    TribeState.setPracticeShown(true);
+    const { container } = render(() => <TribeRaceHeader />);
+    const text = "saving disabled in the settings";
+    // a guest has nothing saved anyway
+    expect(header(container)).not.toContain(text);
+
+    setSignedIn(true);
+    expect(header(container)).toContain(`type to practice (${text})`);
+    setConfigStore("tribeSavePractice", true);
+    expect(header(container)).toMatch(/type to practice$/);
+    setConfigStore("resultSaving", false);
+    expect(header(container)).toContain(`type to practice (${text})`);
+    setConfigStore("resultSaving", true);
+
+    setConfigStore("tribeSavePractice", false);
+    setSignedIn(false);
   });
 
   it("says get ready only once the race's test replaced the practice", () => {
