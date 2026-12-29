@@ -5,7 +5,6 @@ import {
   getRaceParticipants,
   getRoom,
   getSelf,
-  getSocketId,
   isMatchmakingPractice,
   isPracticeShown,
   isRaceActive,
@@ -121,8 +120,7 @@ export function showQuickChat(chat: TribeTypes.QuickChatIn): void {
   if (chat.set === "finished" && isRaceActive() && getSelf()?.isTyping) {
     return;
   }
-  // like chat messages: others' only
-  if (chat.userId !== getSocketId()) TribeSound.play("quick_chat");
+  TribeSound.play("quick_chat");
   const key = nextKey++;
   setFloatingQuickChats((chats) => [
     ...chats,

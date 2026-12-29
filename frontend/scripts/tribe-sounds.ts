@@ -8,10 +8,9 @@ import fs from "node:fs";
 import path from "node:path";
 
 const OUT = path.resolve(import.meta.dirname, "../static/sound/tribe-sounds");
-// the highest harmonic is under 5 kHz
-const SAMPLE_RATE = 22050;
+const SAMPLE_RATE = 44100;
 // of every note's decay: lower is drier
-const LENGTH = 0.4;
+const LENGTH = 0.3;
 
 type Note = {
   /** seconds from the sound's start */
@@ -24,6 +23,8 @@ type Note = {
   pan?: number;
   /** glides to this note */
   to?: string;
+  /** seconds to fade in, instead of a short tap */
+  attack?: number;
 };
 
 type Sound = {
@@ -37,36 +38,27 @@ function n(
   note: string,
   gain: number,
   decay: number,
-  options: { pan?: number; to?: string } = {},
+  options: { pan?: number; to?: string; attack?: number } = {},
 ): Note {
   return { at, note, gain, decay, ...options };
 }
 
 const SOUNDS: Record<string, Sound> = {
   // big moments
-  match_found: {
-    level: 0.14,
-    notes: [
-      n(0, "C4", 0.9, 0.16),
-      n(0.09, "G4", 0.9, 0.18, { pan: -0.2 }),
-      n(0.18, "C5", 0.9, 0.2, { pan: 0.2 }),
-      n(0.27, "E5", 1, 0.42),
-      n(0.27, "C5", 0.5, 0.42),
-    ],
-  },
+  // starts like finish_win, just as loud
   match_win: {
     level: 0.14,
     notes: [
-      n(0, "C4", 0.8, 0.2, { pan: -0.3 }),
-      n(0.1, "E4", 0.8, 0.2, { pan: 0.3 }),
-      n(0.2, "G4", 0.8, 0.2, { pan: -0.2 }),
-      n(0.3, "B4", 0.8, 0.22, { pan: 0.2 }),
-      n(0.44, "C4", 0.8, 0.8),
-      n(0.44, "G4", 0.7, 0.8),
-      n(0.44, "C5", 0.45, 0.75, { pan: -0.3 }),
-      n(0.452, "E5", 0.45, 0.75, { pan: 0.3 }),
-      n(0.464, "G5", 0.45, 0.75, { pan: -0.1 }),
-      n(0.476, "B5", 0.45, 0.75, { pan: 0.2 }),
+      n(0, "C4", 0.9, 0.15),
+      n(0.1, "E4", 0.8, 0.3),
+      n(0.2, "G4", 0.8, 0.35),
+      n(0.3, "B4", 0.7, 0.4),
+      n(0.4, "C4", 0.498, 0.8),
+      n(0.4, "G4", 0.436, 0.8),
+      n(0.4, "C5", 0.28, 0.75, { pan: -0.3 }),
+      n(0.4, "E5", 0.28, 0.75, { pan: 0.3 }),
+      n(0.4, "G5", 0.28, 0.75, { pan: -0.1 }),
+      n(0.4, "B5", 0.28, 0.75, { pan: 0.2 }),
     ],
   },
   eliminated: {
@@ -99,20 +91,14 @@ const SOUNDS: Record<string, Sound> = {
     level: 0.042,
     notes: [n(0, "D4", 1, 0.16), n(0.14, "G4", 0.7, 0.2)],
   },
-  own_finish: {
-    level: 0.08,
-    notes: [n(0, "G4", 0.9, 0.07), n(0.07, "C5", 1, 0.16)],
-  },
-  player_finish: {
-    level: 0.035,
-    notes: [n(0, "E4", 1, 0.05, { to: "G4" })],
-  },
+  // finish_win, downwards
   finish: {
     level: 0.106,
     notes: [
-      n(0, "G4", 0.9, 0.16),
-      n(0.13, "E4", 0.9, 0.3),
-      n(0.13, "C4", 0.7, 0.3),
+      n(0, "B4", 0.7, 0.15),
+      n(0.1, "G4", 0.8, 0.3),
+      n(0.2, "E4", 0.8, 0.35),
+      n(0.3, "C4", 0.9, 0.4),
     ],
   },
   finish_win: {
@@ -134,38 +120,48 @@ const SOUNDS: Record<string, Sound> = {
     level: 0.1,
     notes: [n(0, "E4", 0.9, 0.2), n(0.22, "F4", 1, 0.5)],
   },
-  crown: {
-    level: 0.065,
-    notes: [
-      n(0, "G5", 0.7, 0.08, { pan: -0.3 }),
-      n(0.06, "B5", 0.7, 0.08, { pan: 0.3 }),
-      n(0.12, "D6", 0.7, 0.1, { pan: -0.2 }),
-      n(0.18, "G6", 0.6, 0.3, { pan: 0.2 }),
-    ],
-  },
 
   // room
   join: { level: 0.1, notes: [n(0, "C4", 0.9, 0.14), n(0.11, "E4", 1, 0.24)] },
   leave: { level: 0.1, notes: [n(0, "E4", 0.9, 0.14), n(0.11, "C4", 1, 0.24)] },
   ready: { level: 0.042, notes: [n(0, "G4", 1, 0.05, { to: "C5" })] },
-  ready_timer: { level: 0.05, notes: [n(0, "A4", 1, 0.06)] },
-  room_settings: {
-    level: 0.042,
-    notes: [n(0, "D5", 0.8, 0.035), n(0.06, "A4", 0.8, 0.05)],
+  // every second of the room's countdowns: barely there
+  timer_tick: { level: 0.006, notes: [n(0, "C4", 1, 0.03, { attack: 0.02 })] },
+  chat: { level: 0.035, notes: [n(0, "A3", 1, 0.018, { to: "F4" })] },
+  // two pops, softer than the chat
+  quick_chat: {
+    level: 0.018,
+    notes: [
+      n(0, "E4", 1, 0.013, { to: "A4" }),
+      n(0.05, "G4", 0.9, 0.013, { to: "C5" }),
+    ],
   },
-  chat: { level: 0.035, notes: [n(0, "E4", 1, 0.045, { to: "C5" })] },
-  quick_chat: { level: 0.021, notes: [n(0, "C4", 1, 0.045, { to: "G4" })] },
+  // the chat pop, then a ringing note
   chat_mention: {
-    level: 0.078,
-    notes: [n(0, "C5", 0.9, 0.09), n(0.09, "G5", 1, 0.18)],
+    level: 0.055,
+    notes: [n(0, "A3", 1, 0.018, { to: "F4" }), n(0.08, "C5", 0.8, 0.25)],
   },
   matchmaking_lost: {
     level: 0.09,
     notes: [n(0, "A3", 1, 0.4), n(0, "E3", 0.5, 0.4)],
   },
+  // a chord closing down
   disconnected: {
     level: 0.11,
-    notes: [n(0, "E4", 0.9, 0.2), n(0.2, "A3", 1, 0.4)],
+    notes: [
+      n(0, "A4", 0.6, 0.4),
+      n(0.05, "E4", 0.7, 0.4),
+      n(0.1, "A3", 0.8, 0.4),
+    ],
+  },
+  // the same chord, opening up
+  connected: {
+    level: 0.09,
+    notes: [
+      n(0, "A3", 0.8, 0.4),
+      n(0.05, "E4", 0.7, 0.4),
+      n(0.1, "A4", 0.6, 0.4),
+    ],
   },
 };
 
@@ -183,6 +179,27 @@ function getDecay(note: Note): number {
   return Math.max(Math.min(note.decay, 0.05), note.decay * LENGTH);
 }
 
+/** Seconds until the quiet tail is down to about a third. */
+function getTail(decay: number): number {
+  return Math.max(decay * 2.5, 0.03);
+}
+
+/**
+ * A note's loudness over time: eases in, rounds over into its decay and ends
+ * in a quiet tail, so short notes don't sound cut off.
+ */
+function getEnvelope(
+  t: number,
+  decay: number,
+  attack = Math.min(0.006, decay * 0.13),
+): number {
+  const easeIn = t < attack ? 0.5 - 0.5 * Math.cos((Math.PI * t) / attack) : 1;
+  return (
+    easeIn *
+    (0.85 / Math.cosh(t / decay) + 0.15 * Math.exp(-t / getTail(decay)))
+  );
+}
+
 /** A soft sine with a little of its harmonics at the start. */
 function addNote(channels: Float64Array[], note: Note): void {
   const from = getFrequency(note.note);
@@ -196,7 +213,7 @@ function addNote(channels: Float64Array[], note: Note): void {
     const t = i / SAMPLE_RATE - note.at;
     const glide = Math.min(1, t / (decay * 1.2));
     phase += (2 * Math.PI * from * (to / from) ** glide) / SAMPLE_RATE;
-    const envelope = (1 - Math.exp(-t / 0.005)) * Math.exp(-t / decay);
+    const envelope = getEnvelope(t, decay, note.attack);
     const harmonics = Math.exp(-t / (decay * 0.27));
     const value =
       Math.sin(phase) +
@@ -213,7 +230,7 @@ function addNote(channels: Float64Array[], note: Note): void {
 
 function render(sound: Sound): Float64Array[] {
   const longest = Math.max(
-    ...sound.notes.map((note) => note.at + getDecay(note) * 5),
+    ...sound.notes.map((note) => note.at + getTail(getDecay(note)) * 5),
   );
   const length = Math.ceil((longest + 0.15) * SAMPLE_RATE);
   const channels = [new Float64Array(length), new Float64Array(length)];
@@ -230,40 +247,50 @@ function render(sound: Sound): Float64Array[] {
   }
   // ends once it's too quiet to hear
   let end = length;
-  while (end > 1 && Math.abs(mono(end - 1)) < loudest * 0.02) {
+  while (end > 1 && Math.abs(mono(end - 1)) < loudest * 0.01) {
     end--;
   }
-  const fade = Math.min(0.03 * SAMPLE_RATE, end / 3);
+  // to silence over most of the last note, whatever its length
+  const lastNoteAt = Math.max(...sound.notes.map((note) => note.at));
+  const fade = 0.7 * (end - lastNoteAt * SAMPLE_RATE);
   return channels.map((channel) =>
     channel
       .slice(0, end)
       .map(
         (value, i) =>
-          ((value * sound.level) / loudest) * Math.min(1, (end - i) / fade),
+          ((value * sound.level) / loudest) *
+          (0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, (end - i) / fade))),
       ),
   );
 }
 
-/** 16 bit stereo wav. */
-function toWav(channels: Float64Array[]): Buffer {
-  const length = channels[0]?.length ?? 0;
-  const buffer = Buffer.alloc(44 + length * 4);
+/** 16 bit wav, mono if both sides are the same. */
+function toWav([left, right]: Float64Array[]): Buffer {
+  if (left === undefined || right === undefined) throw new Error("No sound");
+  const channels = left.every(
+    (value, i) => Math.abs(value - (right[i] ?? 0)) < 1e-6,
+  )
+    ? [left]
+    : [left, right];
+  const frame = channels.length * 2;
+  const size = left.length * frame;
+  const buffer = Buffer.alloc(44 + size);
   buffer.write("RIFF", 0);
-  buffer.writeUInt32LE(36 + length * 4, 4);
+  buffer.writeUInt32LE(36 + size, 4);
   buffer.write("WAVEfmt ", 8);
   buffer.writeUInt32LE(16, 16);
   buffer.writeUInt16LE(1, 20);
-  buffer.writeUInt16LE(2, 22);
+  buffer.writeUInt16LE(channels.length, 22);
   buffer.writeUInt32LE(SAMPLE_RATE, 24);
-  buffer.writeUInt32LE(SAMPLE_RATE * 4, 28);
-  buffer.writeUInt16LE(4, 32);
+  buffer.writeUInt32LE(SAMPLE_RATE * frame, 28);
+  buffer.writeUInt16LE(frame, 32);
   buffer.writeUInt16LE(16, 34);
   buffer.write("data", 36);
-  buffer.writeUInt32LE(length * 4, 40);
+  buffer.writeUInt32LE(size, 40);
   channels.forEach((channel, c) => {
     channel.forEach((value, i) => {
       const clamped = Math.max(-1, Math.min(1, value));
-      buffer.writeInt16LE(Math.round(clamped * 32767), 44 + i * 4 + c * 2);
+      buffer.writeInt16LE(Math.round(clamped * 32767), 44 + i * frame + c * 2);
     });
   });
   return buffer;

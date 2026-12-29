@@ -12,7 +12,6 @@ export function getResultSounds(
     selfId: string | undefined;
     // raced: false for spectators
     isRacer: boolean;
-    racerCount: number;
     isMatch: boolean;
     // someone got a race win away from the match with this race
     isNewMatchPoint: boolean;
@@ -32,14 +31,6 @@ export function getResultSounds(
     extra = "health_loss";
   } else if (options.isNewMatchPoint) {
     extra = "match_point";
-  } else if (
-    isRacer &&
-    selfId !== undefined &&
-    // alone, every crown is theirs
-    options.racerCount > 1 &&
-    Object.values(data.miniCrowns).some((ids) => ids.includes(selfId))
-  ) {
-    extra = "crown";
   }
   return { race: hasWon ? "finish_win" : "finish", extra };
 }

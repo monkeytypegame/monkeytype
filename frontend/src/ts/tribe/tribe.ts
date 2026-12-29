@@ -25,14 +25,12 @@ import {
   endMatch,
   getClientState,
   getMatchStatus,
-  getRaceParticipants,
   getRaceCountdown,
   getResultsTimer,
   getRoom,
   getSelf,
   initTribeCarets,
   isInARoom,
-  isLeader,
   isMatchInProgress,
   isMatchmakingRoom,
   isPracticeShown,
@@ -368,7 +366,7 @@ export function joinMatchmaking(queue: number): void {
     setMatchmakingJoinedAt(performance.now());
     updateClientState(TribeTypes.CLIENT_STATE.IN_ROOM);
     updateRoomState(room.state);
-    if (countUsers(room) >= 2) TribeSound.play("match_found");
+    TribeSound.play("join");
     if (countdown !== undefined) showCountdown(countdown);
     await applyTribeConfig(room.config);
     setIsMatchmakingJoining(false);
@@ -549,6 +547,7 @@ async function connect(): Promise<void> {
     });
   }
   updateClientState(TribeTypes.CLIENT_STATE.CONNECTED);
+  void TribeSound.playConnected();
   if (autoJoinCode !== undefined) {
     // the server drops joins from players waiting in line
     whenAdmitted(() => {
@@ -619,7 +618,7 @@ TribeSocket.in.system.connect(() => {
 
 TribeSocket.in.system.queue((data) => {
   // likely in another tab by now
-  if (data.admitted && isWaitingInQueue()) TribeSound.play("match_found");
+  if (data.admitted && isWaitingInQueue()) TribeSound.play("join");
   setQueue(data);
   // each admission gives a new token; one moved back in line has none
   if (data.admitted) {
@@ -721,7 +720,7 @@ TribeSocket.in.room.joined((data) => {
       setRoom(data.room);
       setPracticeShown(practiceShown);
       updateRoomState(data.room.state);
-      if (countUsers(data.room) >= 2) TribeSound.play("match_found");
+      if (countUsers(data.room) >= 2) TribeSound.play("join");
     }
     return;
   }
@@ -731,11 +730,7 @@ TribeSocket.in.room.joined((data) => {
 TribeSocket.in.room.playerJoined((data) => {
   if (!isInARoom()) return;
   addUser(data.user);
-  const room = getRoom();
-  // the first opponent: there's a race
-  const isMatchFound =
-    isMatchmakingWaiting() && room !== undefined && countUsers(room) === 2;
-  TribeSound.play(isMatchFound ? "match_found" : "join");
+  TribeSound.play("join");
 });
 
 TribeSocket.in.room.playerLeft((data) => {
@@ -823,7 +818,11 @@ TribeSocket.in.room.chatMessage((data) => {
   // global: every mention in the message is highlighted
   const mentionRegex =
     mentions.length > 0 ? new RegExp(mentions.join("|"), "gi") : undefined;
-  if (!data.isSystem && data.from?.id !== TribeSocket.getId()) {
+  if (data.isSystem) {
+    TribeSound.playSystemChat();
+  } else if (data.from?.id === TribeSocket.getId()) {
+    TribeSound.play("chat");
+  } else {
     const isReadyCall = /\bready\b/i.test(message);
     if (isReadyCall) setIsReadyRequested(true);
     if (mentionRegex !== undefined && message.search(mentionRegex) !== -1) {
@@ -852,7 +851,6 @@ TribeSocket.in.room.chatMessage((data) => {
 TribeSocket.in.room.configChanged(async (data, callback) => {
   if (!isInARoom()) return;
   setRoomConfig(data.config);
-  if (!isLeader()) TribeSound.play("room_settings");
   await applyTribeConfig(data.config);
   setIsConfigSyncing(false);
   callback(true);
@@ -860,7 +858,6 @@ TribeSocket.in.room.configChanged(async (data, callback) => {
 
 TribeSocket.in.room.tribeModeChanged((data) => {
   setRoomTribeMode(data.tribeMode);
-  if (!isLeader()) TribeSound.play("room_settings");
 });
 
 TribeSocket.in.room.matchStarted((data) => {
@@ -966,7 +963,7 @@ TribeSocket.in.room.finishTest(() => {
 
 TribeSocket.in.room.countdown((data) => {
   showCountdown(data.time);
-  if (data.time <= 3) TribeSound.play("cd");
+  TribeSound.play(data.time <= 3 ? "cd" : "timer_tick");
 });
 
 /**
@@ -1021,9 +1018,7 @@ TribeSocket.in.room.userResult((data) => {
   const room = getRoom();
   if (room?.users[data.userId] === undefined) return;
   setUserResult(data.userId, data.result);
-  TribeSound.play(
-    data.userId === TribeSocket.getId() ? "own_finish" : "player_finish",
-  );
+  if (data.userId !== TribeSocket.getId()) TribeSound.play("player_finish");
 
   const user = getRoom()?.users[data.userId];
   if (user !== undefined && hasGoodResult(user)) {
@@ -1044,17 +1039,18 @@ TribeSocket.in.room.userResult((data) => {
 TribeSocket.in.room.finishTimerCountdown((data) => {
   // its first tick, a second in: not when everyone finishes together (timed
   // tests)
-  if (getResultsTimer().value === undefined) TribeSound.play("finish_timer");
+  const isFirstTick = getResultsTimer().value === undefined;
+  TribeSound.play(isFirstTick ? "finish_timer" : "timer_tick");
   updateTimer(data.time.toString());
 });
 
 TribeSocket.in.room.readyTimerCountdown((data) => {
+  TribeSound.play("timer_tick");
   // during a match the ready timer counts down to the next race
   if (isMatchInProgress()) {
     setNextRaceCountdown(data.time.toString());
     return;
   }
-  if (data.time <= 3 && canGetReady()) TribeSound.play("ready_timer");
   updateTimer(data.time.toString());
 });
 
@@ -1096,7 +1092,6 @@ TribeSocket.in.room.finalPositions((data) => {
   const { race, extra } = getResultSounds(data, {
     selfId,
     isRacer: isRaceParticipant(selfId),
-    racerCount: getRaceParticipants().length,
     isMatch,
     isNewMatchPoint: (getMatchStatus()?.matchPoint ?? []).some(
       (id) => !matchPointBefore.includes(id),

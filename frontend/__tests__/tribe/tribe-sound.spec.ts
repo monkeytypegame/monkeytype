@@ -95,24 +95,30 @@ describe("what's heard when", () => {
     expect(heard(...room, "start", "match_win")).toEqual([]);
   });
 
-  it("just quick chats of the room before the race", () => {
+  it("just quick chats and the countdown before the race", () => {
     enterRoom("RACE_COUNTDOWN", {
       self: { isTyping: true, isFinished: false },
     });
-    expect(heard(...room, "cd")).toEqual(["quick_chat", "cd"]);
+    expect(heard(...room, "timer_tick", "cd")).toEqual([
+      "quick_chat",
+      "timer_tick",
+      "cd",
+    ]);
   });
 
   it("nothing of the room while racing, but the finish timer", () => {
     enterRoom("RACE_ONGOING", { self: { isTyping: true, isFinished: false } });
     local.testActive = true;
-    expect(heard(...room, "ready", "finish_timer")).toEqual(["finish_timer"]);
+    expect(heard(...room, "ready", "timer_tick", "finish_timer")).toEqual([
+      "finish_timer",
+    ]);
   });
 
   it("the room again once finished, while others race", () => {
     enterRoom("RACE_ONE_FINISHED", {
       self: { isTyping: true, isFinished: true },
     });
-    expect(heard(...room)).toEqual(room);
+    expect(heard(...room, "timer_tick")).toEqual([...room, "timer_tick"]);
   });
 
   it("the room and the countdown for spectators", () => {
@@ -120,17 +126,17 @@ describe("what's heard when", () => {
     expect(heard(...room, "cd", "cd_go")).toEqual([...room, "cd", "cd_go"]);
   });
 
-  it("joins, leaves and match found while practicing in matchmaking", () => {
+  it("joins and leaves while practicing in matchmaking", () => {
     enterRoom("RACE_COUNTDOWN", {
       type: "mm",
       self: { isTyping: true, isFinished: false },
     });
     expect(heard(...room)).toEqual(room);
     local.testActive = true;
-    expect(heard(...room, "match_found")).toEqual([
+    expect(heard(...room, "timer_tick")).toEqual([
       "join",
       "leave",
-      "match_found",
+      "timer_tick",
     ]);
   });
 
@@ -138,6 +144,63 @@ describe("what's heard when", () => {
     enterRoom("LOBBY");
     local.playing = "match_win";
     expect(heard("leave", "join")).toEqual(["join"]);
+  });
+
+  it("system messages, unless their event has a sound", () => {
+    vi.useFakeTimers();
+    try {
+      // the fake clock starts at 0, before the sounds of the tests above
+      vi.advanceTimersByTime(600_000);
+      enterRoom("LOBBY");
+      const heardWith = (event: () => void): unknown[] => {
+        play.mockClear();
+        event();
+        vi.advanceTimersByTime(1000);
+        return play.mock.calls.flat();
+      };
+      expect(heardWith(() => TribeSound.playSystemChat())).toEqual(["chat"]);
+      // before or after its event
+      expect(
+        heardWith(() => {
+          TribeSound.play("join");
+          TribeSound.playSystemChat();
+        }),
+      ).toEqual(["join"]);
+      expect(
+        heardWith(() => {
+          TribeSound.playSystemChat();
+          TribeSound.play("finish");
+        }),
+      ).toEqual(["finish"]);
+      expect(
+        heardWith(() => {
+          TribeSound.play("timer_tick");
+          TribeSound.playSystemChat();
+        }),
+      ).toEqual(["timer_tick", "chat"]);
+      // racing: silent, as the chat
+      enterRoom("RACE_ONGOING", {
+        self: { isTyping: true, isFinished: false },
+      });
+      expect(heardWith(() => TribeSound.playSystemChat())).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("connecting, unless the browser would hold it back", async () => {
+    const activation = { hasBeenActive: true };
+    vi.stubGlobal("navigator", { userActivation: activation });
+    try {
+      play.mockClear();
+      await TribeSound.playConnected();
+      expect(play.mock.calls).toEqual([["connected"]]);
+      activation.hasBeenActive = false;
+      await TribeSound.playConnected();
+      expect(play).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("one of many finishing at once", () => {

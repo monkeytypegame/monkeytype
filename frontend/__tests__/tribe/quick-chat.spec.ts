@@ -209,12 +209,12 @@ describe("quick chats", () => {
       expect(getUserQuickChats(OTHER)).toEqual([]);
     });
 
-    it("others' play the chat sound, own don't", () => {
+    it("play their sound, own ones too", () => {
       enterRoom("SHOWING_RESULTS");
       showQuickChat({ userId: ME, set: "match", index: 0 });
-      expect(playSound).not.toHaveBeenCalled();
+      expect(playSound).toHaveBeenLastCalledWith("quick_chat");
       showQuickChat({ userId: OTHER, set: "match", index: 0 });
-      expect(playSound).toHaveBeenCalledWith("quick_chat");
+      expect(playSound).toHaveBeenCalledTimes(2);
     });
 
     it("the finished set never shows to a player still racing", () => {

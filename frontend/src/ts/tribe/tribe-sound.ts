@@ -11,30 +11,28 @@ import { isTestActive } from "../test/engine/state";
 
 // written by scripts/tribe-sounds.ts
 const sources = {
-  match_found: "/sound/tribe-sounds/match_found.wav",
   match_win: "/sound/tribe-sounds/match_win.wav",
   eliminated: "/sound/tribe-sounds/eliminated.wav",
   start: "/sound/tribe-sounds/start.wav",
   cd: "/sound/tribe-sounds/cd2.wav",
   cd_go: "/sound/tribe-sounds/cd_go2.wav",
   finish_timer: "/sound/tribe-sounds/finish_timer.wav",
-  own_finish: "/sound/tribe-sounds/own_finish.wav",
-  player_finish: "/sound/tribe-sounds/player_finish.wav",
+  // the same as getting ready
+  player_finish: "/sound/tribe-sounds/ready.wav",
   finish: "/sound/tribe-sounds/finish.wav",
   finish_win: "/sound/tribe-sounds/finish_win.wav",
   health_loss: "/sound/tribe-sounds/health_loss.wav",
   match_point: "/sound/tribe-sounds/match_point.wav",
-  crown: "/sound/tribe-sounds/crown.wav",
   join: "/sound/tribe-sounds/join.wav",
   leave: "/sound/tribe-sounds/leave.wav",
   ready: "/sound/tribe-sounds/ready.wav",
-  ready_timer: "/sound/tribe-sounds/ready_timer.wav",
-  room_settings: "/sound/tribe-sounds/room_settings.wav",
+  timer_tick: "/sound/tribe-sounds/timer_tick.wav",
   chat: "/sound/tribe-sounds/chat.wav",
   quick_chat: "/sound/tribe-sounds/quick_chat.wav",
   chat_mention: "/sound/tribe-sounds/chat_mention.wav",
   matchmaking_lost: "/sound/tribe-sounds/matchmaking_lost.wav",
   disconnected: "/sound/tribe-sounds/disconnected.wav",
+  connected: "/sound/tribe-sounds/connected.wav",
 };
 
 export type TribeSoundName = keyof typeof sources;
@@ -45,8 +43,7 @@ const roomSounds = new Set<TribeSoundName>([
   "join",
   "leave",
   "ready",
-  "ready_timer",
-  "room_settings",
+  "timer_tick",
   "chat",
   "quick_chat",
   "chat_mention",
@@ -56,11 +53,17 @@ const roomSounds = new Set<TribeSoundName>([
 const playerFinishGapMs = 100;
 let lastPlayerFinishAt = -Infinity;
 
+// a system message comes just before or after the event it's about
+const systemChatDelayMs = 100;
+const systemChatGapMs = 300;
+let lastPlayedAt = -Infinity;
+let systemChatTimer: ReturnType<typeof setTimeout> | undefined;
+
 // filled by load(): a sound played before it's loaded is skipped
 const sounds: Partial<Record<TribeSoundName, Howl>> = {};
 
 /**
- * Starts loading the sounds (about 1.4 MB): on connecting to tribe, so other
+ * Starts loading the sounds (about 1.8 MB): on connecting to tribe, so other
  * pages never fetch them. Safe to call again.
  */
 export function load(): void {
@@ -73,14 +76,16 @@ export function load(): void {
 
 function isMuted(name: TribeSoundName): boolean {
   if (!roomSounds.has(name)) return false;
-  // practicing while a matchmaking room fills: players still come and go
+  // practicing while a matchmaking room fills: players still come and go, and
+  // its countdown runs
   if (isMatchmakingPractice() || isPracticeShown()) {
-    return isTestActive() && name !== "join" && name !== "leave";
+    return isTestActive() && !["join", "leave", "timer_tick"].includes(name);
   }
   const self = getSelf();
   if (self?.isTyping === true && self.isFinished !== true) {
-    // about to race: just the quick chats, made for it
-    return !(name === "quick_chat" && getRoomState() === "RACE_COUNTDOWN");
+    // about to race: just its countdown and the quick chats, made for it
+    if (getRoomState() !== "RACE_COUNTDOWN") return true;
+    return name !== "quick_chat" && name !== "timer_tick";
   }
   // in a test of their own
   return isTestActive();
@@ -95,6 +100,28 @@ export function play(name: TribeSoundName): void {
     if (now - lastPlayerFinishAt < playerFinishGapMs) return;
     lastPlayerFinishAt = now;
   }
+  // it ticks every second: no reason to skip a system message's sound
+  if (name !== "timer_tick") lastPlayedAt = performance.now();
   sounds[name]?.seek(0);
   sounds[name]?.play();
+}
+
+/** Waits for the sound: connecting is what starts loading them. */
+export async function playConnected(): Promise<void> {
+  // straight from a link: held back by the browser until the first click
+  if (!(navigator.userActivation?.hasBeenActive ?? true)) return;
+  sounds.connected = await getHowl(sources.connected);
+  play("connected");
+}
+
+/**
+ * The chat sound for a system message, unless what it's about has a sound of
+ * its own (eg. a player joining).
+ */
+export function playSystemChat(): void {
+  if (systemChatTimer !== undefined) return;
+  systemChatTimer = setTimeout(() => {
+    systemChatTimer = undefined;
+    if (performance.now() - lastPlayedAt >= systemChatGapMs) play("chat");
+  }, systemChatDelayMs);
 }

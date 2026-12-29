@@ -15,11 +15,9 @@ const data: FinalPositionsData = {
 const options = {
   selfId: "me",
   isRacer: true,
-  racerCount: 2,
   isMatch: false,
   isNewMatchPoint: false,
 };
-const crown = { ...noCrowns, acc: ["me"] };
 
 describe("getResultSounds", () => {
   it("plays the finish, or the win", () => {
@@ -45,7 +43,7 @@ describe("getResultSounds", () => {
   it("plays only the knock out when eliminated", () => {
     expect(
       getResultSounds(
-        { ...data, eliminated: ["me"], damage: { me: 10 }, miniCrowns: crown },
+        { ...data, eliminated: ["me"], damage: { me: 10 } },
         { ...options, isMatch: true, isNewMatchPoint: true },
       ),
     ).toEqual({ race: "eliminated" });
@@ -55,25 +53,23 @@ describe("getResultSounds", () => {
     ).toBe("finish");
   });
 
-  it("adds one more: lost health, then match point, then a crown", () => {
-    const all = { ...data, damage: { me: 10 }, miniCrowns: crown };
+  it("adds one more: lost health, then match point", () => {
+    const all = { ...data, damage: { me: 10 } };
     const matchPoint = { ...options, isNewMatchPoint: true };
     expect(getResultSounds(all, matchPoint).extra).toBe("health_loss");
     // a winner's damage is 0
     const undamaged = { ...all, damage: { me: 0 } };
     expect(getResultSounds(undamaged, matchPoint).extra).toBe("match_point");
-    expect(getResultSounds(undamaged, options).extra).toBe("crown");
-    expect(
-      getResultSounds(undamaged, { ...options, racerCount: 1 }).extra,
-    ).toBeUndefined();
+    expect(getResultSounds(undamaged, options).extra).toBeUndefined();
   });
 
   it("plays the finish and match point for spectators, nothing of a racer", () => {
     expect(
-      getResultSounds(
-        { ...data, miniCrowns: crown },
-        { ...options, isRacer: false, isNewMatchPoint: true },
-      ),
+      getResultSounds(data, {
+        ...options,
+        isRacer: false,
+        isNewMatchPoint: true,
+      }),
     ).toEqual({ race: "finish", extra: "match_point" });
   });
 });
