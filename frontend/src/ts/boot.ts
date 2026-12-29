@@ -8,6 +8,7 @@ import { firebaseAuthProvider } from "./auth/providers/firebase";
 import { initConnection } from "./states/connection";
 import { setAppReady, setVersion } from "./states/core";
 import { showModal } from "./states/modals";
+import { restoreCustomTextIndicator } from "./test/engine/custom-text-indicator";
 import { isDevEnvironment } from "./utils/env";
 import { fetchLatestVersion } from "./utils/version";
 
@@ -33,6 +34,10 @@ export async function boot(): Promise<void> {
 
   await configLoaded;
   await authStarted;
+
+  // the remaining text of a book mode custom text is restored from local
+  // storage: drop the persisted book mode if that text no longer exists
+  restoreCustomTextIndicator();
 
   if (accepted !== null) {
     Cookies.activateWhatsAccepted();
