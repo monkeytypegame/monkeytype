@@ -429,11 +429,13 @@ export function TestPage(): JSXElement {
         <Show when={isInARoom() && isRaceParticipant(getSocketId())}>
           {/* the match's race, muted while typing */}
           {/* a matchmaking wait stays in full: its countdown ends practice */}
-          <TribeRaceHeader
-            mutesInFocus
-            largeFinish
-            class="full-width mb-[1em] text-base"
-          />
+          {/* the live stats go in the space above the words: right below the
+              header in a practice, it grows with the test font size */}
+          <div
+            class={cn("full-width", isPracticeShown() ? "mb-[1em]" : "mb-4")}
+          >
+            <TribeRaceHeader mutesInFocus largeFinish class="text-base" />
+          </div>
           {/* as wide as the words; nobody races a practice */}
           <Show when={!isPracticeShown()}>
             {/* spaced by the test font size, sized like the page text */}
