@@ -1,13 +1,11 @@
 import {
   createMemo,
   createSignal,
-  For,
   JSXElement,
   onCleanup,
   onMount,
   Show,
 } from "solid-js";
-import { createStore, reconcile } from "solid-js/store";
 
 import {
   showErrorNotification,
@@ -28,7 +26,8 @@ import {
 import { H2, H3 } from "../../common/Headers";
 import { NotFoundPage } from "../404Page";
 import { TribeAdminPlayers } from "./TribeAdminPlayers";
-import { TribeAdminRoom } from "./TribeAdminRoom";
+import { TribeAdminRoomDetails } from "./TribeAdminRoomDetails";
+import { TribeAdminRooms } from "./TribeAdminRooms";
 
 const refreshMs = 5000;
 
@@ -41,7 +40,7 @@ function formatCount(count: number, noun: string): string {
  * For admins: anyone else gets the 404 page.
  */
 export function TribeAdminPage(): JSXElement {
-  const [overview, setOverview] = createStore<AdminOverview>({
+  const [overview, setOverview] = createSignal<AdminOverview>({
     now: 0,
     rooms: [],
     roomless: [],
@@ -50,6 +49,7 @@ export function TribeAdminPage(): JSXElement {
   const [isNotAdmin, setIsNotAdmin] = createSignal(false);
   const [error, setError] = createSignal<string>();
   const [search, setSearch] = createSignal("");
+  const [openedRoomId, setOpenedRoomId] = createSignal<string>();
 
   let latestLoad = 0;
   let isLoading = false;
@@ -61,8 +61,7 @@ export function TribeAdminPage(): JSXElement {
       const loaded = await getOverview();
       // an action started a later one
       if (thisLoad !== latestLoad) return;
-      // keeps unchanged rows, and with them a focused button
-      setOverview(reconcile(loaded, { key: "id" }));
+      setOverview(loaded);
       setHasLoaded(true);
       setError(undefined);
     } catch (e) {
@@ -86,7 +85,10 @@ export function TribeAdminPage(): JSXElement {
   onMount(() => {
     void load();
     interval = setInterval(() => {
-      if (!isLoading && !document.hidden) void load();
+      if (isLoading || document.hidden) return;
+      // an opened room loads its own
+      if (openedRoomId() !== undefined) return;
+      void load();
     }, refreshMs);
   });
   onCleanup(() => {
@@ -132,19 +134,30 @@ export function TribeAdminPage(): JSXElement {
       { path: "kick", body: { userId: player.id } },
     );
 
-  const rooms = createMemo(() => searchRooms(overview.rooms, search()));
+  const close = (roomId: string, name: string): void =>
+    confirm(
+      {
+        title: `Close ${name}?`,
+        text: "Everyone is sent back to the Tribe menu, and a race under way is lost.",
+        buttonText: "close room",
+        done: `Closed ${name}`,
+      },
+      { path: "close-room", body: { roomId } },
+    );
+
+  const rooms = createMemo(() => searchRooms(overview().rooms, search()));
   // only when looked for: the page is about the rooms
   const roomless = createMemo(() =>
-    search().trim() === "" ? [] : searchPlayers(overview.roomless, search()),
+    search().trim() === "" ? [] : searchPlayers(overview().roomless, search()),
   );
   const totals = createMemo(() => {
     const players = [
-      ...overview.rooms.flatMap((room) => room.players),
-      ...overview.roomless,
+      ...overview().rooms.flatMap((room) => room.players),
+      ...overview().roomless,
     ];
     const queued = players.filter((it) => it.isQueued).length;
     return [
-      formatCount(overview.rooms.length, "room"),
+      formatCount(overview().rooms.length, "room"),
       formatCount(players.length, "player"),
       formatCount(players.filter((it) => it.isGuest).length, "guest"),
       ...(queued > 0 ? [`${queued} in queue`] : []),
@@ -153,7 +166,7 @@ export function TribeAdminPage(): JSXElement {
 
   return (
     <Show when={!isNotAdmin()} fallback={<NotFoundPage />}>
-      <div class="content-grid grid content-start gap-8">
+      <div class="content-grid grid content-start gap-8 *:min-w-0">
         <Show when={hasLoaded() || error() !== undefined}>
           <div>
             <H2 text="Tribe admin" fa={{ icon: "fa-satellite" }} class="pb-0" />
@@ -164,7 +177,21 @@ export function TribeAdminPage(): JSXElement {
             </Show>
           </div>
         </Show>
-        <Show when={hasLoaded()}>
+        <Show when={openedRoomId()} keyed>
+          {(roomId) => (
+            <TribeAdminRoomDetails
+              roomId={roomId}
+              onBack={() => {
+                setOpenedRoomId(undefined);
+                void load();
+              }}
+              onWatch={() => watchRoom(roomId)}
+              onClose={(name) => close(roomId, name)}
+              onKick={kick}
+            />
+          )}
+        </Show>
+        <Show when={hasLoaded() && openedRoomId() === undefined}>
           <div class="flex flex-wrap items-center justify-between gap-4">
             <div class="text-sub">{totals()}</div>
             <input
@@ -177,48 +204,23 @@ export function TribeAdminPage(): JSXElement {
             />
           </div>
 
-          <section>
-            <div>
-              <For
-                each={rooms()}
-                fallback={
-                  <div class="text-sub">
-                    {overview.rooms.length > 0
-                      ? "No rooms match your search"
-                      : "No rooms right now"}
-                  </div>
-                }
-              >
-                {(room) => (
-                  <TribeAdminRoom
-                    room={room}
-                    search={search()}
-                    now={overview.now}
-                    onKick={kick}
-                    onWatch={() => watchRoom(room.id)}
-                    onClose={() =>
-                      confirm(
-                        {
-                          title: `Close ${room.name}?`,
-                          text: "Everyone is sent back to the Tribe menu, and a race under way is lost.",
-                          buttonText: "close room",
-                          done: `Closed ${room.name}`,
-                        },
-                        { path: "close-room", body: { roomId: room.id } },
-                      )
-                    }
-                  />
-                )}
-              </For>
-            </div>
-          </section>
+          <TribeAdminRooms
+            rooms={rooms()}
+            search={search()}
+            noRoomsText={
+              overview().rooms.length > 0
+                ? "No rooms match your search"
+                : "No rooms right now"
+            }
+            onOpen={setOpenedRoomId}
+          />
 
           <Show when={roomless().length > 0}>
             <section>
               <H3 text="not in a room" fa={{ icon: "fa-user" }} />
               <TribeAdminPlayers
                 players={roomless()}
-                now={overview.now}
+                now={overview().now}
                 onKick={kick}
               />
             </section>
