@@ -16,19 +16,14 @@ monkeytype. Change both together.
       `addResult` and `API_PATH_OVERRIDE` are restored from master, so every
       result is saved again. Tribe races save `tribe: true` on the result, and
       the account page filters by it.
-- [ ] **Try it in a browser**, client and server together, on
-      `newtribemerge` and master. None of these has been tried yet:
-  - The queue screen, and reconnecting past the line.
-  - Leave a room, and disconnect mid-race then finish and restart: your own
-    settings and custom text are back. Reload in a room.
-  - Leave the Tribe page: no error. Restart the server during a race: the
-    warnings show while typing.
-  - Create a room. Stop the server while joining matchmaking, reconnect.
-  - Zen mode: create a room from it, switch to it as leader. Over 24 hours or
-    100,000 words as leader.
-  - An infinite race down to its last racer, and "Waiting for everyone's
-    results" after a race.
-  - The menu's title and text.
+- [x] **Try it in a browser**, client and server together. Done 2026-12-29 in
+      Chrome, against local servers: the queue and reconnecting past the line,
+      own settings back after a room or a disconnect, reloading in a room,
+      leaving the page, a restart and a hanging server, zen mode and the
+      limits, infinite races, waiting for results, the menu. Fixed on the way:
+      a room's address opened while connected joined only on the next visit, and
+      an invalid room code got stuck on "Joining room". Not covered: sounds,
+      a real phone, the live site's binary packets.
 - [ ] **Ship the server and client together.** Both are version 26.12.29,
       committed, not pushed.
   - Deploy the backend before the frontend: the frontend saves the Tribe
