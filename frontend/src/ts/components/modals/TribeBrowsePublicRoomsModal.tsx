@@ -28,6 +28,7 @@ import { PublicRoomData } from "../../tribe/types";
 import { getLanguageDisplayString } from "../../utils/strings";
 import { AnimatedModal } from "../common/AnimatedModal";
 import { Button } from "../common/Button";
+import { RoomColor } from "../common/RoomColor";
 import SlimSelect from "../common/SlimSelect";
 import {
   DataTable,
@@ -243,17 +244,11 @@ function getColumns(): DataTableColumnDef<PublicRoomData>[] {
   const defineColumn = createColumnHelper<DataTableFeatures, PublicRoomData>()
     .accessor;
   return [
-    // the room's code is hex, so it doubles as its color
     defineColumn("id", {
       id: "color",
       header: "",
       enableSorting: false,
-      cell: (info) => (
-        <div
-          class="size-4 rounded-full border-2 border-bg"
-          style={{ "background-color": `#${info.getValue()}` }}
-        ></div>
-      ),
+      cell: (info) => <RoomColor roomId={info.row.original.id} />,
       meta: { cellMeta: { class: "w-0 pr-0" } },
     }),
     defineColumn((room) => room.name.toLowerCase(), {
