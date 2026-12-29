@@ -197,10 +197,11 @@ export function TribeMenu(): JSXElement {
       </Show>
       <div class="col-span-2 mt-8 grid gap-4 text-sub">
         <p>
-          Tribe is in beta, which means this is just the beginning! There are
-          more things to come. If you have any ideas or suggestions, please send
-          them via email or on Discord, and if you find an issue please report
-          it, ideally with steps on how to reproduce it.
+          Tribe is in beta, which means this is just the beginning and there are
+          many more things to come. Please be sure to send your thoughts and
+          feedback my way via email or on Discord. If you find an issue please
+          report it, ideally with steps on how to reproduce it. With your help,
+          Tribe can only get better and better. Thank you for playing.
         </p>
         <p>Hope you have fun!</p>
         <p>- Miodec</p>
