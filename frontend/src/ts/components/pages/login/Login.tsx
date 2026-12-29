@@ -67,6 +67,7 @@ export function Login(): JSXElement {
         <For each={getThirdParties()}>
           {(thirdParty) => (
             <Button
+              aria-label={`Sign in with ${thirdParty.display}`}
               fa={thirdParty.fa}
               onClick={() =>
                 void trySignIn(async () =>
