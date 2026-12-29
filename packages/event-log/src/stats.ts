@@ -147,21 +147,42 @@ function isTimedTest(eventLog: EventLog): boolean {
   );
 }
 
+/**
+ * Times of the test's keypresses. Normally the keydown events; but some IMEs
+ * (Chromium on Wayland, e.g. fcitx Korean) swallow keydowns while composing,
+ * so only non-composing keys (space, …) reach the log while every committed
+ * syllable still logs an input. When committed inputs outnumber keydowns the
+ * keydown stream is missing keypresses, so fall back to the input times.
+ */
+function getKeypressTimes(eventLog: EventLog): number[] {
+  const keydownTimes: number[] = [];
+  const inputTimes: number[] = [];
+
+  for (const event of eventLog.events) {
+    if (event.type === "keydown") {
+      keydownTimes.push(event.testMs);
+    } else if (
+      event.type === "input" &&
+      event.data.inputType === "insertText"
+    ) {
+      inputTimes.push(event.testMs);
+    }
+  }
+
+  return inputTimes.length > keydownTimes.length ? inputTimes : keydownTimes;
+}
+
 export function getStartToFirstKeypressMs(eventLog: EventLog): number {
   if (eventLog.context.mode === "zen") return 0;
 
   const { events } = eventLog;
 
-  let firstKeypress: number | undefined;
+  const firstKeypress = getKeypressTimes(eventLog)[0];
   let start: number | undefined;
 
   for (const event of events) {
-    if (firstKeypress !== undefined && start !== undefined) {
+    if (start !== undefined) {
       break;
-    }
-
-    if (firstKeypress === undefined && event.type === "keydown") {
-      firstKeypress = event.testMs;
     }
 
     if (
@@ -186,7 +207,7 @@ export function getStartToFirstKeypressMs(eventLog: EventLog): number {
 function getRawLastKeypressToEndMs(eventLog: EventLog): number {
   const { events } = eventLog;
 
-  let lastKeypress: number | undefined;
+  const lastKeypress = getKeypressTimes(eventLog).at(-1);
   let end: number | undefined;
 
   for (let i = events.length - 1; i >= 0; i--) {
@@ -197,12 +218,8 @@ function getRawLastKeypressToEndMs(eventLog: EventLog): number {
       break;
     }
 
-    if (lastKeypress !== undefined && end !== undefined) {
+    if (end !== undefined) {
       break;
-    }
-
-    if (lastKeypress === undefined && event.type === "keydown") {
-      lastKeypress = event.testMs;
     }
 
     if (
@@ -601,22 +618,17 @@ export function getAccuracy(
 }
 
 export function getKeypressSpacing(eventLog: EventLog): number[] {
-  const { events } = eventLog;
-
   const spacings: number[] = [];
-  let lastKeydownTime: number | undefined;
-  for (const event of events) {
-    if (event.type === "keydown") {
-      if (lastKeydownTime !== undefined) {
-        // round so float noise from the subtraction (62.73999999999998) does not
-        // bloat the result payload
-        const spacing = roundTo2(event.testMs - lastKeydownTime);
-        spacings.push(spacing);
-      }
-      // clamp to 0 so a pre-start keydown matches getStartToFirstKeypressMs,
-      // keeping startToFirstKey + sum(keySpacing) + lastKeyToEnd ≈ testDuration
-      lastKeydownTime = Math.max(0, event.testMs);
+  let lastKeypressTime: number | undefined;
+  for (const time of getKeypressTimes(eventLog)) {
+    if (lastKeypressTime !== undefined) {
+      // round so float noise from the subtraction (62.73999999999998) does not
+      // bloat the result payload
+      spacings.push(roundTo2(time - lastKeypressTime));
     }
+    // clamp to 0 so a pre-start keypress matches getStartToFirstKeypressMs,
+    // keeping startToFirstKey + sum(keySpacing) + lastKeyToEnd ≈ testDuration
+    lastKeypressTime = Math.max(0, time);
   }
 
   return spacings;
