@@ -48,11 +48,12 @@ function enterRoom(
     users: {
       [ME]: {
         id: ME,
+        key: "0",
         name: "me",
         isLeader: true,
         isSpectating: options.spectating,
       },
-      [OTHER]: { id: OTHER, name: "other", isReady: true },
+      [OTHER]: { id: OTHER, key: "1", name: "other", isReady: true },
     },
     size: 2,
     isPrivate: true,

@@ -150,6 +150,18 @@ export const getSelf = createMemo((): TribeTypes.User | undefined => {
   return store.room?.users[socketId];
 });
 
+const userIdsByKey = createMemo(
+  () =>
+    new Map(
+      Object.values(store.room?.users ?? {}).map((user) => [user.key, user.id]),
+    ),
+);
+
+/** Race ticks name users by their short key. Undefined once they left. */
+export function getUserIdByKey(key: string): string | undefined {
+  return userIdsByKey().get(key);
+}
+
 export function isLeader(): boolean {
   return getSelf()?.isLeader ?? false;
 }

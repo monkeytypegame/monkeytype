@@ -27,7 +27,7 @@ describe("packed packets", () => {
     expect(toHex(encodePacket(tick))).toBe(
       "229200810181a36162638202930103cd01900382065008cb4050aae147ae147b",
     );
-    expect(hash(NAMES.join())).toBe(2856940325);
+    expect(hash(NAMES.join())).toBe(3030766998);
   });
 
   it("reads back what was sent", () => {

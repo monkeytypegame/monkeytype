@@ -22,6 +22,7 @@ const result = (resolve: Result["resolve"]): Result =>
 
 const user = (overrides: Partial<User> = {}): User => ({
   id: "a",
+  key: "0",
   name: "a",
   ...overrides,
 });
@@ -124,6 +125,7 @@ describe("race-status", () => {
 describe("isResultOutOfRunning", () => {
   const finished = (id: string, resolve: Result["resolve"]): User => ({
     id,
+    key: id,
     name: id,
     isFinished: true,
     result: result(resolve),

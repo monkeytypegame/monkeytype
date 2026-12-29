@@ -235,4 +235,5 @@ export const NAMES: readonly string[] = [
   "position",
   "etaSeconds",
   "reconnectToken",
+  "key",
 ];

@@ -5,7 +5,7 @@ import { Room, User } from "../../src/ts/tribe/types";
 import { finishRace, health1000 } from "../__harness__/tribe-room";
 
 function makeUser(id: string, extra: Partial<User> = {}): User {
-  return { id, name: id, ...extra };
+  return { id, key: `key-${id}`, name: id, ...extra };
 }
 
 function makeRoom(users: User[]): Room {
@@ -30,6 +30,25 @@ describe("tribe store", () => {
   beforeEach(() => {
     TribeState.setRoom(undefined);
     TribeState.setSocketId("a");
+  });
+
+  it("finds users by their race tick key, as they come and go", () => {
+    expect(TribeState.getUserIdByKey("0")).toBeUndefined();
+    TribeState.setRoom(
+      makeRoom([makeUser("a", { key: "0" }), makeUser("b", { key: "1" })]),
+    );
+    expect(TribeState.getUserIdByKey("1")).toBe("b");
+
+    TribeState.removeUser("b");
+    expect(TribeState.getUserIdByKey("1")).toBeUndefined();
+    TribeState.addUser(makeUser("b", { key: "2" }));
+    expect(TribeState.getUserIdByKey("1")).toBeUndefined();
+    expect(TribeState.getUserIdByKey("2")).toBe("b");
+
+    // another room's keys start over
+    TribeState.setRoom(makeRoom([makeUser("c", { key: "0" })]));
+    expect(TribeState.getUserIdByKey("0")).toBe("c");
+    expect(TribeState.getUserIdByKey("2")).toBeUndefined();
   });
 
   it("setRoom replaces the previous room", () => {

@@ -56,7 +56,7 @@ export function enterRoom(users: User[], extra: Partial<Room> = {}): void {
 }
 
 export function makeUser(id: string, extra: Partial<User> = {}): User {
-  return { id, name: id, ...extra };
+  return { id, key: `key-${id}`, name: id, ...extra };
 }
 
 /** Starts a race with everyone in the room racing. */

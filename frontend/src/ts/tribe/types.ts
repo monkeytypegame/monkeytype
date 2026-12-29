@@ -296,7 +296,8 @@ export type QuickChatIn = QuickChatOut & { userId: string };
 
 /**
  * room_race_tick received: the players whose position or stats changed
- * since the server's last tick, and the room's range when it changed.
+ * since the server's last tick, by their key (User), and the room's range
+ * when it changed.
  */
 export type RaceTickIn = {
   users: Record<
@@ -323,6 +324,8 @@ export type RaceTiming = {
 
 export type User = {
   id: string;
+  /** the user in race ticks, unique in the room */
+  key: string;
   isLeader?: boolean;
   name: string;
   // a signed-in player's discord avatar (both or neither)

@@ -29,6 +29,7 @@ import {
   getResultsTimer,
   getRoom,
   getSelf,
+  getUserIdByKey,
   initTribeCarets,
   isInARoom,
   isMatchInProgress,
@@ -115,7 +116,7 @@ import { RequestDisconnectedError } from "./tribe-socket/request";
 import * as TribeSound from "./tribe-sound";
 import * as TribeTypes from "./types";
 
-export const expectedVersion = isDevEnvironment() ? "dev" : "26.12.30";
+export const expectedVersion = isDevEnvironment() ? "dev" : "26.12.31";
 
 // after the race's sound, mostly faded by then
 const extraResultSoundDelayMs = 800;
@@ -1018,7 +1019,10 @@ TribeSocket.in.room.raceTick((data) => {
   // the bars follow the stats
   batch(() => {
     if (data.room !== undefined) setRoomMinMax(data.room);
-    for (const [userId, update] of Object.entries(data.users)) {
+    for (const [key, update] of Object.entries(data.users)) {
+      const userId = getUserIdByKey(key);
+      // left the room
+      if (userId === undefined) continue;
       if (update.p !== undefined) positions.push([userId, ...update.p]);
       if (update.e === true) flashTribeCaretMistake(userId);
       if (update.s === undefined) continue;
