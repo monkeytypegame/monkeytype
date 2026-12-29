@@ -109,7 +109,7 @@ export function TribeMenu(): JSXElement {
               {(s) => (
                 <>
                   online <span class="text-text">{s().online}</span>
-                  <Show when={s().queued !== undefined}>
+                  <Show when={(s().queued ?? 0) > 0}>
                     {" · "}in queue <span class="text-text">{s().queued}</span>
                   </Show>
                   <Show when={s().inRoom !== undefined}>
