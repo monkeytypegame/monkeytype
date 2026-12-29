@@ -1,0 +1,66 @@
+@import url("clack.css");
+
+.pageTest {
+  --desk: #0f0b12;
+  --shade: #323f50;
+  --carriage: #3a485b;
+  --carriage-edge: #2b3543;
+  --slot: #ffd9c4;
+  --light-1: #a6d07a;
+  --light-2: #ff8f3d;
+  --light-3: #1c121e;
+}
+
+[data-ui-element="testConfig"] .card {
+  background-image: linear-gradient(#0a0710, #34384a 35%, #1d1f2c 62%, #050307);
+}
+
+.pageTest::after {
+  filter: brightness(0.35);
+}
+
+/* the lamp in the carriage. It is behind .pageTest::before, so its light ends at the edge of the paper */
+main {
+  position: relative;
+}
+
+@supports (left: anchor(--caret center)) {
+  #typingTest::before {
+    background-image:
+      linear-gradient(#0d070d, #0d070d),
+      linear-gradient(90deg, #120a12, #3a2a38 50%, #120a12);
+  }
+
+  main::after {
+    content: "";
+    position: absolute;
+    z-index: -2;
+    --edge: calc(50% - min(50vw, var(--content-max-width) / 2 + 4rem) + 4.3em);
+    left: clamp(var(--edge), anchor(--caret center, 0%), 100% - var(--edge));
+    top: calc(anchor(--words bottom, -100vh) - 24.85em);
+    translate: -50%;
+    width: 85em;
+    height: 25em;
+    font-size: min(1.2rem, 3vw);
+    background: radial-gradient(
+      farthest-side at bottom,
+      rgb(214 230 250 / 90%),
+      rgb(186 212 240 / 42%) 3%,
+      rgb(186 212 240 / 30%) 8%,
+      rgb(186 212 240 / 26%) 20%,
+      rgb(186 212 240 / 18%) 40%,
+      rgb(186 212 240 / 10%) 56%,
+      rgb(186 212 240 / 3%) 76%,
+      transparent
+    );
+    mask-image: conic-gradient(
+      from -57deg at 50% calc(100% + 1.2em),
+      transparent,
+      #000 16deg 98deg,
+      transparent 114deg
+    );
+
+    /* its own layer, so that following the caret repaints nothing else */
+    will-change: transform;
+  }
+}
