@@ -26,7 +26,7 @@ export function TribeHeader(props: {
       )}
       data-ui-element={props["data-ui-element"]}
     >
-      <div class="grid">
+      <div class="grid gap-1">
         <div
           class={cn(
             "text-3xl transition-colors duration-125",
