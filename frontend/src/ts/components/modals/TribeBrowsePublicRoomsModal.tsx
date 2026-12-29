@@ -243,6 +243,19 @@ function getColumns(): DataTableColumnDef<PublicRoomData>[] {
   const defineColumn = createColumnHelper<DataTableFeatures, PublicRoomData>()
     .accessor;
   return [
+    // the room's code is hex, so it doubles as its color
+    defineColumn("id", {
+      id: "color",
+      header: "",
+      enableSorting: false,
+      cell: (info) => (
+        <div
+          class="size-4 rounded-full border-2 border-bg"
+          style={{ "background-color": `#${info.getValue()}` }}
+        ></div>
+      ),
+      meta: { cellMeta: { class: "w-0 pr-0" } },
+    }),
     defineColumn((room) => room.name.toLowerCase(), {
       id: "name",
       header: "name",
@@ -301,11 +314,11 @@ function getColumns(): DataTableColumnDef<PublicRoomData>[] {
           text={isRoomFull(info.row.original) ? "full" : "join"}
           disabled={isRoomFull(info.row.original)}
           // odd rows have the button's own background
-          class="px-4 [tr:nth-child(odd)_&]:[--themable-button-bg:var(--bg-color)]"
+          class="px-4 max-sm:px-2 [tr:nth-child(odd)_&]:[--themable-button-bg:var(--bg-color)]"
           onClick={() => join(info.row.original)}
         />
       ),
-      meta: { align: "right" },
+      meta: { align: "right", cellMeta: { class: "max-sm:pl-0" } },
     }),
   ];
 }
