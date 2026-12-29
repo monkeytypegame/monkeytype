@@ -55,6 +55,12 @@ describe("signTribeTicket", () => {
     vi.unstubAllEnvs();
   });
 
+  it("signs nothing for a banned user", async () => {
+    await expect(
+      signTribeTicket("uid1", { name: "Bob", banned: true }),
+    ).resolves.toBeUndefined();
+  });
+
   it("signs name, uid and the discord pair for 24h", async () => {
     const ticket = await signTribeTicket("uid1", {
       name: "Bob",

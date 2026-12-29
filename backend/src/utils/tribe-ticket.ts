@@ -6,6 +6,7 @@ type TicketUser = {
   name: string;
   discordId?: string;
   discordAvatar?: string;
+  banned?: boolean;
 };
 
 const ALG = "ES384";
@@ -58,13 +59,15 @@ async function getSigningKey(): Promise<CryptoKey | undefined> {
 /**
  * Signs the identity a tribe server trusts: ES384 (P-384) with
  * TRIBE_TICKET_PRIVATE_KEY (the tribe server holds only the public key),
- * audience "tribe", valid 24h. Undefined when the key isn't set or is
- * invalid, so user data never fails because of it.
+ * audience "tribe", valid 24h. Undefined when the user is banned, or the key
+ * isn't set or is invalid, so user data never fails because of it.
  */
 export async function signTribeTicket(
   uid: string,
   user: TicketUser,
 ): Promise<string | undefined> {
+  if (user.banned === true) return undefined;
+
   const key = await getSigningKey();
   if (key === undefined) return undefined;
 

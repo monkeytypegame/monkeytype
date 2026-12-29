@@ -689,7 +689,7 @@ export const usersContract = c.router(
     getTribeTicket: {
       summary: "get tribe ticket",
       description:
-        "Fresh signed identity for the tribe server, valid for 24 hours (GET /users also returns one). No ticket when tribe tickets are not configured.",
+        "Fresh signed identity for the tribe server, valid for 24 hours (GET /users also returns one). No ticket for banned users, or when tribe tickets are not configured.",
       method: "GET",
       path: "/tribeTicket",
       responses: {

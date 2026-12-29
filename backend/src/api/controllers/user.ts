@@ -592,6 +592,7 @@ export async function getTribeTicket(
   const { uid } = req.ctx.decodedToken;
 
   const user = await UserDAL.getPartialUser(uid, "get tribe ticket", [
+    "banned",
     "name",
     "discordId",
     "discordAvatar",

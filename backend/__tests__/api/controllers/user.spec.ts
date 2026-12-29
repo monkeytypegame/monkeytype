@@ -1620,6 +1620,7 @@ describe("user controller test", () => {
         data: { ticket: "ticket" },
       });
       expect(getPartialUserMock).toHaveBeenCalledWith(uid, "get tribe ticket", [
+        "banned",
         "name",
         "discordId",
         "discordAvatar",

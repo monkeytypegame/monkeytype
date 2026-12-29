@@ -5,6 +5,7 @@ import { batch, createEffect, createRoot, createSignal, on } from "solid-js";
 import { setConfig } from "../config/setters";
 import { holdOwnConfig } from "../config/persistence";
 import { getTestSettings } from "../test/engine/test-settings";
+import { getUserData } from "../queries/user";
 import { getTribeTicket } from "./tribe-ticket";
 import { clearReconnectToken, setReconnectToken } from "./reconnect-token";
 import { getRoutePage } from "../states/router";
@@ -183,6 +184,17 @@ export async function init(): Promise<void> {
     subtext: "Please wait...",
     showReconnectButton: false,
   });
+
+  if (getUserData()?.banned === true) {
+    setPreloader({
+      icon: "fa-ban",
+      spin: false,
+      text: "Your account is banned",
+      subtext: "Banned accounts can't play Tribe.",
+      showReconnectButton: false,
+    });
+    return;
+  }
 
   // signed in: the ticket carries the account's name and avatar, else the
   // server names the player a guest
