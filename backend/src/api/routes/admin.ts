@@ -33,4 +33,7 @@ export default s.router(adminContract, {
   getSavedEventLog: {
     handler: async (r) => callController(AdminController.getSavedEventLog)(r),
   },
+  getTribeTicket: {
+    handler: async (r) => callController(AdminController.getTribeTicket)(r),
+  },
 });

@@ -100,6 +100,15 @@ export type GetSavedEventLogResponse = z.infer<
   typeof GetSavedEventLogResponseSchema
 >;
 
+export const GetTribeAdminTicketResponseSchema = responseWithData(
+  z.object({
+    ticket: z.string(),
+  }),
+);
+export type GetTribeAdminTicketResponse = z.infer<
+  typeof GetTribeAdminTicketResponseSchema
+>;
+
 const c = initContract();
 export const adminContract = c.router(
   {
@@ -183,6 +192,17 @@ export const adminContract = c.router(
       responses: {
         200: GetSavedEventLogResponseSchema,
         404: MonkeyClientError.describe("No saved event log"),
+      },
+    },
+    getTribeTicket: {
+      summary: "get tribe admin ticket",
+      description:
+        "Signed proof for the tribe server that the current user is an admin, valid for 5 minutes.",
+      method: "GET",
+      path: "/tribeTicket",
+      responses: {
+        200: GetTribeAdminTicketResponseSchema,
+        503: MonkeyClientError.describe("Tribe tickets are not configured"),
       },
     },
   },

@@ -81,7 +81,8 @@ export type PageName =
   | "friends"
   | "leaderboards"
   | "eventLogViewer"
-  | "tribe";
+  | "tribe"
+  | "tribeAdmin";
 
 declare module "@tanstack/solid-router" {
   // oxlint-disable-next-line typescript/consistent-type-definitions -- module augmentation needs an interface
@@ -475,6 +476,22 @@ const tribe = createRoute({
   },
 });
 
+// lazy: only admins ever open it. Its data needs an admin's ticket from the
+// backend, the page says so to everyone else
+const TribeAdminPage = lazy(async () =>
+  import("../components/pages/tribe-admin/TribeAdminPage").then((m) => ({
+    default: m.TribeAdminPage,
+  })),
+);
+
+const tribeAdmin = createRoute({
+  getParentRoute: () => userDataRoute,
+  path: "/tribe/admin",
+  staticData: { page: "tribeAdmin" },
+  component: createRouterPage(TribeAdminPage),
+  beforeLoad: ({ context }) => signedInOnly(context.auth),
+});
+
 export const routeTree = root.addChildren([
   userDataRoute.addChildren([
     test,
@@ -489,5 +506,6 @@ export const routeTree = root.addChildren([
     friends,
     eventLogViewer,
     tribe,
+    tribeAdmin,
   ]),
 ]);

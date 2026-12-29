@@ -16,7 +16,10 @@ import {
   type JWTHeaderParameters,
   type JWTPayload,
 } from "jose";
-import { signTribeTicket } from "../../src/utils/tribe-ticket";
+import {
+  signTribeAdminTicket,
+  signTribeTicket,
+} from "../../src/utils/tribe-ticket";
 
 // matches DEV_PRIVATE_KEY; the tribe server ships this public key
 const DEV_PUBLIC_KEY = `-----BEGIN PUBLIC KEY-----
@@ -53,6 +56,19 @@ describe("signTribeTicket", () => {
   });
   afterEach(() => {
     vi.unstubAllEnvs();
+  });
+
+  it("signs an admin ticket for 5 minutes, with its own audience", async () => {
+    const ticket = await signTribeAdminTicket("uid1", "Bob");
+    const { payload } = await jwtVerify(ticket as string, publicKey, {
+      audience: "tribe-admin",
+    });
+    expect(payload).toMatchObject({ sub: "uid1", name: "Bob" });
+    expect((payload.exp ?? 0) - (payload.iat ?? 0)).toBe(5 * 60);
+    // no good for playing
+    await expect(
+      jwtVerify(ticket as string, publicKey, { audience: "tribe" }),
+    ).rejects.toThrow();
   });
 
   it("signs nothing for a banned user", async () => {

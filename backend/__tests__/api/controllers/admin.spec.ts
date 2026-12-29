@@ -13,6 +13,7 @@ import GeorgeQueue from "../../../src/queues/george-queue";
 import * as AuthUtil from "../../../src/utils/auth";
 import * as DailyLeaderboards from "../../../src/utils/daily-leaderboards";
 import * as WeeklyXpLeaderboard from "../../../src/services/weekly-xp-leaderboard";
+import * as TribeTicket from "../../../src/utils/tribe-ticket";
 import * as UserDeletion from "../../../src/services/user-deletion";
 
 import { enableRateLimitExpects } from "../../__testData__/rate-limit";
@@ -805,6 +806,37 @@ describe("AdminController", () => {
           .get("/admin/eventLogs?uid=someUid")
           .set("Authorization", `Bearer ${uid}`),
       );
+    });
+  });
+
+  describe("get tribe ticket", () => {
+    const signMock = vi.spyOn(TribeTicket, "signTribeAdminTicket");
+    const getUserMock = vi.spyOn(UserDal, "getPartialUser");
+    const get = (): Test =>
+      mockApp.get("/admin/tribeTicket").set("Authorization", `Bearer ${uid}`);
+
+    beforeEach(() => {
+      signMock.mockClear().mockResolvedValue("ticket");
+      getUserMock.mockClear().mockResolvedValue({ name: "Bob" } as any);
+    });
+
+    it("should sign the admin's uid and name", async () => {
+      const { body } = await get().expect(200);
+      expect(body.data).toEqual({ ticket: "ticket" });
+      expect(signMock).toHaveBeenCalledWith(uid, "Bob");
+    });
+    it("should fail if tickets are not configured", async () => {
+      signMock.mockResolvedValue(undefined);
+      const { body } = await get().expect(503);
+      expect(body.message).toEqual("Tribe tickets are not configured");
+    });
+    it("should fail if user is no admin", async () => {
+      await expectFailForNonAdmin(get());
+      expect(signMock).not.toHaveBeenCalled();
+    });
+    it("should fail if admin endpoints are disabled", async () => {
+      await expectFailForDisabledEndpoint(get());
+      expect(signMock).not.toHaveBeenCalled();
     });
   });
 

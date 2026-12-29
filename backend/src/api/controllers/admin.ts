@@ -13,6 +13,7 @@ import {
   DeleteUserRequest,
   GetSavedEventLogQuery,
   GetSavedEventLogResponse,
+  GetTribeAdminTicketResponse,
   RejectReportsRequest,
   SendForgotPasswordEmailRequest,
   ToggleBanRequest,
@@ -25,6 +26,7 @@ import { MonkeyRequest } from "../types";
 import { purgeUserFromDailyLeaderboards } from "../../utils/daily-leaderboards";
 import { purgeUserFromXpLeaderboards } from "../../services/weekly-xp-leaderboard";
 import { deleteUserAccount } from "../../services/user-deletion";
+import { signTribeAdminTicket } from "../../utils/tribe-ticket";
 
 export async function test(_req: MonkeyRequest): Promise<MonkeyResponse> {
   return new MonkeyResponse("OK", null);
@@ -225,4 +227,19 @@ export async function getSavedEventLog(
     numbers: result.numbers ?? false,
     eventLog: compressed,
   });
+}
+
+export async function getTribeTicket(
+  req: MonkeyRequest,
+): Promise<GetTribeAdminTicketResponse> {
+  const { uid } = req.ctx.decodedToken;
+  const { name } = await UserDAL.getPartialUser(uid, "get tribe admin ticket", [
+    "name",
+  ]);
+
+  const ticket = await signTribeAdminTicket(uid, name);
+  if (ticket === undefined) {
+    throw new MonkeyError(503, "Tribe tickets are not configured");
+  }
+  return new MonkeyResponse("Tribe admin ticket generated", { ticket });
 }

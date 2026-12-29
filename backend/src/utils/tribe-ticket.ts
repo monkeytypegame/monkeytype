@@ -88,3 +88,24 @@ export async function signTribeTicket(
     .setExpirationTime("24h")
     .sign(key);
 }
+
+/**
+ * Signs an admin's ticket for the tribe server's admin API, with the same key
+ * but its own audience: a player's ticket is never good for it. Short lived,
+ * since whoever has it can kick players. The caller checks they're an admin.
+ */
+export async function signTribeAdminTicket(
+  uid: string,
+  name: string,
+): Promise<string | undefined> {
+  const key = await getSigningKey();
+  if (key === undefined) return undefined;
+
+  return new SignJWT({ name })
+    .setProtectedHeader({ alg: ALG })
+    .setSubject(uid)
+    .setAudience("tribe-admin")
+    .setIssuedAt()
+    .setExpirationTime("5m")
+    .sign(key);
+}
