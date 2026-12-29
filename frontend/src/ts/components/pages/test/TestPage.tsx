@@ -10,7 +10,7 @@ import {
 } from "solid-js";
 import { debounce } from "throttle-debounce";
 
-import { clearAllSounds, playFartReverb } from "../../../audio";
+import { clearTestSounds, playFartReverb } from "../../../audio";
 import { getConfig } from "../../../config/store";
 import { blurInputElement } from "../../../input/input-element";
 import { destroyResultAds, renderResultAds } from "../../../integrations/ads";
@@ -335,8 +335,7 @@ export function TestPage(): JSXElement {
         skipBreakdownEvent.dispatch();
       }
       destroyResultAds();
-      // tribe sounds (race start, countdown) play across the restart
-      if (!isInARoom()) void clearAllSounds();
+      void clearTestSounds();
     }
     // fade hides the test synchronously, before the new words paint
     await fade(typingTestRef, "in", untrack(getRestartOptions).noAnim);

@@ -7,7 +7,7 @@ import { setVolume } from "./howler";
 export { playClick, previewClick } from "./click";
 export { playError, previewError } from "./error";
 export { playFartReverb, playTimeWarning } from "./other";
-export { clearAllSounds } from "./howler";
+export { clearTestSounds } from "./howler";
 
 // a root so the effects are owned, they live as long as the page
 createRoot(() => {

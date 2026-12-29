@@ -44,7 +44,13 @@ export async function setVolume(val: number): Promise<void> {
   }
 }
 
-export async function clearAllSounds(): Promise<void> {
-  const { Howler } = await getHowlerModule();
-  Howler.stop();
+/**
+ * Stops the test's sounds. Tribe's play on: a test restarts when a race starts
+ * and when the user leaves the room.
+ */
+export async function clearTestSounds(): Promise<void> {
+  const testSounds = Object.entries(howlers)
+    .filter(([src]) => !src.startsWith("/sound/tribe-sounds/"))
+    .map(async ([, howl]) => (await howl).stop());
+  await Promise.all(testSounds);
 }
