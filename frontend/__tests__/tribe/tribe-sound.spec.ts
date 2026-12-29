@@ -99,11 +99,7 @@ describe("what's heard when", () => {
     enterRoom("RACE_COUNTDOWN", {
       self: { isTyping: true, isFinished: false },
     });
-    expect(heard(...room, "timer_tick", "cd")).toEqual([
-      "quick_chat",
-      "timer_tick",
-      "cd",
-    ]);
+    expect(heard(...room, "timer_tick", "cd")).toEqual(["quick_chat", "cd"]);
   });
 
   it("nothing of the room while racing, but the finish timer", () => {

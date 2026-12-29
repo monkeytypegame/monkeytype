@@ -84,8 +84,7 @@ function isMuted(name: TribeSoundName): boolean {
   const self = getSelf();
   if (self?.isTyping === true && self.isFinished !== true) {
     // about to race: just its countdown and the quick chats, made for it
-    if (getRoomState() !== "RACE_COUNTDOWN") return true;
-    return name !== "quick_chat" && name !== "timer_tick";
+    return getRoomState() !== "RACE_COUNTDOWN" || name !== "quick_chat";
   }
   // in a test of their own
   return isTestActive();

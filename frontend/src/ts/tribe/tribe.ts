@@ -34,6 +34,7 @@ import {
   initTribeCarets,
   isInARoom,
   isMatchInProgress,
+  isMatchmakingPractice,
   isMatchmakingRoom,
   isPracticeShown,
   setPracticeShown,
@@ -1080,7 +1081,12 @@ TribeSocket.in.room.finishTest(() => {
 
 TribeSocket.in.room.countdown((data) => {
   showCountdown(data.time);
-  TribeSound.play(data.time <= 3 ? "cd" : "timer_tick");
+  if (data.time <= 3) {
+    TribeSound.play("cd");
+  } else if (isMatchmakingPractice()) {
+    // only while the room fills: silent once the race's test is initialised
+    TribeSound.play("timer_tick");
+  }
 });
 
 /**
