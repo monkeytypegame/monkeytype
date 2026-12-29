@@ -14,6 +14,7 @@ import { takeTestSettings } from "../test/engine/test-settings";
 import { toWord } from "../test/engine/test-words";
 import * as WordsGenerator from "../test/engine/words-generator";
 import * as JSONData from "../utils/json-data";
+import { sleep } from "../utils/misc";
 import * as Random from "../utils/random";
 import { tryCatch } from "@monkeytype/util/trycatch";
 
@@ -32,12 +33,33 @@ let race = 0;
 let queue: Promise<void> = Promise.resolve();
 // how many words to keep ahead of the followed word, like the test's
 const WORDS_AHEAD = 100;
+// far behind (joined a long race): this many words at a time, then a pause
+// for the page to render, so catching up never freezes it
+const CATCH_UP_CHUNK = 100;
+const CATCH_UP_PAUSE_MS = 16;
+// laying out every word again takes long in a long race
+const RELAYOUT_INTERVAL_MS = 5000;
 
 const [areSpectatorWordsReady, setSpectatorWordsReady] = createSignal(false);
 export { areSpectatorWordsReady };
 
 // the word the spectator's Words follows
 let followedWordIndex = 0;
+// the word it should follow: ahead of it while words are being generated
+let targetWordIndex = 0;
+// how many words should exist
+let wantedCount = 0;
+// the race whose words are being generated up to wantedCount
+let generatingRace: number | undefined;
+let lastRelayoutAt = -Infinity;
+
+function resetFollowing(): void {
+  words = [];
+  followedWordIndex = 0;
+  targetWordIndex = 0;
+  wantedCount = 0;
+  lastRelayoutAt = -Infinity;
+}
 
 function enqueue(task: () => Promise<void>): void {
   queue = queue.then(task).catch((e: unknown) => console.error(e));
@@ -47,8 +69,7 @@ function enqueue(task: () => Promise<void>): void {
 export function startSpectating(seed: number): void {
   const current = ++race;
   const isCurrent = (): boolean => current === race;
-  words = [];
-  followedWordIndex = 0;
+  resetFollowing();
   setSpectatorWordsReady(false);
   spectatorWordsRender.reset();
 
@@ -84,34 +105,50 @@ export function startSpectating(seed: number): void {
 export function stopSpectating(): void {
   race++;
   setSpectatorFunboxes([]);
-  words = [];
-  followedWordIndex = 0;
+  resetFollowing();
   setSpectatorWordsReady(false);
   spectatorWordsRender.reset();
 }
 
 /** Generates words (in order, as the racers do) until `count` exist. */
 function generateUpTo(count: number): void {
+  wantedCount = Math.max(wantedCount, count);
+  // already on it: it picks up the new count
+  if (generatingRace === race) return;
   const current = race;
   const isCurrent = (): boolean => current === race;
+  generatingRace = current;
   enqueue(async () => {
-    while (
-      isCurrent() &&
-      words.length > 0 &&
-      words.length < count &&
-      !WordsGenerator.areAllWordsGenerated(words.length)
-    ) {
-      const next = await WordsGenerator.getNextWord(
-        words.length,
-        WORDS_AHEAD,
-        words.at(-1)?.text ?? "",
-        words.at(-2)?.text,
-        isCurrent,
-      );
-      if (!isCurrent()) return;
-      const word = toWord(next.word, next.sectionIndex);
-      words.push(word);
-      spectatorWordsRender.appendRenderedWord(word);
+    try {
+      let generated = 0;
+      while (
+        isCurrent() &&
+        words.length > 0 &&
+        words.length < wantedCount &&
+        !WordsGenerator.areAllWordsGenerated(words.length)
+      ) {
+        const next = await WordsGenerator.getNextWord(
+          words.length,
+          WORDS_AHEAD,
+          words.at(-1)?.text ?? "",
+          words.at(-2)?.text,
+          isCurrent,
+        );
+        if (!isCurrent()) return;
+        const word = toWord(next.word, next.sectionIndex);
+        words.push(word);
+        spectatorWordsRender.appendRenderedWord(word);
+
+        generated++;
+        if (generated % CATCH_UP_CHUNK === 0) {
+          // moving along removes the lines behind: few stay in the page
+          showTargetWord();
+          await sleep(CATCH_UP_PAUSE_MS);
+        }
+      }
+      if (isCurrent()) showTargetWord();
+    } finally {
+      if (generatingRace === current) generatingRace = undefined;
     }
   });
 }
@@ -123,16 +160,24 @@ function generateUpTo(count: number): void {
  * to it: lines above the old word were already removed.
  */
 export function followWord(leaderWordIndex: number): void {
+  targetWordIndex = leaderWordIndex;
   generateUpTo(leaderWordIndex + WORDS_AHEAD + 1);
+  showTargetWord();
+}
+
+function showTargetWord(): void {
   if (words.length === 0) return;
-  // not generated yet: the next progress update gets there
-  const index = Math.min(leaderWordIndex, words.length - 1);
+  // not generated yet: the generation moves on to it
+  const index = Math.min(targetWordIndex, words.length - 1);
   if (index === followedWordIndex) return;
   if (index > followedWordIndex) {
     spectatorWordsRender.setActiveWord(index, "forward");
   } else if (spectatorWordsRender.isWordRendered(index)) {
     spectatorWordsRender.setActiveWord(index, "back");
   } else {
+    // too soon after the last one: a later progress update gets there
+    if (performance.now() - lastRelayoutAt < RELAYOUT_INTERVAL_MS) return;
+    lastRelayoutAt = performance.now();
     // replaceWords must run outside an effect: it measures right away
     queueMicrotask(() => {
       spectatorWordsRender.replaceWords(words, { activeWordIndex: 0 });
