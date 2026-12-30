@@ -682,6 +682,112 @@ describe("AdminController", () => {
     });
   });
 
+  describe("audit log", () => {
+    const target = new ObjectId().toHexString();
+
+    it.each([
+      ["toggleBan", "/toggleBan", { uid: target }, target],
+      [
+        "clearStreakHourOffset",
+        "/clearStreakHourOffset",
+        { uid: target },
+        target,
+      ],
+      ["deleteUser", "/deleteUser", { uid: target }, target],
+      [
+        "acceptReports",
+        "/report/accept",
+        { reports: [{ reportId: "1" }, { reportId: "2" }] },
+        ["1", "2"],
+      ],
+      [
+        "rejectReports",
+        "/report/reject",
+        { reports: [{ reportId: "1" }] },
+        ["1"],
+      ],
+      [
+        "sendForgotPasswordEmail",
+        "/sendForgotPasswordEmail",
+        { email: "bob@example.com" },
+        "bob@example.com",
+      ],
+    ])(
+      "should log %s, also if it fails",
+      async (action, path, body, target) => {
+        //GIVEN
+        const fail = new Error("failed on purpose");
+        vi.spyOn(UserDal, "getPartialUser").mockRejectedValueOnce(fail);
+        vi.spyOn(UserDal, "clearStreakHourOffset").mockRejectedValueOnce(fail);
+        vi.spyOn(UserDeletion, "deleteUserAccount").mockRejectedValueOnce(fail);
+        vi.spyOn(ReportDal, "getReports").mockRejectedValueOnce(fail);
+        vi.spyOn(AuthUtil, "sendForgotPasswordEmail").mockRejectedValueOnce(
+          fail,
+        );
+
+        //WHEN
+        await mockApp
+          .post(`/admin${path}`)
+          .send(body)
+          .set("Authorization", `Bearer ${uid}`)
+          .expect(500);
+
+        //THEN
+        expect(logsAddImportantLog).toHaveBeenCalledExactlyOnceWith(
+          "admin_action",
+          { action, success: false, target },
+          uid,
+        );
+      },
+    );
+
+    it("should log the admin and the user if it worked", async () => {
+      vi.spyOn(UserDal, "clearStreakHourOffset")
+        .mockReset()
+        .mockResolvedValue();
+
+      await mockApp
+        .post("/admin/clearStreakHourOffset")
+        .send({ uid: target })
+        .set("Authorization", `Bearer ${uid}`)
+        .expect(200);
+
+      expect(logsAddImportantLog).toHaveBeenCalledWith(
+        "admin_action",
+        { action: "clearStreakHourOffset", success: true, target },
+        uid,
+      );
+    });
+
+    it("should log opening a saved event log", async () => {
+      vi.spyOn(EventLogsDal, "get").mockResolvedValueOnce(null);
+
+      await mockApp
+        .get("/admin/eventLogs")
+        .query({ uid: target })
+        .set("Authorization", `Bearer ${uid}`)
+        .expect(404);
+
+      expect(logsAddImportantLog).toHaveBeenCalledExactlyOnceWith(
+        "admin_action",
+        { action: "getSavedEventLog", success: false, target },
+        uid,
+      );
+    });
+
+    it("should not log refused requests", async () => {
+      isAdminMock.mockResolvedValue(false);
+
+      await mockApp
+        .post("/admin/deleteUser")
+        .send({ uid: target })
+        .set("Authorization", `Bearer ${uid}`)
+        .expect(403);
+
+      expect(logsAddImportantLog).not.toHaveBeenCalled();
+    });
+  });
+
   describe("get saved event log", () => {
     const getMock = vi.spyOn(EventLogsDal, "get");
     // the MTEVENTLOG// marker bytes, then gzip bytes
