@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { setup } from "../../__testData__/controller-test";
 import {
   BASE_CONFIGURATION,
@@ -8,6 +8,7 @@ import * as Configuration from "../../../src/init/configuration";
 import type { Configuration as ConfigurationType } from "@monkeytype/schemas/configuration";
 import * as Misc from "../../../src/utils/misc";
 import * as AdminUuids from "../../../src/dal/admin-uids";
+import * as LogsDal from "../../../src/dal/logs";
 
 const { mockApp, uid, mockAuth } = setup();
 
@@ -102,7 +103,27 @@ describe("Configuration Controller", () => {
       Configuration,
       "patchConfiguration",
     );
+    const getCachedConfigurationMock = vi.spyOn(
+      Configuration,
+      "getCachedConfiguration",
+    );
+    const addImportantLogMock = vi.spyOn(LogsDal, "addImportantLog");
+
+    /** The configuration that is live once the update is done. */
+    function mockUpdatedConfiguration(updated: ConfigurationType): void {
+      patchConfigurationMock.mockImplementation(async () => {
+        getCachedConfigurationMock.mockResolvedValue(updated);
+        return true;
+      });
+    }
+
+    afterEach(() => {
+      getCachedConfigurationMock.mockReset();
+    });
+
     beforeEach(() => {
+      addImportantLogMock.mockClear();
+      addImportantLogMock.mockResolvedValue();
       patchConfigurationMock.mockClear();
       patchConfigurationMock.mockResolvedValue(true);
     });
@@ -178,6 +199,59 @@ describe("Configuration Controller", () => {
       //THEN
       expect(patchConfigurationMock).not.toHaveBeenCalled();
       expect(isAdminMock).toHaveBeenCalledWith(uid);
+    });
+
+    it("should log who changed what", async () => {
+      //GIVEN
+      isDevEnvironmentMock.mockReturnValue(false);
+      const updated = structuredClone(BASE_CONFIGURATION);
+      updated.users.signUp = true;
+      updated.rateLimiting.badAuthentication.flaggedStatusCodes = [401];
+      mockUpdatedConfiguration(updated);
+
+      //WHEN
+      await mockApp
+        .patch("/configuration")
+        .set("Authorization", "Bearer 123456789")
+        .send({ configuration: { users: { signUp: true } } })
+        .expect(200);
+
+      //THEN
+      expect(addImportantLogMock).toHaveBeenCalledExactlyOnceWith(
+        "configuration_updated",
+        {
+          changes: [
+            "users.signUp: false -> true",
+            "rateLimiting.badAuthentication.flaggedStatusCodes: [] -> [401]",
+          ],
+        },
+        uid,
+      );
+    });
+
+    it("should not log if nothing changed", async () => {
+      await mockApp
+        .patch("/configuration")
+        .set("Authorization", "Bearer 123456789")
+        .send({ configuration: {} })
+        .expect(200);
+
+      expect(addImportantLogMock).not.toHaveBeenCalled();
+    });
+
+    it("should not log if the update failed", async () => {
+      //GIVEN
+      patchConfigurationMock.mockResolvedValue(false);
+
+      //WHEN
+      await mockApp
+        .patch("/configuration")
+        .set("Authorization", "Bearer 123456789")
+        .send({ configuration: { users: { signUp: true } } })
+        .expect(500);
+
+      //THEN
+      expect(addImportantLogMock).not.toHaveBeenCalled();
     });
   });
 });
