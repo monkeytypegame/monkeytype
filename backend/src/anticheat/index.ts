@@ -1,7 +1,12 @@
 const hasAnticheatImplemented = process.env["BYPASS_ANTICHEAT"] === "true";
 
-import { CompletedEvent, KeyStats } from "@monkeytype/schemas/results";
+import { CompletedEvent } from "@monkeytype/schemas/results";
 import Logger from "../utils/logger";
+import type {
+  AnticheatVerdict,
+  BotContext,
+  ValidationContext,
+} from "@monkeytype/schemas/anticheat";
 
 export function implemented(): boolean {
   if (hasAnticheatImplemented) {
@@ -11,21 +16,17 @@ export function implemented(): boolean {
 }
 
 export function validateResult(
-  _result: object,
-  _version: string,
-  _uaStringifiedObject: string,
-  _lbOptOut: boolean,
-): boolean {
+  _result: CompletedEvent,
+  _ctx: ValidationContext,
+): AnticheatVerdict {
   Logger.warning("No anticheat module found, result will not be validated.");
-  return true;
+  return { pass: true, logs: [] };
 }
 
-export function validateKeys(
+export function detectBot(
   _result: CompletedEvent,
-  _keySpacingStats: KeyStats,
-  _keyDurationStats: KeyStats,
-  _uid: string,
-): boolean {
-  Logger.warning("No anticheat module found, key data will not be validated.");
-  return true;
+  _ctx: BotContext,
+): AnticheatVerdict {
+  Logger.warning("No anticheat module found, bot detection will not run.");
+  return { pass: true, logs: [] };
 }

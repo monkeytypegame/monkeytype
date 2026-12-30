@@ -117,7 +117,7 @@ export function authenticateTsRestRequest<
 
     const country = req.headers["cf-ipcountry"] as string;
     if (country) {
-      recordRequestCountry(country, req);
+      recordRequestCountry(country);
     }
 
     // if (req.method !== "OPTIONS" && req?.ctx?.decodedToken?.uid) {
@@ -268,6 +268,11 @@ async function authenticateWithApeKey(
     const targetApeKey = await getApeKey(keyId);
     if (!targetApeKey) {
       throw new MonkeyError(404, "ApeKey not found");
+    }
+
+    if (targetApeKey.blocked) {
+      const { code, message } = statuses.APE_KEY_BLOCKED;
+      throw new MonkeyError(code, message);
     }
 
     if (!targetApeKey.enabled) {

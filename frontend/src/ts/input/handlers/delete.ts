@@ -1,18 +1,19 @@
-import * as TestUI from "../../test/test-ui";
-import * as TestWords from "../../test/test-words";
+import { afterTestDelete } from "../helpers/after-input";
+import * as TestWords from "../../test/engine/test-words";
 import { getInputElementValue, setInputElementValue } from "../input-element";
 
-import { Config } from "../../config/store";
+import { getConfig } from "../../config/store";
 import { goToPreviousWord } from "../helpers/word-navigation";
-import { DeleteInputType } from "../helpers/input-type";
-import { getCurrentInput, logTestEvent } from "../../test/events/data";
-import { activeWordIndex } from "../../test/test-state";
+import { DeleteInputType } from "@monkeytype/schemas/event-log";
+import { getCurrentInput, logTestEvent } from "../../test/engine/events/data";
+import { getActiveWordIndex } from "../../test/engine/state";
+import { setWordInput } from "../../states/words-render";
 
 export function onDelete(inputType: DeleteInputType, now: number): void {
   const { realInputValue } = getInputElementValue();
 
   const inputBeforeDelete = getCurrentInput();
-  const activeWordIndexBeforeDelete = activeWordIndex;
+  const activeWordIndexBeforeDelete = getActiveWordIndex();
 
   const inputAfterDelete = getInputElementValue().inputValue;
 
@@ -23,8 +24,8 @@ export function onDelete(inputType: DeleteInputType, now: number): void {
 
   //special check for code languages
   if (
-    Config.language.startsWith("code") &&
-    Config.codeUnindentOnBackspace &&
+    getConfig.language.startsWith("code") &&
+    getConfig.codeUnindentOnBackspace &&
     inputBeforeDelete.length > 0 &&
     beforeDeleteOnlyTabs &&
     allTabsCorrect
@@ -44,12 +45,12 @@ export function onDelete(inputType: DeleteInputType, now: number): void {
     const postNavInputValue = getInputElementValue().inputValue;
     logTestEvent("input", now, {
       inputType: "deleteContentBackward",
-      wordIndex: activeWordIndex,
+      wordIndex: getActiveWordIndex(),
       charIndex: postNavInputValue.length,
       inputValue: postNavInputValue,
     });
 
-    TestUI.afterTestDelete();
+    afterTestDelete();
     return;
   }
 
@@ -59,11 +60,16 @@ export function onDelete(inputType: DeleteInputType, now: number): void {
     // which means we need to force update the current word element when we move back
     goToPreviousWord(inputType);
 
+    // the word we left is untyped now, even if it had leftover input.
+    // must run after goToPreviousWord: it renders the word with its stale
+    // input, and the last write wins
+    setWordInput(activeWordIndexBeforeDelete, "", "");
+
     // Record the resulting state of the destination word
     const postNavInputValue = getInputElementValue().inputValue;
     logTestEvent("input", now, {
       inputType: inputType,
-      wordIndex: activeWordIndex,
+      wordIndex: getActiveWordIndex(),
       charIndex: postNavInputValue.length,
       inputValue: postNavInputValue,
       ...(inputBeforeDelete !== "" ? { clearedNextWord: true } : {}),
@@ -78,5 +84,5 @@ export function onDelete(inputType: DeleteInputType, now: number): void {
     });
   }
 
-  TestUI.afterTestDelete();
+  afterTestDelete();
 }

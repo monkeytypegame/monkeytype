@@ -4,6 +4,7 @@
     "outDir": "dist",
     "rootDir": "src",
     "target": "ES6",
+    "lib": ["ES2023"],
     "noImplicitAny": false,
     "strictFunctionTypes": false,
     "useUnknownInCatchVariables": false,

@@ -1,20 +1,27 @@
-import { Config } from "../../config/store";
-import * as TestUI from "../../test/test-ui";
-import * as PaceCaret from "../../test/pace-caret";
-import * as TestState from "../../test/test-state";
+import { getConfig } from "../../config/store";
+import { afterTestWordChange, beforeTestWordChange } from "./after-input";
+import * as PaceCaret from "../../test/engine/pace-caret";
+import {
+  getActiveWordIndex,
+  incrementActiveWordIndex,
+  decrementActiveWordIndex,
+} from "../../test/engine/state";
 import * as TestLogic from "../../test/test-logic";
-import * as TestWords from "../../test/test-words";
+import * as TestWords from "../../test/engine/test-words";
 import {
   getActiveFunboxesWithFunction,
   isFunboxActiveWithProperty,
-} from "../../test/funbox/list";
-import * as Funbox from "../../test/funbox/funbox";
+} from "../../test/engine/funbox/list";
+import * as Funbox from "../../test/engine/funbox/funbox";
 import { showLoaderBar, hideLoaderBar } from "../../states/loader-bar";
 import { setInputElementValue } from "../input-element";
 import { setAwaitingNextWord } from "../state";
-import { DeleteInputType } from "./input-type";
-import { getWordBurst } from "../../test/events/stats";
-import { buildEventLog, getInputForWord } from "../../test/events/data";
+import { DeleteInputType } from "@monkeytype/schemas/event-log";
+import { measureWordBurst } from "../../test/engine/commands";
+import {
+  getCurrentInput,
+  getInputForWord,
+} from "../../test/engine/events/data";
 
 type GoToNextWordParams = {
   correctInsert: boolean;
@@ -35,26 +42,26 @@ export async function goToNextWord({
     lastBurst: null,
   };
 
-  TestUI.beforeTestWordChange("forward", correctInsert);
+  beforeTestWordChange("forward");
 
   for (const fb of getActiveFunboxesWithFunction("handleSpace")) {
-    fb.functions.handleSpace();
+    fb.functions.handleSpace({
+      current: getCurrentInput,
+      forWord: getInputForWord,
+    });
   }
 
-  if (Config.minBurst !== "off" || Config.liveBurstStyle !== "off") {
-    const burst = getWordBurst(buildEventLog(), TestState.activeWordIndex, now);
-    ret.lastBurst = burst;
-  }
+  ret.lastBurst = measureWordBurst(now);
 
   PaceCaret.handleSpace(
     correctInsert,
     TestWords.words.getCurrent()?.textWithCommit ?? "",
   );
 
-  const nextWord = TestWords.words.get(TestState.activeWordIndex + 1)?.text;
-  if (nextWord !== undefined) Funbox.toggleScript(nextWord);
+  const nextWordText = TestWords.words.get(getActiveWordIndex() + 1)?.text;
+  if (nextWordText !== undefined) Funbox.toggleScript(nextWordText);
 
-  const lastWord = TestState.activeWordIndex >= TestWords.words.length - 1;
+  const lastWord = getActiveWordIndex() >= TestWords.words.length - 1;
   if (lastWord) {
     setAwaitingNextWord(true);
     showLoaderBar();
@@ -66,30 +73,30 @@ export async function goToNextWord({
   }
 
   if (
-    TestState.activeWordIndex < TestWords.words.length - 1 ||
-    Config.mode === "zen"
+    getActiveWordIndex() < TestWords.words.length - 1 ||
+    getConfig.mode === "zen"
   ) {
     ret.increasedWordIndex = true;
-    TestState.increaseActiveWordIndex();
+    incrementActiveWordIndex();
   }
 
   setInputElementValue("");
-  void TestUI.afterTestWordChange("forward", ret.lastBurst);
+  afterTestWordChange("forward");
 
   return ret;
 }
 
 export function goToPreviousWord(inputType: DeleteInputType): void {
-  if (TestState.activeWordIndex === 0) {
+  if (getActiveWordIndex() === 0) {
     setInputElementValue("");
     return;
   }
 
-  TestUI.beforeTestWordChange("back", null);
+  beforeTestWordChange("back");
 
-  TestState.decreaseActiveWordIndex();
+  decrementActiveWordIndex();
 
-  const word = TestWords.words.get(TestState.activeWordIndex)?.text;
+  const word = TestWords.words.get(getActiveWordIndex())?.text;
   if (word !== undefined) Funbox.toggleScript(word);
 
   const nospaceEnabled = isFunboxActiveWithProperty("nospace");
@@ -97,7 +104,7 @@ export function goToPreviousWord(inputType: DeleteInputType): void {
   if (inputType === "deleteWordBackward") {
     setInputElementValue("");
   } else if (inputType === "deleteContentBackward") {
-    const word = getInputForWord(TestState.activeWordIndex);
+    const word = getInputForWord(getActiveWordIndex());
     if (nospaceEnabled) {
       // nospace has no separator, so the prior word's commit was its last
       // letter; a single backspace deletes that letter (same as non-nospace
@@ -109,5 +116,5 @@ export function goToPreviousWord(inputType: DeleteInputType): void {
       setInputElementValue(word);
     }
   }
-  void TestUI.afterTestWordChange("back");
+  afterTestWordChange("back");
 }

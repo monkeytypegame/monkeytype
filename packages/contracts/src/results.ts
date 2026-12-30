@@ -1,10 +1,10 @@
 import { initContract } from "@ts-rest/core";
 import { z } from "zod";
+import { CompressedEventLogSchema } from "@monkeytype/schemas/event-log";
 import {
   CommonResponses,
   meta,
   MonkeyClientError,
-  MonkeyResponseSchema,
   responseWithData,
 } from "./util/api";
 import {
@@ -56,6 +56,9 @@ export type GetResultByIdResponse = z.infer<typeof GetResultByIdResponseSchema>;
 
 export const AddResultRequestSchema = z.object({
   result: CompletedEventSchema,
+  // the compressed event log, sent for results that may become the saved
+  // event log. Beside `result` so the result hash is unaffected.
+  eventLog: CompressedEventLogSchema.optional(),
 });
 export type AddResultRequest = z.infer<typeof AddResultRequestSchema>;
 
@@ -159,22 +162,6 @@ export const resultsContract = c.router(
       },
       metadata: meta({
         rateLimit: "resultsTagsUpdate",
-      }),
-    },
-    deleteAll: {
-      summary: "delete all results",
-      description: "Delete all results for the current user",
-      method: "DELETE",
-      path: "",
-      body: c.noBody(),
-      responses: {
-        200: MonkeyResponseSchema,
-      },
-      metadata: meta({
-        authenticationOptions: {
-          requireFreshToken: true,
-        },
-        rateLimit: "resultsDeleteAll",
       }),
     },
     getLast: {

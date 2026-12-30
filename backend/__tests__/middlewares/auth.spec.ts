@@ -159,6 +159,31 @@ describe("middlewares/auth", () => {
 
       //THEN
     });
+    it.each([
+      ["protected endpoint", { acceptApeKeys: true }],
+      ["public endpoint", { isPublic: true }],
+    ])("should fail with a blocked apeKey on a %s", async (_name, options) => {
+      //GIVEN
+      vi.mocked(ApeKeys.getApeKey).mockResolvedValueOnce({
+        ...mockApeKey,
+        blocked: true,
+      });
+      vi.mocked(ApeKeys.updateLastUsedOn).mockClear();
+
+      //WHEN
+      await expect(async () =>
+        authenticate(
+          { headers: { authorization: "ApeKey aWQua2V5" } },
+          options,
+        ),
+      ).rejects.toMatchObject({
+        status: 473,
+        message: expect.stringContaining("This ApeKey was blocked"),
+      });
+
+      //THEN
+      expect(ApeKeys.updateLastUsedOn).not.toHaveBeenCalled();
+    });
     it("should fail with apeKey if apeKeys are disabled", async () => {
       //GIVEN
 
@@ -326,10 +351,7 @@ describe("middlewares/auth", () => {
       );
 
       //THEN
-      expect(prometheusRecordRequestCountryMock).toHaveBeenCalledWith(
-        "gb",
-        expect.anything(),
-      );
+      expect(prometheusRecordRequestCountryMock).toHaveBeenCalledWith("gb");
     });
     it("should allow the request with authentation on dev public endpoint", async () => {
       //WHEN

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { describe, it, expect } from "vitest";
 import * as Strings from "../../src/ts/utils/strings";
 
 describe("string utils", () => {
@@ -217,290 +217,71 @@ describe("string utils", () => {
     );
   });
 
-  describe("hasRTLCharacters", () => {
+  describe("getWordDirection", () => {
     it.each([
-      // LTR characters should return false
-      [false, "hello", "basic Latin text"],
-      [false, "world123", "Latin text with numbers"],
-      [false, "test!", "Latin text with punctuation"],
-      [false, "ABC", "uppercase Latin text"],
-      [false, "", "empty string"],
-      [false, "123", "numbers only"],
-      [false, "!@#$%", "punctuation and symbols only"],
-      [false, "   ", "whitespace only"],
-
-      // Common LTR scripts
-      [false, "Здравствуй", "Cyrillic text"],
-      [false, "Bonjour", "Latin with accents"],
-      [false, "Καλημέρα", "Greek text"],
-      [false, "こんにちは", "Japanese Hiragana"],
-      [false, "你好", "Chinese characters"],
-      [false, "안녕하세요", "Korean text"],
-
-      // RTL characters should return true - Arabic
-      [true, "مرحبا", "Arabic text"],
-      [true, "السلام", "Arabic phrase"],
-      [true, "العربية", "Arabic word"],
-      [true, "٠١٢٣٤٥٦٧٨٩", "Arabic-Indic digits"],
-
-      // RTL characters should return true - Hebrew
-      [true, "שלום", "Hebrew text"],
-      [true, "עברית", "Hebrew word"],
-      [true, "ברוך", "Hebrew name"],
-
-      // RTL characters should return true - Persian/Farsi
-      [true, "سلام", "Persian text"],
-      [true, "فارسی", "Persian word"],
-
-      // Mixed content (should return true if ANY RTL characters are present)
-      [true, "hello مرحبا", "mixed LTR and Arabic"],
-      [true, "123 שלום", "numbers and Hebrew"],
-      [true, "test سلام!", "Latin, Persian, and punctuation"],
-      [true, "مرحبا123", "Arabic with numbers"],
-      [true, "hello؟", "Latin with Arabic punctuation"],
-
-      // Edge cases with various Unicode ranges
-      [false, "𝕳𝖊𝖑𝖑𝖔", "mathematical bold text (LTR)"],
-      [false, "🌍🌎🌏", "emoji"],
+      ["ltr", "hello", "Latin"],
+      ["ltr", "world123", "Latin with numbers"],
+      ["ltr", "test!", "Latin with punctuation"],
+      ["ltr", "Здравствуй", "Cyrillic"],
+      ["ltr", "Καλημέρα", "Greek"],
+      ["ltr", "こんにちは", "Hiragana"],
+      ["ltr", "你好", "Chinese"],
+      ["ltr", "안녕하세요", "Korean"],
+      ["ltr", "𝕳𝖊𝖑𝖑𝖔", "mathematical letters"],
+      ["rtl", "مرحبا", "Arabic"],
+      ["rtl", "שלום", "Hebrew"],
+      ["rtl", "فارسی", "Persian"],
+      ["rtl", "ܫܠܡܐ", "Syriac"],
+      ["rtl", "ߒߞߏ", "N'Ko"],
+      ["ltr", "hello مرحبا", "LTR first"],
+      ["ltr", "test سلام!", "LTR first, with punctuation"],
+      ["ltr", "hello؟", "Latin with Arabic punctuation"],
+      ["rtl", "مرحبا hello", "RTL first"],
+      ["rtl", "مرحبا123", "Arabic with numbers"],
+      ["rtl", "123 שלום", "numbers before Hebrew"],
+      ["rtl", "؟مرحبا؟", "Arabic inside Arabic punctuation"],
+      ["rtl", "؟", "Arabic question mark, strong in Unicode"],
     ] as const)(
-      "should return %s for word '%s' (%s)",
-      (expected: boolean, word: string, _description: string) => {
-        expect(Strings.__testing.hasRTLCharacters(word)[0]).toBe(expected);
-      },
-    );
-  });
-
-  describe("isWordRightToLeft", () => {
-    beforeEach(() => {
-      Strings.clearWordDirectionCache();
-    });
-
-    it.each([
-      // Basic functionality - should use hasRTLCharacters result when word has core content
-      [false, "hello", false, "LTR word in LTR language"],
-      [
-        false,
-        "hello",
-        true,
-        "LTR word in RTL language (word direction overrides language)",
-      ],
-      [
-        true,
-        "مرحبا",
-        false,
-        "RTL word in LTR language (word direction overrides language)",
-      ],
-      [true, "مرحبا", true, "RTL word in RTL language"],
-
-      // Punctuation stripping behavior
-      [false, "hello!", false, "LTR word with trailing punctuation"],
-      [false, "!hello", false, "LTR word with leading punctuation"],
-      [false, "!hello!", false, "LTR word with surrounding punctuation"],
-      [true, "مرحبا؟", false, "RTL word with trailing punctuation"],
-      [true, "؟مرحبا", false, "RTL word with leading punctuation"],
-      [true, "؟مرحبا؟", false, "RTL word with surrounding punctuation"],
-
-      // Fallback to language direction for empty/neutral content
-      [false, "", false, "empty string falls back to LTR language"],
-      [true, "", true, "empty string falls back to RTL language"],
-      [false, "!!!", false, "punctuation only falls back to LTR language"],
-      [true, "!!!", true, "punctuation only falls back to RTL language"],
-      [false, "   ", false, "whitespace only falls back to LTR language"],
-      [true, "   ", true, "whitespace only falls back to RTL language"],
-
-      // Numbers behavior (numbers are neutral, follow hasRTLCharacters detection)
-      [false, "123", false, "regular digits are not RTL"],
-      [false, "123", true, "regular digits are not RTL regardless of language"],
-      [true, "١٢٣", false, "Arabic-Indic digits are detected as RTL"],
-      [true, "١٢٣", true, "Arabic-Indic digits are detected as RTL"],
-    ] as const)(
-      "should return %s for word '%s' with languageRTL=%s (%s)",
-      (
-        expected: boolean,
-        word: string,
-        languageRTL: boolean,
-        _description: string,
-      ) => {
-        expect(Strings.isWordRightToLeft(word, languageRTL)[0]).toBe(expected);
+      "is %s for '%s' (%s)",
+      (expected: Strings.Direction, word: string, _description: string) => {
+        // the fallback only applies without a strong character or numeral
+        expect(Strings.getWordDirection(word, "ltr")).toBe(expected);
+        expect(Strings.getWordDirection(word, "rtl")).toBe(expected);
       },
     );
 
-    it("should return languageRTL for undefined word", () => {
-      expect(Strings.isWordRightToLeft(undefined, false)[0]).toBe(false);
-      expect(Strings.isWordRightToLeft(undefined, true)[0]).toBe(true);
+    it.each([
+      ["0123456789", "digits"],
+      ["٠١٢٣٤٥٦٧٨٩", "Arabic-Indic digits"],
+      ["۱۲۳", "Persian digits"],
+      ["١٢٣!", "digits with punctuation"],
+    ])("numerals read left to right: '%s' (%s)", (word) => {
+      expect(Strings.getWordDirection(word, "rtl")).toBe("ltr");
     });
 
-    // testing reverseDirection
-    it("should return true for LTR word with reversed direction", () => {
-      expect(Strings.isWordRightToLeft("hello", false, true)[0]).toBe(true);
-      expect(Strings.isWordRightToLeft("hello", true, true)[0]).toBe(true);
-    });
-    it("should return false for RTL word with reversed direction", () => {
-      expect(Strings.isWordRightToLeft("مرحبا", true, true)[0]).toBe(false);
-      expect(Strings.isWordRightToLeft("مرحبا", false, true)[0]).toBe(false);
-    });
-    it("should return reverse of languageRTL for undefined word with reversed direction", () => {
-      expect(Strings.isWordRightToLeft(undefined, false, true)[0]).toBe(true);
-      expect(Strings.isWordRightToLeft(undefined, true, true)[0]).toBe(false);
+    it.each([
+      ["", "empty"],
+      ["!!!", "punctuation"],
+      ["،", "Arabic comma"],
+      ["   ", "whitespace"],
+      ["🌍🌎🌏", "emoji"],
+      ["\n", "a newline"],
+    ])("uses the fallback for '%s' (%s)", (word) => {
+      expect(Strings.getWordDirection(word, "ltr")).toBe("ltr");
+      expect(Strings.getWordDirection(word, "rtl")).toBe("rtl");
     });
 
-    describe("caching", () => {
-      const mapGetSpy = vi.spyOn(Map.prototype, "get");
-      const mapSetSpy = vi.spyOn(Map.prototype, "set");
-      const mapClearSpy = vi.spyOn(Map.prototype, "clear");
-
-      afterEach(() => {
-        mapGetSpy.mockReset();
-        mapSetSpy.mockReset();
-        mapClearSpy.mockReset();
-      });
-
-      it("should use cache for repeated calls", () => {
-        // First call should cache the result (cache miss)
-        const result1 = Strings.isWordRightToLeft("hello", false);
-        expect(result1[0]).toBe(false);
-        expect(mapSetSpy).toHaveBeenCalledWith("hello", [false, 0]);
-
-        // Reset spies to check second call
-        mapGetSpy.mockClear();
-        mapSetSpy.mockClear();
-
-        // Second call should use cache (cache hit)
-        const result2 = Strings.isWordRightToLeft("hello", false);
-        expect(result2[0]).toBe(false);
-        expect(mapGetSpy).toHaveBeenCalledWith("hello");
-        expect(mapSetSpy).not.toHaveBeenCalled(); // Should not set again
-
-        // Cache should work regardless of language direction for same word
-        mapGetSpy.mockClear();
-        mapSetSpy.mockClear();
-
-        const result3 = Strings.isWordRightToLeft("hello", true);
-        expect(result3[0]).toBe(false); // Still false because "hello" is LTR regardless of language
-        expect(mapGetSpy).toHaveBeenCalledWith("hello");
-        expect(mapSetSpy).not.toHaveBeenCalled(); // Should not set again
-      });
-
-      it("should cache based on core word without punctuation", () => {
-        // First call should cache the result for core "hello"
-        const result1 = Strings.isWordRightToLeft("hello", false);
-        expect(result1[0]).toBe(false);
-        expect(mapSetSpy).toHaveBeenCalledWith("hello", [false, 0]);
-
-        mapGetSpy.mockClear();
-        mapSetSpy.mockClear();
-
-        // These should all use the same cache entry since they have the same core
-        const result2 = Strings.isWordRightToLeft("hello!", false);
-        expect(result2[0]).toBe(false);
-        expect(mapGetSpy).toHaveBeenCalledWith("hello");
-        expect(mapSetSpy).not.toHaveBeenCalled();
-
-        mapGetSpy.mockClear();
-        mapSetSpy.mockClear();
-
-        const result3 = Strings.isWordRightToLeft("!hello", false);
-        expect(result3[0]).toBe(false);
-        expect(mapGetSpy).toHaveBeenCalledWith("hello");
-        expect(mapSetSpy).not.toHaveBeenCalled();
-
-        mapGetSpy.mockClear();
-        mapSetSpy.mockClear();
-
-        const result4 = Strings.isWordRightToLeft("!hello!", false);
-        expect(result4[0]).toBe(false);
-        expect(mapGetSpy).toHaveBeenCalledWith("hello");
-        expect(mapSetSpy).not.toHaveBeenCalled();
-      });
-
-      it("should handle cache clearing", () => {
-        // Cache a result
-        Strings.isWordRightToLeft("test", false);
-        expect(mapSetSpy).toHaveBeenCalledWith("test", [false, 0]);
-
-        // Clear cache
-        Strings.clearWordDirectionCache();
-        expect(mapClearSpy).toHaveBeenCalled();
-
-        mapGetSpy.mockClear();
-        mapSetSpy.mockClear();
-        mapClearSpy.mockClear();
-
-        // Should work normally after cache clear (cache miss again)
-        const result = Strings.isWordRightToLeft("test", false);
-        expect(result[0]).toBe(false);
-        expect(mapSetSpy).toHaveBeenCalledWith("test", [false, 0]);
-      });
-
-      it("should demonstrate cache miss vs cache hit behavior", () => {
-        // Test cache miss - first time seeing this word
-        const result1 = Strings.isWordRightToLeft("unique", false);
-        expect(result1[0]).toBe(false);
-        expect(mapGetSpy).toHaveBeenCalledWith("unique");
-        expect(mapSetSpy).toHaveBeenCalledWith("unique", [false, 0]);
-
-        mapGetSpy.mockClear();
-        mapSetSpy.mockClear();
-
-        // Test cache hit - same word again
-        const result2 = Strings.isWordRightToLeft("unique", false);
-        expect(result2[0]).toBe(false);
-        expect(mapGetSpy).toHaveBeenCalledWith("unique");
-        expect(mapSetSpy).not.toHaveBeenCalled(); // No cache set on hit
-
-        mapGetSpy.mockClear();
-        mapSetSpy.mockClear();
-
-        // Test cache miss - different word
-        const result3 = Strings.isWordRightToLeft("different", false);
-        expect(result3[0]).toBe(false);
-        expect(mapGetSpy).toHaveBeenCalledWith("different");
-        expect(mapSetSpy).toHaveBeenCalledWith("different", [false, 0]);
-      });
+    it("falls back to the given direction for no word, ltr by default", () => {
+      expect(Strings.getWordDirection(undefined, "rtl")).toBe("rtl");
+      expect(Strings.getWordDirection()).toBe("ltr");
     });
   });
 
-  describe("isSpace", () => {
-    it.each([
-      // Should return true for directly typable spaces
-      [" ", 0x0020, "regular space", true],
-      ["\u2002", 0x2002, "en space", true],
-      ["\u2003", 0x2003, "em space", true],
-      ["\u2009", 0x2009, "thin space", true],
-      ["　", 0x3000, "ideographic space", true],
-      ["\u00A0", 0x00a0, "non-breaking space", true],
-      ["\u2007", 0x2007, "figure space", true],
-      ["\u2008", 0x2008, "punctuation space", true],
-      ["\u200A", 0x200a, "hair space", true],
-      ["​", 0x200b, "zero-width space", true],
-
-      // Should return false for other characters
-      ["\t", 0x0009, "tab", false],
-      ["a", 0x0061, "letter a", false],
-      ["A", 0x0041, "letter A", false],
-      ["1", 0x0031, "digit 1", false],
-      ["!", 0x0021, "exclamation mark", false],
-      ["\n", 0x000a, "newline", false],
-      ["\r", 0x000d, "carriage return", false],
-
-      // Edge cases
-      ["", null, "empty string", false],
-      ["  ", null, "two spaces", false],
-      ["ab", null, "two letters", false],
-    ])(
-      "should return %s for %s (U+%s - %s)",
-      (
-        char: string,
-        expectedCodePoint: number | null,
-        description: string,
-        expected: boolean,
-      ) => {
-        if (expectedCodePoint !== null && char.length === 1) {
-          expect(char.codePointAt(0)).toBe(expectedCodePoint);
-        }
-        expect(Strings.isSpace(char)).toBe(expected);
-      },
-    );
+  describe("reverseDirection", () => {
+    it("swaps the direction", () => {
+      expect(Strings.reverseDirection("ltr")).toBe("rtl");
+      expect(Strings.reverseDirection("rtl")).toBe("ltr");
+    });
   });
 
   describe("areCharactersVisuallyEqual", () => {
@@ -572,6 +353,36 @@ describe("string utils", () => {
           expected: true,
         },
         {
+          desc: "Е and Ё are equivalent",
+          char1: "Е",
+          char2: "Ё",
+          expected: true,
+        },
+        {
+          desc: "E and Ё are equivalent",
+          char1: "E",
+          char2: "Ё",
+          expected: true,
+        },
+        {
+          desc: "latin ë and ё are equivalent",
+          char1: "ë",
+          char2: "ё",
+          expected: true,
+        },
+        {
+          desc: "latin Ë and Ё are equivalent",
+          char1: "Ë",
+          char2: "Ё",
+          expected: true,
+        },
+        {
+          desc: "lowercase and uppercase are not equivalent",
+          char1: "е",
+          char2: "Ё",
+          expected: false,
+        },
+        {
           desc: "non-equivalent characters return false",
           char1: "а",
           char2: "б",
@@ -587,375 +398,6 @@ describe("string utils", () => {
         expect(
           Strings.areCharactersVisuallyEqual(char1, char2, "russian"),
         ).toBe(expected);
-      });
-    });
-  });
-
-  describe("countChars", () => {
-    describe("it should count characters correctly", () => {
-      const testCases = [
-        {
-          description: "correct, partial, last, shouldnt count",
-          input: {
-            inputWord: "hel",
-            targetWord: "hello ",
-            creditPartial: false,
-          },
-          expected: {
-            allCorrect: 3,
-            correctWord: 0,
-            incorrect: 0,
-            extra: 0,
-            missed: 3,
-          },
-        },
-        {
-          description: "correct, partial, last, should count",
-          input: {
-            inputWord: "hel",
-            targetWord: "hello ",
-            creditPartial: true,
-          },
-          expected: {
-            allCorrect: 3,
-            correctWord: 3,
-            incorrect: 0,
-            extra: 0,
-            missed: 0,
-          },
-        },
-        {
-          description: "correct last",
-          input: {
-            inputWord: "hello ",
-            targetWord: "hello ",
-            creditPartial: true,
-          },
-          expected: {
-            allCorrect: 6,
-            correctWord: 6,
-            incorrect: 0,
-            extra: 0,
-            missed: 0,
-          },
-        },
-        {
-          description: "correct last no space",
-          input: {
-            inputWord: "hello",
-            targetWord: "hello ",
-            creditPartial: true,
-          },
-          expected: {
-            allCorrect: 5,
-            correctWord: 5,
-            incorrect: 0,
-            extra: 0,
-            missed: 0,
-          },
-        },
-        {
-          description: "incorrect, last word, quick end",
-          input: {
-            inputWord: "xello",
-            targetWord: "hello",
-            creditPartial: false,
-          },
-          expected: {
-            allCorrect: 4,
-            correctWord: 0,
-            incorrect: 1,
-            extra: 0,
-            missed: 0,
-          },
-        },
-        {
-          description: "incorrect, last word, early literal space",
-          input: {
-            inputWord: "he ",
-            targetWord: "hello",
-            creditPartial: false,
-          },
-          expected: {
-            allCorrect: 2,
-            correctWord: 0,
-            incorrect: 1,
-            extra: 0,
-            missed: 2,
-          },
-        },
-        {
-          description: "incorrect, last word, noquick end",
-          input: {
-            inputWord: "xello ",
-            targetWord: "hello",
-            creditPartial: false,
-          },
-          expected: {
-            allCorrect: 4,
-            correctWord: 0,
-            incorrect: 1,
-            extra: 1,
-            missed: 0,
-          },
-        },
-        {
-          description: "correct space, incorrect word (literal space)",
-          input: {
-            inputWord: "helol ",
-            targetWord: "hello ",
-            creditPartial: false,
-          },
-          expected: {
-            allCorrect: 3,
-            correctWord: 0,
-            incorrect: 2,
-            extra: 1,
-            missed: 0,
-          },
-        },
-        {
-          description:
-            "single incorrect char (literal space — stopOnError=word)",
-          input: {
-            inputWord: "hxllo ",
-            targetWord: "hello ",
-            creditPartial: false,
-          },
-          expected: {
-            allCorrect: 4,
-            correctWord: 0,
-            incorrect: 1,
-            extra: 1,
-            missed: 0,
-          },
-        },
-        {
-          description:
-            "last partial match counts correctWord, no trailing space on target",
-          input: {
-            inputWord: "hel",
-            targetWord: "hello",
-            creditPartial: true,
-          },
-          expected: {
-            allCorrect: 3,
-            correctWord: 3,
-            incorrect: 0,
-            extra: 0,
-            missed: 0,
-          },
-        },
-        {
-          description: "last incorrect partial word doesn't count missed",
-          input: {
-            inputWord: "xxx",
-            targetWord: "hello",
-            creditPartial: true,
-          },
-          expected: {
-            allCorrect: 0,
-            correctWord: 0,
-            incorrect: 3,
-            extra: 0,
-            missed: 0,
-          },
-        },
-        {
-          description: "last partial no count, no trailing space on target",
-          input: {
-            inputWord: "hel",
-            targetWord: "hello",
-            creditPartial: false,
-          },
-          expected: {
-            allCorrect: 3,
-            correctWord: 0,
-            incorrect: 0,
-            extra: 0,
-            missed: 2,
-          },
-        },
-        {
-          description: "partial correct, with space (literal)",
-          input: {
-            inputWord: "helxx ",
-            targetWord: "hello ",
-            creditPartial: false,
-          },
-          expected: {
-            allCorrect: 3,
-            correctWord: 0,
-            incorrect: 2,
-            extra: 1,
-            missed: 0,
-          },
-        },
-        {
-          description: "count extra chars as extra",
-          input: {
-            inputWord: "abcx",
-            targetWord: "abc ",
-            creditPartial: true,
-          },
-          expected: {
-            allCorrect: 3,
-            correctWord: 0,
-            incorrect: 0,
-            extra: 1,
-            missed: 0,
-          },
-        },
-        {
-          description: "count extra chars as extra (with space)",
-          input: {
-            inputWord: "abcx ",
-            targetWord: "abc ",
-            creditPartial: true,
-          },
-          expected: {
-            allCorrect: 3,
-            correctWord: 0,
-            incorrect: 1,
-            extra: 1,
-            missed: 0,
-          },
-        },
-        {
-          description:
-            "incorrect last word, trailing literal space, timed (stopOnError=word)",
-          input: {
-            inputWord: "jhow ",
-            targetWord: "how",
-            creditPartial: true,
-          },
-          expected: {
-            allCorrect: 0,
-            correctWord: 0,
-            incorrect: 3,
-            extra: 2,
-            missed: 0,
-          },
-        },
-        {
-          description:
-            "trailing literal space past target — counts as extra (stopOnError=word)",
-          input: {
-            inputWord: "xow ",
-            targetWord: "how",
-            creditPartial: true,
-          },
-          expected: {
-            allCorrect: 2,
-            correctWord: 0,
-            incorrect: 1,
-            extra: 1,
-            missed: 0,
-          },
-        },
-        {
-          description:
-            "multiple literal trailing spaces on wrong word — all count as extra",
-          input: {
-            inputWord: "xonl  ",
-            targetWord: "only ",
-            creditPartial: true,
-          },
-          expected: {
-            allCorrect: 0,
-            correctWord: 0,
-            incorrect: 4,
-            extra: 2,
-            missed: 0,
-          },
-        },
-        {
-          description:
-            "early literal space at non-space slot with creditPartial — counts as incorrect",
-          input: {
-            inputWord: "x ",
-            targetWord: "get",
-            creditPartial: true,
-          },
-          expected: {
-            allCorrect: 0,
-            correctWord: 0,
-            incorrect: 2,
-            extra: 0,
-            missed: 0,
-          },
-        },
-        {
-          description:
-            "incorrect word with literal trailing space — uncommitted (stopOnError=word)",
-          input: {
-            inputWord: "xello ",
-            targetWord: "hello ",
-            creditPartial: false,
-          },
-          expected: {
-            allCorrect: 4,
-            correctWord: 0,
-            incorrect: 1,
-            extra: 1,
-            missed: 0,
-          },
-        },
-        {
-          description: "empty input with creditPartial",
-          input: {
-            inputWord: "",
-            targetWord: "hello",
-            creditPartial: true,
-          },
-          expected: {
-            allCorrect: 0,
-            correctWord: 0,
-            incorrect: 0,
-            extra: 0,
-            missed: 0,
-          },
-        },
-        {
-          description: "correct last word, no trailing space anywhere",
-          input: {
-            inputWord: "hello",
-            targetWord: "hello",
-            creditPartial: false,
-          },
-          expected: {
-            allCorrect: 5,
-            correctWord: 5,
-            incorrect: 0,
-            extra: 0,
-            missed: 0,
-          },
-        },
-        {
-          description: "mid-word literal space followed by more input",
-          input: {
-            inputWord: "hel o",
-            targetWord: "hello ",
-            creditPartial: false,
-          },
-          expected: {
-            allCorrect: 4,
-            correctWord: 0,
-            incorrect: 1,
-            extra: 0,
-            missed: 1,
-          },
-        },
-      ];
-
-      it.each(testCases)("$description", ({ input, expected }) => {
-        expect(
-          Strings.countChars(
-            input.inputWord,
-            input.targetWord,
-            input.creditPartial,
-          ),
-        ).toEqual(expected);
       });
     });
   });

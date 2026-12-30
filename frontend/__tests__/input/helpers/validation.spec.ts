@@ -4,13 +4,13 @@ import {
   shouldGoToNextWord,
 } from "../../../src/ts/input/helpers/validation";
 import { __testing } from "../../../src/ts/config/testing";
-import * as FunboxList from "../../../src/ts/test/funbox/list";
+import * as FunboxList from "../../../src/ts/test/engine/funbox/list";
 import * as Strings from "../../../src/ts/utils/strings";
 
 const { replaceConfig } = __testing;
 
 // Mock dependencies
-vi.mock("../../../src/ts/test/funbox/list", () => ({
+vi.mock("../../../src/ts/test/engine/funbox/list", () => ({
   findSingleActiveFunboxWithFunction: vi.fn(),
 }));
 
@@ -164,6 +164,7 @@ describe("shouldGoToNextWord", () => {
     replaceConfig({
       mode: "time",
       stopOnError: "off",
+      deleteOnError: "off",
       strictSpace: false,
       difficulty: "normal",
     });
@@ -316,6 +317,43 @@ describe("shouldGoToNextWord", () => {
         config: {
           stopOnError: "off",
           strictSpace: true,
+          difficulty: "normal",
+        },
+        expected: true,
+      },
+      // Delete on error
+      {
+        desc: "stay on incorrect word (deleteOnError letter)",
+        inputValue: "hel",
+        targetWord: "hello ",
+        config: {
+          stopOnError: "off",
+          deleteOnError: "letter",
+          strictSpace: false,
+          difficulty: "normal",
+        },
+        expected: false,
+      },
+      {
+        desc: "stay on incorrect word (deleteOnError word)",
+        inputValue: "hel",
+        targetWord: "hello ",
+        config: {
+          stopOnError: "off",
+          deleteOnError: "word",
+          strictSpace: false,
+          difficulty: "normal",
+        },
+        expected: false,
+      },
+      {
+        desc: "go to next word on correct word (deleteOnError letter)",
+        inputValue: "hello",
+        targetWord: "hello ",
+        config: {
+          stopOnError: "off",
+          deleteOnError: "letter",
+          strictSpace: false,
           difficulty: "normal",
         },
         expected: true,

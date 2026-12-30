@@ -18,9 +18,14 @@ import { showModal } from "../../../states/modals";
 import { showSimpleModal } from "../../../states/simple-modal";
 import { replaceSpacesWithUnderscores } from "../../../utils/strings";
 import AsyncContent from "../../common/AsyncContent";
+import { Balloon } from "../../common/Balloon";
 import { Button } from "../../common/Button";
 import { Fa } from "../../common/Fa";
-import { DataTable, DataTableColumnDef } from "../../ui/table/DataTable";
+import {
+  DataTable,
+  DataTableColumnDef,
+  DataTableFeatures,
+} from "../../common/table/DataTable";
 import { Section } from "./utils";
 
 export function ApeKeysTab() {
@@ -53,16 +58,26 @@ export function ApeKeysTab() {
       <Show when={isApeKeysDenied() !== true}>
         <AsyncContent collections={{ apeKeyQuery }}>
           {({ apeKeyQueryData }) => (
-            <DataTable
-              id="apeKeys"
-              columns={columns()}
-              data={apeKeyQueryData()}
-              fallback={
-                <div class="text-center text-sub">
-                  You don&lsquo;t have any ape keys yet.
+            <>
+              <Show when={apeKeyQueryData().some((it) => it.blocked)}>
+                <div>
+                  <Fa icon="fa-ban" class="text-error" /> Keys with this icon
+                  are blocked, because they may have been exposed in a security
+                  incident. They no longer work. Generate a new key, use it in
+                  your apps, then delete the blocked one.
                 </div>
-              }
-            />
+              </Show>
+              <DataTable
+                id="apeKeys"
+                columns={columns()}
+                data={apeKeyQueryData()}
+                fallback={
+                  <div class="text-center text-sub">
+                    You don&lsquo;t have any ape keys yet.
+                  </div>
+                }
+              />
+            </>
           )}
         </AsyncContent>
       </Show>
@@ -71,26 +86,36 @@ export function ApeKeysTab() {
 }
 
 function getColumns(): DataTableColumnDef<ApeKeyEntry>[] {
-  const defineColumn = createColumnHelper<ApeKeyEntry>().accessor;
+  const defineColumn = createColumnHelper<DataTableFeatures, ApeKeyEntry>()
+    .accessor;
 
   const columns = [
     defineColumn("_id", {
       header: "active",
       cell: (info) => (
-        <Button
-          variant="text"
-          fa={
-            info.row.original.enabled
-              ? { fixedWidth: true, icon: "fa-check-square" }
-              : { variant: "regular", fixedWidth: true, icon: "fa-square" }
+        <Show
+          when={!info.row.original.blocked}
+          fallback={
+            <Balloon inline text="blocked" class="p-[0.5em]">
+              <Fa icon="fa-ban" fixedWidth class="text-error" />
+            </Balloon>
           }
-          onClick={() =>
-            void updateApeKeyEnabled({
-              apeKeyId: info.getValue(),
-              enabled: !info.row.original.enabled,
-            })
-          }
-        />
+        >
+          <Button
+            variant="text"
+            fa={
+              info.row.original.enabled
+                ? { fixedWidth: true, icon: "fa-check-square" }
+                : { variant: "regular", fixedWidth: true, icon: "fa-square" }
+            }
+            onClick={() =>
+              void updateApeKeyEnabled({
+                apeKeyId: info.getValue(),
+                enabled: !info.row.original.enabled,
+              })
+            }
+          />
+        </Show>
       ),
     }),
     defineColumn("name", {

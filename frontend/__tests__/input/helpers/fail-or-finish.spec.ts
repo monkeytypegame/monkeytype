@@ -6,7 +6,7 @@ import {
 } from "../../../src/ts/input/helpers/fail-or-finish";
 import { __testing } from "../../../src/ts/config/testing";
 import * as Misc from "../../../src/ts/utils/misc";
-import * as Strings from "../../../src/ts/utils/strings";
+import * as Strings from "@monkeytype/util/strings";
 
 const { replaceConfig } = __testing;
 
@@ -19,9 +19,14 @@ vi.mock("../../../src/ts/utils/misc", async (importOriginal) => {
   };
 });
 
-vi.mock("../../../src/ts/utils/strings", () => ({
-  isSpace: vi.fn(),
-}));
+vi.mock("@monkeytype/util/strings", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@monkeytype/util/strings")>();
+  return {
+    ...actual,
+    isSpace: vi.fn(),
+  };
+});
 
 describe("checkIfFailedDueToMinBurst", () => {
   beforeEach(() => {
@@ -336,6 +341,7 @@ describe("checkIfFinished", () => {
     replaceConfig({
       quickEnd: false,
       stopOnError: "off",
+      deleteOnError: "off",
     });
     // oxlint-disable-next-line typescript/no-unsafe-call
     (Strings.isSpace as any).mockReturnValue(false);
@@ -383,6 +389,31 @@ describe("checkIfFinished", () => {
       currentWord: "word",
       config: { quickEnd: false },
       expected: false,
+    },
+    {
+      //the character is taken back, so it must not end the test
+      desc: "false if quickEnd enabled, lengths match, but stop on error is on",
+      allWordsTyped: true,
+      testInputWithData: "asdf",
+      currentWord: "word",
+      config: { quickEnd: true, stopOnError: "letter" },
+      expected: false,
+    },
+    {
+      desc: "false if quickEnd enabled, lengths match, but delete on error is on",
+      allWordsTyped: true,
+      testInputWithData: "asdf",
+      currentWord: "word",
+      config: { quickEnd: true, deleteOnError: "letter" },
+      expected: false,
+    },
+    {
+      desc: "true if quickEnd enabled, lengths match and delete on error is off",
+      allWordsTyped: true,
+      testInputWithData: "asdf",
+      currentWord: "word",
+      config: { quickEnd: true, deleteOnError: "off" },
+      expected: true,
     },
     {
       desc: "true if space on the last word",

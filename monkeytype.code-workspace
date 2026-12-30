@@ -73,6 +73,9 @@
     "stylelint.lintFiles.glob": "**/*.{css,scss}",
     "stylelint.snippet": ["css", "postcss", "scss"],
     "stylelint.validate": ["css", "postcss", "scss"],
+    "js/ts.experimental.useTsgo": true,
+    //private anticheat repo, cloned here for local development
+    "git.scanRepositories": ["backend/src/anticheat/private"],
   },
 
   "launch": {

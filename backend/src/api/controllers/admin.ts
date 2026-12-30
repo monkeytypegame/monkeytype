@@ -2,11 +2,17 @@ import { MonkeyResponse } from "../../utils/monkey-response";
 import { buildMonkeyMail } from "../../utils/monkey-mail";
 import * as UserDAL from "../../dal/user";
 import * as ReportDAL from "../../dal/report";
+import * as EventLogsDal from "../../dal/event-logs";
+import * as ResultDAL from "../../dal/result";
+import { isCompressedEventLog } from "@monkeytype/event-log/compress";
 import GeorgeQueue from "../../queues/george-queue";
 import { sendForgotPasswordEmail as authSendForgotPasswordEmail } from "../../utils/auth";
 import {
   AcceptReportsRequest,
   ClearStreakHourOffsetRequest,
+  DeleteUserRequest,
+  GetSavedEventLogQuery,
+  GetSavedEventLogResponse,
   RejectReportsRequest,
   SendForgotPasswordEmailRequest,
   ToggleBanRequest,
@@ -16,6 +22,9 @@ import MonkeyError, { getErrorMessage } from "../../utils/error";
 import { Configuration } from "@monkeytype/schemas/configuration";
 import { addImportantLog } from "../../dal/logs";
 import { MonkeyRequest } from "../types";
+import { purgeUserFromDailyLeaderboards } from "../../utils/daily-leaderboards";
+import { purgeUserFromXpLeaderboards } from "../../services/weekly-xp-leaderboard";
+import { deleteUserAccount } from "../../services/user-deletion";
 
 export async function test(_req: MonkeyRequest): Promise<MonkeyResponse> {
   return new MonkeyResponse("OK", null);
@@ -33,13 +42,28 @@ export async function toggleBan(
   const discordId = user.discordId;
   const discordIdIsValid = discordId !== undefined && discordId !== "";
 
-  await UserDAL.setBanned(uid, !user.banned);
-  if (discordIdIsValid) await GeorgeQueue.userBanned(discordId, !user.banned);
+  const banning = !user.banned;
 
-  void addImportantLog("user_ban_toggled", { banned: !user.banned }, uid);
+  await UserDAL.setBanned(uid, banning);
+  if (discordIdIsValid) await GeorgeQueue.userBanned(discordId, banning);
+
+  if (banning) {
+    await Promise.all([
+      purgeUserFromDailyLeaderboards(
+        uid,
+        req.ctx.configuration.dailyLeaderboards,
+      ),
+      purgeUserFromXpLeaderboards(
+        uid,
+        req.ctx.configuration.leaderboards.weeklyXp,
+      ),
+    ]);
+  }
+
+  void addImportantLog("user_ban_toggled", { banned: banning }, uid);
 
   return new MonkeyResponse(`Ban toggled`, {
-    banned: !user.banned,
+    banned: banning,
   });
 }
 
@@ -52,6 +76,29 @@ export async function clearStreakHourOffset(
   void addImportantLog("admin_streak_hour_offset_cleared_by", {}, uid);
 
   return new MonkeyResponse("Streak hour offset cleared", null);
+}
+
+export async function deleteUser(
+  req: MonkeyRequest<undefined, DeleteUserRequest>,
+): Promise<MonkeyResponse> {
+  const { uid } = req.body;
+
+  if (uid === req.ctx.decodedToken.uid) {
+    throw new MonkeyError(
+      403,
+      "You cannot delete your own account with this endpoint",
+    );
+  }
+
+  const userInfo = await deleteUserAccount(uid, req.ctx.configuration);
+
+  void addImportantLog(
+    "user_deleted_by_admin",
+    `${userInfo?.email} ${userInfo?.name}`,
+    uid,
+  );
+
+  return new MonkeyResponse("User deleted", null);
 }
 
 export async function acceptReports(
@@ -145,4 +192,37 @@ export async function sendForgotPasswordEmail(
   const { email } = req.body;
   await authSendForgotPasswordEmail(email);
   return new MonkeyResponse("Password reset request email sent.", null);
+}
+
+export async function getSavedEventLog(
+  req: MonkeyRequest<GetSavedEventLogQuery>,
+): Promise<GetSavedEventLogResponse> {
+  const { uid, slot } = req.query;
+
+  const saved = await EventLogsDal.get(uid, slot);
+  if (saved === null) {
+    throw new MonkeyError(404, "No saved event log");
+  }
+
+  const compressed = Buffer.from(saved.eventLog.buffer).toString("base64");
+  // only a log stored before the marker existed lacks it
+  if (!isCompressedEventLog(compressed)) {
+    throw new MonkeyError(500, "Saved event log has no marker", undefined, uid);
+  }
+  // the metadata is the result's: the log only keeps its id. Results are
+  // only deleted with all of a user's saved logs, so it exists.
+  const result = await ResultDAL.getResult(uid, saved.resultId);
+  return new MonkeyResponse("Saved event log retrieved", {
+    uid,
+    slot: saved.slot,
+    resultId: saved.resultId,
+    wpm: result.wpm,
+    acc: result.acc,
+    timestamp: result.timestamp,
+    // stored results omit default values
+    language: result.language ?? "english",
+    punctuation: result.punctuation ?? false,
+    numbers: result.numbers ?? false,
+    eventLog: compressed,
+  });
 }

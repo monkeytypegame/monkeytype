@@ -160,11 +160,6 @@ export const limits = {
     max: 100,
   },
 
-  resultsDeleteAll: {
-    window: "hour",
-    max: 10,
-  },
-
   resultsLeaderboardGet: {
     window: "hour",
     max: 60,
@@ -289,6 +284,11 @@ export const limits = {
   userDiscordLink: {
     window: "hour",
     max: 15,
+  },
+
+  userTribeTicket: {
+    window: "hour",
+    max: 10,
   },
 
   userDiscordUnlink: {

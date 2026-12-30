@@ -174,14 +174,6 @@ function createResult(
       burst: createArray(testDuration, () => random(80, 120)),
       err: createArray(testDuration, () => (Math.random() < 0.1 ? 1 : 0)),
     },
-    keySpacingStats: {
-      average: 113.88,
-      sd: 77.3,
-    },
-    keyDurationStats: {
-      average: 107.13,
-      sd: 39.86,
-    },
     isPb: Math.random() < 0.1,
     name: user.name,
   };

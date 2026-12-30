@@ -1,26 +1,26 @@
-import { Config } from "../../config/store";
-import * as TestState from "../../test/test-state";
-import * as TestWords from "../../test/test-words";
+import { getConfig } from "../../config/store";
+import * as TestWords from "../../test/engine/test-words";
 import { getInputElementValue } from "../input-element";
-import * as TestUI from "../../test/test-ui";
+import { isWordRendered } from "../../states/words-render";
 import { isAwaitingNextWord } from "../state";
-import { getInputForWord } from "../../test/events/data";
-import { isTestActive } from "../../states/test";
+import { getInputForWord } from "../../test/engine/events/data";
+import { isRestartAnimating } from "../../states/test";
+import {
+  getActiveWordIndex,
+  isTestRestarting,
+  isTestActive,
+} from "../../test/engine/state";
 
 export function onBeforeDelete(event: InputEvent): void {
   if (!isTestActive()) {
     event.preventDefault();
     return;
   }
-  if (TestState.testRestarting) {
+  if (isTestRestarting() || isRestartAnimating()) {
     event.preventDefault();
     return;
   }
   if (isAwaitingNextWord()) {
-    event.preventDefault();
-    return;
-  }
-  if (TestState.resultCalculating) {
     event.preventDefault();
     return;
   }
@@ -30,31 +30,27 @@ export function onBeforeDelete(event: InputEvent): void {
 
   if (inputIsEmpty) {
     // we are on the first word, just prevent default, nothing to go back to
-    if (TestState.activeWordIndex === 0) {
+    if (getActiveWordIndex() === 0) {
       event.preventDefault();
       return;
     }
 
-    // this is nested because we only wanna pull the element from the dom if needed
-    const previousWordElement = TestUI.getWordElement(
-      TestState.activeWordIndex - 1,
-    );
-    if (previousWordElement === null) {
+    // previous word scrolled off (line jump / tape), can't go back to it
+    if (!isWordRendered(getActiveWordIndex() - 1)) {
       event.preventDefault();
       return;
     }
   }
 
-  if (Config.freedomMode) {
+  if (getConfig.freedomMode) {
     //allow anything in freedom mode
     return;
   }
 
-  const confidence = Config.confidenceMode;
-  const previousWord = TestWords.words.get(TestState.activeWordIndex - 1);
+  const confidence = getConfig.confidenceMode;
+  const previousWord = TestWords.words.get(getActiveWordIndex() - 1);
   const previousWordCorrect =
-    getInputForWord(TestState.activeWordIndex - 1) ===
-    previousWord?.textWithCommit;
+    getInputForWord(getActiveWordIndex() - 1) === previousWord?.textWithCommit;
 
   if (confidence === "on" && inputIsEmpty && !previousWordCorrect) {
     event.preventDefault();
