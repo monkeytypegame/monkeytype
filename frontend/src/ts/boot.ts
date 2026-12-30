@@ -2,6 +2,7 @@ import * as ServerConfiguration from "./ape/server-configuration";
 import { loadFromLocalStorage } from "./config/lifecycle";
 import * as Cookies from "./cookies";
 import * as MerchBanner from "./elements/merch-banner";
+import * as SecurityBanner from "./elements/security-banner";
 import * as Psa from "./elements/psa";
 import { startAuth } from "./auth/actions";
 import { firebaseAuthProvider } from "./auth/providers/firebase";
@@ -38,7 +39,9 @@ export async function boot(): Promise<void> {
     Cookies.activateWhatsAccepted();
   }
 
-  MerchBanner.showIfNotClosedBefore();
+  SecurityBanner.showIfNotClosedBefore();
+  // no ads next to the security incident
+  if (!SecurityBanner.isRunning()) MerchBanner.showIfNotClosedBefore();
 
   setAppReady(true);
 

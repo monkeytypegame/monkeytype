@@ -1,6 +1,7 @@
 import { Collection, ObjectId } from "mongodb";
 import * as db from "../init/db";
 import Logger from "../utils/logger";
+import { redact } from "../utils/redact";
 
 type DbLog = {
   _id: ObjectId;
@@ -17,11 +18,12 @@ export const getLogsCollection = (): Collection<DbLog> =>
 
 async function insertIntoDb(
   event: string,
-  message: string | Record<string, unknown>,
+  rawMessage: string | Record<string, unknown>,
   uid = "",
   important = false,
   print = true,
 ): Promise<void> {
+  const message = redact(rawMessage);
   const dbLog: DbLog = {
     _id: new ObjectId(),
     timestamp: Date.now(),

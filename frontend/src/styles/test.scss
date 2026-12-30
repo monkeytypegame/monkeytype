@@ -542,7 +542,10 @@
 :is(.pageTest #wordsWrapper, [data-ui-element="wordsWrapper"]) {
   position: relative;
   overflow: visible clip;
+  // the outer words' margins (.word): their edges line up with the container's
+  margin-inline: -0.3em;
   &.tape {
+    margin-inline: 0;
     overflow: hidden;
     mask-image: linear-gradient(
       90deg,
@@ -555,6 +558,13 @@
 
   --c-dot: var(--text-color);
   --c-dot--error: var(--error-color);
+}
+
+/* funboxes without a margin between words */
+body:is(.fb-nospace, .fb-underscore-spaces, .fb-arrows) {
+  :is(.pageTest #wordsWrapper, [data-ui-element="wordsWrapper"]) {
+    margin-inline: 0;
+  }
 }
 
 /* funbox nospace */
