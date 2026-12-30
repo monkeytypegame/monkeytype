@@ -28,7 +28,6 @@ const commands: Command[] = [
 function update(): void {
   const presets = getPresets();
   subgroup.list = [];
-  if (presets.length === 0) return;
   presets.forEach((preset) => {
     subgroup.list.push({
       id: `applyPreset${preset._id}`,
