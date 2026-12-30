@@ -1,20 +1,17 @@
+import { areUnsortedArraysEqual } from "@monkeytype/util/arrays";
 import { ComponentProps, For, JSXElement, Show } from "solid-js";
 
+import { isAuthenticated } from "../../../auth/state";
 import { configMetadata } from "../../../config/metadata";
 import { setConfig, setQuoteLengthAll } from "../../../config/setters";
 import { getConfig } from "../../../config/store";
 import { createEffectOn } from "../../../hooks/effects";
 import { useRefWithUtils } from "../../../hooks/useRefWithUtils";
-import { isAuthenticated } from "../../../states/core";
 import { showModal } from "../../../states/modals";
-import {
-  isTestFinished,
-  isFocusMode,
-  isTestRestarting,
-} from "../../../states/test";
+import { isFocusMode } from "../../../states/test";
+import { isTestRestarting, isTestFinished } from "../../../test/engine/state";
 import { restartTest } from "../../../test/test-logic";
 import { FaObject } from "../../../types/font-awesome";
-import { areUnsortedArraysEqual } from "../../../utils/arrays";
 import { cn } from "../../../utils/cn";
 import { Anime } from "../../common/anime";
 import { Button } from "../../common/Button";
@@ -51,6 +48,8 @@ export function TestConfig(): JSXElement {
       <Button
         class={cn(
           "mx-auto flex place-self-center px-4 py-2 text-sub md:hidden",
+          (isFocusMode() || isTestFinished()) &&
+            "pointer-events-none opacity-0",
         )}
         variant="button"
         onClick={() => {

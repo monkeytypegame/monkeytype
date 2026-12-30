@@ -1,15 +1,15 @@
 import { createStore, produce } from "solid-js/store";
 
-import * as Sound from "../../../../controllers/sound-controller";
+import { playClick, playError } from "../../../../audio";
 import * as Arrays from "../../../../utils/arrays";
-import { Config } from "../../../../config/store";
-import { getLastEventLog } from "../../../../states/test";
+import { getConfig } from "../../../../config/store";
+import { getResultData } from "../../../../test/engine/state";
 import {
   getEventsForWord,
   getInputFromDom,
-} from "../../../../test/events/helpers";
-import { getInputHistory, getWpmHistory } from "../../../../test/events/stats";
-import { EventLog } from "../../../../test/events/types";
+} from "@monkeytype/event-log/helpers";
+import { getInputHistory, getWpmHistory } from "@monkeytype/event-log/stats";
+import { EventLog } from "@monkeytype/schemas/event-log";
 
 type ReplayLetter = {
   char: string;
@@ -180,13 +180,13 @@ export function pauseReplay(): void {
 
 function playSound(error = false): void {
   if (error) {
-    if (Config.playSoundOnError !== "off") {
-      void Sound.playError();
+    if (getConfig.playSoundOnError !== "off") {
+      void playError();
     } else {
-      void Sound.playClick();
+      void playClick();
     }
   } else {
-    void Sound.playClick();
+    void playClick();
   }
 }
 
@@ -288,8 +288,8 @@ function loadOldReplay(): number {
 
 export function toggleReplayDisplay(): void {
   if (!replayState.open) {
-    const eventLog = getLastEventLog();
-    if (eventLog === null) return;
+    const eventLog = getResultData()?.eventLog;
+    if (eventLog === undefined) return;
     loaded = {
       words: getWordsList(eventLog),
       actions: deriveReplayActions(eventLog),

@@ -1,4 +1,3 @@
-import { UTCDateMini } from "@date-fns/utc/date/mini";
 import { FunboxMetadata } from "@monkeytype/funbox";
 import { Difficulty } from "@monkeytype/schemas/configs";
 import { Language } from "@monkeytype/schemas/languages";
@@ -9,24 +8,22 @@ import {
   PersonalBest,
   PersonalBests,
 } from "@monkeytype/schemas/shared";
-import {
-  Badge,
-  TestActivity,
-  UserProfileDetails,
-} from "@monkeytype/schemas/users";
+import { Badge, UserProfileDetails } from "@monkeytype/schemas/users";
 import { Result } from "@monkeytype/util/trycatch";
-import { differenceInDays, isBefore, isSameDay } from "date-fns";
 
 import Ape from "../ape";
 import { configurationPromise } from "../ape/server-configuration";
 import { fetchUserFromApi } from "../ape/user";
 import type { NormalizedLocalResult } from "../collections/results";
 import { UserData } from "../constants/user-data";
-import { isAuthenticated } from "../states/core";
+import { isAuthenticated } from "../auth/state";
 import { setXpBarData } from "../states/header";
 import { UserDataLoadError } from "../utils/user-data-load-error";
 import { DeepReadonly } from "../utils/types";
+import { removeLanguageSize } from "../utils/strings";
 import {
+  type ApiResponse,
+  type MutationOptions,
   type OptimisticMutation,
   optimisticMutation,
   runMutation,
@@ -140,10 +137,6 @@ export function recordResult(
   options: { isPb: boolean },
 ): void {
   userQuery.update((user) => {
-    if (user.testActivity !== undefined) {
-      incrementTestActivity(user.testActivity, result.timestamp);
-    }
-
     user.typingStats.timeTyping +=
       result.testDuration + result.incompleteTestSeconds - result.afkDuration;
     user.typingStats.startedTests += result.restartCount + 1;
@@ -245,60 +238,45 @@ export async function updateLbMemory<M extends Mode>(
 // --- Optimistic actions: user changes, rolled back if the request fails ---
 
 /** An optimistic mutation on the user: see `optimisticMutation`. */
-function userMutation<V>(
-  name: string,
-  recipe: (user: UserData, vars: V) => void,
-  request: (vars: V) => Promise<V>,
+function userMutation<V, R extends ApiResponse>(
+  options: MutationOptions<UserData, V, R>,
 ): OptimisticMutation<UserData, V> {
-  return optimisticMutation({ query: userQuery, name, recipe, request });
+  return optimisticMutation({ ...options, query: userQuery });
 }
 
-/** `kept` on a 200, else throws the server message. */
-function keptOrThrow<T>(
-  response: { status: number; body: { message: string } },
-  kept: T,
-): T {
-  if (response.status !== 200) throw new Error(response.body.message);
-  return kept;
-}
-
-const updateNameMutation = userMutation<string>(
-  "updateName",
-  (user, name) => {
+const updateNameMutation = userMutation({
+  name: "updateName",
+  applyFn: (user, name: string) => {
     user.name = name;
   },
-  async (name) =>
-    keptOrThrow(await Ape.users.updateName({ body: { name } }), name),
-);
+  mutationFn: async (name) => Ape.users.updateName({ body: { name } }),
+});
 
 export async function updateName(name: string): Promise<Result<void>> {
   return runMutation(updateNameMutation, name);
 }
 
-const unlinkDiscordMutation = userMutation<undefined>(
-  "unlinkDiscord",
-  (user) => {
+const unlinkDiscordMutation = userMutation({
+  name: "unlinkDiscord",
+  applyFn: (user, _vars: undefined) => {
     user.discordId = undefined;
     user.discordAvatar = undefined;
   },
-  async () => keptOrThrow(await Ape.users.unlinkDiscord(), undefined),
-);
+  mutationFn: async () => Ape.users.unlinkDiscord(),
+});
 
 export async function unlinkDiscord(): Promise<Result<void>> {
   return runMutation(unlinkDiscordMutation, undefined);
 }
 
-const setStreakHourOffsetMutation = userMutation<number>(
-  "setStreakHourOffset",
-  (user, hourOffset) => {
+const setStreakHourOffsetMutation = userMutation({
+  name: "setStreakHourOffset",
+  applyFn: (user, hourOffset: number) => {
     user.streakHourOffset = hourOffset;
   },
-  async (hourOffset) =>
-    keptOrThrow(
-      await Ape.users.setStreakHourOffset({ body: { hourOffset } }),
-      hourOffset,
-    ),
-);
+  mutationFn: async (hourOffset) =>
+    Ape.users.setStreakHourOffset({ body: { hourOffset } }),
+});
 
 export async function setStreakHourOffset(
   hourOffset: number,
@@ -308,16 +286,15 @@ export async function setStreakHourOffset(
 
 type QuoteRating = { language: Language; quoteId: number; rating: number };
 
-const rateQuoteMutation = userMutation<QuoteRating>(
-  "rateQuote",
-  (user, { language, quoteId, rating }) => {
+const rateQuoteMutation = userMutation({
+  name: "rateQuote",
+  applyFn: (user, { language, quoteId, rating }: QuoteRating) => {
     user.quoteRatings ??= {};
     user.quoteRatings[language] ??= {};
     user.quoteRatings[language][quoteId] = rating;
   },
-  async (rating) =>
-    keptOrThrow(await Ape.quotes.addRating({ body: rating }), rating),
-);
+  mutationFn: async (rating) => Ape.quotes.addRating({ body: rating }),
+});
 
 export async function rateQuote(rating: QuoteRating): Promise<Result<void>> {
   return runMutation(rateQuoteMutation, rating);
@@ -325,24 +302,21 @@ export async function rateQuote(rating: QuoteRating): Promise<Result<void>> {
 
 type QuoteFavorite = { language: Language; quoteId: string; favorite: boolean };
 
-const setQuoteFavoriteMutation = userMutation<QuoteFavorite>(
-  "setQuoteFavorite",
-  (user, { language, quoteId, favorite }) => {
+const setQuoteFavoriteMutation = userMutation({
+  name: "setQuoteFavorite",
+  applyFn: (user, { language, quoteId, favorite }: QuoteFavorite) => {
     const list = user.favoriteQuotes?.[language] ?? [];
     const without = list.filter((id) => id !== quoteId);
     user.favoriteQuotes ??= {};
     user.favoriteQuotes[language] = favorite ? [...without, quoteId] : without;
   },
-  async (favorite) => {
+  mutationFn: async (favorite) => {
     const body = { language: favorite.language, quoteId: favorite.quoteId };
-    return keptOrThrow(
-      favorite.favorite
-        ? await Ape.users.addQuoteToFavorites({ body })
-        : await Ape.users.removeQuoteFromFavorites({ body }),
-      favorite,
-    );
+    return favorite.favorite
+      ? Ape.users.addQuoteToFavorites({ body })
+      : Ape.users.removeQuoteFromFavorites({ body });
   },
-);
+});
 
 export async function setQuoteFavorite(
   favorite: QuoteFavorite,
@@ -350,28 +324,46 @@ export async function setQuoteFavorite(
   return runMutation(setQuoteFavoriteMutation, favorite);
 }
 
+/** The favourite quote ids for a language, across its size variants. */
+export function getFavoriteQuoteIds(language: Language): string[] {
+  const favoriteQuotes = getUserData()?.favoriteQuotes;
+  if (favoriteQuotes === undefined) return [];
+  const normalized = removeLanguageSize(language);
+  return (Object.keys(favoriteQuotes) as Language[])
+    .filter((lang) => removeLanguageSize(lang) === normalized)
+    .flatMap((lang) => favoriteQuotes[lang] ?? []);
+}
+
+export function isQuoteFavorite(quote: {
+  language: Language;
+  id: number;
+}): boolean {
+  return getFavoriteQuoteIds(quote.language).includes(quote.id.toString());
+}
+
 type ProfileUpdate = {
   details: UserProfileDetails;
   selectedBadgeId: number;
 };
 
-const updateProfileMutation = userMutation<ProfileUpdate>(
-  "updateProfile",
-  (user, { details, selectedBadgeId }) => {
+const updateProfileMutation = userMutation({
+  name: "updateProfile",
+  applyFn: (user, { details, selectedBadgeId }: ProfileUpdate) => {
     user.details = details;
     for (const badge of user.inventory?.badges ?? []) {
       badge.selected = badge.id === selectedBadgeId;
     }
   },
-  async (profile) => {
-    const response = await Ape.users.updateProfile({
+  mutationFn: async (profile) =>
+    Ape.users.updateProfile({
       body: { ...profile.details, selectedBadgeId: profile.selectedBadgeId },
-    });
-    if (response.status !== 200) throw new Error(response.body.message);
-    // the server sanitizes the details
-    return { ...profile, details: response.body.data ?? profile.details };
-  },
-);
+    }),
+  // the server sanitizes the details
+  reconcileVars: (profile, details) => ({
+    ...profile,
+    details: details ?? profile.details,
+  }),
+});
 
 export async function updateProfile(
   profile: ProfileUpdate,
@@ -402,25 +394,6 @@ export function getLocalPB<M extends Mode>(
 }
 
 // --- Helpers ---
-
-function incrementTestActivity(
-  activity: TestActivity,
-  timestamp: number,
-): void {
-  const date = new UTCDateMini(timestamp);
-  const lastDay = new UTCDateMini(activity.lastDay);
-  if (isSameDay(date, lastDay)) {
-    const last = activity.testsByDays.length - 1;
-    activity.testsByDays[last] = (activity.testsByDays[last] ?? 0) + 1;
-  } else if (isBefore(date, lastDay)) {
-    throw new Error("cannot alter data in the past.");
-  } else {
-    const missedDays = differenceInDays(date, lastDay) - 1;
-    for (let i = 0; i < missedDays; i++) activity.testsByDays.push(null);
-    activity.testsByDays.push(1);
-    activity.lastDay = timestamp;
-  }
-}
 
 function savePb(
   personalBests: PersonalBests,

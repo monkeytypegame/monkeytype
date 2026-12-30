@@ -93,6 +93,7 @@ services:
       - EMAIL_USER=${EMAIL_USER:-}
       - EMAIL_PASS=${EMAIL_PASS:-}
       - EMAIL_FROM=${EMAIL_FROM:-}
+      - TRIBE_TICKET_PRIVATE_KEY=${TRIBE_TICKET_PRIVATE_KEY:-}
     volumes:
       #uncomment to enable the account system, check the SELF_HOSTING.md file
       #- type: bind
@@ -147,7 +148,7 @@ services:
 
   monkeytype-mongodb:
     container_name: monkeytype-mongodb
-    image: mongo:5.0.13
+    image: mongo:5.0.32
     restart: on-failure
     volumes:
       - mongo-data:/data/db

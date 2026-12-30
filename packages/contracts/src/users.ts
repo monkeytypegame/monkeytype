@@ -40,6 +40,7 @@ import { CustomThemeColorsSchema } from "@monkeytype/schemas/configs";
 export const GetUserResponseSchema = responseWithData(
   UserSchema.extend({
     inboxUnreadSize: z.number().int().nonnegative(),
+    tribeTicket: z.string().optional(),
   }),
 );
 export type GetUserResponse = z.infer<typeof GetUserResponseSchema>;
@@ -184,6 +185,15 @@ export const GetDiscordOauthLinkResponseSchema = responseWithData(
 );
 export type GetDiscordOauthLinkResponse = z.infer<
   typeof GetDiscordOauthLinkResponseSchema
+>;
+
+export const GetTribeTicketResponseSchema = responseWithData(
+  z.object({
+    ticket: z.string().optional(),
+  }),
+);
+export type GetTribeTicketResponse = z.infer<
+  typeof GetTribeTicketResponseSchema
 >;
 
 export const LinkDiscordRequestSchema = z.object({
@@ -674,6 +684,19 @@ export const usersContract = c.router(
           path: "users.discordIntegration.enabled",
           invalidMessage: "Discord integration is not available at this time",
         },
+      }),
+    },
+    getTribeTicket: {
+      summary: "get tribe ticket",
+      description:
+        "Fresh signed identity for the tribe server, valid for 24 hours (GET /users also returns one). No ticket when tribe tickets are not configured.",
+      method: "GET",
+      path: "/tribeTicket",
+      responses: {
+        200: GetTribeTicketResponseSchema,
+      },
+      metadata: meta({
+        rateLimit: "userTribeTicket",
       }),
     },
     linkDiscord: {

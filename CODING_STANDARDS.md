@@ -29,6 +29,23 @@ Missing either → modal never shows.
 ## Solid migration
 
 - When migrating a module, convert its importers to named imports too, and rename overly generic exports (`getState` → `getClientState`) so named imports stay readable.
+- Build it the Solid way, not as a port: state in signals, stores or queries; derived values as memos or plain functions; effects only for real side effects; components own their elements and lifecycle. A straight port or bridge is allowed only as a stepping stone (splits the work, or unblocks other conversions), and gets a comment saying it's temporary, what replaces it, and the roadmap step if one matches (`// Stepping stone: replaced by <what> in T7`). See spec, "Built the Solid way, not ported".
+
+## Types
+
+- API request/response shapes come from `@monkeytype/contracts` (bodies: `<Name>Response`, base: `util/api`); domain shapes from `@monkeytype/schemas`. A diff that writes such a shape inline reuses or derives from those instead.
+
+## Exports
+
+- Export a function/type/variable only if it's used in another file. If the sole reason for exporting is testing, collect it in a `__testing` object at the bottom of the file instead:
+
+  ```ts
+  export const __testing = {
+    myFunction, myOtherFunction,
+  };
+  ```
+
+- Tests then import `{ __testing }` and call `__testing.myFunction()`. Put every test-only export in `__testing`; anything genuinely used by other files stays a regular export.
 
 ## Comments
 

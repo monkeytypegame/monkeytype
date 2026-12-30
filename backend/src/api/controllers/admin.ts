@@ -2,12 +2,17 @@ import { MonkeyResponse } from "../../utils/monkey-response";
 import { buildMonkeyMail } from "../../utils/monkey-mail";
 import * as UserDAL from "../../dal/user";
 import * as ReportDAL from "../../dal/report";
+import * as EventLogsDal from "../../dal/event-logs";
+import * as ResultDAL from "../../dal/result";
+import { isCompressedEventLog } from "@monkeytype/event-log/compress";
 import GeorgeQueue from "../../queues/george-queue";
 import { sendForgotPasswordEmail as authSendForgotPasswordEmail } from "../../utils/auth";
 import {
   AcceptReportsRequest,
   ClearStreakHourOffsetRequest,
   DeleteUserRequest,
+  GetSavedEventLogQuery,
+  GetSavedEventLogResponse,
   RejectReportsRequest,
   SendForgotPasswordEmailRequest,
   ToggleBanRequest,
@@ -187,4 +192,37 @@ export async function sendForgotPasswordEmail(
   const { email } = req.body;
   await authSendForgotPasswordEmail(email);
   return new MonkeyResponse("Password reset request email sent.", null);
+}
+
+export async function getSavedEventLog(
+  req: MonkeyRequest<GetSavedEventLogQuery>,
+): Promise<GetSavedEventLogResponse> {
+  const { uid, slot } = req.query;
+
+  const saved = await EventLogsDal.get(uid, slot);
+  if (saved === null) {
+    throw new MonkeyError(404, "No saved event log");
+  }
+
+  const compressed = Buffer.from(saved.eventLog.buffer).toString("base64");
+  // only a log stored before the marker existed lacks it
+  if (!isCompressedEventLog(compressed)) {
+    throw new MonkeyError(500, "Saved event log has no marker", undefined, uid);
+  }
+  // the metadata is the result's: the log only keeps its id. Results are
+  // only deleted with all of a user's saved logs, so it exists.
+  const result = await ResultDAL.getResult(uid, saved.resultId);
+  return new MonkeyResponse("Saved event log retrieved", {
+    uid,
+    slot: saved.slot,
+    resultId: saved.resultId,
+    wpm: result.wpm,
+    acc: result.acc,
+    timestamp: result.timestamp,
+    // stored results omit default values
+    language: result.language ?? "english",
+    punctuation: result.punctuation ?? false,
+    numbers: result.numbers ?? false,
+    eventLog: compressed,
+  });
 }

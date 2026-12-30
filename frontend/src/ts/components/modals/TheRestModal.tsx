@@ -6,12 +6,17 @@ import {
   getfpsLimit,
   resetFpsLimit,
   setfpsLimit,
-} from "../../anim";
+} from "../../states/fps-limit";
 import {
   getGlarsesMode,
   resetGlarsesMode,
   setGlarsesMode,
 } from "../../states/glarses-mode";
+import {
+  getPbConfetti,
+  resetPbConfetti,
+  setPbConfetti,
+} from "../../states/pb-confetti";
 import {
   getSmoothedBurst,
   resetSmoothedBurst,
@@ -64,6 +69,13 @@ const settings: SettingDefinition[] = [
     get: getSarcasticResultMessage,
     set: setSarcasticResultMessage,
     reset: resetSarcasticResultMessage,
+  }),
+  defineSetting({
+    name: "pb confetti",
+    description: "Shows confetti when you get a new personal best.",
+    get: getPbConfetti,
+    set: setPbConfetti,
+    reset: resetPbConfetti,
   }),
   defineSetting({
     name: "glarses mode",
@@ -163,6 +175,7 @@ function Setting(props: { setting: SettingDefinition }): JSXElement {
               invalid() && "text-error",
             )}
             type={typeof value() === "number" ? "number" : "text"}
+            autocomplete="off"
             value={String(value())}
             onInput={() => setInvalid(false)}
             onBlur={(e) => {

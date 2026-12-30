@@ -181,7 +181,8 @@ async function fetchVersionHistory(options: { pageParam: number }): Promise<{
 
     let body = release.body;
 
-    body = body.replace(/\r\n/g, "<br>");
+    //releases may have CRLF or LF line endings
+    body = body.replace(/\r\n|\n/g, "<br>");
     //replace ### title with h3 title h3
     body = body.replace(
       /### (.*?)<br>/g,

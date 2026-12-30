@@ -41,7 +41,7 @@ describe("components/modals/CustomTextModal.tsx", () => {
   // The custom-text module holds module-level LocalStorageWithSchema instances
   // with in-memory caches, so re-import the module (and the modals, so they
   // share the same instance) for a clean state per test.
-  let CustomText: typeof import("../../../src/ts/test/custom-text");
+  let CustomText: typeof import("../../../src/ts/test/engine/custom-text");
   let CustomTextModal: (typeof import("../../../src/ts/components/modals/CustomTextModal"))["CustomTextModal"];
   let showModal: (typeof import("../../../src/ts/states/modals"))["showModal"];
 
@@ -57,7 +57,7 @@ describe("components/modals/CustomTextModal.tsx", () => {
     HTMLDialogElement.prototype.close = vi.fn();
 
     const [customText, modal, modals] = await Promise.all([
-      import("../../../src/ts/test/custom-text"),
+      import("../../../src/ts/test/engine/custom-text"),
       import("../../../src/ts/components/modals/CustomTextModal"),
       import("../../../src/ts/states/modals"),
     ]);

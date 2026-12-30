@@ -6,6 +6,7 @@ import {
   type SessionQuery,
 } from "../../../src/ts/queries/utils/session-query";
 import {
+  type OptimisticMutation,
   optimisticMutation,
   runMutation,
 } from "../../../src/ts/queries/utils/optimistic-mutation";
@@ -22,6 +23,25 @@ function setup(initial: Data | null = { name: "a", count: 1 }): {
   });
   query.replace(initial ?? undefined);
   return { query };
+}
+
+type Ok<V> = { status: 200; body: { message: string; data: V } };
+
+/**
+ * The tests' requests resolve to the values to keep: sent as a 200 that
+ * `reconcileVars` reads back.
+ */
+function viaApi<V>(request: (vars: V) => Promise<V>): {
+  mutationFn: (vars: V) => Promise<Ok<V>>;
+  reconcileVars: (vars: V, data: V) => V;
+} {
+  return {
+    mutationFn: async (vars) => ({
+      status: 200,
+      body: { message: "ok", data: await request(vars) },
+    }),
+    reconcileVars: (_vars, data) => data,
+  };
 }
 
 /** A request that waits until the test settles it. */
@@ -49,14 +69,14 @@ function pending<V>(): {
 function rename(
   query: SessionQuery<Data>,
   request: (name: string) => Promise<string>,
-): ReturnType<typeof optimisticMutation<Data, string>> {
-  return optimisticMutation<Data, string>({
+): OptimisticMutation<Data, string> {
+  return optimisticMutation<Data, string, Ok<string>>({
     query,
     name: "rename",
-    recipe: (data, name) => {
+    applyFn: (data, name) => {
       data.name = name;
     },
-    request,
+    ...viaApi(request),
   });
 }
 
@@ -95,6 +115,44 @@ describe("optimisticMutation", () => {
     expect(query.get()).toEqual({ name: "b!", count: 1 });
   });
 
+  it("fails with the server's message on a non-200 and rolls back", async () => {
+    const { query } = setup();
+    const mutation = optimisticMutation({
+      query,
+      name: "rename",
+      applyFn: (data, name: string) => {
+        data.name = name;
+      },
+      mutationFn: async () => ({
+        status: 409 as const,
+        body: { message: "taken" },
+      }),
+    });
+
+    const result = await runMutation(mutation, "b");
+
+    expect(result.error?.message).toBe("taken");
+    expect(query.get()).toEqual({ name: "a", count: 1 });
+  });
+
+  it("keeps the values as sent on a 200 without `reconcileVars`", async () => {
+    const { query } = setup();
+    const mutation = optimisticMutation({
+      query,
+      name: "rename",
+      applyFn: (data, name: string) => {
+        data.name = name;
+      },
+      mutationFn: async () => ({
+        status: 200 as const,
+        body: { message: "ok" },
+      }),
+    });
+
+    expect((await runMutation(mutation, "b")).error).toBeNull();
+    expect(query.get()).toEqual({ name: "b", count: 1 });
+  });
+
   it("returns a failure as an error, never throws, and rolls back", async () => {
     const { query } = setup();
 
@@ -124,14 +182,14 @@ describe("optimisticMutation", () => {
   it("keeps a field changed since by a direct write", async () => {
     const { query } = setup();
     const req = pending<number>();
-    const mutation = optimisticMutation<Data, number>({
+    const mutation = optimisticMutation<Data, number, Ok<number>>({
       query,
       name: "bump",
-      recipe: (data, count) => {
+      applyFn: (data, count) => {
         data.name = "bumped";
         data.count = count;
       },
-      request: req.request,
+      ...viaApi(req.request),
     });
 
     const done = runMutation(mutation, 5);
@@ -165,17 +223,17 @@ describe("optimisticMutation", () => {
     expect(query.get()?.name).toBe("c");
   });
 
-  it("rolls back a field the recipe added", async () => {
+  it("rolls back a field `applyFn` added", async () => {
     const { query } = setup();
-    const mutation = optimisticMutation<Data, string>({
+    const mutation = optimisticMutation<Data, string, Ok<string>>({
       query,
       name: "addExtra",
-      recipe: (data, extra) => {
+      applyFn: (data, extra) => {
         data.extra = extra;
       },
-      request: async () => {
+      ...viaApi<string>(async () => {
         throw new Error("nope");
-      },
+      }),
     });
 
     await runMutation(mutation, "x");
@@ -207,5 +265,172 @@ describe("optimisticMutation", () => {
 
     expect(result.error?.message).toBe("network");
     expect(query.get()?.name).toBe("a");
+  });
+});
+
+type Item = { _id: string; name: string };
+
+function setupList(items: Item[]): SessionQuery<Item[]> {
+  const query = createSessionQuery<Item[]>({
+    name: `mutation-list-test-${keyIndex++}`,
+    fetch: async () => [],
+    id: (item) => item._id,
+  });
+  query.replace(items);
+  return query;
+}
+
+const names = (query: SessionQuery<Item[]>): string[] =>
+  query.get()?.map((item) => `${item._id}:${item.name}`) ?? [];
+
+describe("a list query's mutations roll back by id", () => {
+  it("requires an id for a list query, and none for a record", () => {
+    // @ts-expect-error a list query names its items' id
+    createSessionQuery<Item[]>({ name: "x", fetch: async () => [] });
+    createSessionQuery<Data>({
+      name: "y",
+      fetch: async () => ({ name: "", count: 0 }),
+      // @ts-expect-error a record has no id
+      id: () => "",
+    });
+    expect(true).toBe(true);
+  });
+
+  function renameItem(
+    query: SessionQuery<Item[]>,
+    request: (vars: Item) => Promise<Item>,
+  ): OptimisticMutation<Item[], Item> {
+    return optimisticMutation<Item[], Item, Ok<Item>>({
+      query,
+      name: "renameItem",
+      applyFn: (items, { _id, name }) => {
+        const item = items.find((it) => it._id === _id);
+        if (item !== undefined) item.name = name;
+      },
+      ...viaApi(request),
+    });
+  }
+
+  function deleteItem(
+    query: SessionQuery<Item[]>,
+    request: (id: string) => Promise<string>,
+  ): OptimisticMutation<Item[], string> {
+    return optimisticMutation<Item[], string, Ok<string>>({
+      query,
+      name: "deleteItem",
+      applyFn: (items, id) => {
+        const index = items.findIndex((it) => it._id === id);
+        if (index !== -1) items.splice(index, 1);
+      },
+      ...viaApi(request),
+    });
+  }
+
+  type Insert = { tempId: string; _id?: string; name: string };
+
+  function addItem(
+    query: SessionQuery<Item[]>,
+    request: (vars: Insert) => Promise<Insert>,
+  ): OptimisticMutation<Item[], Insert> {
+    return optimisticMutation<Item[], Insert, Ok<Insert>>({
+      query,
+      name: "addItem",
+      // idempotent: the server's id replaces the temporary one
+      applyFn: (items, { tempId, _id, name }) => {
+        const temp = items.findIndex((it) => it._id === tempId);
+        if (temp !== -1) items.splice(temp, 1);
+        const id = _id ?? tempId;
+        if (!items.some((it) => it._id === id)) items.push({ _id: id, name });
+      },
+      ...viaApi(request),
+    });
+  }
+
+  it("undoes only its own item when other items changed meanwhile", async () => {
+    const query = setupList([
+      { _id: "a", name: "A" },
+      { _id: "b", name: "B" },
+    ]);
+    const req = pending<Item>();
+
+    const renaming = runMutation(renameItem(query, req.request), {
+      _id: "a",
+      name: "A2",
+    });
+    await vi.waitFor(() => expect(req.calls).toHaveLength(1));
+    await runMutation(
+      deleteItem(query, async (id) => id),
+      "b",
+    );
+    req.reject(new Error("nope"));
+
+    expect((await renaming).error?.message).toBe("nope");
+    // A gets its old name back, B stays deleted
+    expect(names(query)).toEqual(["a:A"]);
+  });
+
+  it("removes an added item when the add fails", async () => {
+    const query = setupList([{ _id: "a", name: "A" }]);
+
+    const result = await runMutation(
+      addItem(query, async () => {
+        throw new Error("nope");
+      }),
+      { tempId: "temp", name: "T" },
+    );
+
+    expect(result.error?.message).toBe("nope");
+    expect(names(query)).toEqual(["a:A"]);
+  });
+
+  it("puts a removed item back where it was when the delete fails", async () => {
+    const query = setupList([
+      { _id: "a", name: "A" },
+      { _id: "b", name: "B" },
+      { _id: "c", name: "C" },
+    ]);
+
+    await runMutation(
+      deleteItem(query, async () => {
+        throw new Error("nope");
+      }),
+      "b",
+    );
+
+    expect(names(query)).toEqual(["a:A", "b:B", "c:C"]);
+  });
+
+  it("keeps an item changed again since", async () => {
+    const query = setupList([{ _id: "a", name: "A" }]);
+    const req = pending<Item>();
+
+    const renaming = runMutation(renameItem(query, req.request), {
+      _id: "a",
+      name: "A2",
+    });
+    await vi.waitFor(() => expect(req.calls).toHaveLength(1));
+    query.update((items) => {
+      const item = items[0];
+      if (item !== undefined) item.name = "A3";
+    });
+    req.reject(new Error("nope"));
+    await renaming;
+
+    expect(names(query)).toEqual(["a:A3"]);
+  });
+
+  it("replaces a temporary id with the server's on success", async () => {
+    const query = setupList([{ _id: "a", name: "A" }]);
+    const req = pending<Insert>();
+
+    const adding = runMutation(addItem(query, req.request), {
+      tempId: "temp",
+      name: "T",
+    });
+    await vi.waitFor(() => expect(names(query)).toEqual(["a:A", "temp:T"]));
+    req.resolve({ tempId: "temp", _id: "real", name: "T" });
+
+    expect((await adding).error).toBeNull();
+    expect(names(query)).toEqual(["a:A", "real:T"]);
   });
 });

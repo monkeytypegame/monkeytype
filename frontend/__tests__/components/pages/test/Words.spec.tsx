@@ -1,6 +1,9 @@
 import "../../../__harness__/mock-static";
+import { render } from "@solidjs/testing-library";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { Words } from "../../../../src/ts/components/pages/test/Words";
+import { __testing as layoutTesting } from "../../../../src/ts/components/pages/test/words-layout";
 import { setConfigStore } from "../../../../src/ts/config/store";
 import { getDefaultConfig } from "../../../../src/ts/constants/default-config";
 import {
@@ -9,25 +12,38 @@ import {
   setTestFocusState,
 } from "../../../../src/ts/states/test";
 import {
-  getLineBreakElements,
-  getWordElement,
-  LETTER_SELECTOR,
-} from "../../../../src/ts/states/word-elements";
-import {
   appendRenderedWord,
-  firstMountedIndex,
   replaceWords,
   resetWordsRender,
   setActiveWord,
-  setFirstRenderedLine,
-  setFirstRenderedWordIndex,
-  onWordsFlushed,
+  createWordsRender,
+  isWordRendered,
+  localWordsRender,
   setWordTyped,
   setWordInput,
   truncateWords,
   wordsRenderState,
 } from "../../../../src/ts/states/words-render";
 import { renderWords } from "../../../__harness__/render-words";
+
+/** The mounted test page Words' shown words, as line jump/tape set them. */
+function shown(): NonNullable<
+  ReturnType<typeof layoutTesting.getTestPageShownWords>
+> {
+  const shownWords = layoutTesting.getTestPageShownWords();
+  if (shownWords === undefined) throw new Error("no Words mounted");
+  return shownWords;
+}
+const setFirstRenderedLine = (index: number): void =>
+  shown().setFirstRenderedLine(index);
+const setFirstRenderedWordIndex = (index: number): void =>
+  shown().setFirstRenderedWordIndex(index);
+const firstMountedIndex = (): number => shown().firstMountedIndex();
+const onWordsFlushed = localWordsRender.onFlushed;
+
+// tests check the rendered DOM itself, not the registry's refs, so they
+// query letters directly (spec Q33 exempts tests)
+const LETTER_SELECTOR = '[data-ui-element="letter"]';
 
 let frames: Map<number, FrameRequestCallback>;
 let nextFrameId: number;
@@ -413,43 +429,6 @@ describe("Words", () => {
       expect(hints?.childNodes).toHaveLength(0);
     });
 
-    it("registers rendered word elements by index", () => {
-      const container = renderWords();
-      appendRenderedWord({ display: "a" });
-      appendRenderedWord({ display: "b" });
-      flush();
-      expect(getWordElement(1)).toBe(wordEls(container)[1]);
-
-      setFirstRenderedWordIndex(1);
-      expect(getWordElement(0)).toBeUndefined();
-      expect(getWordElement(1)).toBe(wordEls(container)[0]);
-
-      resetWordsRender();
-      expect(getWordElement(1)).toBeUndefined();
-    });
-
-    it("registers line break elements by the index of the word ending the line", () => {
-      const container = renderWords();
-      appendRenderedWord({ display: "a\n" });
-      appendRenderedWord({ display: "b\n" });
-      appendRenderedWord({ display: "c" });
-      flush();
-      expect(getLineBreakElements(1)).toEqual({
-        before: container.querySelectorAll(".beforeNewline")[1],
-        after: container.querySelectorAll(".afterNewline")[1],
-      });
-      expect(getLineBreakElements(2)).toBeUndefined();
-
-      setFirstRenderedLine(1);
-      expect(getLineBreakElements(0)).toBeUndefined();
-      expect(getLineBreakElements(1)?.after).toBe(
-        container.querySelector(".afterNewline"),
-      );
-
-      resetWordsRender();
-      expect(getLineBreakElements(1)).toBeUndefined();
-    });
-
     it("does not render lines below the first rendered line, line breaks included", () => {
       const container = renderWords();
       appendRenderedWord({ display: "a\n" });
@@ -481,7 +460,6 @@ describe("Words", () => {
         "afterNewline",
         "word2",
       ]);
-      expect(getWordElement(1)).toBeUndefined();
     });
 
     it("tracks words ending a line: from the text, in zen from the input", () => {
@@ -504,6 +482,7 @@ describe("Words", () => {
     });
 
     it("mounts from the first rendered word until a word ends a line", () => {
+      renderWords();
       appendRenderedWord({ display: "a" });
       appendRenderedWord({ display: "b" });
       flush();
@@ -523,6 +502,8 @@ describe("Words", () => {
 
       resetWordsRender();
       expect(wordsRenderState.keepsLineBreaks).toBe(false);
+      // the shown words were for the old words
+      expect(firstMountedIndex()).toBe(0);
     });
 
     it("keeps the line breaks of typed newlines below the first rendered word index in zen", () => {
@@ -817,6 +798,62 @@ describe("Words", () => {
       expect(wordsRenderState.keepsLineBreaks).toBe(true);
       replaceWords([{ display: "a\n" }], { activeWordIndex: 0, zen: true });
       expect(wordsRenderState.keepsLineBreaks).toBe(false);
+    });
+  });
+
+  describe("another mount", () => {
+    /** Renders a Words that isn't the test page's, for `wordsRender`. */
+    function renderOtherWords(
+      wordsRender: ReturnType<typeof createWordsRender>,
+    ): HTMLElement {
+      const { container } = render(() => <Words render={wordsRender} />);
+      const words = container.querySelector<HTMLElement>(
+        '[data-ui-element="words"]',
+      );
+      if (words === null) throw new Error("Words not mounted");
+      return words;
+    }
+
+    it("renders its own render's words, without the test page's ids or pace caret", () => {
+      const testWords = renderWords();
+      replaceWords([{ display: "a" }], { activeWordIndex: 0 });
+      const otherRender = createWordsRender();
+      const otherWords = renderOtherWords(otherRender);
+      otherRender.replaceWords([{ display: "b" }, { display: "c" }], {
+        activeWordIndex: 1,
+      });
+
+      expect(wordEls(testWords).map(letterTexts)).toEqual([["a"]]);
+      expect(wordEls(otherWords).map(letterTexts)).toEqual([["b"], ["c"]]);
+      expect(otherWords.id).toBe("");
+      // its own wrapper clips it
+      expect(otherWords.parentElement?.dataset["uiElement"]).toBe(
+        "wordsWrapper",
+      );
+      expect(otherWords.parentElement?.id).toBe("");
+      expect(document.querySelectorAll("#wordsWrapper")).toHaveLength(1);
+      expect(wordEls(otherWords)[1]?.classList.contains("active")).toBe(true);
+      expect(document.querySelectorAll("#words")).toHaveLength(1);
+      expect(document.querySelectorAll("#caret")).toHaveLength(1);
+      expect(document.querySelectorAll("#paceCaret")).toHaveLength(1);
+      expect(
+        document.querySelectorAll('[data-ui-element="paceCaret"]'),
+      ).toHaveLength(1);
+    });
+
+    it("keeps its shown words apart from the test page's", () => {
+      renderWords();
+      replaceWords([{ display: "a" }, { display: "b" }], {
+        activeWordIndex: 0,
+      });
+      const otherRender = createWordsRender();
+      renderOtherWords(otherRender);
+      otherRender.replaceWords([{ display: "c" }], { activeWordIndex: 0 });
+
+      setFirstRenderedWordIndex(1);
+      // the input path checks the test page's Words only
+      expect(isWordRendered(0)).toBe(false);
+      expect(isWordRendered(1)).toBe(true);
     });
   });
 });

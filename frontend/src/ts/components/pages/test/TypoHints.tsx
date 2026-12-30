@@ -7,13 +7,9 @@ import {
   on,
 } from "solid-js";
 
+import type { RenderedWord } from "../../../states/words-render";
+
 import { getConfig } from "../../../config/store";
-import { LETTER_SELECTOR } from "../../../states/word-elements";
-import {
-  RenderedWord,
-  trackTypoHintsLayout,
-  wordsRenderState,
-} from "../../../states/words-render";
 import {
   createTypoHints,
   MergedTypoHint,
@@ -64,10 +60,18 @@ function toSingleLetterHints(hints: TypoHint[]): MergedTypoHint[] {
  * passes within the same frame: single-letter hints first, measured against
  * the word's letters, then merged where they would overlap.
  */
-export function TypoHints(props: { word: RenderedWord }): JSXElement {
+export function TypoHints(props: {
+  word: RenderedWord;
+  /** the word's rendered letter `index` */
+  getLetter: (index: number) => HTMLElement | undefined;
+  /** zen: no text to hint */
+  rendersLettersFromInput: boolean;
+  /** re-runs the caller whenever the hints have to re-measure */
+  trackLayout: () => void;
+}): JSXElement {
   const hints = createMemo(
     () =>
-      wordsRenderState.rendersLettersFromInput
+      props.rendersLettersFromInput
         ? []
         : createTypoHints(
             props.word.text,
@@ -79,7 +83,7 @@ export function TypoHints(props: { word: RenderedWord }): JSXElement {
   );
   // anything that can move the word's letters re-measures
   const measureKey = createMemo<MeasureKey>(() => {
-    trackTypoHintsLayout();
+    props.trackLayout();
     return {
       hints: hints(),
       input: props.word.input,
@@ -107,12 +111,9 @@ export function TypoHints(props: { word: RenderedWord }): JSXElement {
       const container = containerRef;
       const singleHints = key.hints;
       if (container === undefined || singleHints.length === 0) return;
-      const letters = container.parentElement?.querySelectorAll<HTMLElement>(
-        `:scope > ${LETTER_SELECTOR}`,
-      );
       const hintElements = container.children;
       const boxes = singleHints.map((hint, i): TypoHintBox => {
-        const letter = letters?.[hint.letterIndex];
+        const letter = props.getLetter(hint.letterIndex);
         const hintElement = hintElements[i] as HTMLElement | undefined;
         return {
           letterLeft: letter?.offsetLeft ?? 0,

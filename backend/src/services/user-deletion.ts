@@ -4,6 +4,7 @@ import { deleteAllApeKeys } from "../dal/ape-keys";
 import * as BlocklistDal from "../dal/blocklist";
 import { deleteConfig } from "../dal/config";
 import * as ConnectionsDal from "../dal/connections";
+import * as EventLogsDal from "../dal/event-logs";
 import { deleteUserLogs } from "../dal/logs";
 import { deleteAllPresets } from "../dal/preset";
 import { deleteAll as deleteAllResults } from "../dal/result";
@@ -60,6 +61,7 @@ export async function deleteUserAccount(
     purgeUserFromDailyLeaderboards(uid, configuration.dailyLeaderboards),
     purgeUserFromXpLeaderboards(uid, configuration.leaderboards.weeklyXp),
     ConnectionsDal.deleteByUid(uid),
+    EventLogsDal.deleteAll(uid),
   ];
 
   if (userInfo?.discordId !== undefined) {

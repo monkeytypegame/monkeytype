@@ -30,4 +30,7 @@ export default s.router(adminContract, {
     handler: async (r) =>
       callController(AdminController.sendForgotPasswordEmail)(r),
   },
+  getSavedEventLog: {
+    handler: async (r) => callController(AdminController.getSavedEventLog)(r),
+  },
 });
