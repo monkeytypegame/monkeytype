@@ -243,6 +243,7 @@ export const LayoutNameSchema = z.enum(
     "vylet_v4",
     "armenian_hm_qwerty",
     "graphite_iso_angle",
+    "eclipse",
   ],
   {
     errorMap: customEnumErrorHandler("Must be a supported layout"),
