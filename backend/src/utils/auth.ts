@@ -63,16 +63,6 @@ export async function updateUserEmail(
   });
 }
 
-export async function updateUserPassword(
-  uid: string,
-  password: string,
-): Promise<UserRecord> {
-  await revokeTokensByUid(uid);
-  return await FirebaseAdmin().auth().updateUser(uid, {
-    password,
-  });
-}
-
 export async function deleteUser(uid: string): Promise<void> {
   await revokeTokensByUid(uid);
   await FirebaseAdmin().auth().deleteUser(uid);

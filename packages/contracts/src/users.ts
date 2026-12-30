@@ -88,11 +88,6 @@ export const UpdateEmailRequestSchema = z.object({
 });
 export type UpdateEmailRequest = z.infer<typeof UpdateEmailRequestSchema>;
 
-export const UpdatePasswordRequestSchema = z.object({
-  newPassword: z.string().min(6),
-});
-export type UpdatePasswordRequest = z.infer<typeof UpdatePasswordRequestSchema>;
-
 export const GetPersonalBestsQuerySchema = z.object({
   mode: ModeSchema,
   mode2: Mode2Schema.optional(),
@@ -451,20 +446,6 @@ export const usersContract = c.router(
       method: "PATCH",
       path: "/email",
       body: UpdateEmailRequestSchema.strict(),
-      responses: {
-        200: MonkeyResponseSchema,
-      },
-      metadata: meta({
-        authenticationOptions: { requireFreshToken: true },
-        rateLimit: "userUpdateEmail",
-      }),
-    },
-    updatePassword: {
-      summary: "update password",
-      description: "Updates a user's password",
-      method: "PATCH",
-      path: "/password",
-      body: UpdatePasswordRequestSchema.strict(),
       responses: {
         200: MonkeyResponseSchema,
       },

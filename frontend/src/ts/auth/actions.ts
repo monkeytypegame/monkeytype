@@ -26,6 +26,7 @@ import {
   signInToProvider,
   signOutOfProvider,
   unlinkMethod,
+  updatePasswordWithProvider,
 } from "./system";
 import {
   getAuthMethodDisplay,
@@ -323,6 +324,28 @@ export function pickReauthMethod(exclude?: string): string | undefined {
   const method = getPreferredAuthMethod(exclude);
   if (method === undefined) showErrorNotification(noReauthMethod);
   return method;
+}
+
+/**
+ * Changes the signed in user's password. Firebase updates it client side —
+ * the password never reaches our server — and requires a recent sign in with
+ * the password method, so the caller reauthenticates first. Shows its own
+ * failure notification.
+ */
+export async function updatePassword(
+  password: string,
+): Promise<AuthActionResult> {
+  if (!isAuthAvailable()) return notifyUnavailable();
+
+  try {
+    await updatePasswordWithProvider(password);
+    return { status: "success" };
+  } catch (e) {
+    showErrorNotification(createErrorMessage(e, "Failed to update password"), {
+      error: e,
+    });
+    return { status: "error" };
+  }
 }
 
 /**

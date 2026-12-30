@@ -169,6 +169,13 @@ export async function reauthenticateWithProvider(
   await getAuthProvider(true).reauthenticate(options);
 }
 
+/** Changes the signed in user's password (client side). */
+export async function updatePasswordWithProvider(
+  password: string,
+): Promise<void> {
+  await getAuthProvider(true).updatePassword(password);
+}
+
 /**
  * Links an auth method; password auth's email becomes the account's email.
  */

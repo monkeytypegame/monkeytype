@@ -29,9 +29,6 @@ export default s.router(usersContract, {
   updateEmail: {
     handler: async (r) => callController(UserController.updateEmail)(r),
   },
-  updatePassword: {
-    handler: async (r) => callController(UserController.updatePassword)(r),
-  },
   getPersonalBests: {
     handler: async (r) => callController(UserController.getPersonalBests)(r),
   },
