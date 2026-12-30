@@ -126,6 +126,7 @@ export const CommonResponses = {
   470: MonkeyClientError.describe("Invalid ApeKey"),
   471: MonkeyClientError.describe("ApeKey is inactive"),
   472: MonkeyClientError.describe("ApeKey is malformed"),
+  473: MonkeyClientError.describe("ApeKey is blocked"),
   479: MonkeyClientError.describe("ApeKey rate limit exceeded"),
   500: MonkeyServerError.describe("Generic server error"),
   503: MonkeyServerError.describe(
@@ -135,7 +136,7 @@ export const CommonResponses = {
 
 export type CommonResponsesType =
   | {
-      status: 400 | 401 | 403 | 429 | 470 | 471 | 472 | 479;
+      status: 400 | 401 | 403 | 429 | 470 | 471 | 472 | 473 | 479;
       body: MonkeyClientErrorType;
     }
   | {

@@ -270,6 +270,11 @@ async function authenticateWithApeKey(
       throw new MonkeyError(404, "ApeKey not found");
     }
 
+    if (targetApeKey.blocked) {
+      const { code, message } = statuses.APE_KEY_BLOCKED;
+      throw new MonkeyError(code, message);
+    }
+
     if (!targetApeKey.enabled) {
       const { code, message } = statuses.APE_KEY_INACTIVE;
       throw new MonkeyError(code, message);

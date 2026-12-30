@@ -63,6 +63,22 @@ describe("ApeKeyController", () => {
 
       expect(getApeKeysMock).toHaveBeenCalledWith(uid);
     });
+    it("should tell which keys are blocked", async () => {
+      //GIVEN
+      const blocked = apeKeyDb(uid, { blocked: true });
+      const normal = apeKeyDb(uid);
+      getApeKeysMock.mockResolvedValue([blocked, normal]);
+
+      //WHEN
+      const { body } = await mockApp
+        .get("/ape-keys")
+        .set("Authorization", `Bearer ${uid}`)
+        .expect(200);
+
+      //THEN
+      expect(body.data[blocked._id.toHexString()].blocked).toBe(true);
+      expect(body.data[normal._id.toHexString()]).not.toHaveProperty("blocked");
+    });
     it("should fail if apeKeys endpoints are disabled", async () => {
       await expectFailForDisabledEndpoint(
         mockApp.get("/ape-keys").set("Authorization", `Bearer ${uid}`),
@@ -230,6 +246,20 @@ describe("ApeKeyController", () => {
         "new",
         undefined,
       );
+    });
+    it("should not let users unblock a key", async () => {
+      //WHEN
+      const { body } = await mockApp
+        .patch(`/ape-keys/${apeKeyId}`)
+        .send({ enabled: true, blocked: false })
+        .set("Authorization", `Bearer ${uid}`)
+        .expect(422);
+
+      //THEN
+      expect(body.validationErrors).toEqual([
+        "Unrecognized key(s) in object: 'blocked'",
+      ]);
+      expect(editApeKeyMock).not.toHaveBeenCalled();
     });
     it("should fail with missing path", async () => {
       //GIVEN

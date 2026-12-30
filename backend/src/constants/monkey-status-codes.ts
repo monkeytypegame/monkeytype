@@ -15,6 +15,7 @@ type Statuses = {
   APE_KEY_INVALID: Status;
   APE_KEY_INACTIVE: Status;
   APE_KEY_MALFORMED: Status;
+  APE_KEY_BLOCKED: Status;
   APE_KEY_RATE_LIMIT_EXCEEDED: Status;
 };
 
@@ -62,6 +63,11 @@ const statuses: Statuses = {
   APE_KEY_MALFORMED: {
     code: 472,
     message: "ApeKey is malformed",
+  },
+  APE_KEY_BLOCKED: {
+    code: 473,
+    message:
+      "This ApeKey was blocked because it may have been exposed in a security incident. Create a new key in your account settings: https://monkeytype.com/account-settings?tab=apeKeys",
   },
   APE_KEY_RATE_LIMIT_EXCEEDED: {
     code: 479,
