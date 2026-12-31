@@ -1,9 +1,11 @@
+import { createHash } from "crypto";
 import fs from "fs";
 import { join } from "path";
 import IORedis, { Redis } from "ioredis";
 import Logger from "../utils/logger";
 import { isDevEnvironment } from "../utils/misc";
 import { getErrorMessage } from "../utils/error";
+import { trackRedisCommands } from "../utils/database-timing";
 import { kebabToCamelCase } from "@monkeytype/util/strings";
 
 // Define Redis connection with custom methods for type safety
@@ -58,7 +60,9 @@ let connected = false;
 
 const REDIS_SCRIPTS_DIRECTORY_PATH = join(__dirname, "../../redis-scripts");
 
-function loadScripts(client: IORedis.Redis): void {
+/** @returns the names of the scripts by their sha1, which is how redis calls them */
+function loadScripts(client: IORedis.Redis): Map<string, string> {
+  const names = new Map<string, string>();
   const scriptFiles = fs.readdirSync(REDIS_SCRIPTS_DIRECTORY_PATH);
 
   scriptFiles.forEach((scriptFile) => {
@@ -69,7 +73,13 @@ function loadScripts(client: IORedis.Redis): void {
     client.defineCommand(scriptName, {
       lua: scriptSource,
     });
+    names.set(
+      createHash("sha1").update(scriptSource).digest("hex"),
+      scriptName,
+    );
   });
+
+  return names;
 }
 
 export async function connect(): Promise<void> {
@@ -97,7 +107,7 @@ export async function connect(): Promise<void> {
     await connection.connect();
 
     Logger.info("Loading custom redis scripts...");
-    loadScripts(connection);
+    trackRedisCommands(connection, loadScripts(connection));
 
     connected = true;
   } catch (error) {

@@ -2,6 +2,7 @@ import "dotenv/config";
 import { Counter, Histogram, Gauge } from "prom-client";
 import { CompletedEvent } from "@monkeytype/schemas/results";
 import { Request } from "express";
+import { monitorEventLoopDelay } from "perf_hooks";
 
 const auth = new Counter({
   name: "api_request_auth_total",
@@ -334,4 +335,76 @@ export function recordTimeToCompleteJob(
 ): void {
   timeToCompleteJobTotal.inc({ queueName, jobName }, time);
   timeToCompleteJobCount.inc({ queueName, jobName });
+}
+
+const eventLoopDelay = monitorEventLoopDelay({ resolution: 10 });
+eventLoopDelay.enable();
+
+// oxlint-disable-next-line no-new
+new Gauge({
+  // the name prom-client's default metrics use, Tribe has it too
+  name: "nodejs_eventloop_lag_p99_seconds",
+  help: "The 99th percentile of the event loop delays since the last scrape",
+  collect() {
+    this.set(eventLoopDelay.percentile(99) / 1e9);
+    eventLoopDelay.reset();
+  },
+});
+
+// Every label value adds a series per bucket, and serializing too many blocks
+// the event loop on every scrape. Keep these few and never add paths, uids or
+// keys as labels.
+const COMMAND_DURATION_BUCKETS = [0.001, 0.005, 0.025, 0.1, 0.5, 2.5];
+
+/** Returns "other" for new values once there are too many. */
+function limitValues(max: number): (value: string) => string {
+  const known = new Set<string>();
+  return (value) => {
+    if (known.has(value)) return value;
+    if (known.size >= max) return "other";
+    known.add(value);
+    return value;
+  };
+}
+
+const limitCollections = limitValues(40);
+const limitMongoCommands = limitValues(20);
+const limitRedisCommands = limitValues(60);
+
+const mongoCommandDuration = new Histogram({
+  name: "api_mongodb_command_duration_seconds",
+  help: "Duration of MongoDB commands, including the wait for a connection",
+  labelNames: ["collection", "command"],
+  buckets: COMMAND_DURATION_BUCKETS,
+});
+
+export function recordMongoCommand(
+  collection: string,
+  command: string,
+  ms: number,
+): void {
+  mongoCommandDuration.observe(
+    {
+      // there is one for every language and mode
+      collection: collection.startsWith("leaderboards.")
+        ? "leaderboards"
+        : limitCollections(collection),
+      command: limitMongoCommands(command),
+    },
+    ms / 1000,
+  );
+}
+
+const redisCommandDuration = new Histogram({
+  name: "api_redis_command_duration_seconds",
+  help: "Duration of Redis commands, custom ones by the name of their script",
+  labelNames: ["command"],
+  buckets: COMMAND_DURATION_BUCKETS,
+});
+
+export function recordRedisCommand(command: string, ms: number): void {
+  redisCommandDuration.observe(
+    { command: limitRedisCommands(command) },
+    ms / 1000,
+  );
 }

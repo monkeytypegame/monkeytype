@@ -2,6 +2,7 @@ import * as db from "../init/db";
 import { v4 as uuidv4 } from "uuid";
 import Logger from "../utils/logger";
 import { redact } from "../utils/redact";
+import { getRequestTiming } from "../utils/request-timing";
 import MonkeyError, { getErrorMessage } from "../utils/error";
 import { getAuthScheme } from "./auth";
 import { getKey, incrementBadAuth } from "./rate-limit";
@@ -101,7 +102,14 @@ function formatLogLine(
   info.push(`auth=${getAuthScheme(req.headers.authorization)}`);
 
   const { message, stack } = getErrorDetails(error);
-  return `Error: ${message}\t${info.join(" ")}${stack === "" ? "" : ` Stack: ${stack}`}`;
+  const line = `Error: ${message}\t${info.join(" ")}${stack === "" ? "" : ` Stack: ${stack}`}`;
+
+  // To find the slow_request line of the same request. On its own line at the
+  // end, because versions of the pipeline that don't know it ignore it there.
+  const timing = getRequestTiming();
+  return timing !== undefined && (status >= 500 || timing.isSlow)
+    ? `${line}\nrequest_id=${timing.id}`
+    : line;
 }
 
 async function errorHandlingMiddleware(

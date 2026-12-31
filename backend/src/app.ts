@@ -3,6 +3,7 @@ import helmet from "helmet";
 import { addApiRoutes } from "./api/routes";
 import express, { urlencoded, json } from "express";
 import contextMiddleware from "./middlewares/context";
+import { requestTimingMiddleware } from "./middlewares/request-timing";
 import errorHandlingMiddleware from "./middlewares/error";
 import {
   badAuthRateLimiterHandler,
@@ -18,6 +19,7 @@ const etagFn = createETagGenerator({ weak: true });
 function buildApp(): express.Application {
   const app = express();
 
+  app.use(requestTimingMiddleware);
   app.use(urlencoded({ extended: true }));
   app.use(json());
   app.use(

@@ -4,6 +4,10 @@ import request from "supertest";
 import addSwaggerMiddlewares from "../../../src/api/routes/swagger";
 import * as Misc from "../../../src/utils/misc";
 import MonkeyError from "../../../src/utils/error";
+import {
+  recordMongoCommand,
+  recordRedisCommand,
+} from "../../../src/utils/prometheus";
 
 // the common test setup replaces it with a stub
 vi.unmock("swagger-stats");
@@ -226,5 +230,23 @@ describe("swagger stats", () => {
       expect(text).toMatch(/api_request_total\{[^}]*path="\/ok"[^}]*\} \d+/);
       expect(text).toContain("api_request_duration_milliseconds_sum");
     });
+  });
+
+  it("serves our own metrics", async () => {
+    recordMongoCommand("users", "find", 3);
+    recordRedisCommand("get", 0.2);
+
+    const { text } = await request(app)
+      .get("/stats/metrics")
+      .auth(USERNAME, PASSWORD)
+      .expect(200);
+
+    expect(text).toMatch(/^nodejs_eventloop_lag_p99_seconds [\d.e-]+$/m);
+    expect(text).toContain(
+      'api_mongodb_command_duration_seconds_bucket{le="0.005",collection="users",command="find"} 1',
+    );
+    expect(text).toContain(
+      'api_redis_command_duration_seconds_bucket{le="0.001",command="get"} 1',
+    );
   });
 });
