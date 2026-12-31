@@ -39,6 +39,8 @@ export class RequestTiming {
   readonly auth = new Stopwatch();
   readonly mongodb = new Stopwatch();
   readonly redis = new Stopwatch();
+  /** Whether it belongs in the request metrics, see countRequests. */
+  isCounted = false;
   private readonly startedAt = performance.now();
 
   get totalMs(): number {

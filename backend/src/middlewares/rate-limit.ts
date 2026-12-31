@@ -16,6 +16,7 @@ import {
   Window,
 } from "@monkeytype/contracts/rate-limit/index";
 import statuses from "../constants/monkey-status-codes";
+import { recordGlobalRateLimit } from "../utils/prometheus";
 import { getMetadata } from "./utility";
 import {
   ExpressRequestWithContext,
@@ -156,6 +157,7 @@ export const rootRateLimiter = rateLimit({
   limit: 1000 * REQUEST_MULTIPLIER,
   keyGenerator: getKey,
   handler: (_req, _res, _next, _options): void => {
+    recordGlobalRateLimit("root");
     throw new MonkeyError(
       429,
       "Maximum API request (root) limit reached. Please try again later.",
@@ -187,6 +189,7 @@ export async function badAuthRateLimiterHandler(
     const rateLimitStatus = await badAuthRateLimiter.get(key);
 
     if (rateLimitStatus !== null && rateLimitStatus?.remainingPoints <= 0) {
+      recordGlobalRateLimit("bad_auth");
       throw new MonkeyError(
         429,
         "Too many bad authentication attempts, please try again later.",
