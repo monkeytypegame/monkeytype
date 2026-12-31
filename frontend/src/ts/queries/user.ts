@@ -94,6 +94,8 @@ async function fetchUser(): Promise<UserData> {
     allTimeLbs: userData.allTimeLbs,
     testActivity: userData.testActivity,
     lbMemory: userData.lbMemory,
+    passwordUpdatedAt: userData.passwordUpdatedAt,
+    passwordNeverChanged: userData.passwordNeverChanged,
   };
 }
 

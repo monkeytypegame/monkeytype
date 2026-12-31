@@ -1,3 +1,4 @@
+import { format } from "date-fns";
 import { createSignal, For, Show } from "solid-js";
 
 import type { AuthMethodInfo } from "../../../auth/providers/types";
@@ -10,6 +11,9 @@ import {
   isUsingAuthMethod,
   supportsPassword,
 } from "../../../auth/state";
+import { getUserData } from "../../../queries/user";
+import { formatAge } from "../../../utils/date-and-time";
+import { Balloon } from "../../common/Balloon";
 import { Button } from "../../common/Button";
 import { showAddPasswordAuthModal } from "../../modals/account-settings/AddPasswordAuthModal";
 import { showRevokeAllTokensModal } from "../../modals/account-settings/ReauthConfirmModals";
@@ -70,9 +74,37 @@ function PasswordAuthentication() {
               }
             />
           </Show>
+          <PasswordLastChanged />
         </div>
       </Show>
     </Section>
+  );
+}
+
+function PasswordLastChanged() {
+  const updatedAt = () => getUserData()?.passwordUpdatedAt;
+  const neverChanged = () => getUserData()?.passwordNeverChanged === true;
+
+  return (
+    <Show when={updatedAt()}>
+      {(ts) => (
+        <div class="text-center text-xs text-sub">
+          <Show
+            when={neverChanged()}
+            fallback={
+              <Balloon
+                inline
+                text={format(new Date(ts()), "dd MMM yyyy HH:mm")}
+              >
+                password last changed {formatAge(ts())} ago
+              </Balloon>
+            }
+          >
+            password never changed after account creation
+          </Show>
+        </div>
+      )}
+    </Show>
   );
 }
 

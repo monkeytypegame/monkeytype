@@ -493,6 +493,10 @@ function getRelevantUserInfo(user: UserDAL.DBUser): RelevantUserInfo {
 export async function getUser(req: MonkeyRequest): Promise<GetUserResponse> {
   const { uid } = req.ctx.decodedToken;
 
+  // runs in parallel with the db fetch below; tryCatch never rejects, so a
+  // later throw (eg. ghost-user cleanup) leaves no unhandled rejection
+  const passwordInfoPromise = tryCatch(AuthUtil.getPasswordInfo(uid));
+
   const { data: userInfo, error } = await tryCatch(
     UserDAL.getUser(uid, "get user"),
   );
@@ -579,15 +583,14 @@ export async function getUser(req: MonkeyRequest): Promise<GetUserResponse> {
     testActivity,
   };
 
-  const { data: passwordUpdatedAt } = await tryCatch(
-    AuthUtil.getPasswordUpdatedAt(uid),
-  );
+  const { data: passwordInfo } = await passwordInfoPromise;
 
   return new MonkeyResponse("User data retrieved", {
     ...userData,
     inboxUnreadSize: inboxUnreadSize,
     tribeTicket: await signTribeTicket(uid, userInfo),
-    passwordUpdatedAt: passwordUpdatedAt ?? undefined,
+    passwordUpdatedAt: passwordInfo?.updatedAt ?? undefined,
+    passwordNeverChanged: passwordInfo?.neverChanged ?? undefined,
   });
 }
 

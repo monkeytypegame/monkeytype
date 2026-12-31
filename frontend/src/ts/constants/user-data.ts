@@ -25,6 +25,8 @@ export type UserData = Omit<
   };
   details?: UserProfileDetails;
   inboxUnreadSize: number;
+  passwordUpdatedAt?: number;
+  passwordNeverChanged?: boolean;
   streak: number;
   maxStreak: number;
   isPremium: boolean;

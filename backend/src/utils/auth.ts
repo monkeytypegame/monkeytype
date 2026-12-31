@@ -63,23 +63,28 @@ export async function updateUserEmail(
   });
 }
 
+export type PasswordInfo = {
+  /** ms since epoch; for a user who never changed their password this equals the account creation time */
+  updatedAt?: number;
+  /** true when the password timestamp still equals the account creation time */
+  neverChanged?: boolean;
+};
+
 /**
- * Fetches the timestamp (ms since epoch) at which the user's password was last
- * changed, from the Identity Toolkit admin API. Not exposed by the firebase-admin
- * SDK's UserRecord.
+ * Fetches when the user's password was last changed, from the Identity
+ * Toolkit admin API. Not exposed by the firebase-admin SDK's UserRecord.
  *
- * NOTE: for a user who has never changed their password, this equals their
- * account creation time - Firebase stamps it at signup.
+ * Firebase stamps passwordUpdatedAt at signup, so "never changed" can only be
+ * detected by comparing it to the account creation time (they are equal for a
+ * user who never changed their password).
  *
- * The lookup response also contains passwordHash; only passwordUpdatedAt is
- * read here and nothing from the response is logged.
+ * The lookup response also contains passwordHash; only the timestamps above
+ * are read here and nothing from the response is logged.
  */
-export async function getPasswordUpdatedAt(
-  uid: string,
-): Promise<number | undefined> {
+export async function getPasswordInfo(uid: string): Promise<PasswordInfo> {
   const credential = FirebaseAdmin().app().options.credential;
   if (credential === undefined) {
-    return undefined;
+    return {};
   }
 
   const accessToken = await credential.getAccessToken();
@@ -100,16 +105,30 @@ export async function getPasswordUpdatedAt(
     throw new MonkeyError(
       response.status,
       "Identity toolkit lookup failed",
-      "getPasswordUpdatedAt",
+      "getPasswordInfo",
       uid,
     );
   }
 
   const data = (await response.json()) as {
-    users?: { passwordUpdatedAt?: number }[];
+    users?: { passwordUpdatedAt?: number; createdAt?: number | string }[];
   };
 
-  return data.users?.[0]?.passwordUpdatedAt;
+  const user = data.users?.[0];
+  const updatedAt = user?.passwordUpdatedAt;
+  // the lookup returns createdAt as a string and passwordUpdatedAt as a number
+  const createdAt =
+    user?.createdAt === undefined ? undefined : Number(user.createdAt);
+
+  return {
+    updatedAt,
+    neverChanged:
+      updatedAt !== undefined &&
+      createdAt !== undefined &&
+      updatedAt === createdAt
+        ? true
+        : undefined,
+  };
 }
 
 export async function updateUserPassword(
