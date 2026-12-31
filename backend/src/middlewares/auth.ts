@@ -20,6 +20,7 @@ import {
 import { Configuration } from "@monkeytype/schemas/configuration";
 import { AsyncTsRestRequestHandler, getMetadata } from "./utility";
 import { TsRestRequestWithContext } from "../api/types";
+import { startCall } from "../utils/request-timing";
 
 export type DecodedToken = {
   type: "Bearer" | "ApeKey" | "None" | "GithubWebhook";
@@ -68,6 +69,7 @@ export function authenticateTsRestRequest<
     };
 
     const startTime = performance.now();
+    const endCall = startCall("auth");
     let token: DecodedToken;
 
     const isPublic =
@@ -109,6 +111,7 @@ export function authenticateTsRestRequest<
         decodedToken: token,
       };
     } catch (error) {
+      endCall();
       recordAuthTime(
         getAuthScheme(authHeader),
         "failure",
@@ -119,6 +122,7 @@ export function authenticateTsRestRequest<
       next(error);
       return;
     }
+    endCall();
     recordAuthTime(
       token.type,
       "success",

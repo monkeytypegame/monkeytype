@@ -4,6 +4,7 @@ import request from "supertest";
 import addSwaggerMiddlewares from "../../../src/api/routes/swagger";
 import * as Misc from "../../../src/utils/misc";
 import MonkeyError from "../../../src/utils/error";
+import "../../../src/utils/prometheus";
 
 // the common test setup replaces it with a stub
 vi.unmock("swagger-stats");
@@ -226,5 +227,14 @@ describe("swagger stats", () => {
       expect(text).toMatch(/api_request_total\{[^}]*path="\/ok"[^}]*\} \d+/);
       expect(text).toContain("api_request_duration_milliseconds_sum");
     });
+  });
+
+  it("serves the event loop lag", async () => {
+    const { text } = await request(app)
+      .get("/stats/metrics")
+      .auth(USERNAME, PASSWORD)
+      .expect(200);
+
+    expect(text).toMatch(/^nodejs_eventloop_lag_p99_seconds [\d.e-]+$/m);
   });
 });

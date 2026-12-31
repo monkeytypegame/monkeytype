@@ -8,6 +8,7 @@ import {
 } from "mongodb";
 import MonkeyError, { getErrorMessage } from "../utils/error";
 import Logger from "../utils/logger";
+import { trackMongoCommands } from "../utils/database-timing";
 
 let db: Db;
 let mongoClient: MongoClient;
@@ -49,6 +50,7 @@ export async function connect(): Promise<void> {
     authSource: DB_AUTH_SOURCE,
   };
 
+  trackMongoCommands();
   mongoClient = new MongoClient(
     DB_URI ?? global.__MONGO_URI__, // Set in tests only
     connectionOptions,

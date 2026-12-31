@@ -1,5 +1,6 @@
 import "dotenv/config";
-import { Counter, Histogram, Gauge } from "prom-client";
+import { Counter, Histogram, Gauge, register } from "prom-client";
+import registerEventLoopLag from "prom-client/lib/metrics/eventLoopLag.js";
 import { CompletedEvent } from "@monkeytype/schemas/results";
 import { Request } from "express";
 
@@ -335,3 +336,9 @@ export function recordTimeToCompleteJob(
   timeToCompleteJobTotal.inc({ queueName, jobName }, time);
   timeToCompleteJobCount.inc({ queueName, jobName });
 }
+
+// nodejs_eventloop_lag_*, Tribe has them too. Only this one of prom-client's
+// default metrics, the others would repeat what we already have about the
+// process.
+// oxlint-disable-next-line no-unsafe-call -- prom-client has no types for it
+registerEventLoopLag(register);

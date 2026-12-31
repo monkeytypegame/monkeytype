@@ -4,6 +4,7 @@ import IORedis, { Redis } from "ioredis";
 import Logger from "../utils/logger";
 import { isDevEnvironment } from "../utils/misc";
 import { getErrorMessage } from "../utils/error";
+import { trackRedisCommands } from "../utils/database-timing";
 import { kebabToCamelCase } from "@monkeytype/util/strings";
 
 // Define Redis connection with custom methods for type safety
@@ -98,6 +99,7 @@ export async function connect(): Promise<void> {
 
     Logger.info("Loading custom redis scripts...");
     loadScripts(connection);
+    trackRedisCommands(connection);
 
     connected = true;
   } catch (error) {
