@@ -1,7 +1,9 @@
 import type { NextFunction, Request, Response } from "express";
 import { ExpressRequestWithContext } from "../api/types";
 import Logger from "../utils/logger";
+import { recordRequest } from "../utils/prometheus";
 import {
+  getRequestTiming,
   runWithTiming,
   SLOW_REQUEST_MS,
   type RequestTiming,
@@ -14,6 +16,7 @@ type EndedRequest = {
   /** Like nginx, 499 if the client gave up. */
   status: number;
   durationMs: number;
+  requestBytes: number;
   uid: string;
   timing: RequestTiming;
 };
@@ -36,6 +39,7 @@ export function requestTimingMiddleware(
         route: getRoute(req),
         status: res.writableFinished ? res.statusCode : 499,
         durationMs: timing.totalMs,
+        requestBytes: Number(req.headers["content-length"] ?? 0),
         uid: ctx?.decodedToken.uid ?? "",
         timing,
       });
@@ -45,8 +49,27 @@ export function requestTimingMiddleware(
   });
 }
 
+/**
+ * Requests that get here are in the request metrics. Has to come after the
+ * global rate limits, so that a flood of refused requests doesn't set off the
+ * alerts about errors. Those have their own metric.
+ */
+export function countRequests(
+  _req: Request,
+  _res: Response,
+  next: NextFunction,
+): void {
+  const timing = getRequestTiming();
+  if (timing !== undefined) timing.isCounted = true;
+  next();
+}
+
 /** Runs once for every request, the place for everything that records them. */
 function onRequestEnd(request: EndedRequest): void {
+  // clients that give up aren't errors, and would make the average faster
+  if (request.timing.isCounted && request.status !== 499) {
+    recordRequest(request);
+  }
   if (request.durationMs > SLOW_REQUEST_MS) logSlowRequest(request);
 }
 
@@ -72,10 +95,17 @@ function logSlowRequest(request: EndedRequest): void {
   Logger.info(`slow_request\t${uid.replace(/\s+/g, "")}\t${details}`);
 }
 
-/** Never the url, it can have secrets in it. */
+/**
+ * Never the url: it can have secrets in it, and there is no limit to how many
+ * there are.
+ */
 function getRoute(req: Request): string {
   // for some reason route is not in the types
   // oxlint-disable-next-line no-unsafe-member-access
   const path = req.route?.path as unknown;
-  return typeof path === "string" ? req.baseUrl + path : "unmatched";
+  // undefined before the first router, the types are wrong
+  const baseUrl = (req.baseUrl as string | undefined) ?? "";
+  if (typeof path === "string") return baseUrl + path;
+  // routers without routes, like /docs. Express ignores the case of urls
+  return baseUrl === "" ? "unmatched" : baseUrl.toLowerCase();
 }
