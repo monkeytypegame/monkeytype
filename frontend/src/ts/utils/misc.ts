@@ -329,15 +329,6 @@ export async function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-export function isPasswordStrong(password: string): boolean {
-  const hasCapital = !!/[A-Z]/.exec(password);
-  const hasNumber = !!/[\d]/.exec(password);
-  const hasSpecial = !!/[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/.exec(password);
-  const isLong = password.length >= 8;
-  const isShort = password.length <= 64;
-  return hasCapital && hasNumber && hasSpecial && isLong && isShort;
-}
-
 export function htmlToText(html: string): string {
   const el = document.createElement("div");
   el.innerHTML = html;

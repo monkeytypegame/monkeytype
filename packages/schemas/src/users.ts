@@ -365,14 +365,16 @@ export const ReportUserReasonSchema = z.enum([
 ]);
 export type ReportUserReason = z.infer<typeof ReportUserReasonSchema>;
 
-// stricter schema used while password creation
+// stricter schema used while password creation. Has to match the password policy
+// of our Firebase project, and isPasswordStrong in email-handler.html
 export const NewPasswordSchema = z
   .string()
   .min(8, { message: "must be at least 8 characters" })
   .max(64, { message: "must be at most 64 characters" })
   .regex(/[A-Z]/, { message: "must contain at least one capital letter" })
+  .regex(/[a-z]/, { message: "must contain at least one lowercase letter" })
   .regex(/[\d]/, { message: "must contain at least one number" })
-  .regex(/[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/, {
+  .regex(/[!@#$%^&*()_\-[\]{};':"\\|,.<>/?~`]/, {
     message: "must contain at least one special character",
   });
 export type NewPassword = z.infer<typeof NewPasswordSchema>;

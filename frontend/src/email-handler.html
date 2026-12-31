@@ -178,15 +178,24 @@
     const app = initializeApp(firebaseConfig);
     const Auth = getAuth(app);
 
+    // same rules as NewPasswordSchema in @monkeytype/schemas/users
     function isPasswordStrong(password) {
       const hasCapital = !!password.match(/[A-Z]/);
+      const hasLowercase = !!password.match(/[a-z]/);
       const hasNumber = !!password.match(/[\d]/);
       const hasSpecial = !!password.match(
-        /[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/,
+        /[!@#$%^&*()_\-[\]{};':"\\|,.<>/?~`]/,
       );
       const isLong = password.length >= 8;
       const isShort = password.length <= 64;
-      return hasCapital && hasNumber && hasSpecial && isLong && isShort;
+      return (
+        hasCapital &&
+        hasLowercase &&
+        hasNumber &&
+        hasSpecial &&
+        isLong &&
+        isShort
+      );
     }
 
     function handleVerifyEmail(actionCode, continueUrl) {
@@ -246,7 +255,7 @@
 
           if (!isPasswordStrong(newPassword)) {
             alert(
-              "Password must contain at least one capital letter, number, a special character and must be between 8 and 64 characters long",
+              "Password must contain at least one capital letter, lowercase letter, number, a special character and must be between 8 and 64 characters long",
             );
             showResetPassword();
             return;
