@@ -104,6 +104,22 @@ describe("error middleware", () => {
     );
   });
 
+  it("handles an unsupported content encoding as client error", async () => {
+    await errorHandlingMiddleware(
+      Object.assign(new Error("content encoding unsupported"), {
+        type: "encoding.unsupported",
+      }),
+      request(),
+      res,
+      vi.fn(),
+    );
+
+    expect(res.status).toHaveBeenCalledWith(415);
+    expect(warningMock).toHaveBeenCalledOnce();
+    expect(errorMock).not.toHaveBeenCalled();
+    expect(insertOneMock).not.toHaveBeenCalled();
+  });
+
   it("logs 503 as error", async () => {
     await errorHandlingMiddleware(
       new MonkeyError(503, "Down"),

@@ -20,8 +20,9 @@ function buildApp(): express.Application {
   const app = express();
 
   app.use(requestTimingMiddleware);
-  app.use(urlencoded({ extended: true }));
-  app.use(json());
+  // our clients never compress request bodies
+  app.use(urlencoded({ extended: true, inflate: false }));
+  app.use(json({ inflate: false }));
   app.use(
     cors({
       exposedHeaders: [COMPATIBILITY_CHECK_HEADER],
