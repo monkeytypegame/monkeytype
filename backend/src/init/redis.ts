@@ -1,4 +1,3 @@
-import { createHash } from "crypto";
 import fs from "fs";
 import { join } from "path";
 import IORedis, { Redis } from "ioredis";
@@ -60,9 +59,7 @@ let connected = false;
 
 const REDIS_SCRIPTS_DIRECTORY_PATH = join(__dirname, "../../redis-scripts");
 
-/** @returns the names of the scripts by their sha1, which is how redis calls them */
-function loadScripts(client: IORedis.Redis): Map<string, string> {
-  const names = new Map<string, string>();
+function loadScripts(client: IORedis.Redis): void {
   const scriptFiles = fs.readdirSync(REDIS_SCRIPTS_DIRECTORY_PATH);
 
   scriptFiles.forEach((scriptFile) => {
@@ -73,13 +70,7 @@ function loadScripts(client: IORedis.Redis): Map<string, string> {
     client.defineCommand(scriptName, {
       lua: scriptSource,
     });
-    names.set(
-      createHash("sha1").update(scriptSource).digest("hex"),
-      scriptName,
-    );
   });
-
-  return names;
 }
 
 export async function connect(): Promise<void> {
@@ -107,7 +98,8 @@ export async function connect(): Promise<void> {
     await connection.connect();
 
     Logger.info("Loading custom redis scripts...");
-    trackRedisCommands(connection, loadScripts(connection));
+    loadScripts(connection);
+    trackRedisCommands(connection);
 
     connected = true;
   } catch (error) {

@@ -3,7 +3,6 @@ import type IORedis from "ioredis";
 // request a command belongs to. The integration test notices if an update of
 // the driver breaks it.
 import { Server } from "mongodb/lib/sdam/server.js";
-import { recordRedisCommand } from "./prometheus";
 import { startCall } from "./request-timing";
 
 type MongoServer = {
@@ -21,7 +20,8 @@ let isTrackingMongo = false;
  * Adds every command to MongoDB to the timing of its request, including the wait
  * for a free connection. Not the wait for a server while the database is down.
  *
- * There is no metric for it: MongoDB logs slow queries itself.
+ * There are no metrics here on purpose: MongoDB logs slow queries itself, and
+ * the redis-exporter measures Redis.
  */
 export function trackMongoCommands(): void {
   if (isTrackingMongo) return;
@@ -41,67 +41,29 @@ export function trackMongoCommands(): void {
   };
 }
 
-type RedisCommand = {
-  name: string;
-  args: unknown[];
-  promise: Promise<unknown>;
-};
+type RedisCommand = { promise: Promise<unknown> };
 type RedisClient = {
   sendCommand: (command: RedisCommand, ...rest: unknown[]) => unknown;
 };
 
-/** These wait for something to happen, which can take forever. */
-const BLOCKING_REDIS_COMMANDS = new Set([
-  "blmove",
-  "blpop",
-  "brpop",
-  "brpoplpush",
-  "bzpopmax",
-  "bzpopmin",
-  "wait",
-  "xread",
-  "xreadgroup",
-]);
-
 /**
- * Measures every command of this client, also the ones BullMQ sends with it.
- * BullMQ uses duplicates of the client for its blocking commands, and those are
- * not measured.
- * @param scriptNames names of the custom commands by the sha1 of their script
+ * Adds every command of this client to the timing of its request. Not the
+ * commands BullMQ waits for new jobs with, it sends those with duplicates of
+ * the client.
  */
-export function trackRedisCommands(
-  client: IORedis.Redis,
-  scriptNames: ReadonlyMap<string, string>,
-): void {
+export function trackRedisCommands(client: IORedis.Redis): void {
   const redis = client as unknown as RedisClient;
   const sendCommand = redis.sendCommand.bind(client);
   // ioredis sends commands again after it lost the connection
   const measured = new WeakSet<RedisCommand>();
 
   redis.sendCommand = (command, ...rest) => {
-    if (!BLOCKING_REDIS_COMMANDS.has(command.name) && !measured.has(command)) {
+    if (!measured.has(command)) {
       measured.add(command);
       const endCall = startCall("redis");
-      const startedAt = performance.now();
-
-      const onDone = (): void => {
-        endCall();
-        recordRedisCommand(
-          getRedisCommandName(command, scriptNames),
-          performance.now() - startedAt,
-        );
-      };
-      command.promise.then(onDone, onDone);
+      command.promise.then(endCall, endCall);
     }
 
     return sendCommand(command, ...rest);
   };
-}
-
-function getRedisCommandName(
-  command: RedisCommand,
-  scriptNames: ReadonlyMap<string, string>,
-): string {
-  if (command.name !== "evalsha") return command.name;
-  return scriptNames.get(String(command.args[0])) ?? command.name;
 }

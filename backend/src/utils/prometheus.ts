@@ -342,26 +342,3 @@ export function recordTimeToCompleteJob(
 // process.
 // oxlint-disable-next-line no-unsafe-call -- prom-client has no types for it
 registerEventLoopLag(register);
-
-// Every label value adds a series per bucket, and serializing too many blocks
-// the event loop on every scrape. Keep these few and never add paths, uids or
-// keys as labels.
-const MAX_REDIS_COMMANDS = 60;
-const knownRedisCommands = new Set<string>();
-
-const redisCommandDuration = new Histogram({
-  name: "api_redis_command_duration_seconds",
-  help: "Duration of Redis commands, custom ones by the name of their script",
-  labelNames: ["command"],
-  buckets: [0.001, 0.005, 0.025, 0.1, 0.5, 2.5],
-});
-
-export function recordRedisCommand(command: string, ms: number): void {
-  if (knownRedisCommands.size < MAX_REDIS_COMMANDS) {
-    knownRedisCommands.add(command);
-  }
-  redisCommandDuration.observe(
-    { command: knownRedisCommands.has(command) ? command : "other" },
-    ms / 1000,
-  );
-}

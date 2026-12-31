@@ -1,7 +1,5 @@
-import { Queue, Worker, type ConnectionOptions } from "bullmq";
 import { Collection, MongoClient } from "mongodb";
-import { register } from "prom-client";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getConnection } from "../../../src/init/redis";
 import { trackMongoCommands } from "../../../src/utils/database-timing";
 import { runWithTiming } from "../../../src/utils/request-timing";
@@ -18,15 +16,6 @@ async function timed(run: () => Promise<unknown>): Promise<Timing> {
   });
 }
 
-async function getCounts(name: string): Promise<Record<string, number>> {
-  const metric = await register.getSingleMetric(name)?.get();
-  return Object.fromEntries(
-    (metric?.values ?? [])
-      .filter((it) => "metricName" in it && it.metricName === `${name}_count`)
-      .map((it) => [Object.values(it.labels).join(" "), it.value]),
-  );
-}
-
 describe("database timing", () => {
   let client: MongoClient;
   let collection: Collection<Doc>;
@@ -40,10 +29,6 @@ describe("database timing", () => {
     });
     collection = client.db("timing").collection<Doc>("timing");
     await collection.insertMany(Array.from({ length: 250 }, (_, n) => ({ n })));
-  });
-
-  beforeEach(() => {
-    register.resetMetrics();
   });
 
   afterAll(async () => {
@@ -120,33 +105,29 @@ describe("database timing", () => {
     });
 
     const { ms } = timing.mongodb;
+    const { ms: redisMs } = timing.redis;
     expect(ms).toBeGreaterThan(0);
+    expect(redisMs).toBeGreaterThan(0);
     await new Promise((resolve) => setTimeout(resolve, 20));
     // still running would mean still counting
     expect(timing.mongodb.ms).toBe(ms);
+    expect(timing.redis.ms).toBe(redisMs);
   });
 
-  it("names custom redis commands after their script", async () => {
-    await getConnection()?.purgeResults(0, "uid", "timing");
+  it("counts custom redis commands", async () => {
+    const purge = async (): Promise<unknown> =>
+      getConnection()?.purgeResults(0, "uid", "timing");
+    // the first call may have to send the script
+    await purge();
 
-    const counts = await getCounts("api_redis_command_duration_seconds");
-    expect(counts["purgeResults"]).toBe(1);
+    expect((await timed(purge)).redis.calls).toBe(1);
   });
 
-  it("leaves out the blocking commands of BullMQ", async () => {
-    const connection = getConnection() as ConnectionOptions;
-    const queue = new Queue("timing", { connection });
-    let worker: Worker | undefined;
-    await new Promise<void>((resolve) => {
-      worker = new Worker("timing", async () => resolve(), { connection });
-      void queue.add("job", {});
-    });
-    await queue.obliterate({ force: true });
+  it("leaves out duplicates of the client, BullMQ waits with them", async () => {
+    const duplicate = getConnection()?.duplicate();
+    const timing = await timed(async () => duplicate?.get("timing"));
+    await duplicate?.quit();
 
-    const counts = await getCounts("api_redis_command_duration_seconds");
-    expect(Object.keys(counts)).toContain("evalsha");
-    expect(Object.keys(counts).filter((it) => it.startsWith("b"))).toEqual([]);
-
-    await worker?.close(true);
+    expect(timing.redis.calls).toBe(0);
   });
 });
