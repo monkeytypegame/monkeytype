@@ -22,6 +22,25 @@ export function isFirebaseError(err: unknown): err is FirebaseErrorParent {
   );
 }
 
+/**
+ * What a new password is missing, if Firebase refused it because of the
+ * project's password policy. firebase-admin has no code for this, it reports an
+ * internal error with the server's response in the message.
+ */
+export function getMissingPasswordRequirements(
+  error: unknown,
+): string | undefined {
+  if (!isFirebaseError(error)) return undefined;
+  const { message } = error.errorInfo;
+  if (!message.includes("PASSWORD_DOES_NOT_MEET_REQUIREMENTS")) {
+    return undefined;
+  }
+  return (
+    /Missing password requirements: \[([^\]]+)\]/.exec(message)?.[1] ??
+    "Password does not meet the requirements"
+  );
+}
+
 export function getErrorMessage(error: unknown): string | undefined {
   let message = "";
 

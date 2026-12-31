@@ -1446,6 +1446,30 @@ describe("user controller test", () => {
 
       expect(userUpdateEmailMock).not.toHaveBeenCalled();
     });
+    it("should fail for other firebase errors", async () => {
+      //GIVEN
+      authUpdateEmailMock.mockRejectedValue({
+        code: "auth/internal-error",
+        codePrefix: "auth",
+        errorInfo: {
+          code: "auth/internal-error",
+          message: "An internal error has occurred.",
+        },
+      });
+
+      //WHEN
+      await mockApp
+        .patch("/users/email")
+        .set("Authorization", `Bearer ${uid}`)
+        .send({
+          newEmail: "newEmail@example.com",
+          previousEmail: "previousEmail@example.com",
+        })
+        .expect(500);
+
+      expect(userUpdateEmailMock).not.toHaveBeenCalled();
+      expect(addImportantLogMock).not.toHaveBeenCalled();
+    });
     it("should fail for unknown error", async () => {
       //GIVEN
       authUpdateEmailMock.mockRejectedValue({});
@@ -1537,6 +1561,58 @@ describe("user controller test", () => {
       expect(body).toEqual({
         message: "Invalid request data schema",
         validationErrors: ["Unrecognized key(s) in object: 'extra'"],
+      });
+    });
+    describe("when firebase refuses the password", () => {
+      const internalError = (message: string): object => ({
+        code: "auth/internal-error",
+        codePrefix: "auth",
+        errorInfo: { code: "auth/internal-error", message },
+      });
+
+      it.each([
+        {
+          details:
+            "Missing password requirements: [Password must contain a lower case character, Password must contain a numeric character]",
+          expected:
+            "Password must contain a lower case character, Password must contain a numeric character",
+        },
+        {
+          details: "something new",
+          expected: "Password does not meet the requirements",
+        },
+      ])(
+        "should tell the user what is missing: $expected",
+        async ({ details, expected }) => {
+          //GIVEN
+          updatePasswordMock.mockRejectedValue(
+            internalError(
+              `${details} Raw server response: "{"error":{"code":400,"message":"PASSWORD_DOES_NOT_MEET_REQUIREMENTS : ${details}"}}"`,
+            ),
+          );
+
+          //WHEN
+          const { body } = await mockApp
+            .patch("/users/password")
+            .set("Authorization", `Bearer ${uid}`)
+            .send({ newPassword: "SW0RDF!SH" })
+            .expect(400);
+
+          //THEN
+          expect(body.message).toEqual(expected);
+        },
+      );
+
+      it("should keep other firebase errors as server errors", async () => {
+        updatePasswordMock.mockRejectedValue(
+          internalError("An internal error has occurred."),
+        );
+
+        await mockApp
+          .patch("/users/password")
+          .set("Authorization", `Bearer ${uid}`)
+          .send({ newPassword: "sw0rdf1sh" })
+          .expect(500);
       });
     });
     it("should fail with password too short", async () => {
