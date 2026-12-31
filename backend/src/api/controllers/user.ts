@@ -85,7 +85,6 @@ import {
   TagIdPathParams,
   UpdateEmailRequest,
   UpdateLeaderboardMemoryRequest,
-  UpdatePasswordRequest,
   UpdateUserInboxRequest,
   UpdateUserNameRequest,
   UpdateUserProfileRequest,
@@ -446,17 +445,6 @@ export async function updateEmail(
   );
 
   return new MonkeyResponse("Email updated", null);
-}
-
-export async function updatePassword(
-  req: MonkeyRequest<undefined, UpdatePasswordRequest>,
-): Promise<MonkeyResponse> {
-  const { uid } = req.ctx.decodedToken;
-  const { newPassword } = req.body;
-
-  await AuthUtil.updateUserPassword(uid, newPassword);
-
-  return new MonkeyResponse("Password updated", null);
 }
 
 type RelevantUserInfo = Omit<

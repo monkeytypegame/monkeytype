@@ -18,6 +18,7 @@ const sdk = vi.hoisted(() => ({
   signInWithPopup: vi.fn(),
   createUserWithEmailAndPassword: vi.fn(),
   reauthenticateWithCredential: vi.fn(),
+  updatePassword: vi.fn(),
   isNewUser: false,
 }));
 
@@ -44,6 +45,7 @@ vi.mock("firebase/auth", () => ({
   signInWithPopup: sdk.signInWithPopup,
   createUserWithEmailAndPassword: sdk.createUserWithEmailAndPassword,
   reauthenticateWithCredential: sdk.reauthenticateWithCredential,
+  updatePassword: sdk.updatePassword,
   EmailAuthProvider: { credential: vi.fn() },
   GithubAuthProvider: class {
     providerId = "github.com";
@@ -162,5 +164,11 @@ describe("firebase auth provider", () => {
         password: "x",
       }),
     ).rejects.toMatchObject({ code: "wrongPassword", message: "wrong" });
+  });
+
+  it("updates the password client side, on the signed in user", async () => {
+    await firebaseAuthProvider.updatePassword("sw0rdf1sh");
+
+    expect(sdk.updatePassword).toHaveBeenCalledWith(firebaseUser, "sw0rdf1sh");
   });
 });

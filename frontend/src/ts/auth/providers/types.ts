@@ -108,6 +108,13 @@ export type AuthProvider = {
     options: { method: "password"; password: string } | { method: string },
   ): Promise<void>;
   /**
+   * Changes the signed in user's password. Firebase updates it client side
+   * (requires a recent sign in with the password method, so the caller
+   * reauthenticates first); a server-session provider does it through its
+   * server.
+   */
+  updatePassword(password: string): Promise<void>;
+  /**
    * Links an auth method. Password auth takes this email, which becomes the
    * account's email (providers that only set passwords server-side do it
    * through their server); a third party links by popup, or a redirect that

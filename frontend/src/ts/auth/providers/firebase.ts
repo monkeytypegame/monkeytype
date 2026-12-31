@@ -22,6 +22,7 @@ import {
   reauthenticateWithPopup,
   unlink,
   updateEmail,
+  updatePassword as firebaseUpdatePassword,
   updateProfile,
 } from "firebase/auth";
 import { createErrorMessage } from "../../utils/error";
@@ -159,6 +160,10 @@ export const firebaseAuthProvider: AuthProvider = {
         reauthenticateWithPopup(user, popupProvider(options.method)),
       );
     }
+  },
+
+  async updatePassword(password) {
+    await wrapErrors(firebaseUpdatePassword(requireUser(), password));
   },
 
   async addMethod(options) {
