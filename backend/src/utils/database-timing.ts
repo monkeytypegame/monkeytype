@@ -3,13 +3,13 @@ import type IORedis from "ioredis";
 // request a command belongs to. The integration test notices if an update of
 // the driver breaks it.
 import { Server } from "mongodb/lib/sdam/server.js";
-import { recordMongoCommand, recordRedisCommand } from "./prometheus";
+import { recordRedisCommand } from "./prometheus";
 import { startCall } from "./request-timing";
 
 type MongoServer = {
   command: (
     namespace: unknown,
-    command: Record<string, unknown>,
+    command: unknown,
     options: unknown,
     callback: (error?: Error, result?: unknown) => void,
   ) => void;
@@ -18,8 +18,10 @@ type MongoServer = {
 let isTrackingMongo = false;
 
 /**
- * Measures every command to MongoDB, including the wait for a free connection.
- * Not the wait for a server while the database is down.
+ * Adds every command to MongoDB to the timing of its request, including the wait
+ * for a free connection. Not the wait for a server while the database is down.
+ *
+ * There is no metric for it: MongoDB logs slow queries itself.
  */
 export function trackMongoCommands(): void {
   if (isTrackingMongo) return;
@@ -31,27 +33,12 @@ export function trackMongoCommands(): void {
 
   server.command = function (namespace, command, options, callback) {
     const endCall = startCall("mongodb");
-    const startedAt = performance.now();
 
     sendCommand.call(this, namespace, command, options, (error, result) => {
       endCall();
-      recordMongoCommand(
-        ...getMongoCommandName(command),
-        performance.now() - startedAt,
-      );
       callback(error, result);
     });
   };
-}
-
-/** @returns collection and name. Never use the rest, it's the query. */
-function getMongoCommandName(
-  command: Record<string, unknown>,
-): [collection: string, name: string] {
-  // { find: "users", filter: ... }, but { getMore: id, collection: "users" }
-  const [name, value] = Object.entries(command)[0] ?? ["unknown"];
-  const collection = name === "getMore" ? command["collection"] : value;
-  return [typeof collection === "string" ? collection : "none", name];
 }
 
 type RedisCommand = {

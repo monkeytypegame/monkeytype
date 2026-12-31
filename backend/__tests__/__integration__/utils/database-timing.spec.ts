@@ -108,10 +108,6 @@ describe("database timing", () => {
     const timings = await Promise.all([timed(readAll), timed(readAll)]);
 
     expect(timings.map((it) => it.mongodb.calls)).toEqual([3, 3]);
-    expect(await getCounts("api_mongodb_command_duration_seconds")).toEqual({
-      "timing find": 2,
-      "timing getMore": 4,
-    });
   });
 
   it("ends failed calls and passes on their errors", async () => {
@@ -128,38 +124,6 @@ describe("database timing", () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     // still running would mean still counting
     expect(timing.mongodb.ms).toBe(ms);
-  });
-
-  it("labels all kinds of commands with their collection", async () => {
-    await collection.countDocuments({ n: 1 });
-    await collection.estimatedDocumentCount();
-    await collection.updateOne({ n: 1 }, { $set: { n: 1 } });
-    await collection.findOneAndUpdate({ n: 1 }, { $set: { n: 1 } });
-    await collection.bulkWrite([{ insertOne: { document: { n: -1 } } }]);
-    await collection.deleteOne({ n: -1 });
-    await collection.createIndex({ n: 1 });
-    await client.db("timing").command({ ping: 1 });
-
-    expect(await getCounts("api_mongodb_command_duration_seconds")).toEqual({
-      "timing aggregate": 1,
-      "timing count": 1,
-      "timing update": 1,
-      "timing findAndModify": 1,
-      "timing insert": 1,
-      "timing delete": 1,
-      "timing createIndexes": 1,
-      "none ping": 1,
-    });
-  });
-
-  it("puts all leaderboards in one label", async () => {
-    const db = client.db("timing");
-    await db.collection("leaderboards.english.time.15").findOne();
-    await db.collection("leaderboards.german.time.60").findOne();
-
-    expect(await getCounts("api_mongodb_command_duration_seconds")).toEqual({
-      "leaderboards find": 2,
-    });
   });
 
   it("names custom redis commands after their script", async () => {

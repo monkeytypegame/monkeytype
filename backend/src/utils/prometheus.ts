@@ -346,57 +346,22 @@ registerEventLoopLag(register);
 // Every label value adds a series per bucket, and serializing too many blocks
 // the event loop on every scrape. Keep these few and never add paths, uids or
 // keys as labels.
-const COMMAND_DURATION_BUCKETS = [0.001, 0.005, 0.025, 0.1, 0.5, 2.5];
-
-/** Returns "other" for new values once there are too many. */
-function limitValues(max: number): (value: string) => string {
-  const known = new Set<string>();
-  return (value) => {
-    if (known.has(value)) return value;
-    if (known.size >= max) return "other";
-    known.add(value);
-    return value;
-  };
-}
-
-const limitCollections = limitValues(40);
-const limitMongoCommands = limitValues(20);
-const limitRedisCommands = limitValues(60);
-
-const mongoCommandDuration = new Histogram({
-  name: "api_mongodb_command_duration_seconds",
-  help: "Duration of MongoDB commands, including the wait for a connection",
-  labelNames: ["collection", "command"],
-  buckets: COMMAND_DURATION_BUCKETS,
-});
-
-export function recordMongoCommand(
-  collection: string,
-  command: string,
-  ms: number,
-): void {
-  mongoCommandDuration.observe(
-    {
-      // there is one for every language and mode
-      collection: collection.startsWith("leaderboards.")
-        ? "leaderboards"
-        : limitCollections(collection),
-      command: limitMongoCommands(command),
-    },
-    ms / 1000,
-  );
-}
+const MAX_REDIS_COMMANDS = 60;
+const knownRedisCommands = new Set<string>();
 
 const redisCommandDuration = new Histogram({
   name: "api_redis_command_duration_seconds",
   help: "Duration of Redis commands, custom ones by the name of their script",
   labelNames: ["command"],
-  buckets: COMMAND_DURATION_BUCKETS,
+  buckets: [0.001, 0.005, 0.025, 0.1, 0.5, 2.5],
 });
 
 export function recordRedisCommand(command: string, ms: number): void {
+  if (knownRedisCommands.size < MAX_REDIS_COMMANDS) {
+    knownRedisCommands.add(command);
+  }
   redisCommandDuration.observe(
-    { command: limitRedisCommands(command) },
+    { command: knownRedisCommands.has(command) ? command : "other" },
     ms / 1000,
   );
 }
