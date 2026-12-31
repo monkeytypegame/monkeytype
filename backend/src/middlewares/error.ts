@@ -132,6 +132,10 @@ async function errorHandlingMiddleware(
     } else if (error instanceof URIError || error instanceof SyntaxError) {
       status = 400;
       message = "Unprocessable request";
+    } else if ("type" in error && error.type === "encoding.unsupported") {
+      // from the body parsers
+      status = 415;
+      message = "Unsupported content encoding";
     } else if (error instanceof MonkeyError) {
       message = error.message;
       status = error.status;
