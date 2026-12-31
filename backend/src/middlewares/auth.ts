@@ -1,4 +1,5 @@
 import { compare } from "bcrypt";
+import { ObjectId } from "mongodb";
 import { getApeKey, updateLastUsedOn } from "../dal/ape-keys";
 import MonkeyError from "../utils/error";
 import { verifyIdToken } from "../utils/auth";
@@ -267,55 +268,53 @@ async function authenticateWithApeKey(
     }
   }
 
-  try {
-    const decodedKey = base64UrlDecode(key);
-    const [keyId, apeKey] = decodedKey.split(".");
+  const decodedKey = base64UrlDecode(key);
+  const [keyId, apeKey] = decodedKey.split(".");
 
-    if (
-      keyId === undefined ||
-      keyId === "" ||
-      apeKey === undefined ||
-      apeKey === ""
-    ) {
-      throw new MonkeyError(400, "Malformed ApeKey");
-    }
-
-    const targetApeKey = await getApeKey(keyId);
-    if (!targetApeKey) {
-      throw new MonkeyError(404, "ApeKey not found");
-    }
-
-    if (targetApeKey.blocked) {
-      const { code, message } = statuses.APE_KEY_BLOCKED;
-      throw new MonkeyError(code, message);
-    }
-
-    if (!targetApeKey.enabled) {
-      const { code, message } = statuses.APE_KEY_INACTIVE;
-      throw new MonkeyError(code, message);
-    }
-
-    const isKeyValid = await compare(apeKey, targetApeKey.hash);
-    if (!isKeyValid) {
-      const { code, message } = statuses.APE_KEY_INVALID;
-      throw new MonkeyError(code, message);
-    }
-
-    await updateLastUsedOn(targetApeKey.uid, keyId);
-
-    return {
-      type: "ApeKey",
-      uid: targetApeKey.uid,
-      email: "",
-    };
-  } catch (error) {
-    if (!(error instanceof MonkeyError)) {
-      const { code, message } = statuses.APE_KEY_MALFORMED;
-      throw new MonkeyError(code, message);
-    }
-
-    throw error;
+  if (
+    keyId === undefined ||
+    keyId === "" ||
+    apeKey === undefined ||
+    apeKey === ""
+  ) {
+    throw new MonkeyError(400, "Malformed ApeKey");
   }
+
+  // Anything that fails after this is not the key's fault, e.g. the database
+  // being down. Let it through, so that it's logged and answered as a 5xx.
+  if (!ObjectId.isValid(keyId)) {
+    const { code, message } = statuses.APE_KEY_MALFORMED;
+    throw new MonkeyError(code, message);
+  }
+
+  const targetApeKey = await getApeKey(keyId);
+  if (!targetApeKey) {
+    throw new MonkeyError(404, "ApeKey not found");
+  }
+
+  if (targetApeKey.blocked) {
+    const { code, message } = statuses.APE_KEY_BLOCKED;
+    throw new MonkeyError(code, message);
+  }
+
+  if (!targetApeKey.enabled) {
+    const { code, message } = statuses.APE_KEY_INACTIVE;
+    throw new MonkeyError(code, message);
+  }
+
+  const isKeyValid = await compare(apeKey, targetApeKey.hash);
+  if (!isKeyValid) {
+    const { code, message } = statuses.APE_KEY_INVALID;
+    throw new MonkeyError(code, message);
+  }
+
+  await updateLastUsedOn(targetApeKey.uid, keyId);
+
+  return {
+    type: "ApeKey",
+    uid: targetApeKey.uid,
+    email: "",
+  };
 }
 
 async function authenticateWithUid(token: string): Promise<DecodedToken> {

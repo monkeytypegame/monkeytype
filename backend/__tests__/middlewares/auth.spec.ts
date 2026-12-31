@@ -5,7 +5,7 @@ import { DecodedIdToken } from "firebase-admin/auth";
 import { NextFunction, Request, Response } from "express";
 import { getCachedConfiguration } from "../../src/init/configuration";
 import * as ApeKeys from "../../src/dal/ape-keys";
-import { ObjectId } from "mongodb";
+import { MongoNetworkError, ObjectId } from "mongodb";
 import { hashSync } from "bcrypt";
 import MonkeyError from "../../src/utils/error";
 import * as Misc from "../../src/utils/misc";
@@ -39,6 +39,7 @@ const mockApeKey = {
   useCount: 0,
   enabled: true,
 };
+const encodedApeKey = encodeApeKey(`${mockApeKey._id.toHexString()}.key`);
 vi.spyOn(ApeKeys, "getApeKey").mockResolvedValue(mockApeKey);
 vi.spyOn(ApeKeys, "updateLastUsedOn").mockResolvedValue();
 const isDevModeMock = vi.spyOn(Misc, "isDevEnvironment");
@@ -137,7 +138,7 @@ describe("middlewares/auth", () => {
     it("should allow the request if apeKey is supported", async () => {
       //WHEN
       const result = await authenticate(
-        { headers: { authorization: "ApeKey aWQua2V5" } },
+        { headers: { authorization: `ApeKey ${encodedApeKey}` } },
         { acceptApeKeys: true },
       );
 
@@ -152,7 +153,7 @@ describe("middlewares/auth", () => {
       //WHEN
       await expect(async () =>
         authenticate(
-          { headers: { authorization: "ApeKey aWQua2V5" } },
+          { headers: { authorization: `ApeKey ${encodedApeKey}` } },
           { acceptApeKeys: false },
         ),
       ).rejects.toThrow("This endpoint does not accept ApeKeys");
@@ -173,7 +174,7 @@ describe("middlewares/auth", () => {
       //WHEN
       await expect(async () =>
         authenticate(
-          { headers: { authorization: "ApeKey aWQua2V5" } },
+          { headers: { authorization: `ApeKey ${encodedApeKey}` } },
           options,
         ),
       ).rejects.toMatchObject({
@@ -184,6 +185,39 @@ describe("middlewares/auth", () => {
       //THEN
       expect(ApeKeys.updateLastUsedOn).not.toHaveBeenCalled();
     });
+    it.each([
+      ["not base64", "%%%", 400],
+      ["without a separator", encodeApeKey("nope"), 400],
+      ["with an invalid id", encodeApeKey("id.key"), 472],
+    ])("should fail with an apeKey %s", async (_name, key, status) => {
+      vi.mocked(ApeKeys.getApeKey).mockClear();
+
+      await expect(
+        authenticate(
+          { headers: { authorization: `ApeKey ${key}` } },
+          { acceptApeKeys: true },
+        ),
+      ).rejects.toMatchObject({ status });
+
+      expect(ApeKeys.getApeKey).not.toHaveBeenCalled();
+    });
+    it.each([
+      ["finding the key", vi.mocked(ApeKeys.getApeKey)],
+      ["updating its last use", vi.mocked(ApeKeys.updateLastUsedOn)],
+    ])(
+      "should not blame the apeKey if the database fails when %s",
+      async (_name, method) => {
+        const error = new MongoNetworkError("connection closed");
+        method.mockRejectedValueOnce(error);
+
+        await expect(
+          authenticate(
+            { headers: { authorization: `ApeKey ${encodedApeKey}` } },
+            { acceptApeKeys: true },
+          ),
+        ).rejects.toBe(error);
+      },
+    );
     it("should fail with apeKey if apeKeys are disabled", async () => {
       //GIVEN
 
@@ -192,7 +226,7 @@ describe("middlewares/auth", () => {
       //WHEN
       await expect(async () =>
         authenticate(
-          { headers: { authorization: "ApeKey aWQua2V5" } },
+          { headers: { authorization: `ApeKey ${encodedApeKey}` } },
           { acceptApeKeys: false },
         ),
       ).rejects.toThrow("ApeKeys are not being accepted at this time");
@@ -227,7 +261,7 @@ describe("middlewares/auth", () => {
     it("should allow the request with apeKey on public endpoint", async () => {
       //WHEN
       const result = await authenticate(
-        { headers: { authorization: "ApeKey aWQua2V5" } },
+        { headers: { authorization: `ApeKey ${encodedApeKey}` } },
         { isPublic: true },
       );
 
@@ -396,7 +430,7 @@ describe("middlewares/auth", () => {
     it("should allow the request with apeKey on dev public endpoint", async () => {
       //WHEN
       const result = await authenticate(
-        { headers: { authorization: "ApeKey aWQua2V5" } },
+        { headers: { authorization: `ApeKey ${encodedApeKey}` } },
         { acceptApeKeys: true, isPublicOnDev: true },
       );
 
@@ -416,7 +450,7 @@ describe("middlewares/auth", () => {
 
       //WHEN
       const result = await authenticate(
-        { headers: { authorization: "ApeKey aWQua2V5" } },
+        { headers: { authorization: `ApeKey ${encodedApeKey}` } },
         { acceptApeKeys: true, isPublicOnDev: true },
       );
 
@@ -455,7 +489,7 @@ describe("middlewares/auth", () => {
       //WHEN
       isDevModeMock.mockReturnValue(false);
       const result = await authenticate(
-        { headers: { authorization: "ApeKey aWQua2V5" } },
+        { headers: { authorization: `ApeKey ${encodedApeKey}` } },
         { acceptApeKeys: true, isPublicOnDev: true },
       );
 
@@ -589,6 +623,10 @@ describe("middlewares/auth", () => {
     });
   });
 });
+
+function encodeApeKey(decoded: string): string {
+  return Buffer.from(decoded).toString("base64url");
+}
 
 async function authenticate(
   request: Partial<Request>,
