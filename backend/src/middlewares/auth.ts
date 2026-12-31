@@ -35,6 +35,20 @@ const DEFAULT_OPTIONS: RequestAuthenticationOptions = {
   isPublicOnDev: false,
 };
 
+const AUTH_SCHEMES = ["Bearer", "ApeKey", "Uid"] as const;
+
+/**
+ * Which kind of login a request has, safe to use in logs and metrics.
+ * Never use the scheme itself: clients that forget it send their key instead.
+ */
+export function getAuthScheme(
+  authHeader: string | undefined,
+): (typeof AUTH_SCHEMES)[number] | "None" | "Other" {
+  if (authHeader === undefined || authHeader === "") return "None";
+  const scheme = authHeader.split(" ")[0];
+  return AUTH_SCHEMES.find((it) => it === scheme) ?? "Other";
+}
+
 /**
  * Authenticate request based on the auth settings of the route.
  * By default a Bearer token with user authentication is required.
@@ -55,7 +69,6 @@ export function authenticateTsRestRequest<
 
     const startTime = performance.now();
     let token: DecodedToken;
-    let authType = "None";
 
     const isPublic =
       options.isPublic === true ||
@@ -96,10 +109,8 @@ export function authenticateTsRestRequest<
         decodedToken: token,
       };
     } catch (error) {
-      authType = authHeader?.split(" ")[0] ?? "None";
-
       recordAuthTime(
-        authType,
+        getAuthScheme(authHeader),
         "failure",
         Math.round(performance.now() - startTime),
         req,
@@ -157,7 +168,7 @@ async function authenticateWithAuthHeader(
   throw new MonkeyError(
     401,
     "Unknown authentication scheme",
-    `The authentication scheme "${authScheme}" is not implemented`,
+    "The authentication scheme is not implemented",
   );
 }
 

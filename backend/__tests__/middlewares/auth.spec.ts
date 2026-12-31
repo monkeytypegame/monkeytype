@@ -301,7 +301,7 @@ describe("middlewares/auth", () => {
       //THEH
       expect(prometheusIncrementAuthMock).not.toHaveBeenCalled();
       expect(prometheusRecordAuthTimeMock).toHaveBeenCalledWith(
-        "",
+        "None",
         "failure",
         expect.anything(),
         expect.anything(),
@@ -327,13 +327,25 @@ describe("middlewares/auth", () => {
       await expect(async () =>
         authenticate({ headers: { authorization: "unknown format" } }),
       ).rejects.toThrow(
-        'Unknown authentication scheme\nStack: The authentication scheme "unknown" is not implemented',
+        "Unknown authentication scheme\nStack: The authentication scheme is not implemented",
       );
 
       //THEH
       expect(prometheusIncrementAuthMock).not.toHaveBeenCalled();
       expect(prometheusRecordAuthTimeMock).toHaveBeenCalledWith(
-        "unknown",
+        "Other",
+        "failure",
+        expect.anything(),
+        expect.anything(),
+      );
+    });
+    it("should not record a key that was sent without a scheme", async () => {
+      await expect(async () =>
+        authenticate({ headers: { authorization: "secretKey" } }),
+      ).rejects.toThrow("Missing authentication token");
+
+      expect(prometheusRecordAuthTimeMock).toHaveBeenCalledExactlyOnceWith(
+        "Other",
         "failure",
         expect.anything(),
         expect.anything(),

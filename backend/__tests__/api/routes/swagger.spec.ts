@@ -177,7 +177,8 @@ describe("swagger stats", () => {
       ["longestreq", "/ok", `Bearer ${TOKEN}`, "Bearer"],
       ["lasterrors", "/fail", `ApeKey ${APE_KEY}`, "ApeKey"],
       ["longestreq", "/ok", `ApeKey ${APE_KEY}`, "ApeKey"],
-      ["lasterrors", "/fail", TOKEN, undefined],
+      ["lasterrors", "/fail", TOKEN, "Other"],
+      ["lasterrors", "/fail", `${APE_KEY} x`, "Other"],
     ] as const)(
       "should not contain sensitive data in %s (%s, %s)",
       async (field, path, authorization, expectedAuth) => {

@@ -4,6 +4,7 @@ import {
   RequestResponseRecord,
 } from "swagger-stats";
 import { createHash, timingSafeEqual } from "crypto";
+import { getAuthScheme } from "../../middlewares/auth";
 import { isDevEnvironment } from "../../utils/misc";
 import { readFileSync } from "fs";
 import Logger from "../../utils/logger";
@@ -112,10 +113,10 @@ function removeSensitiveData(record: RequestResponseRecord): void {
     const value = request.headers?.[name];
     if (typeof value === "string") headers[name] = value;
   }
-  // "Bearer" or "ApeKey", without the token
+  // only the kind of login, without the token
   const authHeader = request.headers?.authorization;
-  if (typeof authHeader === "string" && authHeader.includes(" ")) {
-    headers["authorization"] = authHeader.split(" ")[0] ?? "";
+  if (typeof authHeader === "string") {
+    headers["authorization"] = getAuthScheme(authHeader);
   }
 
   record.http.request = {
