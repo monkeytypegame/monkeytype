@@ -1,8 +1,8 @@
 import "dotenv/config";
-import { Counter, Histogram, Gauge } from "prom-client";
+import { Counter, Histogram, Gauge, register } from "prom-client";
+import registerEventLoopLag from "prom-client/lib/metrics/eventLoopLag.js";
 import { CompletedEvent } from "@monkeytype/schemas/results";
 import { Request } from "express";
-import { monitorEventLoopDelay } from "perf_hooks";
 
 const auth = new Counter({
   name: "api_request_auth_total",
@@ -337,19 +337,11 @@ export function recordTimeToCompleteJob(
   timeToCompleteJobCount.inc({ queueName, jobName });
 }
 
-const eventLoopDelay = monitorEventLoopDelay({ resolution: 10 });
-eventLoopDelay.enable();
-
-// oxlint-disable-next-line no-new
-new Gauge({
-  // the name prom-client's default metrics use, Tribe has it too
-  name: "nodejs_eventloop_lag_p99_seconds",
-  help: "The 99th percentile of the event loop delays since the last scrape",
-  collect() {
-    this.set(eventLoopDelay.percentile(99) / 1e9);
-    eventLoopDelay.reset();
-  },
-});
+// nodejs_eventloop_lag_*, Tribe has them too. Only this one of prom-client's
+// default metrics, the others would repeat what we already have about the
+// process.
+// oxlint-disable-next-line no-unsafe-call -- prom-client has no types for it
+registerEventLoopLag(register);
 
 // Every label value adds a series per bucket, and serializing too many blocks
 // the event loop on every scrape. Keep these few and never add paths, uids or

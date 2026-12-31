@@ -1,11 +1,26 @@
 import type { NextFunction, Request, Response } from "express";
 import { ExpressRequestWithContext } from "../api/types";
 import Logger from "../utils/logger";
-import { runWithTiming } from "../utils/request-timing";
+import {
+  runWithTiming,
+  SLOW_REQUEST_MS,
+  type RequestTiming,
+} from "../utils/request-timing";
+
+type EndedRequest = {
+  method: string;
+  /** e.g. /users/:uidOrName/profile, or "unmatched". Safe to use as a label. */
+  route: string;
+  /** Like nginx, 499 if the client gave up. */
+  status: number;
+  durationMs: number;
+  uid: string;
+  timing: RequestTiming;
+};
 
 /**
- * Measures requests and logs the slow ones. Has to be the first middleware, so
- * that it covers all others.
+ * Measures requests. Has to be the first middleware, so that it covers all
+ * others.
  */
 export function requestTimingMiddleware(
   req: Request,
@@ -15,41 +30,49 @@ export function requestTimingMiddleware(
   runWithTiming((timing) => {
     // unlike "finish", this also happens when the client gives up
     res.once("close", () => {
-      if (!timing.isSlow) return;
-
-      const { decodedToken } = (req as Partial<ExpressRequestWithContext>)
-        .ctx ?? { decodedToken: undefined };
-      const uid = decodedToken?.uid.replace(/\s+/g, "") ?? "";
-      // like nginx, 499 if the client gave up
-      const status = res.writableFinished ? res.statusCode : 499;
-
-      // The log pipeline parses this format, see api/alloy/config.alloy in the
-      // infrastructure repo. Change both together.
-      Logger.info(
-        [
-          "slow_request",
-          uid,
-          [
-            status,
-            req.method,
-            getRoute(req),
-            `request_id=${timing.id}`,
-            `total_ms=${Math.round(timing.totalMs)}`,
-            `auth_ms=${Math.round(timing.auth.ms)}`,
-            `mongodb_ms=${Math.round(timing.mongodb.ms)}`,
-            `mongodb_calls=${timing.mongodb.calls}`,
-            `redis_ms=${Math.round(timing.redis.ms)}`,
-            `redis_calls=${timing.redis.calls}`,
-          ].join(" "),
-        ].join("\t"),
-      );
+      const { ctx } = req as Partial<ExpressRequestWithContext>;
+      onRequestEnd({
+        method: req.method,
+        route: getRoute(req),
+        status: res.writableFinished ? res.statusCode : 499,
+        durationMs: timing.totalMs,
+        uid: ctx?.decodedToken.uid ?? "",
+        timing,
+      });
     });
 
     next();
   });
 }
 
-/** e.g. /users/:uidOrName/profile. Never the url, it can have secrets in it. */
+/** Runs once for every request, the place for everything that records them. */
+function onRequestEnd(request: EndedRequest): void {
+  if (request.durationMs > SLOW_REQUEST_MS) logSlowRequest(request);
+}
+
+/**
+ * The log pipeline parses this format, see api/alloy/config.alloy in the
+ * infrastructure repo. Change both together.
+ */
+function logSlowRequest(request: EndedRequest): void {
+  const { method, route, status, durationMs, uid, timing } = request;
+  const details = [
+    status,
+    method,
+    route,
+    `request_id=${timing.id}`,
+    `total_ms=${Math.round(durationMs)}`,
+    `auth_ms=${Math.round(timing.auth.ms)}`,
+    `mongodb_ms=${Math.round(timing.mongodb.ms)}`,
+    `mongodb_calls=${timing.mongodb.calls}`,
+    `redis_ms=${Math.round(timing.redis.ms)}`,
+    `redis_calls=${timing.redis.calls}`,
+  ].join(" ");
+
+  Logger.info(`slow_request\t${uid.replace(/\s+/g, "")}\t${details}`);
+}
+
+/** Never the url, it can have secrets in it. */
 function getRoute(req: Request): string {
   // for some reason route is not in the types
   // oxlint-disable-next-line no-unsafe-member-access

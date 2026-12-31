@@ -34,7 +34,7 @@ class Stopwatch {
 }
 
 /** Auth includes the MongoDB calls it makes, so the parts can overlap. */
-class RequestTiming {
+export class RequestTiming {
   readonly id = randomUUID();
   readonly auth = new Stopwatch();
   readonly mongodb = new Stopwatch();
