@@ -67,10 +67,12 @@ export async function updateUserPassword(
   uid: string,
   password: string,
 ): Promise<UserRecord> {
-  await revokeTokensByUid(uid);
-  return await FirebaseAdmin().auth().updateUser(uid, {
+  // revoke last, a refused password must not sign the user out
+  const user = await FirebaseAdmin().auth().updateUser(uid, {
     password,
   });
+  await revokeTokensByUid(uid);
+  return user;
 }
 
 export async function deleteUser(uid: string): Promise<void> {

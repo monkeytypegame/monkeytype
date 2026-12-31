@@ -1539,6 +1539,58 @@ describe("user controller test", () => {
         validationErrors: ["Unrecognized key(s) in object: 'extra'"],
       });
     });
+    describe("when firebase refuses the password", () => {
+      const internalError = (message: string): object => ({
+        code: "auth/internal-error",
+        codePrefix: "auth",
+        errorInfo: { code: "auth/internal-error", message },
+      });
+
+      it.each([
+        {
+          details:
+            "Missing password requirements: [Password must contain a lower case character, Password must contain a numeric character]",
+          expected:
+            "Password must contain a lower case character, Password must contain a numeric character",
+        },
+        {
+          details: "something new",
+          expected: "Password does not meet the requirements",
+        },
+      ])(
+        "should tell the user what is missing: $expected",
+        async ({ details, expected }) => {
+          //GIVEN
+          updatePasswordMock.mockRejectedValue(
+            internalError(
+              `${details} Raw server response: "{"error":{"code":400,"message":"PASSWORD_DOES_NOT_MEET_REQUIREMENTS : ${details}"}}"`,
+            ),
+          );
+
+          //WHEN
+          const { body } = await mockApp
+            .patch("/users/password")
+            .set("Authorization", `Bearer ${uid}`)
+            .send({ newPassword: "SW0RDF!SH" })
+            .expect(400);
+
+          //THEN
+          expect(body.message).toEqual(expected);
+        },
+      );
+
+      it("should keep other firebase errors as server errors", async () => {
+        updatePasswordMock.mockRejectedValue(
+          internalError("An internal error has occurred."),
+        );
+
+        await mockApp
+          .patch("/users/password")
+          .set("Authorization", `Bearer ${uid}`)
+          .send({ newPassword: "sw0rdf1sh" })
+          .expect(500);
+      });
+    });
     it("should fail with password too short", async () => {
       //WHEN
       const { body } = await mockApp

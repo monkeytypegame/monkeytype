@@ -1,6 +1,7 @@
 import * as UserDAL from "../../dal/user";
 import MonkeyError, {
   getErrorMessage,
+  getMissingPasswordRequirements,
   isFirebaseError,
 } from "../../utils/error";
 import { MonkeyResponse } from "../../utils/monkey-response";
@@ -454,7 +455,13 @@ export async function updatePassword(
   const { uid } = req.ctx.decodedToken;
   const { newPassword } = req.body;
 
-  await AuthUtil.updateUserPassword(uid, newPassword);
+  try {
+    await AuthUtil.updateUserPassword(uid, newPassword);
+  } catch (e) {
+    const missing = getMissingPasswordRequirements(e);
+    if (missing === undefined) throw e;
+    throw new MonkeyError(400, missing);
+  }
 
   return new MonkeyResponse("Password updated", null);
 }
