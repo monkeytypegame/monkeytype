@@ -579,10 +579,15 @@ export async function getUser(req: MonkeyRequest): Promise<GetUserResponse> {
     testActivity,
   };
 
+  const { data: passwordUpdatedAt } = await tryCatch(
+    AuthUtil.getPasswordUpdatedAt(uid),
+  );
+
   return new MonkeyResponse("User data retrieved", {
     ...userData,
     inboxUnreadSize: inboxUnreadSize,
     tribeTicket: await signTribeTicket(uid, userInfo),
+    passwordUpdatedAt: passwordUpdatedAt ?? undefined,
   });
 }
 

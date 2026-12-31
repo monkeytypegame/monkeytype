@@ -41,6 +41,7 @@ export const GetUserResponseSchema = responseWithData(
   UserSchema.extend({
     inboxUnreadSize: z.number().int().nonnegative(),
     tribeTicket: z.string().optional(),
+    passwordUpdatedAt: z.number().optional(),
   }),
 );
 export type GetUserResponse = z.infer<typeof GetUserResponseSchema>;
