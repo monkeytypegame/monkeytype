@@ -34,8 +34,12 @@ export async function getApeKey(keyId: string): Promise<DBApeKey | null> {
   return await getApeKeysCollection().findOne({ _id: new ObjectId(keyId) });
 }
 
+/** Without blocked keys, so users can always replace them. */
 export async function countApeKeysForUser(uid: string): Promise<number> {
-  return getApeKeysCollection().countDocuments({ uid });
+  return getApeKeysCollection().countDocuments({
+    uid,
+    blocked: { $ne: true },
+  });
 }
 
 export async function addApeKey(apeKey: DBApeKey): Promise<string> {

@@ -6,6 +6,7 @@ import {
   type Logger as LoggerType,
 } from "winston";
 import { resolve } from "path";
+import { redactText } from "./redact";
 
 const errorColor = chalk.red.bold;
 const warningColor = chalk.yellow.bold;
@@ -27,7 +28,7 @@ const timestampFormat = format.timestamp({
 });
 
 const simpleOutputFormat = format.printf((log) => {
-  return `${log["timestamp"]}\t${log.level}: ${log.message}`;
+  return `${log["timestamp"]}\t${log.level}: ${redactText(String(log.message))}`;
 });
 
 const coloredOutputFormat = format.printf((log) => {
@@ -45,7 +46,7 @@ const coloredOutputFormat = format.printf((log) => {
       break;
   }
 
-  return `${log["timestamp"]}\t${color(log.message)}`;
+  return `${log["timestamp"]}\t${color(redactText(String(log.message)))}`;
 });
 
 const fileFormat = format.combine(timestampFormat, simpleOutputFormat);

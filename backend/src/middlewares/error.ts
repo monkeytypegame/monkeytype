@@ -1,6 +1,7 @@
 import * as db from "../init/db";
 import { v4 as uuidv4 } from "uuid";
 import Logger from "../utils/logger";
+import { redact } from "../utils/redact";
 import MonkeyError, { getErrorMessage } from "../utils/error";
 import { getKey, incrementBadAuth } from "./rate-limit";
 import type { NextFunction, Response } from "express";
@@ -151,11 +152,11 @@ async function errorHandlingMiddleware(
           timestamp: Date.now(),
           status: status,
           uid,
-          message: error.message,
-          stack: error.stack,
-          endpoint: req.originalUrl,
+          message: redact(error.message),
+          stack: redact(error.stack),
+          endpoint: redact(req.originalUrl),
           method: req.method,
-          url: req.url,
+          url: redact(req.url),
         });
       } catch (e) {
         Logger.error("Logging to db failed.");

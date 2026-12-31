@@ -25,6 +25,10 @@ vi.mock("../../src/ts/utils/version", () => ({
 vi.mock("../../src/ts/elements/merch-banner", () => ({
   showIfNotClosedBefore: vi.fn(),
 }));
+vi.mock("../../src/ts/elements/security-banner", () => ({
+  isRunning: () => true,
+  showIfNotClosedBefore: vi.fn(),
+}));
 vi.mock("../../src/ts/elements/psa", () => ({ init: vi.fn() }));
 vi.mock("../../src/ts/states/connection", () => ({ initConnection: vi.fn() }));
 vi.mock("../../src/ts/ape/server-configuration", () => ({
@@ -37,6 +41,7 @@ import { boot } from "../../src/ts/boot";
 import { loadFromLocalStorage } from "../../src/ts/config/lifecycle";
 import { startAuth } from "../../src/ts/auth/actions";
 import * as MerchBanner from "../../src/ts/elements/merch-banner";
+import * as SecurityBanner from "../../src/ts/elements/security-banner";
 import * as Psa from "../../src/ts/elements/psa";
 import { initConnection } from "../../src/ts/states/connection";
 import { isAppReady } from "../../src/ts/states/core";
@@ -59,7 +64,9 @@ describe("boot", () => {
     await booted;
 
     expect(isAppReady()).toBe(true);
-    expect(MerchBanner.showIfNotClosedBefore).toHaveBeenCalledOnce();
+    expect(SecurityBanner.showIfNotClosedBefore).toHaveBeenCalledOnce();
+    // hidden while the security banner runs
+    expect(MerchBanner.showIfNotClosedBefore).not.toHaveBeenCalled();
     expect(ServerConfiguration.sync).toHaveBeenCalledOnce();
   });
 });

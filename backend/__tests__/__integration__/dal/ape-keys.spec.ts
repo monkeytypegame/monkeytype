@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { ObjectId } from "mongodb";
 import {
   addApeKey,
+  countApeKeysForUser,
   DBApeKey,
   editApeKey,
   getApeKey,
@@ -25,6 +26,17 @@ describe("ApeKeysDal", () => {
       expect(read).toEqual({
         ...apeKey,
       });
+    });
+  });
+
+  describe("countApeKeysForUser", () => {
+    it("should not count blocked keys", async () => {
+      const uid = new ObjectId().toHexString();
+      await addApeKey(buildApeKey({ uid }));
+      await addApeKey(buildApeKey({ uid, blocked: false }));
+      await addApeKey(buildApeKey({ uid, blocked: true }));
+
+      expect(await countApeKeysForUser(uid)).toBe(2);
     });
   });
 
