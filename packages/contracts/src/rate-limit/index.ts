@@ -160,6 +160,11 @@ export const limits = {
     max: 100,
   },
 
+  resultsTagsBatchUpdate: {
+    window: "hour",
+    max: 30,
+  },
+
   resultsLeaderboardGet: {
     window: "hour",
     max: 60,

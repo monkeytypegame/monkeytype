@@ -558,6 +558,202 @@ describe("result controller test", () => {
       });
     });
   });
+  describe("updateTagsBatch", () => {
+    const updateTagsBatchMock = vi.spyOn(ResultDal, "updateTagsBatch");
+    const getResultsByIdsMock = vi.spyOn(ResultDal, "getResultsByIds");
+    const getUserPartialMock = vi.spyOn(UserDal, "getPartialUser");
+    const checkIfTagPbMock = vi.spyOn(UserDal, "checkIfTagPb");
+
+    afterEach(() => {
+      [
+        updateTagsBatchMock,
+        getResultsByIdsMock,
+        getUserPartialMock,
+        checkIfTagPbMock,
+      ].forEach((it) => it.mockReset());
+    });
+
+    it("should add and remove tags and check tag pbs", async () => {
+      //GIVEN
+      const first = givenDbResult(uid);
+      const second = givenDbResult(uid);
+      const resultIds = [first._id.toHexString(), second._id.toHexString()];
+      const addTagIds = [new ObjectId().toHexString()];
+      const removeTagIds = [new ObjectId().toHexString()];
+      const partialUser = { tags: [] };
+      updateTagsBatchMock.mockResolvedValue({} as any);
+      getResultsByIdsMock.mockResolvedValue([first, second]);
+      getUserPartialMock.mockResolvedValue(partialUser as any);
+      checkIfTagPbMock
+        .mockResolvedValueOnce([addTagIds[0] as string])
+        .mockResolvedValueOnce([addTagIds[0] as string]);
+
+      //WHEN
+      const { body } = await mockApp
+        .patch("/results/tags/batch")
+        .set("Authorization", `Bearer ${uid}`)
+        .send({ resultIds, addTagIds, removeTagIds })
+        .expect(200);
+
+      //THEN
+      expect(body.message).toEqual("Result tags updated");
+      expect(body.data).toEqual({ tagPbs: addTagIds });
+      expect(updateTagsBatchMock).toHaveBeenCalledWith(
+        uid,
+        resultIds,
+        addTagIds,
+        removeTagIds,
+      );
+      expect(getResultsByIdsMock).toHaveBeenCalledWith(uid, resultIds);
+      expect(checkIfTagPbMock).toHaveBeenCalledTimes(2);
+      expect(checkIfTagPbMock).toHaveBeenCalledWith(uid, partialUser, first);
+      expect(checkIfTagPbMock).toHaveBeenCalledWith(uid, partialUser, second);
+    });
+
+    it("should apply defaults on missing data", async () => {
+      //GIVEN
+      const result = givenDbResult(uid);
+      const partialResult = omit(result, [
+        "difficulty",
+        "language",
+        "funbox",
+        "lazyMode",
+        "punctuation",
+        "numbers",
+      ]);
+      updateTagsBatchMock.mockResolvedValue({} as any);
+      getResultsByIdsMock.mockResolvedValue([partialResult]);
+      getUserPartialMock.mockResolvedValue({ tags: [] } as any);
+      checkIfTagPbMock.mockResolvedValue([]);
+
+      //WHEN
+      await mockApp
+        .patch("/results/tags/batch")
+        .set("Authorization", `Bearer ${uid}`)
+        .send({
+          resultIds: [result._id.toHexString()],
+          addTagIds: [new ObjectId().toHexString()],
+          removeTagIds: [],
+        })
+        .expect(200);
+
+      //THEN
+      expect(checkIfTagPbMock).toHaveBeenCalledWith(uid, expect.anything(), {
+        ...result,
+        difficulty: "normal",
+        language: "english",
+        funbox: [],
+        lazyMode: false,
+        punctuation: false,
+        numbers: false,
+      });
+    });
+
+    it("should skip the tag pb check when only removing tags", async () => {
+      //GIVEN
+      updateTagsBatchMock.mockResolvedValue({} as any);
+
+      //WHEN
+      const { body } = await mockApp
+        .patch("/results/tags/batch")
+        .set("Authorization", `Bearer ${uid}`)
+        .send({
+          resultIds: [new ObjectId().toHexString()],
+          addTagIds: [],
+          removeTagIds: [new ObjectId().toHexString()],
+        })
+        .expect(200);
+
+      //THEN
+      expect(body.data).toEqual({ tagPbs: [] });
+      expect(updateTagsBatchMock).toHaveBeenCalled();
+      expect(getResultsByIdsMock).not.toHaveBeenCalled();
+      expect(getUserPartialMock).not.toHaveBeenCalled();
+      expect(checkIfTagPbMock).not.toHaveBeenCalled();
+    });
+
+    it("should fail if a tag is both added and removed", async () => {
+      //GIVEN
+      const tagId = new ObjectId().toHexString();
+
+      //WHEN
+      const { body } = await mockApp
+        .patch("/results/tags/batch")
+        .set("Authorization", `Bearer ${uid}`)
+        .send({
+          resultIds: [new ObjectId().toHexString()],
+          addTagIds: [tagId],
+          removeTagIds: [tagId],
+        })
+        .expect(422);
+
+      //THEN
+      expect(body.message).toEqual(
+        "A tag can't be added and removed at the same time",
+      );
+      expect(updateTagsBatchMock).not.toHaveBeenCalled();
+    });
+
+    it("should fail with no result ids", async () => {
+      //WHEN
+      const { body } = await mockApp
+        .patch("/results/tags/batch")
+        .set("Authorization", `Bearer ${uid}`)
+        .send({ resultIds: [], addTagIds: [], removeTagIds: [] })
+        .expect(422);
+
+      //THEN
+      expect(body).toEqual({
+        message: "Invalid request data schema",
+        validationErrors: [
+          '"resultIds" Array must contain at least 1 element(s)',
+        ],
+      });
+    });
+
+    it("should fail with more than 100 result ids", async () => {
+      //WHEN
+      const { body } = await mockApp
+        .patch("/results/tags/batch")
+        .set("Authorization", `Bearer ${uid}`)
+        .send({
+          resultIds: Array.from({ length: 101 }, () =>
+            new ObjectId().toHexString(),
+          ),
+          addTagIds: [],
+          removeTagIds: [],
+        })
+        .expect(422);
+
+      //THEN
+      expect(body).toEqual({
+        message: "Invalid request data schema",
+        validationErrors: [
+          '"resultIds" Array must contain at most 100 element(s)',
+        ],
+      });
+    });
+
+    it("should fail with missing mandatory properties and unknown properties", async () => {
+      //WHEN
+      const { body } = await mockApp
+        .patch("/results/tags/batch")
+        .set("Authorization", `Bearer ${uid}`)
+        .send({ extra: "value" })
+        .expect(422);
+
+      //THEN
+      expect(body).toEqual({
+        message: "Invalid request data schema",
+        validationErrors: [
+          '"resultIds" Required',
+          '"addTagIds" Required',
+          '"removeTagIds" Required',
+          "Unrecognized key(s) in object: 'extra'",
+        ],
+      });
+    });
+  });
   describe("addResult", () => {
     //TODO improve test coverage for addResult
     const insertedId = new ObjectId();

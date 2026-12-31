@@ -21,3 +21,22 @@ export function showEditResultTagsModal(options: IdAndTags): void {
   setSelectedResult(options);
   showModal("EditResultTags");
 }
+
+type BatchSelection = {
+  results: IdAndTags[];
+  /** called after the tags were saved */
+  onSaved?: () => void;
+};
+const [getBatchSelection, setBatchSelection] =
+  createSignal<BatchSelection | null>(null);
+
+export { getBatchSelection };
+
+export function showBatchEditResultTagsModal(selection: BatchSelection): void {
+  if (selection.results.length === 0) {
+    showErrorNotification("Select at least one result to edit its tags");
+    return;
+  }
+  setBatchSelection(selection);
+  showModal("BatchEditResultTags");
+}

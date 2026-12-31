@@ -35,7 +35,7 @@ import { buildMonkeyMail } from "../../utils/monkey-mail";
 import * as WeeklyXpLeaderboard from "../../services/weekly-xp-leaderboard";
 import { UAParser } from "ua-parser-js";
 import { canFunboxGetPb } from "../../utils/pb";
-import { buildDbResult } from "../../utils/result";
+import { buildDbResult, type DBResult } from "../../utils/result";
 import { Configuration } from "@monkeytype/schemas/configuration";
 import { addImportantLog, addLog } from "../../dal/logs";
 import {
@@ -46,6 +46,8 @@ import {
   GetResultByIdResponse,
   GetResultsQuery,
   GetResultsResponse,
+  UpdateResultTagsBatchRequest,
+  UpdateResultTagsBatchResponse,
   UpdateResultTagsRequest,
   UpdateResultTagsResponse,
 } from "@monkeytype/contracts/results";
@@ -183,19 +185,60 @@ export async function updateTags(
 
   await ResultDAL.updateTags(uid, resultId, tagIds);
   const result = await ResultDAL.getResult(uid, resultId);
-
-  result.difficulty ??= "normal";
-  result.language ??= "english";
-  result.funbox ??= [];
-  result.lazyMode ??= false;
-  result.punctuation ??= false;
-  result.numbers ??= false;
+  applyLegacyResultDefaults(result);
 
   const user = await UserDAL.getPartialUser(uid, "update tags", ["tags"]);
   const tagPbs = await UserDAL.checkIfTagPb(uid, user, result);
   return new MonkeyResponse("Result tags updated", {
     tagPbs,
   });
+}
+
+export async function updateTagsBatch(
+  req: MonkeyRequest<undefined, UpdateResultTagsBatchRequest>,
+): Promise<UpdateResultTagsBatchResponse> {
+  const { uid } = req.ctx.decodedToken;
+  const { resultIds, addTagIds, removeTagIds } = req.body;
+
+  if (addTagIds.some((id) => removeTagIds.includes(id))) {
+    throw new MonkeyError(
+      422,
+      "A tag can't be added and removed at the same time",
+    );
+  }
+
+  await ResultDAL.updateTagsBatch(uid, resultIds, addTagIds, removeTagIds);
+
+  // removing tags never creates a tag pb
+  if (addTagIds.length === 0) {
+    return new MonkeyResponse("Result tags updated", { tagPbs: [] });
+  }
+
+  const user = await UserDAL.getPartialUser(uid, "update tags batch", ["tags"]);
+  const results = await ResultDAL.getResultsByIds(uid, resultIds);
+
+  // checkIfTagPb updates user.tags in place, so each result is compared
+  // against the pbs set by the results before it
+  const tagPbs = new Set<string>();
+  for (const result of results) {
+    applyLegacyResultDefaults(result);
+    for (const tagId of await UserDAL.checkIfTagPb(uid, user, result)) {
+      tagPbs.add(tagId);
+    }
+  }
+
+  return new MonkeyResponse("Result tags updated", {
+    tagPbs: [...tagPbs],
+  });
+}
+
+function applyLegacyResultDefaults(result: DBResult): void {
+  result.difficulty ??= "normal";
+  result.language ??= "english";
+  result.funbox ??= [];
+  result.lazyMode ??= false;
+  result.punctuation ??= false;
+  result.numbers ??= false;
 }
 
 export async function addResult(

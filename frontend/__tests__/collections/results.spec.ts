@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../src/ts/ape", () => ({
-  default: { results: { get: vi.fn() } },
+  default: { results: { get: vi.fn(), updateTagsBatch: vi.fn() } },
 }));
 
 import Ape from "../../src/ts/ape";
 import {
+  __testing,
   getLastResult,
+  updateTagsBatch,
   waitForResultsReady,
 } from "../../src/ts/collections/results";
 import { setTestUserId } from "../__harness__/auth-user";
@@ -27,7 +29,9 @@ async function waitFor(predicate: () => boolean, what: string): Promise<void> {
   }
 }
 
-function mockResults(ids: { _id: string; timestamp: number }[]): void {
+function mockResults(
+  ids: { _id: string; timestamp: number; tags?: string[] }[],
+): void {
   vi.mocked(Ape.results.get).mockResolvedValue({
     status: 200,
     body: {
@@ -73,5 +77,75 @@ describe("results collection: last result", () => {
     await waitForResultsReady();
     await waitFor(() => getLastResult() !== undefined, "user B's results");
     expect(getLastResult()?._id).toBe("b-only");
+  });
+});
+
+describe("results collection: batch tag update", () => {
+  beforeEach(async () => {
+    setTestUserId(null);
+    await flush();
+    vi.mocked(Ape.results.updateTagsBatch).mockReset();
+  });
+
+  function tagsById(): Record<string, string[]> {
+    return Object.fromEntries(
+      __testing.getResults().map((it) => [it._id, [...it.tags].sort()]),
+    );
+  }
+
+  async function givenResults(): Promise<void> {
+    mockResults([
+      { _id: "r1", timestamp: 1, tags: ["keep", "drop"] },
+      { _id: "r2", timestamp: 2, tags: [] },
+      { _id: "r3", timestamp: 3, tags: ["drop"] },
+    ]);
+    setTestUserId("user");
+    await waitForResultsReady();
+    await waitFor(() => getLastResult() !== undefined, "results");
+  }
+
+  it("adds and removes tags on the selected results only", async () => {
+    await givenResults();
+    vi.mocked(Ape.results.updateTagsBatch).mockResolvedValue({
+      status: 200,
+      body: { message: "", data: { tagPbs: [] } },
+    } as never);
+
+    await updateTagsBatch({
+      resultIds: ["r1", "r2"],
+      addTagIds: ["new"],
+      removeTagIds: ["drop"],
+    });
+
+    expect(Ape.results.updateTagsBatch).toHaveBeenCalledWith({
+      body: {
+        resultIds: ["r1", "r2"],
+        addTagIds: ["new"],
+        removeTagIds: ["drop"],
+      },
+    });
+    expect(tagsById()).toEqual({
+      r1: ["keep", "new"],
+      r2: ["new"],
+      r3: ["drop"],
+    });
+  });
+
+  it("rolls back when the request fails", async () => {
+    await givenResults();
+    vi.mocked(Ape.results.updateTagsBatch).mockResolvedValue({
+      status: 500,
+      body: { message: "nope" },
+    } as never);
+
+    await expect(
+      updateTagsBatch({
+        resultIds: ["r1"],
+        addTagIds: ["new"],
+        removeTagIds: [],
+      }),
+    ).rejects.toThrow("Failed to update result tags: nope");
+
+    expect(tagsById()["r1"]).toEqual(["drop", "keep"]);
   });
 });

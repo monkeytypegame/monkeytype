@@ -83,6 +83,24 @@ export type UpdateResultTagsResponse = z.infer<
   typeof UpdateResultTagsResponseSchema
 >;
 
+export const UPDATE_RESULT_TAGS_BATCH_MAX_RESULTS = 100;
+export const UpdateResultTagsBatchRequestSchema = z.object({
+  resultIds: z.array(IdSchema).min(1).max(UPDATE_RESULT_TAGS_BATCH_MAX_RESULTS),
+  addTagIds: z.array(IdSchema),
+  removeTagIds: z.array(IdSchema),
+});
+export type UpdateResultTagsBatchRequest = z.infer<
+  typeof UpdateResultTagsBatchRequestSchema
+>;
+export const UpdateResultTagsBatchResponseSchema = responseWithData(
+  z.object({
+    tagPbs: z.array(IdSchema),
+  }),
+);
+export type UpdateResultTagsBatchResponse = z.infer<
+  typeof UpdateResultTagsBatchResponseSchema
+>;
+
 export const GetLastResultResponseSchema = responseWithData(ResultSchema);
 export type GetLastResultResponse = z.infer<typeof GetLastResultResponseSchema>;
 
@@ -162,6 +180,20 @@ export const resultsContract = c.router(
       },
       metadata: meta({
         rateLimit: "resultsTagsUpdate",
+      }),
+    },
+    updateTagsBatch: {
+      summary: "update tags of multiple results",
+      description:
+        "Adds and removes tags on up to 100 results at once. Tags not listed are left untouched.",
+      method: "PATCH",
+      path: "/tags/batch",
+      body: UpdateResultTagsBatchRequestSchema.strict(),
+      responses: {
+        200: UpdateResultTagsBatchResponseSchema,
+      },
+      metadata: meta({
+        rateLimit: "resultsTagsBatchUpdate",
       }),
     },
     getLast: {
