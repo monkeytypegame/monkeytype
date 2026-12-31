@@ -1446,6 +1446,30 @@ describe("user controller test", () => {
 
       expect(userUpdateEmailMock).not.toHaveBeenCalled();
     });
+    it("should fail for other firebase errors", async () => {
+      //GIVEN
+      authUpdateEmailMock.mockRejectedValue({
+        code: "auth/internal-error",
+        codePrefix: "auth",
+        errorInfo: {
+          code: "auth/internal-error",
+          message: "An internal error has occurred.",
+        },
+      });
+
+      //WHEN
+      await mockApp
+        .patch("/users/email")
+        .set("Authorization", `Bearer ${uid}`)
+        .send({
+          newEmail: "newEmail@example.com",
+          previousEmail: "previousEmail@example.com",
+        })
+        .expect(500);
+
+      expect(userUpdateEmailMock).not.toHaveBeenCalled();
+      expect(addImportantLogMock).not.toHaveBeenCalled();
+    });
     it("should fail for unknown error", async () => {
       //GIVEN
       authUpdateEmailMock.mockRejectedValue({});

@@ -435,9 +435,8 @@ export async function updateEmail(
       } else if (e.code === "auth/invalid-user-token") {
         throw new MonkeyError(401, "Invalid user token", "update email", uid);
       }
-    } else {
-      throw e;
     }
+    throw e;
   }
 
   void addImportantLog(
