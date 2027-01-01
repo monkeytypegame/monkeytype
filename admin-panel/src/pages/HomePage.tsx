@@ -13,43 +13,50 @@ import { ToolLinks } from "../components/ToolLinks";
 import { UserSearch } from "../components/UserSearch";
 import { api, load } from "../lib/api";
 import { describeAction } from "../lib/format";
-import { can } from "../lib/me";
+import { can, Endpoint } from "../lib/me";
 import { useLoad } from "../lib/query";
 import { SWITCHES } from "../lib/switches";
 
 const SHOWN = 5;
 const HOUR = 60 * 60 * 1000;
 
+const CARDS: { needs: Endpoint; Content: () => JSXElement }[] = [
+  { needs: "getConfiguration", Content: SiteStatus },
+  { needs: "getReports", Content: Reports },
+  { needs: "getErrors", Content: Errors },
+  { needs: "getAuditLog", Content: AdminActions },
+  { needs: "getSystem", Content: Versions },
+  { needs: "getSystem", Content: Jobs },
+  { needs: "deletePsa", Content: Psas },
+];
+
 /** What needs attention, as far as the admin's level can see it. */
 export function HomePage(): JSXElement {
+  const cards = () => CARDS.filter((it) => can(it.needs));
   return (
     <Page title="home" fa={{ icon: "fa-home" }}>
       <UserSearch large />
       <Show when={can("getTools")}>
         <ToolLinks />
       </Show>
+      {/* stacked in columns, so a tall card leaves no gap next to it */}
       <div class="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
-        <Show when={can("getConfiguration")}>
-          <SiteStatus />
-        </Show>
-        <Show when={can("getReports")}>
-          <Reports />
-        </Show>
-        <Show when={can("getErrors")}>
-          <Errors />
-        </Show>
-        <Show when={can("getAuditLog")}>
-          <AdminActions />
-        </Show>
-        <Show when={can("getSystem")}>
-          <Versions />
-          <Jobs />
-        </Show>
-        <Show when={can("deletePsa")}>
-          <Card title="psas" fa={{ icon: "fa-bullhorn" }} to="/psas">
-            <PsaList />
-          </Card>
-        </Show>
+        <For each={[0, 1]}>
+          {(column) => (
+            <div class="contents xl:grid xl:min-w-0 xl:grid-cols-1 xl:gap-4">
+              <For each={cards()}>
+                {(card, index) => (
+                  <Show when={index() % 2 === column}>
+                    {/* keeps the order when there is only one column */}
+                    <div class="min-w-0" style={{ order: index() }}>
+                      <card.Content />
+                    </div>
+                  </Show>
+                )}
+              </For>
+            </div>
+          )}
+        </For>
       </div>
     </Page>
   );
@@ -92,6 +99,14 @@ function Card(
       </Show>
       {props.children}
     </section>
+  );
+}
+
+function Psas(): JSXElement {
+  return (
+    <Card title="psas" fa={{ icon: "fa-bullhorn" }} to="/psas">
+      <PsaList />
+    </Card>
   );
 }
 
