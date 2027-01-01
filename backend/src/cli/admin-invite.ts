@@ -8,6 +8,7 @@
 import "dotenv/config";
 import { AdminAccountNameSchema } from "@monkeytype/schemas/admin";
 import * as AdminAccountsDal from "../dal/admin-accounts";
+import * as AdminAuditDal from "../dal/admin-audit";
 import * as db from "../init/db";
 
 async function main(): Promise<void> {
@@ -20,6 +21,13 @@ async function main(): Promise<void> {
   await db.connect();
   const id = await AdminAccountsDal.create(name.data, "owner");
   const { token } = await AdminAccountsDal.createInvite(id);
+  await AdminAuditDal.add({
+    actor: "server",
+    action: "addAdmin",
+    success: true,
+    target: [name.data],
+    changes: [{ field: "level", to: "owner" }],
+  });
   const origin = process.env["ADMIN_PANEL_ORIGIN"] ?? "http://localhost:3002";
   console.log(`Valid for 24 hours, works once:\n${origin}/register#${token}`);
   await db.close();

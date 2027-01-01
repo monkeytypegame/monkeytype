@@ -75,7 +75,7 @@ import {
   hidePrivateData,
 } from "../../utils/private-data";
 import { MonkeyResponse } from "../../utils/monkey-response";
-import { RecordChanges } from "../admin-audit";
+import { addAuditEntry, RecordChanges } from "../admin-audit";
 import { MonkeyRequest } from "../types";
 import { applyConfiguration } from "./configuration";
 import { version } from "../../version";
@@ -101,10 +101,16 @@ export async function findUsers(
 export async function findUsersByEmail(
   req: MonkeyRequest<undefined, FindUsersByEmailRequest>,
 ): Promise<FindUsersResponse> {
-  return new MonkeyResponse(
-    "Users retrieved",
-    await UserDal.findUsers(["email"], req.body.value, req.body.partial),
-  );
+  const { value, partial } = req.body;
+  const users = await UserDal.findUsers(["email"], value, partial);
+  // tells whose email it is, so it's logged, but without the email
+  void addAuditEntry(req.ctx, {
+    action: "findUsersByEmail",
+    success: true,
+    target: users.slice(0, 10).map((it) => it.uid),
+    changes: [{ field: "found", to: users.length }],
+  });
+  return new MonkeyResponse("Users retrieved", users);
 }
 
 export async function getUser(

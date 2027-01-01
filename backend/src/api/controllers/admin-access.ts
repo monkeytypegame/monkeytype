@@ -12,6 +12,7 @@ import {
   RegisterPasskeyRequest,
   SetAdminLevelRequest,
 } from "@monkeytype/contracts/admin";
+import { tryCatch } from "@monkeytype/util/trycatch";
 import { ObjectId } from "mongodb";
 import * as AdminAccountsDal from "../../dal/admin-accounts";
 import { AdminSession } from "../../middlewares/context";
@@ -60,10 +61,17 @@ export async function login(
     challenge.challenge,
     passkey,
   );
-  if (counter === null) throw new MonkeyError(401, LOGIN_FAILED);
+  if (counter === null) {
+    logAccess(req, account, "signIn", false);
+    throw new MonkeyError(401, LOGIN_FAILED);
+  }
 
   await AdminAccountsDal.updatePasskeyUse(passkey.credentialId, counter);
-  return await startSession(account._id);
+  const { data: session, error } = await tryCatch(startSession(account._id));
+  // fails if they're locked out
+  logAccess(req, account, "signIn", error === null);
+  if (error !== null) throw error;
+  return session;
 }
 
 export async function getRegistrationOptions(
@@ -108,13 +116,27 @@ export async function register(
   const added = await AdminAccountsDal.addPasskey(account._id, invite, passkey);
   if (!added) throw new MonkeyError(401, INVITE_INVALID);
 
-  const { _id, name, level } = account;
+  logAccess(req, account, "addPasskey", true);
+  return await startSession(account._id);
+}
+
+/** Like withAuditLog, for those who don't have a session yet. */
+function logAccess(
+  req: Pick<MonkeyRequest, "ctx">,
+  { _id, name, level }: AdminAccountsDal.DBAdminAccount,
+  action: string,
+  success: boolean,
+): void {
   const admin = { accountId: _id.toHexString(), name, level };
-  const entry = { action: "addPasskey", success: true, target: name };
-  // there is an alert for this, like for the actions in withAuditLog
-  void addImportantLog("admin_action", entry, admin.accountId);
-  void addAuditEntry({ ...req.ctx, admin }, { ...entry, changes: [] });
-  return await startSession(_id);
+  void addImportantLog(
+    "admin_action",
+    { action, success, target: name },
+    admin.accountId,
+  );
+  void addAuditEntry(
+    { ...req.ctx, admin },
+    { action, success, target: [], changes: [] },
+  );
 }
 
 async function startSession(

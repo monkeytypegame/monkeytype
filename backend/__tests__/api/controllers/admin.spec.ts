@@ -14,6 +14,7 @@ import * as EventLogsDal from "../../../src/dal/event-logs";
 import * as LogsDal from "../../../src/dal/logs";
 import * as ReportDal from "../../../src/dal/report";
 import * as UserDal from "../../../src/dal/user";
+import MonkeyError from "../../../src/utils/error";
 import * as Deploys from "../../../src/services/deploys";
 import * as UserBan from "../../../src/services/user-ban";
 import * as UserDeletion from "../../../src/services/user-deletion";
@@ -152,6 +153,35 @@ describe("AdminController", () => {
 
       expect(body.data).toEqual({ session: "session", expiresAt: 5 });
       expect(createSessionMock).toHaveBeenCalledWith(accountId);
+      expect(auditMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          actor: "bob",
+          action: "signIn",
+          success: true,
+        }),
+      );
+    });
+
+    it("should log who fails to sign in, but not unknown passkeys", async () => {
+      getByPasskeyMock.mockResolvedValueOnce(null);
+      await mockApp.post("/admin/login").send(login).expect(401);
+      expect(auditMock).not.toHaveBeenCalled();
+
+      const failed = expect.objectContaining({
+        actor: "bob",
+        action: "signIn",
+        success: false,
+      });
+      verifyLoginMock.mockResolvedValueOnce(null);
+      await mockApp.post("/admin/login").send(login).expect(401);
+      expect(auditMock).toHaveBeenLastCalledWith(failed);
+
+      createSessionMock.mockRejectedValueOnce(
+        new MonkeyError(403, "You're locked out"),
+      );
+      await mockApp.post("/admin/login").send(login).expect(403);
+      expect(auditMock).toHaveBeenCalledTimes(2);
+      expect(auditMock).toHaveBeenLastCalledWith(failed);
     });
 
     it("should refuse an unknown passkey, a wrong signature and a used or foreign challenge", async () => {
@@ -395,6 +425,27 @@ describe("AdminController", () => {
         "b%40example.com",
       ]);
     });
+  });
+
+  it("should log email searches without the email", async () => {
+    signIn("owner");
+    vi.spyOn(UserDal, "findUsers").mockResolvedValueOnce([
+      { uid: "uid1", name: "user" },
+    ] as never);
+
+    await mockApp
+      .post("/admin/users/find-by-email")
+      .set("Authorization", "AdminSession 123")
+      .send({ value: "user@example.com", partial: false })
+      .expect(200);
+
+    expect(auditMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "findUsersByEmail",
+        target: ["uid1"],
+      }),
+    );
+    expect(JSON.stringify(auditMock.mock.calls)).not.toContain("example.com");
   });
 
   describe("actions", () => {
