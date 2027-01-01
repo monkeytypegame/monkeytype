@@ -310,20 +310,22 @@ export function UserActions(props: { user: AdminUser }): JSXElement {
     );
 
   return (
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-[repeat(auto-fit,minmax(14rem,1fr))]">
+    <div class="grid grid-cols-1 gap-4 rounded border-2 border-sub-alt p-2 sm:grid-cols-[repeat(auto-fit,minmax(14rem,1fr))]">
       <For each={GROUPS.filter((group) => inGroup(group).length > 0)}>
         {(group) => (
-          <div class="grid min-w-0 grid-cols-1 content-start gap-2">
-            <div class="text-xs text-sub">{group}</div>
+          <div class="grid min-w-0 grid-cols-1 content-start">
+            <div class="px-3 py-1 text-xs text-sub">{group}</div>
             <For each={inGroup(group)}>
               {(action) => (
                 <Button
+                  variant="text"
                   fa={{ icon: action.icon, fixedWidth: true }}
                   text={action.text}
                   class={cn(
-                    "justify-start text-left",
-                    action.danger &&
-                      "[--themable-button-text:var(--error-color)]",
+                    "justify-start px-3 text-left hover:bg-sub-alt",
+                    action.danger
+                      ? "[--themable-button-text:var(--error-color)]"
+                      : "[--themable-button-text:var(--text-color)]",
                   )}
                   onClick={() => action.onClick()}
                 />
