@@ -53,6 +53,10 @@ const fileFormat = format.combine(timestampFormat, simpleOutputFormat);
 
 const consoleFormat = format.combine(timestampFormat, coloredOutputFormat);
 
+const onlyExceptions = format((log) =>
+  log["exception"] === true ? log : false,
+);
+
 const logger = createLogger({
   levels: customLevels,
   transports: [
@@ -68,16 +72,16 @@ const logger = createLogger({
       maxsize: maxLogSize,
       format: fileFormat,
     }),
+    // not in exceptionHandlers, winston ignores the format of those
+    new transports.File({
+      filename: resolve(logFolderPath, "exceptions.log"),
+      format: format.combine(onlyExceptions(), fileFormat),
+      handleExceptions: true,
+    }),
     new transports.Console({
       level: "success",
       format: consoleFormat,
       handleExceptions: true,
-    }),
-  ],
-  exceptionHandlers: [
-    new transports.File({
-      filename: resolve(logFolderPath, "exceptions.log"),
-      format: fileFormat,
     }),
   ],
 });

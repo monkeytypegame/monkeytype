@@ -5,6 +5,7 @@ import * as db from "../../src/init/db";
 import errorHandlingMiddleware from "../../src/middlewares/error";
 import MonkeyError from "../../src/utils/error";
 import Logger from "../../src/utils/logger";
+import { redactText } from "../../src/utils/redact";
 import * as Misc from "../../src/utils/misc";
 
 describe("error middleware", () => {
@@ -48,13 +49,49 @@ describe("error middleware", () => {
     );
 
     expect(warningMock).toHaveBeenCalledExactlyOnceWith(
-      "Error: User not found\t404 GET /users/bob/profile ip=1.2.3.4 uid=uid1 client=v1.0 Stack: get user profile",
+      "Error: User not found\t404 GET /users/bob/profile ip=1.2.3.4 uid=uid1 client=v1.0 auth=None Stack: get user profile",
     );
     expect(errorMock).not.toHaveBeenCalled();
     expect(res.status).toHaveBeenCalledWith(404);
   });
 
-  it("leaves out missing uid, client version and stack", async () => {
+  it("logs country, user agent and only the kind of login", async () => {
+    await errorHandlingMiddleware(
+      new MonkeyError(401, "Unauthorized"),
+      request("", {
+        authorization: "ApeKey secret",
+        "cf-ipcountry": "DE",
+        "user-agent": "Some Tool/1.0\t(X11; id=1)",
+      }),
+      res,
+      vi.fn(),
+    );
+
+    expect(warningMock).toHaveBeenCalledExactlyOnceWith(
+      "Error: Unauthorized\t401 GET /users/bob/profile ip=1.2.3.4 country=DE agent=Some_Tool/1.0_(X11;_id=1) auth=ApeKey",
+    );
+  });
+
+  it.each(["Bearer", "ApeKey"])(
+    "logs a line for %s that is not redacted",
+    async (scheme) => {
+      await errorHandlingMiddleware(
+        new MonkeyError(500, "Real cause", "do thing", "uid1"),
+        request("uid1", {
+          authorization: `${scheme} secret`,
+          "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)",
+        }),
+        res,
+        vi.fn(),
+      );
+
+      const line = String(errorMock.mock.calls[0]?.[0]);
+      expect(line).toContain(` auth=${scheme} Stack: do thing`);
+      expect(redactText(line)).toBe(line);
+    },
+  );
+
+  it("leaves out what is missing", async () => {
     await errorHandlingMiddleware(
       new MonkeyError(429, "Limit reached"),
       request(),
@@ -63,8 +100,24 @@ describe("error middleware", () => {
     );
 
     expect(warningMock).toHaveBeenCalledExactlyOnceWith(
-      "Error: Limit reached\t429 GET /users/bob/profile ip=1.2.3.4",
+      "Error: Limit reached\t429 GET /users/bob/profile ip=1.2.3.4 auth=None",
     );
+  });
+
+  it("handles an unsupported content encoding as client error", async () => {
+    await errorHandlingMiddleware(
+      Object.assign(new Error("content encoding unsupported"), {
+        type: "encoding.unsupported",
+      }),
+      request(),
+      res,
+      vi.fn(),
+    );
+
+    expect(res.status).toHaveBeenCalledWith(415);
+    expect(warningMock).toHaveBeenCalledOnce();
+    expect(errorMock).not.toHaveBeenCalled();
+    expect(insertOneMock).not.toHaveBeenCalled();
   });
 
   it("logs 503 as error", async () => {
@@ -89,7 +142,7 @@ describe("error middleware", () => {
 
     expect(errorMock).toHaveBeenCalledExactlyOnceWith(
       expect.stringMatching(
-        /^Error: TypeError: boom bang\t500 GET \/users\/bob\/profile ip=1\.2\.3\.4 id=[\w-]{36} Stack: at .*\n\s+at /,
+        /^Error: TypeError: boom bang\t500 GET \/users\/bob\/profile ip=1\.2\.3\.4 id=[\w-]{36} auth=None Stack: at .*\n\s+at /,
       ),
     );
     expect(infoMock).not.toHaveBeenCalled();
@@ -103,7 +156,7 @@ describe("error middleware", () => {
     await errorHandlingMiddleware(error, request(), res, vi.fn());
 
     expect(errorMock).toHaveBeenCalledExactlyOnceWith(
-      `Error: Real cause\t500 GET /users/bob/profile ip=1.2.3.4 uid=uid1 id=${error.errorId} Stack: do thing`,
+      `Error: Real cause\t500 GET /users/bob/profile ip=1.2.3.4 uid=uid1 id=${error.errorId} auth=None Stack: do thing`,
     );
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({

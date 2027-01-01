@@ -2,7 +2,9 @@ import * as db from "../init/db";
 import { v4 as uuidv4 } from "uuid";
 import Logger from "../utils/logger";
 import { redact } from "../utils/redact";
+import { getRequestTiming } from "../utils/request-timing";
 import MonkeyError, { getErrorMessage } from "../utils/error";
+import { getAuthScheme } from "./auth";
 import { getKey, incrementBadAuth } from "./rate-limit";
 import type { NextFunction, Response } from "express";
 import { isCustomCode } from "../constants/monkey-status-codes";
@@ -68,12 +70,14 @@ function formatLogLine(
   { errorId, uid }: Partial<ErrorData>,
 ): string {
   // values come from the client, keep them short and free of separators
-  const clean = (value: string): string =>
-    value.replace(/\s+/g, "").slice(0, 200);
+  const clean = (value: string, separator = ""): string =>
+    value.trim().replace(/\s+/g, separator).slice(0, 200);
 
   // query strings can contain sensitive data
   const path = req.originalUrl.split("?")[0] ?? "";
   const clientVersion = req.headers["x-client-version"];
+  const country = req.headers["cf-ipcountry"];
+  const agent = req.headers["user-agent"];
 
   const info = [
     `${status}`,
@@ -85,11 +89,27 @@ function formatLogLine(
   if (typeof clientVersion === "string" && clientVersion !== "") {
     info.push(`client=${clean(clientVersion)}`);
   }
+  if (typeof country === "string" && country !== "") {
+    info.push(`country=${clean(country)}`);
+  }
+  if (agent !== undefined && agent !== "") {
+    info.push(`agent=${clean(agent, "_")}`);
+  }
   // the client only gets to see the id of server errors
   if (status >= 500 && errorId !== undefined) info.push(`id=${errorId}`);
+  // only the kind of login, the header itself is a secret. Has to be last:
+  // redactText removes long values after "Bearer " and "ApeKey "
+  info.push(`auth=${getAuthScheme(req.headers.authorization)}`);
 
   const { message, stack } = getErrorDetails(error);
-  return `Error: ${message}\t${info.join(" ")}${stack === "" ? "" : ` Stack: ${stack}`}`;
+  const line = `Error: ${message}\t${info.join(" ")}${stack === "" ? "" : ` Stack: ${stack}`}`;
+
+  // To find the slow_request line of the same request. On its own line at the
+  // end, because versions of the pipeline that don't know it ignore it there.
+  const timing = getRequestTiming();
+  return timing !== undefined && (status >= 500 || timing.isSlow)
+    ? `${line}\nrequest_id=${timing.id}`
+    : line;
 }
 
 async function errorHandlingMiddleware(
@@ -112,6 +132,10 @@ async function errorHandlingMiddleware(
     } else if (error instanceof URIError || error instanceof SyntaxError) {
       status = 400;
       message = "Unprocessable request";
+    } else if ("type" in error && error.type === "encoding.unsupported") {
+      // from the body parsers
+      status = 415;
+      message = "Unsupported content encoding";
     } else if (error instanceof MonkeyError) {
       message = error.message;
       status = error.status;
@@ -194,9 +218,6 @@ function handleErrorResponse(
   if (isCustomCode(status)) {
     res.statusMessage = message;
   }
-
-  //@ts-expect-error ignored so that we can see message in swagger stats
-  res.monkeyMessage = message;
 
   res.json({ message, data: data ?? null });
 }

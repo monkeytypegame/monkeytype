@@ -3,6 +3,7 @@ import helmet from "helmet";
 import { addApiRoutes } from "./api/routes";
 import express, { urlencoded, json } from "express";
 import contextMiddleware from "./middlewares/context";
+import { requestTimingMiddleware } from "./middlewares/request-timing";
 import errorHandlingMiddleware from "./middlewares/error";
 import {
   badAuthRateLimiterHandler,
@@ -18,8 +19,10 @@ const etagFn = createETagGenerator({ weak: true });
 function buildApp(): express.Application {
   const app = express();
 
-  app.use(urlencoded({ extended: true }));
-  app.use(json());
+  app.use(requestTimingMiddleware);
+  // our clients never compress request bodies
+  app.use(urlencoded({ extended: true, inflate: false }));
+  app.use(json({ inflate: false }));
   app.use(
     cors({
       exposedHeaders: [COMPATIBILITY_CHECK_HEADER],

@@ -1,4 +1,5 @@
 import { compare } from "bcrypt";
+import { ObjectId } from "mongodb";
 import { getApeKey, updateLastUsedOn } from "../dal/ape-keys";
 import MonkeyError from "../utils/error";
 import { verifyIdToken } from "../utils/auth";
@@ -20,6 +21,7 @@ import {
 import { Configuration } from "@monkeytype/schemas/configuration";
 import { AsyncTsRestRequestHandler, getMetadata } from "./utility";
 import { TsRestRequestWithContext } from "../api/types";
+import { startCall } from "../utils/request-timing";
 
 export type DecodedToken = {
   type: "Bearer" | "ApeKey" | "None" | "GithubWebhook";
@@ -34,6 +36,20 @@ const DEFAULT_OPTIONS: RequestAuthenticationOptions = {
   requireFreshToken: false,
   isPublicOnDev: false,
 };
+
+const AUTH_SCHEMES = ["Bearer", "ApeKey", "Uid"] as const;
+
+/**
+ * Which kind of login a request has, safe to use in logs and metrics.
+ * Never use the scheme itself: clients that forget it send their key instead.
+ */
+export function getAuthScheme(
+  authHeader: string | undefined,
+): (typeof AUTH_SCHEMES)[number] | "None" | "Other" {
+  if (authHeader === undefined || authHeader === "") return "None";
+  const scheme = authHeader.split(" ")[0];
+  return AUTH_SCHEMES.find((it) => it === scheme) ?? "Other";
+}
 
 /**
  * Authenticate request based on the auth settings of the route.
@@ -54,8 +70,8 @@ export function authenticateTsRestRequest<
     };
 
     const startTime = performance.now();
+    const endCall = startCall("auth");
     let token: DecodedToken;
-    let authType = "None";
 
     const isPublic =
       options.isPublic === true ||
@@ -96,10 +112,9 @@ export function authenticateTsRestRequest<
         decodedToken: token,
       };
     } catch (error) {
-      authType = authHeader?.split(" ")[0] ?? "None";
-
+      endCall();
       recordAuthTime(
-        authType,
+        getAuthScheme(authHeader),
         "failure",
         Math.round(performance.now() - startTime),
         req,
@@ -108,6 +123,7 @@ export function authenticateTsRestRequest<
       next(error);
       return;
     }
+    endCall();
     recordAuthTime(
       token.type,
       "success",
@@ -157,7 +173,7 @@ async function authenticateWithAuthHeader(
   throw new MonkeyError(
     401,
     "Unknown authentication scheme",
-    `The authentication scheme "${authScheme}" is not implemented`,
+    "The authentication scheme is not implemented",
   );
 }
 
@@ -252,55 +268,53 @@ async function authenticateWithApeKey(
     }
   }
 
-  try {
-    const decodedKey = base64UrlDecode(key);
-    const [keyId, apeKey] = decodedKey.split(".");
+  const decodedKey = base64UrlDecode(key);
+  const [keyId, apeKey] = decodedKey.split(".");
 
-    if (
-      keyId === undefined ||
-      keyId === "" ||
-      apeKey === undefined ||
-      apeKey === ""
-    ) {
-      throw new MonkeyError(400, "Malformed ApeKey");
-    }
-
-    const targetApeKey = await getApeKey(keyId);
-    if (!targetApeKey) {
-      throw new MonkeyError(404, "ApeKey not found");
-    }
-
-    if (targetApeKey.blocked) {
-      const { code, message } = statuses.APE_KEY_BLOCKED;
-      throw new MonkeyError(code, message);
-    }
-
-    if (!targetApeKey.enabled) {
-      const { code, message } = statuses.APE_KEY_INACTIVE;
-      throw new MonkeyError(code, message);
-    }
-
-    const isKeyValid = await compare(apeKey, targetApeKey.hash);
-    if (!isKeyValid) {
-      const { code, message } = statuses.APE_KEY_INVALID;
-      throw new MonkeyError(code, message);
-    }
-
-    await updateLastUsedOn(targetApeKey.uid, keyId);
-
-    return {
-      type: "ApeKey",
-      uid: targetApeKey.uid,
-      email: "",
-    };
-  } catch (error) {
-    if (!(error instanceof MonkeyError)) {
-      const { code, message } = statuses.APE_KEY_MALFORMED;
-      throw new MonkeyError(code, message);
-    }
-
-    throw error;
+  if (
+    keyId === undefined ||
+    keyId === "" ||
+    apeKey === undefined ||
+    apeKey === ""
+  ) {
+    throw new MonkeyError(400, "Malformed ApeKey");
   }
+
+  // Anything that fails after this is not the key's fault, e.g. the database
+  // being down. Let it through, so that it's logged and answered as a 5xx.
+  if (!ObjectId.isValid(keyId)) {
+    const { code, message } = statuses.APE_KEY_MALFORMED;
+    throw new MonkeyError(code, message);
+  }
+
+  const targetApeKey = await getApeKey(keyId);
+  if (!targetApeKey) {
+    throw new MonkeyError(404, "ApeKey not found");
+  }
+
+  if (targetApeKey.blocked) {
+    const { code, message } = statuses.APE_KEY_BLOCKED;
+    throw new MonkeyError(code, message);
+  }
+
+  if (!targetApeKey.enabled) {
+    const { code, message } = statuses.APE_KEY_INACTIVE;
+    throw new MonkeyError(code, message);
+  }
+
+  const isKeyValid = await compare(apeKey, targetApeKey.hash);
+  if (!isKeyValid) {
+    const { code, message } = statuses.APE_KEY_INVALID;
+    throw new MonkeyError(code, message);
+  }
+
+  await updateLastUsedOn(targetApeKey.uid, keyId);
+
+  return {
+    type: "ApeKey",
+    uid: targetApeKey.uid,
+    email: "",
+  };
 }
 
 async function authenticateWithUid(token: string): Promise<DecodedToken> {

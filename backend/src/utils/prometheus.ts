@@ -1,7 +1,16 @@
 import "dotenv/config";
-import { Counter, Histogram, Gauge } from "prom-client";
+import {
+  collectDefaultMetrics,
+  Counter,
+  Gauge,
+  Histogram,
+  Summary,
+} from "prom-client";
 import { CompletedEvent } from "@monkeytype/schemas/results";
 import { Request } from "express";
+
+// CPU, memory, event loop lag and garbage collection of this process
+collectDefaultMetrics();
 
 const auth = new Counter({
   name: "api_request_auth_total",
@@ -334,4 +343,53 @@ export function recordTimeToCompleteJob(
 ): void {
   timeToCompleteJobTotal.inc({ queueName, jobName }, time);
   timeToCompleteJobCount.inc({ queueName, jobName });
+}
+
+// The dashboards and alerts in the infrastructure repo use the names and labels
+// of these. Change both together.
+const requestTotal = new Counter({
+  name: "api_request_total",
+  help: "Requests by route and status",
+  labelNames: ["method", "path", "code"],
+});
+
+const requestDuration = new Histogram({
+  name: "api_request_duration_milliseconds",
+  help: "Duration of requests, including reading the body",
+  labelNames: ["method", "path", "code"],
+  buckets: [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000],
+});
+
+const requestSize = new Summary({
+  name: "api_request_size_bytes",
+  help: "Size of request bodies, only the sum and count",
+  labelNames: ["method", "path"],
+  percentiles: [],
+});
+
+export function recordRequest(request: {
+  method: string;
+  /** with placeholders, never the url */
+  route: string;
+  status: number;
+  durationMs: number;
+  requestBytes: number;
+}): void {
+  const { method, status: code } = request;
+  // /users/:uidOrName/profile is /users/{uidOrName}/profile in older data
+  const path = request.route.replace(/:(\w+)/g, "{$1}");
+
+  requestTotal.inc({ method, path, code });
+  requestDuration.observe({ method, path, code }, request.durationMs);
+  requestSize.observe({ method, path }, request.requestBytes);
+}
+
+const globalRateLimited = new Counter({
+  name: "api_global_rate_limited_total",
+  help: "Requests refused by a global rate limit, not in api_request_total",
+  labelNames: ["limiter"],
+});
+
+export function recordGlobalRateLimit(limiter: "root" | "bad_auth"): void {
+  globalRateLimited.inc({ limiter });
 }

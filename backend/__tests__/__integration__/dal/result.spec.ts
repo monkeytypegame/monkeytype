@@ -137,6 +137,94 @@ describe("ResultDal", () => {
         expect(it.tags).toContain("old");
       });
     });
+    describe("with enough results to read in parallel", () => {
+      /** Newest first, `sameTimestamp` results in a row share a timestamp. */
+      async function insertResults(
+        count: number,
+        sameTimestamp = 1,
+      ): Promise<string[]> {
+        const results = Array.from({ length: count }, (_, i) => ({
+          _id: new ObjectId(),
+          uid,
+          wpm: i,
+          timestamp: timestamp - Math.floor(i / sameTimestamp) * 1000,
+          chartData: { wpm: [1], burst: [1], err: [0] },
+          name: "Test",
+        })) as unknown as DBResult[];
+        // not in the order they are read in
+        await ResultDal.getResultCollection().insertMany(
+          results.toSorted((a, b) => (a.wpm % 7) - (b.wpm % 7)),
+        );
+        return results.map((it) => it._id.toHexString());
+      }
+
+      const getIds = (results: DBResult[]): string[] =>
+        results.map((it) => it._id.toHexString());
+
+      it("should read all, newest first", async () => {
+        const ids = await insertResults(250);
+
+        expect(getIds(await ResultDal.getResults(uid))).toEqual(ids);
+      });
+      it("should read up to the limit", async () => {
+        const ids = await insertResults(250);
+
+        const results = await ResultDal.getResults(uid, { limit: 150 });
+
+        expect(getIds(results)).toEqual(ids.slice(0, 150));
+      });
+      it("should read results onOrAfterTimestamp", async () => {
+        const ids = await insertResults(250);
+
+        const results = await ResultDal.getResults(uid, {
+          onOrAfterTimestamp: timestamp - 119 * 1000,
+          limit: 1000,
+        });
+
+        expect(getIds(results)).toEqual(ids.slice(0, 120));
+      });
+      it("should read every result once if timestamps are equal", async () => {
+        const ids = await insertResults(250, 40);
+
+        const results = await ResultDal.getResults(uid, { limit: 1000 });
+
+        expect(getIds(results).toSorted()).toEqual(ids.toSorted());
+      });
+      it("should not exceed the limit if timestamps are equal", async () => {
+        await insertResults(250, 40);
+
+        const results = await ResultDal.getResults(uid, { limit: 130 });
+
+        expect(results).toHaveLength(130);
+        expect(new Set(getIds(results)).size).toBe(130);
+      });
+      it("should read pages with an offset", async () => {
+        const ids = await insertResults(250);
+
+        const results = await ResultDal.getResults(uid, {
+          limit: 120,
+          offset: 100,
+        });
+
+        expect(getIds(results)).toEqual(ids.slice(100, 220));
+      });
+      it("should not read results of other users or unused fields", async () => {
+        await insertResults(150);
+        const otherUid = uid;
+        uid = new ObjectId().toHexString();
+        const ids = await insertResults(150);
+
+        const results = await ResultDal.getResults(uid, { limit: 1000 });
+        await ResultDal.deleteAll(otherUid);
+
+        expect(getIds(results)).toEqual(ids);
+        expect(results[0]).not.toHaveProperty("chartData");
+        expect(results[0]).not.toHaveProperty("name");
+      });
+    });
+    it("should return nothing without results", async () => {
+      expect(await ResultDal.getResults(uid, { limit: 1000 })).toEqual([]);
+    });
     it("should call replaceLegacyValues", async () => {
       //GIVEN
       await createDummyData(uid, 1);
@@ -146,6 +234,23 @@ describe("ResultDal", () => {
 
       //THEN
       expect(replaceLegacyValuesMock).toHaveBeenCalled();
+    });
+  });
+  describe("splitIntoRanges", () => {
+    it("should split into ranges of similar size", () => {
+      expect(ResultDal.splitIntoRanges([9, 8, 7, 6, 5], 2)).toEqual([
+        { newest: 9, oldest: 7, count: 3 },
+        { newest: 6, oldest: 5, count: 2 },
+      ]);
+    });
+    it("should keep equal timestamps in one range", () => {
+      expect(ResultDal.splitIntoRanges([9, 8, 8, 8, 5], 3)).toEqual([
+        { newest: 9, oldest: 8, count: 4 },
+        { newest: 5, oldest: 5, count: 1 },
+      ]);
+    });
+    it("should return no ranges without timestamps", () => {
+      expect(ResultDal.splitIntoRanges([], 4)).toEqual([]);
     });
   });
   describe("getResult", () => {

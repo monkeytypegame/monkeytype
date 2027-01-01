@@ -10,6 +10,22 @@ import * as db from "../init/db";
 import { getUser, getTags } from "./user";
 import { DBResult, replaceLegacyValues } from "../utils/result";
 import { tryCatch } from "@monkeytype/util/trycatch";
+import { createLimiter } from "../utils/concurrency";
+
+const PARALLEL_READS = 4;
+/** With fewer results than this, splitting the read isn't worth it. */
+const MIN_RESULTS_FOR_PARALLEL_READS = 100;
+/** For all requests together, so that they can't crowd out other queries. */
+const limitParallelReads = createLimiter(16);
+
+const RESULTS_PROJECTION = {
+  chartData: 0,
+  // no longer in the schema, but results saved before the bot check
+  // moved to the event log still have them
+  keySpacingStats: 0,
+  keyDurationStats: 0,
+  name: 0,
+} as const;
 
 export const getResultCollection = (): Collection<DBResult> =>
   db.collection<DBResult>("results");
@@ -121,17 +137,25 @@ export async function getResults(
     condition.timestamp = { $gte: onOrAfterTimestamp };
   }
 
+  // Results with the same timestamp can be on both sides of an offset, which
+  // timestamp ranges can't express. The frontend doesn't use offsets.
+  const canSplit =
+    (offset ?? 0) === 0 &&
+    (limit === undefined || limit >= MIN_RESULTS_FOR_PARALLEL_READS);
+
+  const results = canSplit
+    ? await findInParallel(condition, limit)
+    : await find(condition, limit, offset);
+  return results.map(replaceLegacyValues);
+}
+
+async function find(
+  condition: Filter<DBResult>,
+  limit?: number,
+  offset?: number,
+): Promise<DBResult[]> {
   let query = getResultCollection()
-    .find(condition, {
-      projection: {
-        chartData: 0,
-        // no longer in the schema, but results saved before the bot check
-        // moved to the event log still have them
-        keySpacingStats: 0,
-        keyDurationStats: 0,
-        name: 0,
-      },
-    })
+    .find(condition, { projection: RESULTS_PROJECTION })
     .sort({ timestamp: -1 });
 
   if (limit !== undefined) {
@@ -141,7 +165,73 @@ export async function getResults(
     query = query.skip(offset);
   }
 
-  const results = await query.toArray();
-  if (results === undefined) throw new MonkeyError(404, "Result not found");
-  return results.map(replaceLegacyValues);
+  return await query.toArray();
+}
+
+/**
+ * MongoDB reads the documents of a query one after another. A user's results
+ * are spread over the whole disk, so that is slow. This gets the timestamps
+ * first, which only needs the index, and then reads parts at the same time.
+ */
+async function findInParallel(
+  condition: Filter<DBResult>,
+  limit?: number,
+): Promise<DBResult[]> {
+  let query = getResultCollection()
+    .find(condition, { projection: { timestamp: 1, _id: 0 } })
+    .sort({ timestamp: -1 });
+
+  if (limit !== undefined) {
+    query = query.limit(limit);
+  }
+
+  const timestamps = (await query.toArray()).map((it) => it.timestamp);
+  const ranges = splitIntoRanges(
+    timestamps,
+    timestamps.length < MIN_RESULTS_FOR_PARALLEL_READS ? 1 : PARALLEL_READS,
+  );
+
+  const parts = await Promise.all(
+    ranges.map(async ({ newest, oldest, count }) =>
+      limitParallelReads(async () =>
+        find(
+          { ...condition, timestamp: { $lte: newest, $gte: oldest } },
+          // more can have the timestamp of the last result
+          count,
+        ),
+      ),
+    ),
+  );
+  return parts.flat();
+}
+
+type TimestampRange = { newest: number; oldest: number; count: number };
+
+/**
+ * Splits timestamps, newest first, into up to `parts` ranges of similar size.
+ * Equal timestamps are always in the same range, so that ranges don't overlap.
+ */
+export function splitIntoRanges(
+  timestamps: number[],
+  parts: number,
+): TimestampRange[] {
+  const size = Math.ceil(timestamps.length / parts);
+  const ranges: TimestampRange[] = [];
+
+  let start = 0;
+  while (start < timestamps.length) {
+    let end = Math.min(start + size, timestamps.length);
+    while (end < timestamps.length && timestamps[end] === timestamps[end - 1]) {
+      end++;
+    }
+
+    ranges.push({
+      newest: timestamps[start] as number,
+      oldest: timestamps[end - 1] as number,
+      count: end - start,
+    });
+    start = end;
+  }
+
+  return ranges;
 }
