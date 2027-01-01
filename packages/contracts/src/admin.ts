@@ -47,10 +47,14 @@ const UidSchema = z.string().min(1).max(128);
 const UidParamsSchema = z.object({ uid: UidSchema });
 export type AdminUidParams = z.infer<typeof UidParamsSchema>;
 
-const ResultParamsSchema = UidParamsSchema.extend({ resultId: IdSchema });
+const ObjectIdSchema = z.string().regex(/^[0-9a-f]{24}$/, "Invalid id");
+
+const ResultParamsSchema = UidParamsSchema.extend({
+  resultId: ObjectIdSchema,
+});
 export type AdminResultParams = z.infer<typeof ResultParamsSchema>;
 
-const IdParamsSchema = z.object({ id: IdSchema });
+const IdParamsSchema = z.object({ id: ObjectIdSchema });
 export type AdminIdParams = z.infer<typeof IdParamsSchema>;
 
 const PasskeyParamsSchema = IdParamsSchema.extend({

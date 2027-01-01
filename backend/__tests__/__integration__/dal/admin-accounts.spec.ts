@@ -95,6 +95,22 @@ describe("AdminAccountsDal", () => {
     await AdminAccountsDal.remove(id);
   });
 
+  it("should keep an owner if two demote or remove each other at once", async () => {
+    for (const change of [
+      async (id: string) => AdminAccountsDal.setLevel(id, "admin"),
+      AdminAccountsDal.remove,
+    ]) {
+      const ids = [await givenAdmin("owner"), await givenAdmin("owner")];
+
+      await Promise.allSettled(ids.map(async (id) => change(id.toHexString())));
+
+      const owners = (await AdminAccountsDal.getAll()).filter(
+        (it) => it.level === "owner",
+      );
+      expect(owners.length).toBeGreaterThan(0);
+    }
+  });
+
   it("should remove a passkey and sign its admin out", async () => {
     const id = await givenAdmin("owner");
     const { token: invite } = await AdminAccountsDal.createInvite(

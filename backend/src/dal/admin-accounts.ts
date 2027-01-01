@@ -163,11 +163,26 @@ export async function updatePasskeyUse(
 
 export async function setLevel(id: string, level: AdminLevel): Promise<void> {
   if (level !== "owner") await assertOtherOwner(id);
-  await getAccounts().updateOne({ _id: new ObjectId(id) }, { $set: { level } });
+  const _id = new ObjectId(id);
+  const previous = await getAccounts().findOneAndUpdate(
+    { _id },
+    { $set: { level } },
+  );
+  if (previous === null) throw new MonkeyError(404, "Account not found");
+  if (previous.level !== "owner" || level === "owner") return;
+
+  // two owners could have done this to each other at the same time
+  try {
+    await assertOtherOwner(id);
+  } catch (e) {
+    await getAccounts().updateOne({ _id }, { $set: { level: "owner" } });
+    throw e;
+  }
 }
 
 export async function remove(id: string): Promise<void> {
-  await assertOtherOwner(id);
+  // also makes sure that an owner is left
+  await setLevel(id, "moderator");
   const _id = new ObjectId(id);
   await getAccounts().deleteOne({ _id });
   await getSessions().deleteMany({ accountId: _id });
