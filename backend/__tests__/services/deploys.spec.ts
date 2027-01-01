@@ -29,7 +29,9 @@ describe("deploys", () => {
     fetchMock.mockReset().mockImplementation(async (url: string) => {
       if (url.includes("/runs?")) return Response.json({ workflow_runs: runs });
       if (url.includes("/dispatches")) return Response.json({});
-      if (url.includes("/commits/master")) return Response.json(commit("new"));
+      if (url.includes("/commits/master")) {
+        return Response.json(commit("0123456789abcdef"));
+      }
       return Response.json({
         status: "ahead",
         total_commits: 2,
@@ -50,11 +52,11 @@ describe("deploys", () => {
       );
 
   it("should start the latest commit", async () => {
-    runs = [run("frontend abc", "in_progress")];
-    await Deploys.startDeploy("backend", "new");
+    runs = [run("Frontend · abc", "in_progress")];
+    await Deploys.startDeploy("backend", "0123456789abcdef");
 
     expect(dispatches()).toEqual([
-      { ref: "main", inputs: { target: "backend", commit: "new" } },
+      { ref: "main", inputs: { target: "backend", commit: "012345678" } },
     ]);
   });
 
@@ -62,19 +64,19 @@ describe("deploys", () => {
     await expect(Deploys.startDeploy("backend", "old")).rejects.toThrow(
       "newer commit",
     );
-    runs = [run("backend new", "queued")];
-    await expect(Deploys.startDeploy("backend", "new")).rejects.toThrow(
-      "already",
-    );
+    runs = [run("Backend · new", "queued")];
+    await expect(
+      Deploys.startDeploy("backend", "0123456789abcdef"),
+    ).rejects.toThrow("already");
     expect(dispatches()).toEqual([]);
   });
 
   it("should read the runs and take tribe's live commit from them", async () => {
     runs = [
-      run("tribe c", "in_progress"),
-      run("tribe b", "completed", "failure"),
+      run("Tribe · c", "in_progress"),
+      run("Tribe · b", "completed", "failure"),
       run("something else", "completed", "success"),
-      run("tribe a", "completed", "success"),
+      run("Tribe · a", "completed", "success"),
     ];
     const deploys = await Deploys.getDeploys();
 
