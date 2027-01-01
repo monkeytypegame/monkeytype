@@ -12,9 +12,10 @@ import * as UserTestData from "../../__testData__/users";
 describe("database access of the admin panel", () => {
   it("should find users by exact and partial values", async () => {
     const prefix = `find${new ObjectId().toHexString().slice(-6)}`;
+    const discordId = `1${Date.now()}12345`;
     const a = await UserTestData.createUser({
       name: `${prefix}.a`,
-      discordId: `${prefix}123`,
+      discordId,
       discordAvatar: "avatar",
       email: `${prefix}@example.com`,
     });
@@ -29,8 +30,8 @@ describe("database access of the admin panel", () => {
     expect(await find(prefix, false)).toEqual([]);
     expect(await find(prefix.toUpperCase(), true)).toHaveLength(2);
     expect(await find(a.uid, false)).toEqual([a.name]);
-    expect(await find(`${prefix}123`, false)).toEqual([a.name]);
-    expect(await find(`${prefix}12`, true)).toEqual([a.name]);
+    expect(await find(discordId, false)).toEqual([a.name]);
+    expect(await find(discordId.slice(0, -2), true)).toEqual([a.name]);
     // only when asked for
     expect(await find(`${prefix}@example.com`, false)).toEqual([]);
     expect(

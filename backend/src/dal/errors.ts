@@ -28,6 +28,8 @@ export async function getPage(offset: number): Promise<DBError[]> {
     .find()
     .sort({ timestamp: -1 })
     .skip(offset)
+    // without an index, later pages don't fit into memory
+    .allowDiskUse()
     .limit(PAGE_SIZE)
     .toArray();
 }

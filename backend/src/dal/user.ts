@@ -37,6 +37,7 @@ import {
 import { addImportantLog } from "./logs";
 import { Result as ResultType } from "@monkeytype/schemas/results";
 import { Configuration } from "@monkeytype/schemas/configuration";
+import { tryCatch } from "@monkeytype/util/trycatch";
 import { isToday, isYesterday } from "@monkeytype/util/date-and-time";
 import GeorgeQueue from "../queues/george-queue";
 import { aggregateWithAcceptedConnections } from "./connections";
@@ -1388,12 +1389,26 @@ type FoundUser = Pick<
 >;
 
 const MAX_FOUND_USERS = 25;
+const MAX_TIME_EXPIRED = 50;
 
 /**
  * Finds users by the value of any of the fields.
  * @param partial also finds users that only have it somewhere in a field
  */
 export async function findUsers(
+  fields: UserSearchField[],
+  value: string,
+  partial: boolean,
+): Promise<FoundUser[]> {
+  const { data, error } = await tryCatch(queryUsers(fields, value, partial));
+  if (error === null) return data;
+  if ("code" in error && error.code === MAX_TIME_EXPIRED) {
+    throw new MonkeyError(503, "The search took too long, try an exact one");
+  }
+  throw error;
+}
+
+async function queryUsers(
   fields: UserSearchField[],
   value: string,
   partial: boolean,
@@ -1425,7 +1440,7 @@ export async function findUsers(
 
   // one query each, because only the name's index has a collation
   const found = await Promise.all(
-    fields.map(async (field) => {
+    possibleFields(fields, value).map(async (field) => {
       const query = find({ [field]: value });
       // same as the index, see findByName
       if (field === "name") query.collation({ locale: "en", strength: 1 });
@@ -1433,6 +1448,16 @@ export async function findUsers(
     }),
   );
   return [...new Map(found.flat().map((it) => [it.uid, it])).values()];
+}
+
+/** Discord ids have no index, so only look for them if it could be one. */
+function possibleFields(
+  fields: UserSearchField[],
+  value: string,
+): UserSearchField[] {
+  return fields.filter(
+    (field) => field !== "discordId" || /^\d{17,20}$/.test(value),
+  );
 }
 
 export async function getNames(uids: string[]): Promise<Map<string, string>> {
