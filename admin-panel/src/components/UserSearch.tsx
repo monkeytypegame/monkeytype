@@ -7,27 +7,45 @@ import { createSignal, JSXElement } from "solid-js";
 import { api, load } from "../lib/api";
 import { can } from "../lib/me";
 import { queryClient } from "../lib/query";
-import { Button } from "./Button";
-
-type Search = {
-  value: string;
-  partial: boolean;
-};
 
 // nothing else can have an @, and emails need a higher level
 const isEmail = (value: string): boolean => value.includes("@");
 
 // stays when coming back from a user. Not in the url, because of emails
-const [getSearch, setSearch] = createSignal<Search | null>(null);
+const [getSearch, setSearch] = createSignal<string | null>(null);
 export { getSearch };
 
-export const searchKey = (): unknown[] => ["findUsers", getSearch()];
+export const searchKey = (value = getSearch()): unknown[] => [
+  "findUsers",
+  value,
+];
 
-export async function loadUsers(): Promise<AdminUserSummary[]> {
-  const search = getSearch() as Search;
-  return isEmail(search.value)
-    ? await load(api.findUsersByEmail({ body: search }))
-    : await load(api.findUsers({ query: search }));
+const findUsers = async (
+  value: string,
+  partial: boolean,
+): Promise<AdminUserSummary[]> =>
+  isEmail(value)
+    ? load(api.findUsersByEmail({ body: { value, partial } }))
+    : load(api.findUsers({ query: { value, partial } }));
+
+const findExact = async (value: string): Promise<AdminUserSummary[]> =>
+  queryClient.query({
+    queryKey: [...searchKey(value), "exact"],
+    queryFn: async () => findUsers(value, false),
+    // so the list doesn't ask again right after the search did
+    staleTime: 10_000,
+  });
+
+/** Exact matches, or if there are none, everyone who contains it. */
+export async function loadUsers(): Promise<{
+  users: AdminUserSummary[];
+  isExact: boolean;
+}> {
+  const value = getSearch() ?? "";
+  const exact = await findExact(value);
+  return exact.length > 0
+    ? { users: exact, isExact: true }
+    : { users: await findUsers(value, true), isExact: false };
 }
 
 /** Opens the user if it's an exact match, or the list of who was found. */
@@ -43,15 +61,14 @@ export function UserSearch(): JSXElement {
       showNoticeNotification("Your level can't search by email");
       return;
     }
-    const partial = data.get("partial") !== null;
-    setSearch({ value, partial });
+    // searching for the same again looks again
+    void queryClient.invalidateQueries({ queryKey: searchKey(value) });
+    setSearch(value);
 
     // the list shows the error if it fails
-    const found = await queryClient
-      .query({ queryKey: searchKey(), queryFn: loadUsers, staleTime: 0 })
-      .catch(() => []);
-    const [user] = found;
-    if (!partial && user !== undefined && found.length === 1) {
+    const exact = await findExact(value).catch(() => []);
+    const [user] = exact;
+    if (user !== undefined && exact.length === 1) {
       void navigate({ to: "/users/$uid", params: { uid: user.uid } });
     } else {
       void navigate({ to: "/users" });
@@ -59,10 +76,7 @@ export function UserSearch(): JSXElement {
   };
 
   return (
-    <form
-      class="flex flex-wrap items-center gap-2"
-      onSubmit={(event) => void onSubmit(event)}
-    >
+    <form onSubmit={(event) => void onSubmit(event)}>
       <input
         ref={(element) => queueMicrotask(() => element.focus())}
         // browsers fill a field that mentions names and emails even with
@@ -75,24 +89,14 @@ export function UserSearch(): JSXElement {
             ? "name, email, discord id or uid"
             : "name, discord id or uid"
         }
-        class="min-w-0 flex-1 basis-48 [&::-webkit-search-cancel-button]:appearance-none"
+        class="w-full [&::-webkit-search-cancel-button]:appearance-none"
         autocomplete="off"
         data-bwignore=""
         data-1p-ignore=""
         data-lpignore="true"
         data-form-type="other"
-        value={getSearch()?.value ?? ""}
+        value={getSearch() ?? ""}
       />
-      <label class="flex items-center gap-2 text-sub">
-        <input
-          type="checkbox"
-          name="partial"
-          // oxlint-disable-next-line react/checked-requires-onchange-or-readonly -- read on submit
-          checked={getSearch()?.partial ?? false}
-        />
-        partial match
-      </label>
-      <Button type="submit" fa={{ icon: "fa-search" }} text="search" />
     </form>
   );
 }

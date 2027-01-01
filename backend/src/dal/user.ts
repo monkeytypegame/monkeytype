@@ -1403,7 +1403,7 @@ export async function findUsers(
   const { data, error } = await tryCatch(queryUsers(fields, value, partial));
   if (error === null) return data;
   if ("code" in error && error.code === MAX_TIME_EXPIRED) {
-    throw new MonkeyError(503, "The search took too long, try an exact one");
+    throw new MonkeyError(503, "The search took too long, try the full name");
   }
   throw error;
 }
