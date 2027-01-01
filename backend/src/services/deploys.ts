@@ -105,8 +105,11 @@ export async function getDeploys(): Promise<Deploy[]> {
   const { workflow_runs: runs } = RunsSchema.parse(await response.json());
 
   return runs.flatMap((run) => {
-    // like `Backend · 895bc4c88`
-    const [name, commit = ""] = run.display_title.toLowerCase().split(" · ");
+    // like `Deploy Backend · 895bc4c88119d2ddfccce25df14ac37986429c74`
+    const [name = "", commit = ""] = run.display_title
+      .toLowerCase()
+      .replace(/^deploy /, "")
+      .split(" · ");
     const target = DeployTargetSchema.safeParse(name);
     if (!target.success) return [];
 
@@ -186,7 +189,6 @@ export async function startDeploy(
   }
   await github(`${WORKFLOW}/dispatches`, {
     ref: "main",
-    // shown in the run's name, so only as long as it has to be
-    inputs: { target, commit: commit.slice(0, 9) },
+    inputs: { target, commit },
   });
 }

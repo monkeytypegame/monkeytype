@@ -52,11 +52,14 @@ describe("deploys", () => {
       );
 
   it("should start the latest commit", async () => {
-    runs = [run("Frontend · abc", "in_progress")];
+    runs = [run("Deploy Frontend · abc", "in_progress")];
     await Deploys.startDeploy("backend", "0123456789abcdef");
 
     expect(dispatches()).toEqual([
-      { ref: "main", inputs: { target: "backend", commit: "012345678" } },
+      {
+        ref: "main",
+        inputs: { target: "backend", commit: "0123456789abcdef" },
+      },
     ]);
   });
 
@@ -64,7 +67,7 @@ describe("deploys", () => {
     await expect(Deploys.startDeploy("backend", "old")).rejects.toThrow(
       "newer commit",
     );
-    runs = [run("Backend · new", "queued")];
+    runs = [run("Deploy Backend · new", "queued")];
     await expect(
       Deploys.startDeploy("backend", "0123456789abcdef"),
     ).rejects.toThrow("already");
@@ -73,10 +76,10 @@ describe("deploys", () => {
 
   it("should read the runs and take tribe's live commit from them", async () => {
     runs = [
-      run("Tribe · c", "in_progress"),
-      run("Tribe · b", "completed", "failure"),
+      run("Deploy Tribe · c", "in_progress"),
+      run("Deploy Tribe · b", "completed", "failure"),
       run("something else", "completed", "success"),
-      run("Tribe · a", "completed", "success"),
+      run("Deploy Tribe · a", "completed", "success"),
     ];
     const deploys = await Deploys.getDeploys();
 
