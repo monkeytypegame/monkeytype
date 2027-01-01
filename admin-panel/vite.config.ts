@@ -22,7 +22,6 @@ export default defineConfig(({ mode, command }) => {
       solidPlugin(),
       tailwindcss(),
       frontendStatic([
-        "images/favicon/favicon.svg",
         "layouts/qwerty.json",
         "webfonts/LexendDeca-Regular.woff2",
         "webfonts/RobotoMono-Regular.woff2",
