@@ -23,7 +23,15 @@ const HOUR = 60 * 60 * 1000;
 /** What needs attention, as far as the admin's level can see it. */
 export function HomePage(): JSXElement {
   return (
-    <Page title="home" fa={{ icon: "fa-home" }}>
+    <Page
+      title="home"
+      fa={{ icon: "fa-home" }}
+      actions={
+        <Show when={can("deploy")}>
+          <Button to="/deploy" fa={{ icon: "fa-rocket" }} text="deploy" />
+        </Show>
+      }
+    >
       <UserSearch />
       <Show when={can("getTools")}>
         <ToolLinks />

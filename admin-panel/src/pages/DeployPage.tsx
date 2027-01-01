@@ -47,10 +47,11 @@ export function DeployPage(): JSXElement {
   const [startedAt, setStartedAt] = createSignal(0);
   const data = useQuery(() => ({
     queryKey: ["getDeploys"],
-    queryFn: async () => load(api.getDeploys()),
-    refetchInterval: (query) =>
+    // AsyncContent shows nothing for null
+    queryFn: async () => (await load(api.getDeploys())) ?? (false as const),
+    refetchInterval: ({ state: { data: loaded = false } }) =>
       Date.now() - startedAt() < STARTING_TIME ||
-      query.state.data?.deploys.some((it) => it.status === "running") === true
+      (loaded !== false && loaded.deploys.some((it) => it.status === "running"))
         ? 5000
         : false,
   }));
