@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as FirebaseAdmin from "../../src/init/firebase-admin";
-import { updateUserPassword } from "../../src/utils/auth";
+import { updateUserEmail, updateUserPassword } from "../../src/utils/auth";
 
-describe("updateUserPassword", () => {
+describe("auth utils", () => {
   const updateUser = vi.fn();
   const revokeRefreshTokens = vi.fn();
 
@@ -25,6 +25,18 @@ describe("updateUserPassword", () => {
     updateUser.mockRejectedValue(new Error("refused"));
 
     await expect(updateUserPassword("uid", "sw0rdf1sh")).rejects.toThrow(
+      "refused",
+    );
+    expect(revokeRefreshTokens).not.toHaveBeenCalled();
+  });
+
+  it("signs the user out after an email change, but not if it is refused", async () => {
+    await updateUserEmail("uid", "new@example.com");
+    expect(revokeRefreshTokens).toHaveBeenCalledExactlyOnceWith("uid");
+
+    revokeRefreshTokens.mockClear();
+    updateUser.mockRejectedValue(new Error("refused"));
+    await expect(updateUserEmail("uid", "used@example.com")).rejects.toThrow(
       "refused",
     );
     expect(revokeRefreshTokens).not.toHaveBeenCalled();

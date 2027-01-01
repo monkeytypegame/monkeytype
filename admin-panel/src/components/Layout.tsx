@@ -83,6 +83,16 @@ export function Layout(): JSXElement {
     ),
   );
 
+  const isCurrent = (page: (typeof PAGES)[number]): boolean =>
+    page.to === "/"
+      ? location().pathname === "/"
+      : location().pathname.startsWith(page.to);
+  // the menu hides these pages, but not the address
+  const isAllowed = (): boolean => {
+    const page = PAGES.find(isCurrent);
+    return page === undefined || can(page.needs);
+  };
+
   const signOut = async (): Promise<void> => {
     await api.logout().catch(() => undefined);
     endSession();
@@ -142,9 +152,7 @@ export function Layout(): JSXElement {
                     variant="text"
                     class={cn(
                       "justify-start py-2",
-                      (page.to === "/"
-                        ? location().pathname === "/"
-                        : location().pathname.startsWith(page.to)) &&
+                      isCurrent(page) &&
                         "[--themable-button-text:var(--main-color)]",
                     )}
                     fa={{ icon: page.icon, fixedWidth: true }}
@@ -154,7 +162,12 @@ export function Layout(): JSXElement {
               </For>
             </nav>
             <main class="min-w-0">
-              <Outlet />
+              <Show
+                when={isAllowed()}
+                fallback={`Your level (${me().level}) can't open this page.`}
+              >
+                <Outlet />
+              </Show>
             </main>
           </div>
         )}

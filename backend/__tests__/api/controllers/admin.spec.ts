@@ -420,6 +420,21 @@ describe("AdminController", () => {
       expect(unlinkMock).toHaveBeenCalledWith(uid, "google.com");
     });
 
+    it("should not change the email or sign out without a login", async () => {
+      signIn("owner");
+      getPartialUserMock.mockResolvedValue({ email: "a@example.com" } as any);
+      vi.spyOn(UserDal, "findUsers").mockResolvedValue([]);
+      vi.spyOn(AuthUtils, "getAuthUser").mockResolvedValue(null);
+      const updateMock = vi.spyOn(UserDal, "updateEmail");
+      const revokeMock = vi.spyOn(AuthUtils, "revokeTokensByUid");
+
+      await post("put", "/email", { email: "b@example.com" }).expect(404);
+      await post("post", "/sign-out").expect(404);
+
+      expect(updateMock).not.toHaveBeenCalled();
+      expect(revokeMock).not.toHaveBeenCalled();
+    });
+
     it("should never return an added password", async () => {
       signIn("owner");
       vi.spyOn(AuthUtils, "getAuthUser").mockResolvedValue({

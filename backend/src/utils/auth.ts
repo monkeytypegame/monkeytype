@@ -57,11 +57,13 @@ export async function updateUserEmail(
   uid: string,
   email: string,
 ): Promise<UserRecord> {
-  await revokeTokensByUid(uid);
-  return await FirebaseAdmin().auth().updateUser(uid, {
+  // revoke last, a refused email must not sign the user out
+  const user = await FirebaseAdmin().auth().updateUser(uid, {
     email,
     emailVerified: false,
   });
+  await revokeTokensByUid(uid);
+  return user;
 }
 
 export async function updateUserPassword(

@@ -392,6 +392,7 @@ export async function setEmail(
 
   const sameEmail = await UserDal.findUsers(["email"], email, false);
   if (sameEmail.some((it) => it.uid !== uid)) throw emailInUse();
+  await getExistingAuthUser(uid);
 
   try {
     await AuthUtil.updateUserEmail(uid, email);
@@ -471,7 +472,8 @@ export async function removeGoogleLogin(
 export async function signOutUser(
   req: MonkeyRequest<undefined, undefined, AdminUidParams>,
 ): Promise<MonkeyResponse> {
-  await AuthUtil.revokeTokensByUid(req.params.uid);
+  const { uid } = await getExistingAuthUser(req.params.uid);
+  await AuthUtil.revokeTokensByUid(uid);
   return new MonkeyResponse("User signed out everywhere", null);
 }
 
