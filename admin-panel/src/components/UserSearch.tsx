@@ -2,7 +2,7 @@ import type { AdminUserSummary } from "@monkeytype/contracts/admin";
 
 import { showNoticeNotification } from "@frontend/states/notifications";
 import { cn } from "@frontend/utils/cn";
-import { useNavigate } from "@tanstack/solid-router";
+import { useNavigate, useRouter } from "@tanstack/solid-router";
 import { createSignal, JSXElement } from "solid-js";
 
 import { api, load } from "../lib/api";
@@ -52,6 +52,7 @@ export async function loadUsers(): Promise<{
 /** Opens the user if it's an exact match, or the list of who was found. */
 export function UserSearch(props: { large?: boolean }): JSXElement {
   const navigate = useNavigate();
+  const router = useRouter();
 
   const onSubmit = async (event: SubmitEvent): Promise<void> => {
     event.preventDefault();
@@ -66,13 +67,15 @@ export function UserSearch(props: { large?: boolean }): JSXElement {
     void queryClient.invalidateQueries({ queryKey: searchKey(value) });
     setSearch(value);
 
-    // the list shows the error if it fails
+    // shows that it's searching, and the error if it fails
+    await navigate({ to: "/users" });
     const exact = await findExact(value).catch(() => []);
     const [user] = exact;
-    if (user !== undefined && exact.length === 1) {
+    // unless they searched for something else or left in the meantime
+    const isWaiting =
+      getSearch() === value && router.state.location.pathname === "/users";
+    if (isWaiting && user !== undefined && exact.length === 1) {
       void navigate({ to: "/users/$uid", params: { uid: user.uid } });
-    } else {
-      void navigate({ to: "/users" });
     }
   };
 
