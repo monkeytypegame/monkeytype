@@ -22,9 +22,11 @@ import { Configuration } from "@monkeytype/schemas/configuration";
 import { AsyncTsRestRequestHandler, getMetadata } from "./utility";
 import { TsRestRequestWithContext } from "../api/types";
 import { startCall } from "../utils/request-timing";
+import * as AdminAccountsDal from "../dal/admin-accounts";
+import { AdminSession } from "./context";
 
 export type DecodedToken = {
-  type: "Bearer" | "ApeKey" | "None" | "GithubWebhook";
+  type: "Bearer" | "ApeKey" | "None" | "GithubWebhook" | "AdminSession";
   uid: string;
   email: string;
 };
@@ -37,7 +39,7 @@ const DEFAULT_OPTIONS: RequestAuthenticationOptions = {
   isPublicOnDev: false,
 };
 
-const AUTH_SCHEMES = ["Bearer", "ApeKey", "Uid"] as const;
+const AUTH_SCHEMES = ["Bearer", "ApeKey", "Uid", "AdminSession"] as const;
 
 /**
  * Which kind of login a request has, safe to use in logs and metrics.
@@ -64,14 +66,16 @@ export function authenticateTsRestRequest<
     _res: Response,
     next: NextFunction,
   ): Promise<void> => {
+    const metadata = getMetadata(req);
     const options = {
       ...DEFAULT_OPTIONS,
-      ...((getMetadata(req).authenticationOptions ?? {}) as EndpointMetadata),
+      ...((metadata.authenticationOptions ?? {}) as EndpointMetadata),
     };
 
     const startTime = performance.now();
     const endCall = startCall("auth");
     let token: DecodedToken;
+    let admin: AdminSession | undefined;
 
     const isPublic =
       options.isPublic === true ||
@@ -85,6 +89,9 @@ export function authenticateTsRestRequest<
     try {
       if (options.isGithubWebhook) {
         token = authenticateGithubWebhook(req, githubWebhookHeader);
+      } else if (metadata.requireAdminLevel !== undefined) {
+        admin = await authenticateAdminSession(authHeader);
+        token = { type: "AdminSession", uid: admin.accountId, email: "" };
       } else if (authHeader !== undefined && authHeader !== "") {
         token = await authenticateWithAuthHeader(
           authHeader,
@@ -110,6 +117,7 @@ export function authenticateTsRestRequest<
       req.ctx = {
         ...req.ctx,
         decodedToken: token,
+        admin,
       };
     } catch (error) {
       endCall();
@@ -142,6 +150,21 @@ export function authenticateTsRestRequest<
 
     next();
   };
+}
+
+async function authenticateAdminSession(
+  authHeader: string | undefined,
+): Promise<AdminSession> {
+  const [scheme, token] = authHeader?.split(" ") ?? [];
+  const admin =
+    scheme === "AdminSession" && token !== undefined
+      ? await AdminAccountsDal.getSession(token)
+      : null;
+
+  if (admin === null) {
+    throw new MonkeyError(401, "Please sign in", "authenticateAdminSession");
+  }
+  return admin;
 }
 
 async function authenticateWithAuthHeader(

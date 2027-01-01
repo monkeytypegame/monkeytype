@@ -19,7 +19,10 @@ import { createIndicies as leaderboardDbSetup } from "./dal/leaderboards";
 import { createIndicies as blocklistDbSetup } from "./dal/blocklist";
 import { createIndicies as connectionsDbSetup } from "./dal/connections";
 import { createIndicies as eventLogsDbSetup } from "./dal/event-logs";
+import { createIndicies as adminAccountsDbSetup } from "./dal/admin-accounts";
+import { createIndicies as adminAuditDbSetup } from "./dal/admin-audit";
 import { getErrorMessage } from "./utils/error";
+import { tryCatch } from "@monkeytype/util/trycatch";
 
 async function bootServer(port: number): Promise<Server> {
   try {
@@ -83,6 +86,15 @@ async function bootServer(port: number): Promise<Server> {
 
     Logger.info("Setting up event logs indicies...");
     await eventLogsDbSetup();
+
+    Logger.info("Setting up admin panel indicies...");
+    const { error: adminPanelError } = await tryCatch(
+      Promise.all([adminAccountsDbSetup(), adminAuditDbSetup()]),
+    );
+    if (adminPanelError) {
+      // the site works without it
+      Logger.error(`Admin panel has no database: ${adminPanelError.message}`);
+    }
 
     recordServerVersion(version);
   } catch (error) {

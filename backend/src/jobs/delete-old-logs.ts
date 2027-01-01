@@ -1,6 +1,7 @@
 import { CronJob } from "cron";
 import * as db from "../init/db";
 import { getCachedConfiguration } from "../init/configuration";
+import { recordJobRun } from "../dal/job-runs";
 import { addLog } from "../dal/logs";
 
 const CRON_SCHEDULE = "0 0 0 * * *";
@@ -13,6 +14,10 @@ async function deleteOldLogs(): Promise<void> {
     return;
   }
 
+  await recordJobRun("delete-old-logs", deleteLogs);
+}
+
+async function deleteLogs(): Promise<void> {
   const data = await db.collection("logs").deleteMany({
     timestamp: { $lt: Date.now() - LOG_MAX_AGE_MILLISECONDS },
     $or: [{ important: false }, { important: { $exists: false } }],

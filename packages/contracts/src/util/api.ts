@@ -1,6 +1,7 @@
 import { z, ZodSchema } from "zod";
 import { RateLimitIds, RateLimiterId } from "../rate-limit";
 import { RequireConfiguration } from "../require-configuration";
+import { AdminLevel } from "@monkeytype/schemas/admin";
 
 export type OpenApiTag =
   | "configs"
@@ -37,6 +38,12 @@ export type EndpointMetadata = {
 
   /** Role/Rples needed to  access the endpoint*/
   requirePermission?: PermissionId | PermissionId[];
+
+  /**
+   * Endpoint needs an admin panel session, instead of a bearer token, of an
+   * admin with at least this level.
+   */
+  requireAdminLevel?: AdminLevel;
 
   /** Endpoint is only available if configuration allows it */
   requireConfiguration?: RequireConfiguration | RequireConfiguration[];

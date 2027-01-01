@@ -96,9 +96,6 @@ export const ConfigurationSchema = z.object({
       enabled: z.boolean(),
     }),
   }),
-  admin: z.object({
-    endpointsEnabled: z.boolean(),
-  }),
   apeKeys: z.object({
     endpointsEnabled: z.boolean(),
     acceptKeys: z.boolean(),

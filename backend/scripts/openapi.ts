@@ -54,6 +54,10 @@ export function getOpenApi(): OpenAPIObject {
             type: "http",
             scheme: "ApeKey",
           },
+          AdminSession: {
+            type: "http",
+            scheme: "AdminSession",
+          },
         },
       },
       tags: [
@@ -151,6 +155,7 @@ export function getOpenApi(): OpenAPIObject {
       setOperationId: "concatenated-path",
       operationMapper: (operation, route) => {
         const metadata = route.metadata as EndpointMetadata;
+        operation.description ??= operation.summary;
         if (!operation.description?.trim()?.endsWith(".")) {
           operation.description += ".";
         }
@@ -174,7 +179,10 @@ function addAuth(
   const auth = metadata?.authenticationOptions ?? {};
   const permissions = getRequiredPermissions(metadata) ?? [];
   const security: SecurityRequirementObject[] = [];
-  if (!auth.isPublic && !auth.isPublicOnDev) {
+  if (metadata?.requireAdminLevel !== undefined) {
+    security.push({ AdminSession: [] });
+    operation.description += `**Required admin level:** ${metadata.requireAdminLevel}\n\n`;
+  } else if (!auth.isPublic && !auth.isPublicOnDev) {
     security.push({ BearerAuth: permissions });
 
     if (auth.acceptApeKeys === true) {
@@ -182,7 +190,9 @@ function addAuth(
     }
   }
 
-  const includeInPublic = auth.isPublic === true || auth.acceptApeKeys === true;
+  const includeInPublic =
+    metadata?.openApiTags !== "admin" &&
+    (auth.isPublic === true || auth.acceptApeKeys === true);
   operation["x-public"] = includeInPublic ? "yes" : "no";
   operation.security = security;
 

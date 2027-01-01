@@ -1,0 +1,29 @@
+{
+  "extends": "@monkeytype/typescript-config/base.json",
+  "compilerOptions": {
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "types": ["vite/client", "node"],
+    "moduleResolution": "Bundler",
+    "module": "ESNext",
+    "target": "ES2022",
+    "noEmit": true,
+    "jsx": "preserve",
+    "jsxImportSource": "solid-js",
+    "paths": {
+      "@frontend/*": ["../frontend/src/ts/*"],
+      "virtual:language-hashes": [
+        "../frontend/src/ts/types/virtual-language-hashes.d.ts"
+      ],
+      "virtual:env-config": ["../frontend/src/ts/types/virtual-env-config.d.ts"]
+    }
+  },
+  "include": [
+    "./src/**/*.ts",
+    "./src/**/*.tsx",
+    "./__tests__/**/*.ts",
+    "../frontend/src/ts/types/*.d.ts",
+    "vite-plugins/**/*.ts",
+    "*.config.ts",
+    "alias.ts"
+  ]
+}

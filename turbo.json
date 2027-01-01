@@ -58,6 +58,30 @@
       "env": ["BACKEND_URL", "RECAPTCHA_SITE_KEY", "SERVER_OPEN"],
       "persistent": true
     },
+    // uses the frontend's source
+    "@monkeytype/admin-panel#lint": {
+      "dependsOn": ["^parallel", "^build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/frontend/src/**",
+        "$TURBO_ROOT$/frontend/vite-plugins/**"
+      ]
+    },
+    "@monkeytype/admin-panel#build": {
+      "dependsOn": ["^build"],
+      "env": ["BACKEND_URL"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/frontend/src/**",
+        "$TURBO_ROOT$/frontend/vite-plugins/**"
+      ],
+      "outputs": ["dist/**"]
+    },
+    "@monkeytype/admin-panel#dev": {
+      "dependsOn": ["^build"],
+      "env": ["BACKEND_URL"],
+      "persistent": true
+    },
     "@monkeytype/backend#dev": {
       "dependsOn": ["^build"],
       "env": ["DB_URI", "REDIS_URI", "PORT"],

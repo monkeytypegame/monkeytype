@@ -75,6 +75,28 @@ export async function addImportantLog(
   await insertIntoDb(event, message, uid, true);
 }
 
+const USER_LOGS_PAGE_SIZE = 100;
+/** How far from `around` a log can be. */
+const AROUND_RANGE = 10 * 60 * 1000;
+
+/** Newest first */
+export async function getUserLogs(
+  uid: string,
+  { offset, around }: { offset: number; around?: number },
+): Promise<DbLog[]> {
+  return await getLogsCollection()
+    .find({
+      uid,
+      ...(around !== undefined && {
+        timestamp: { $gte: around - AROUND_RANGE, $lte: around + AROUND_RANGE },
+      }),
+    })
+    .sort({ timestamp: -1 })
+    .skip(offset)
+    .limit(USER_LOGS_PAGE_SIZE)
+    .toArray();
+}
+
 export async function deleteUserLogs(uid: string): Promise<void> {
   await getLogsCollection().deleteMany({ uid });
 }

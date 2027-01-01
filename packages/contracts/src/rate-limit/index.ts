@@ -17,6 +17,17 @@ export const limits = {
     max: 1,
   },
 
+  adminPanelLimit: {
+    window: "minute",
+    max: 120,
+  },
+
+  // before there is a session, so per ip
+  adminPanelLogin: {
+    window: "minute",
+    max: 20,
+  },
+
   // Config Routing
   configUpdate: {
     window: "hour",

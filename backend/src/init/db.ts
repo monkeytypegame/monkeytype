@@ -11,6 +11,7 @@ import Logger from "../utils/logger";
 import { trackMongoCommands } from "../utils/database-timing";
 
 let db: Db;
+let adminPanelDb: Db;
 let mongoClient: MongoClient;
 
 export async function connect(): Promise<void> {
@@ -59,6 +60,7 @@ export async function connect(): Promise<void> {
   try {
     await mongoClient.connect();
     db = mongoClient.db(DB_NAME);
+    adminPanelDb = mongoClient.db(`${DB_NAME}-admin-panel`);
   } catch (error) {
     Logger.error(getErrorMessage(error) ?? "Unknown error");
     Logger.error(
@@ -77,6 +79,21 @@ export function collection<T>(collectionName: string): Collection<WithId<T>> {
 
   return db.collection<WithId<T>>(collectionName);
 }
+
+/**
+ * For what belongs to the admin panel itself, like its accounts. It's in a
+ * database of its own, next to the main one: `monkeytype-admin-panel`.
+ */
+export function adminPanelCollection<T>(
+  collectionName: string,
+): Collection<WithId<T>> {
+  if (adminPanelDb === undefined) {
+    throw new MonkeyError(500, "Database is not initialized.");
+  }
+
+  return adminPanelDb.collection<WithId<T>>(collectionName);
+}
+
 export async function close(): Promise<void> {
   await mongoClient?.close();
 }

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="theme-color" content="#323437" />
+    <meta name="darkreader-lock" />
+    <title>Monkeytype admin</title>
+    <link rel="icon" href="/images/favicon/favicon.svg" />
+    <style>
+      /* has to be first, vite changes the order of css imports. Same as the
+      frontend's index.html */
+      @layer normalize;
+      @layer theme;
+      @layer base;
+      @layer components;
+      @layer properties;
+      @layer vendor;
+      @layer custom-styles;
+      @layer hidden;
+      @layer utilities;
+
+      :root {
+        --bg-color: #323437;
+        --main-color: #e2b714;
+        --caret-color: #e2b714;
+        --sub-color: #646669;
+        --sub-alt-color: #2c2e31;
+        --text-color: #d1d0c5;
+        --error-color: #ca4754;
+        --error-extra-color: #7e2a33;
+        --colorful-error-color: #ca4754;
+        --colorful-error-extra-color: #7e2a33;
+      }
+    </style>
+    <link rel="stylesheet" href="/src/styles/index.scss" />
+    <link rel="stylesheet" href="/src/styles/tailwind.css" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

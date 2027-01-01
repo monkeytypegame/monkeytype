@@ -1,4 +1,4 @@
-import * as db from "../init/db";
+import * as ErrorsDal from "../dal/errors";
 import { v4 as uuidv4 } from "uuid";
 import Logger from "../utils/logger";
 import { redact } from "../utils/redact";
@@ -17,18 +17,6 @@ import { isDevEnvironment } from "../utils/misc";
 import { version } from "../version";
 import { addLogWithoutPrinting } from "../dal/logs";
 import { ExpressRequestWithContext } from "../api/types";
-
-type DBError = {
-  _id: string; //we are using uuid here, not objectIds
-  timestamp: number;
-  status: number;
-  uid: string;
-  message: string;
-  stack?: string;
-  endpoint: string;
-  method: string;
-  url: string;
-};
 
 type ErrorData = {
   errorId?: string;
@@ -171,7 +159,7 @@ async function errorHandlingMiddleware(
           `${status} ${errorId} ${error.message} ${error.stack}`,
           uid,
         );
-        await db.collection<DBError>("errors").insertOne({
+        await ErrorsDal.add({
           _id: errorId,
           timestamp: Date.now(),
           status: status,

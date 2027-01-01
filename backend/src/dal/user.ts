@@ -7,6 +7,7 @@ import {
   Long,
   type UpdateFilter,
   type Filter,
+  type FindCursor,
 } from "mongodb";
 import { flattenObjectDeep, isPlainObject, WithObjectId } from "../utils/misc";
 import { getCachedConfiguration } from "../init/configuration";
@@ -1378,4 +1379,106 @@ function migrateUser<T extends { personalBests: PersonalBests }>(user: T): T {
   };
 
   return user;
+}
+
+type UserSearchField = "name" | "email" | "discordId" | "uid";
+type FoundUser = Pick<
+  DBUser,
+  "uid" | "name" | "banned" | "discordId" | "discordAvatar" | "addedAt"
+>;
+
+const MAX_FOUND_USERS = 25;
+
+/**
+ * Finds users by the value of any of the fields.
+ * @param partial also finds users that only have it somewhere in a field
+ */
+export async function findUsers(
+  fields: UserSearchField[],
+  value: string,
+  partial: boolean,
+): Promise<FoundUser[]> {
+  const find = (filter: Filter<DBUser>): FindCursor<FoundUser> =>
+    getUsersCollection()
+      .find(filter)
+      .project<FoundUser>({
+        _id: 0,
+        uid: 1,
+        name: 1,
+        banned: 1,
+        discordId: 1,
+        discordAvatar: 1,
+        addedAt: 1,
+      })
+      .limit(MAX_FOUND_USERS)
+      .maxTimeMS(10_000);
+
+  if (partial) {
+    const condition = {
+      $regex: value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+      $options: "i",
+    };
+    return await find({
+      $or: fields.map((field) => ({ [field]: condition })),
+    }).toArray();
+  }
+
+  // one query each, because only the name's index has a collation
+  const found = await Promise.all(
+    fields.map(async (field) => {
+      const query = find({ [field]: value });
+      // same as the index, see findByName
+      if (field === "name") query.collation({ locale: "en", strength: 1 });
+      return query.toArray();
+    }),
+  );
+  return [...new Map(found.flat().map((it) => [it.uid, it])).values()];
+}
+
+export async function getNames(uids: string[]): Promise<Map<string, string>> {
+  const users = await getUsersCollection()
+    .find({ uid: { $in: uids } })
+    .project<Pick<DBUser, "uid" | "name">>({ _id: 0, uid: 1, name: 1 })
+    .toArray();
+  return new Map(users.map((it) => [it.uid, it.name]));
+}
+
+export async function setCanReport(
+  uid: string,
+  canReport: boolean,
+): Promise<void> {
+  await updateUser(
+    { uid },
+    canReport ? { $unset: { canReport: "" } } : { $set: { canReport: false } },
+    { stack: "set can report" },
+  );
+}
+
+export async function setNote(uid: string, note: string): Promise<void> {
+  await updateUser(
+    { uid },
+    note === "" ? { $unset: { note: "" } } : { $set: { note } },
+    { stack: "set note" },
+  );
+}
+
+/** @returns whether it existed */
+export async function deletePersonalBest(
+  uid: string,
+  mode: Mode,
+  mode2: string,
+  { wpm, timestamp }: { wpm: number; timestamp: number },
+): Promise<boolean> {
+  const field = `personalBests.${mode}.${mode2}`;
+  const { modifiedCount } = await getUsersCollection().updateOne(
+    { uid },
+    { $pull: { [field]: { wpm, timestamp } } as never },
+  );
+  if (modifiedCount === 0) return false;
+
+  await getUsersCollection().updateOne(
+    { uid, [field]: { $size: 0 } },
+    { $unset: { [field]: "" } },
+  );
+  return true;
 }

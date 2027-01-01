@@ -100,8 +100,8 @@ describe("configuration middleware", () => {
   it("should fail for undefined value", () => {
     //GIVEN
     const req = givenRequest(
-      { path: "admin.endpointsEnabled" },
-      { admin: {} as any },
+      { path: "apeKeys.endpointsEnabled" },
+      { apeKeys: {} as any },
     );
 
     //WHEN
@@ -112,7 +112,7 @@ describe("configuration middleware", () => {
       expect.toMatchMonkeyError(
         new MonkeyError(
           500,
-          'Required configuration doesnt exist: "admin.endpointsEnabled"',
+          'Required configuration doesnt exist: "apeKeys.endpointsEnabled"',
         ),
       ),
     );
@@ -120,8 +120,8 @@ describe("configuration middleware", () => {
   it("should fail for null value", () => {
     //GIVEN
     const req = givenRequest(
-      { path: "admin.endpointsEnabled" },
-      { admin: { endpointsEnabled: null as any } },
+      { path: "apeKeys.endpointsEnabled" },
+      { apeKeys: { endpointsEnabled: null } as any },
     );
 
     //WHEN
@@ -132,7 +132,7 @@ describe("configuration middleware", () => {
       expect.toMatchMonkeyError(
         new MonkeyError(
           500,
-          'Required configuration doesnt exist: "admin.endpointsEnabled"',
+          'Required configuration doesnt exist: "apeKeys.endpointsEnabled"',
         ),
       ),
     );
@@ -140,8 +140,8 @@ describe("configuration middleware", () => {
   it("should fail for non booean value", () => {
     //GIVEN
     const req = givenRequest(
-      { path: "admin.endpointsEnabled" },
-      { admin: { endpointsEnabled: "disabled" as any } },
+      { path: "apeKeys.endpointsEnabled" },
+      { apeKeys: { endpointsEnabled: "disabled" } as any },
     );
 
     //WHEN
@@ -152,7 +152,7 @@ describe("configuration middleware", () => {
       expect.toMatchMonkeyError(
         new MonkeyError(
           500,
-          'Required configuration is not a boolean: "admin.endpointsEnabled"',
+          'Required configuration is not a boolean: "apeKeys.endpointsEnabled"',
         ),
       ),
     );
@@ -160,8 +160,8 @@ describe("configuration middleware", () => {
   it("should pass for multiple configurations", () => {
     //GIVEN
     const req = givenRequest(
-      [{ path: "maintenance" }, { path: "admin.endpointsEnabled" }],
-      { maintenance: true, admin: { endpointsEnabled: true } },
+      [{ path: "maintenance" }, { path: "apeKeys.endpointsEnabled" }],
+      { maintenance: true, apeKeys: { endpointsEnabled: true } as any },
     );
 
     //WHEN
@@ -175,9 +175,12 @@ describe("configuration middleware", () => {
     const req = givenRequest(
       [
         { path: "maintenance", invalidMessage: "maintenance mode" },
-        { path: "admin.endpointsEnabled", invalidMessage: "admin disabled" },
+        {
+          path: "apeKeys.endpointsEnabled",
+          invalidMessage: "ape keys disabled",
+        },
       ],
-      { maintenance: true, admin: { endpointsEnabled: false } },
+      { maintenance: true, apeKeys: { endpointsEnabled: false } as any },
     );
 
     //WHEN
@@ -185,7 +188,7 @@ describe("configuration middleware", () => {
 
     //THEN
     expect(next).toHaveBeenCalledWith(
-      expect.toMatchMonkeyError(new MonkeyError(503, "admin disabled")),
+      expect.toMatchMonkeyError(new MonkeyError(503, "ape keys disabled")),
     );
   });
 });

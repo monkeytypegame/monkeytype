@@ -1,6 +1,7 @@
 packages:
   - frontend
   - backend
+  - admin-panel
   - packages/*
   - frontend/storybook
 

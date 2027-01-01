@@ -1,0 +1,75 @@
+import AsyncContent from "@frontend/components/common/AsyncContent";
+import { DiscordAvatar } from "@frontend/components/common/DiscordAvatar";
+import { JSXElement, Show } from "solid-js";
+
+import { Button } from "../components/Button";
+import { DataTable } from "../components/DataTable";
+import { Page } from "../components/Page";
+import { Time } from "../components/Time";
+import {
+  getSearch,
+  loadUsers,
+  searchKey,
+  UserSearch,
+} from "../components/UserSearch";
+import { useLoad } from "../lib/query";
+
+export function UsersPage(): JSXElement {
+  const users = useLoad(
+    () => searchKey(),
+    loadUsers,
+    () => getSearch() !== null,
+  );
+
+  return (
+    <Page title="users" fa={{ icon: "fa-user" }}>
+      <UserSearch />
+      <Show when={getSearch() !== null}>
+        <AsyncContent queries={{ users }}>
+          {({ usersData }) => (
+            <DataTable
+              rows={usersData()}
+              empty="Nobody found."
+              columns={[
+                {
+                  name: "name",
+                  cell: (user) => (
+                    <div class="flex items-center gap-2">
+                      <DiscordAvatar
+                        size={64}
+                        discordId={user.discordId}
+                        discordAvatar={user.discordAvatar}
+                        class="shrink-0 text-sub"
+                      />
+                      <Button
+                        to="/users/$uid"
+                        params={{ uid: user.uid }}
+                        variant="text"
+                        class="p-0 [--themable-button-text:var(--text-color)]"
+                        text={user.name}
+                      />
+                    </div>
+                  ),
+                },
+                {
+                  name: "banned",
+                  cell: (user) => (
+                    <span class="text-error">
+                      {user.banned ? "banned" : ""}
+                    </span>
+                  ),
+                },
+                { name: "discord id", cell: (user) => user.discordId ?? "" },
+                { name: "uid", cell: (user) => user.uid },
+                {
+                  name: "joined",
+                  cell: (user) => <Time value={user.addedAt} />,
+                },
+              ]}
+            />
+          )}
+        </AsyncContent>
+      </Show>
+    </Page>
+  );
+}

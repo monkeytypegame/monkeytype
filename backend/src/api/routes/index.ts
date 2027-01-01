@@ -158,7 +158,11 @@ function applyApiRoutes(app: Application): void {
       res: Response,
       next: NextFunction,
     ): void => {
-      if (req.path.startsWith("/configuration")) {
+      // maintenance has to be turned off again
+      if (
+        req.path.startsWith("/configuration") ||
+        req.path.startsWith("/admin")
+      ) {
         next();
         return;
       }

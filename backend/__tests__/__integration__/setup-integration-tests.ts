@@ -18,6 +18,10 @@ beforeAll(async () => {
     getDb: (): Db => db as Db,
     collection: <T>(name: string): Collection<WithId<T>> =>
       (db as Db).collection<WithId<T>>(name),
+    adminPanelCollection: <T>(name: string): Collection<WithId<T>> =>
+      (client as MongoClient)
+        .db(`${(db as Db).databaseName}-admin-panel`)
+        .collection<WithId<T>>(name),
     close: () => {
       //
     },

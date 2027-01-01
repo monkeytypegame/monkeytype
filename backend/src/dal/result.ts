@@ -49,6 +49,15 @@ export async function deleteAll(uid: string): Promise<DeleteResult> {
   return await getResultCollection().deleteMany({ uid });
 }
 
+export async function deleteResult(uid: string, id: string): Promise<DBResult> {
+  const result = await getResultCollection().findOneAndDelete({
+    _id: new ObjectId(id),
+    uid,
+  });
+  if (!result) throw new MonkeyError(404, "Result not found");
+  return result;
+}
+
 export async function updateTags(
   uid: string,
   resultId: string,
@@ -114,6 +123,34 @@ export async function getResultByTimestamp(
   const result = await getResultCollection().findOne({ uid, timestamp });
   if (result === null) return null;
   return replaceLegacyValues(result);
+}
+
+const MAX_SIMILAR_RESULTS = 1000;
+
+/** The user's latest other results in the same mode and language. */
+export async function getSimilarResults(
+  uid: string,
+  result: DBResult,
+): Promise<Pick<DBResult, "wpm" | "acc" | "consistency" | "keyConsistency">[]> {
+  return await getResultCollection()
+    .find({
+      uid,
+      _id: { $ne: result._id },
+      mode: result.mode,
+      mode2: result.mode2,
+      // stored results omit english
+      language: result.language ?? { $exists: false },
+    })
+    .project<Pick<DBResult, "wpm" | "acc" | "consistency" | "keyConsistency">>({
+      _id: 0,
+      wpm: 1,
+      acc: 1,
+      consistency: 1,
+      keyConsistency: 1,
+    })
+    .sort({ timestamp: -1 })
+    .limit(MAX_SIMILAR_RESULTS)
+    .toArray();
 }
 
 type GetResultsOpts = {

@@ -43,7 +43,9 @@ const PATTERNS: [RegExp, string][] = [
     `$1${REMOVED}`,
   ],
   // authorization headers
-  [/\b(Bearer|ApeKey|Basic) +[\w.~+/=-]{12,}/gi, `$1 ${REMOVED}`],
+  [/\b(Bearer|ApeKey|AdminSession|Basic) +[\w.~+/=-]{12,}/gi, `$1 ${REMOVED}`],
+  // admin panel sessions and invites
+  [/\bmtadmin_[\w-]*/g, REMOVED],
   // login tokens and tribe tickets (JWT), also if they were cut off
   [/(?<![A-Za-z0-9])eyJ[\w-]{8,}(?:\.[\w-]*){0,2}/g, REMOVED],
   // ApeKeys, base64url of `<24 hex characters>.<key>`

@@ -1,3 +1,4 @@
+import { randomBytes } from "crypto";
 import FirebaseAdmin from "./../init/firebase-admin";
 import { LRUCache } from "lru-cache";
 import {
@@ -109,4 +110,35 @@ export async function sendForgotPasswordEmail(email: string): Promise<void> {
       throw err;
     }
   }
+}
+
+/** @returns null if the user doesn't exist in firebase */
+export async function getAuthUser(uid: string): Promise<UserRecord | null> {
+  try {
+    return await FirebaseAdmin().auth().getUser(uid);
+  } catch (err) {
+    if (isFirebaseError(err) && err.errorInfo.code === "auth/user-not-found") {
+      return null;
+    }
+    throw err;
+  }
+}
+
+/** Nobody gets to see the password, the user has to reset it. */
+export async function addRandomPassword(uid: string): Promise<void> {
+  await FirebaseAdmin()
+    .auth()
+    .updateUser(uid, {
+      // the prefix has every kind of character a password needs
+      password: `aA1!${randomBytes(32).toString("base64url")}`,
+    });
+}
+
+export async function unlinkProvider(
+  uid: string,
+  providerId: string,
+): Promise<void> {
+  await FirebaseAdmin()
+    .auth()
+    .updateUser(uid, { providersToUnlink: [providerId] });
 }

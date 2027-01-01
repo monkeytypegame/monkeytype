@@ -1,6 +1,7 @@
 import { CronJob } from "cron";
 import GeorgeQueue from "../queues/george-queue";
 import * as LeaderboardsDAL from "../dal/leaderboards";
+import { recordJobRun } from "../dal/job-runs";
 import { getCachedConfiguration } from "../init/configuration";
 
 const CRON_SCHEDULE = "30 14/15 * * * *";
@@ -62,8 +63,10 @@ async function updateLeaderboards(): Promise<void> {
     return;
   }
 
-  await updateLeaderboardAndNotifyChanges("60");
-  await updateLeaderboardAndNotifyChanges("15");
+  await recordJobRun("update-leaderboards", async () => {
+    await updateLeaderboardAndNotifyChanges("60");
+    await updateLeaderboardAndNotifyChanges("15");
+  });
 }
 
 export default new CronJob(CRON_SCHEDULE, updateLeaderboards);

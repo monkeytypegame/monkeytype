@@ -12,6 +12,7 @@ import { AsyncTsRestRequestHandler, getMetadata } from "./utility";
 import { TsRestRequestWithContext } from "../api/types";
 import { DecodedToken } from "./auth";
 import { AppRoute, AppRouter } from "@ts-rest/core";
+import { hasAdminLevel } from "@monkeytype/schemas/admin";
 
 type RequestPermissionCheck = {
   type: "request";
@@ -79,6 +80,16 @@ export function verifyPermissions<
     next: NextFunction,
   ): Promise<void> => {
     const metadata = getMetadata(req);
+    const { requireAdminLevel } = metadata;
+    if (
+      requireAdminLevel !== undefined &&
+      (req.ctx.admin === undefined ||
+        !hasAdminLevel(req.ctx.admin.level, requireAdminLevel))
+    ) {
+      next(new MonkeyError(403, "You don't have permission to do this."));
+      return;
+    }
+
     const requiredPermissionIds = getRequiredPermissionIds(metadata);
     if (
       requiredPermissionIds === undefined ||

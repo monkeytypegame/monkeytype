@@ -12,6 +12,7 @@ import LaterQueue, {
   type LaterTaskContexts,
   type LaterTaskType,
 } from "../queues/later-queue";
+import { recordJobRun } from "../dal/job-runs";
 import { recordTimeToCompleteJob } from "../utils/prometheus";
 import { WeeklyXpLeaderboard } from "../services/weekly-xp-leaderboard";
 import { MonkeyMail } from "@monkeytype/schemas/users";
@@ -207,7 +208,9 @@ function calculateXpReward(
 }
 
 export default (redisConnection?: IORedis.Redis): Worker => {
-  const worker = new Worker(LaterQueue.queueName, jobHandler, {
+  const run = async (job: Job<LaterTask<LaterTaskType>>): Promise<void> =>
+    recordJobRun(job.data.taskName, async () => jobHandler(job));
+  const worker = new Worker(LaterQueue.queueName, run, {
     autorun: false,
     connection: redisConnection as ConnectionOptions,
   });

@@ -1,0 +1,38 @@
+@import "normalize.css" layer(normalize);
+
+$fontAwesomeOverride: "@fortawesome/fontawesome-free/webfonts";
+@layer vendor {
+  @import "../../../frontend/src/styles/fontawesome-5";
+  @import "balloon-css/src/balloon";
+}
+
+@layer hidden {
+  .hidden {
+    display: none;
+  }
+}
+
+@layer custom-styles {
+  @import "../../../frontend/src/styles/buttons",
+    "../../../frontend/src/styles/animations",
+    "../../../frontend/src/styles/core", "../../../frontend/src/styles/inputs",
+    "../../../frontend/src/styles/scroll";
+
+  .chartCanvas {
+    width: 100% !important;
+  }
+}
+
+@font-face {
+  font-family: "Roboto Mono";
+  font-weight: 400;
+  font-display: block;
+  src: url("/webfonts/RobotoMono-Regular.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Lexend Deca";
+  font-weight: 400;
+  font-display: block;
+  src: url("/webfonts/LexendDeca-Regular.woff2") format("woff2");
+}
