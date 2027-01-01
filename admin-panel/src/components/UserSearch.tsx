@@ -1,6 +1,7 @@
 import type { AdminUserSummary } from "@monkeytype/contracts/admin";
 
 import { showNoticeNotification } from "@frontend/states/notifications";
+import { cn } from "@frontend/utils/cn";
 import { useNavigate } from "@tanstack/solid-router";
 import { createSignal, JSXElement } from "solid-js";
 
@@ -49,7 +50,7 @@ export async function loadUsers(): Promise<{
 }
 
 /** Opens the user if it's an exact match, or the list of who was found. */
-export function UserSearch(): JSXElement {
+export function UserSearch(props: { large?: boolean }): JSXElement {
   const navigate = useNavigate();
 
   const onSubmit = async (event: SubmitEvent): Promise<void> => {
@@ -89,7 +90,10 @@ export function UserSearch(): JSXElement {
             ? "name, email, discord id or uid"
             : "name, discord id or uid"
         }
-        class="w-full [&::-webkit-search-cancel-button]:appearance-none"
+        class={cn(
+          "w-full [&::-webkit-search-cancel-button]:appearance-none",
+          props.large && "px-3 py-5 sm:p-5 sm:text-xl",
+        )}
         autocomplete="off"
         data-bwignore=""
         data-1p-ignore=""

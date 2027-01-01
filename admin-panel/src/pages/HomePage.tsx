@@ -24,7 +24,7 @@ const HOUR = 60 * 60 * 1000;
 export function HomePage(): JSXElement {
   return (
     <Page title="home" fa={{ icon: "fa-home" }}>
-      <UserSearch />
+      <UserSearch large />
       <Show when={can("getTools")}>
         <ToolLinks />
       </Show>
