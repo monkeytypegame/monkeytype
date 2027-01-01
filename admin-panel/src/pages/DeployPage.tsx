@@ -9,6 +9,7 @@ import AsyncContent from "@frontend/components/common/AsyncContent";
 import { Fa } from "@frontend/components/common/Fa";
 import { useQuery } from "@tanstack/solid-query";
 import { createSignal, For, JSXElement, Show } from "solid-js";
+import { envConfig } from "virtual:env-config";
 
 import { Button } from "../components/Button";
 import { openDialog } from "../components/Dialog";
@@ -98,7 +99,11 @@ export function DeployPage(): JSXElement {
         {({ dataData }) => (
           <Show
             when={dataData()}
-            fallback="The API has no GITHUB_DEPLOY_TOKEN, so it can't deploy."
+            fallback={
+              envConfig.isDevelopment
+                ? "Disabled in dev."
+                : "The API has no GITHUB_DEPLOY_TOKEN, so it can't deploy."
+            }
           >
             {(it) => (
               <div class="grid gap-8">

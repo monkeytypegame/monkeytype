@@ -25,6 +25,7 @@ describe("deploys", () => {
   beforeEach(() => {
     runs = [];
     vi.stubEnv("GITHUB_DEPLOY_TOKEN", "github_pat_secret");
+    vi.stubEnv("MODE", "production");
     vi.stubGlobal("fetch", fetchMock);
     fetchMock.mockReset().mockImplementation(async (url: string) => {
       if (url.includes("/runs?")) return Response.json({ workflow_runs: runs });
@@ -61,6 +62,16 @@ describe("deploys", () => {
         inputs: { target: "backend", commit: "0123456789abcdef" },
       },
     ]);
+  });
+
+  it("should never deploy in dev, even with a token", async () => {
+    vi.stubEnv("MODE", "dev");
+
+    expect(Deploys.isSetUp()).toBe(false);
+    await expect(
+      Deploys.startDeploy("backend", "0123456789abcdef"),
+    ).rejects.toThrow("Disabled in dev");
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("should not start an older commit or the same target twice", async () => {

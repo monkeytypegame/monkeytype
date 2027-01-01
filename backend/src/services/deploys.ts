@@ -7,6 +7,7 @@ import {
 import { tryCatch } from "@monkeytype/util/trycatch";
 import { z } from "zod";
 import MonkeyError from "../utils/error";
+import { isDevEnvironment } from "../utils/misc";
 import { version } from "../version";
 import { getSiteVersion } from "./system-status";
 
@@ -51,12 +52,18 @@ const RunsSchema = z.object({
 
 const getToken = (): string => process.env["GITHUB_DEPLOY_TOKEN"] ?? "";
 
+/** Never in dev, where a real token would deploy the live site. */
 export function isSetUp(): boolean {
-  return getToken() !== "";
+  return !isDevEnvironment() && getToken() !== "";
 }
 
 async function github(path: string, body?: object): Promise<Response> {
-  if (!isSetUp()) throw new MonkeyError(503, "GITHUB_DEPLOY_TOKEN is not set");
+  if (!isSetUp()) {
+    throw new MonkeyError(
+      503,
+      "Disabled in dev, or GITHUB_DEPLOY_TOKEN is not set",
+    );
+  }
 
   const { data: response } = await tryCatch(
     fetch(`https://api.github.com${path}`, {
