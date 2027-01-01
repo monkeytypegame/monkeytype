@@ -2,6 +2,7 @@ import type { JobStatus } from "@monkeytype/contracts/admin";
 
 import AsyncContent from "@frontend/components/common/AsyncContent";
 import { Fa, FaProps } from "@frontend/components/common/Fa";
+import { cn } from "@frontend/utils/cn";
 import { Link } from "@tanstack/solid-router";
 import { For, JSXElement, ParentProps, Show } from "solid-js";
 
@@ -9,7 +10,7 @@ import { Button } from "../components/Button";
 import { Page } from "../components/Page";
 import { PsaList } from "../components/PsaList";
 import { Time } from "../components/Time";
-import { ToolLinks } from "../components/ToolLinks";
+import { TILE, ToolLinks } from "../components/ToolLinks";
 import { UserSearch } from "../components/UserSearch";
 import { api, load } from "../lib/api";
 import { describeAction } from "../lib/format";
@@ -35,6 +36,32 @@ export function HomePage(): JSXElement {
   const cards = () => CARDS.filter((it) => can(it.needs));
   return (
     <Page title="home" fa={{ icon: "fa-home" }}>
+      <Show when={can("deploy") || can("updateConfiguration")}>
+        <div class="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(12rem,1fr))]">
+          <Show when={can("deploy")}>
+            <Button
+              to="/deploy"
+              fa={{ icon: "fa-rocket" }}
+              class={cn(
+                TILE,
+                "[--themable-button-bg:var(--main-color)] [--themable-button-text:var(--bg-color)]",
+              )}
+              text="deploy"
+            />
+          </Show>
+          <Show when={can("updateConfiguration")}>
+            <Button
+              to="/panic"
+              fa={{ icon: "fa-exclamation-triangle" }}
+              class={cn(
+                TILE,
+                "[--themable-button-bg:var(--error-color)] [--themable-button-text:var(--bg-color)]",
+              )}
+              text="panic"
+            />
+          </Show>
+        </div>
+      </Show>
       <UserSearch large />
       <Show when={can("getTools")}>
         <ToolLinks />

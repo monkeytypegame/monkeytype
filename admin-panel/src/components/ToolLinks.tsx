@@ -10,7 +10,7 @@ import { openDialog } from "./Dialog";
 
 const RELOAD = [["getTools"]];
 
-const TILE = "min-w-0 flex-col px-2 py-5 sm:flex-row sm:text-lg";
+export const TILE = "min-w-0 flex-col px-2 py-5 sm:flex-row sm:text-lg";
 
 type Tool = { name: string; url: string; fa?: FaProps };
 
@@ -43,7 +43,7 @@ const BUILT_IN: Tool[] = [
   },
 ];
 
-/** The deploy page and links to what admins use outside of the panel, owners can add more. */
+/** Links to what admins use outside of the panel, owners can add more. */
 export function ToolLinks(): JSXElement {
   const tools = useLoad(
     () => ["getTools"],
@@ -84,19 +84,7 @@ export function ToolLinks(): JSXElement {
 
   return (
     <div class="grid gap-2">
-      <div class="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(12rem,1fr))]">
-        <Show when={can("deploy")}>
-          <div class="relative grid">
-            <Button
-              to="/deploy"
-              fa={{ icon: "fa-rocket" }}
-              class={TILE}
-              text="deploy"
-            />
-            {/* in the middle of the gap, so every button is equally wide */}
-            <div class="absolute inset-y-0 -right-[7px] w-0.5 rounded bg-sub" />
-          </div>
-        </Show>
+      <div class="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))]">
         <ToolButtons tools={BUILT_IN} />
         <AsyncContent queries={{ tools }}>
           {({ toolsData }) => <ToolButtons tools={toolsData()} />}
