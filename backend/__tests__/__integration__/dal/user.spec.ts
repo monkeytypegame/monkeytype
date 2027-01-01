@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CustomThemeColors } from "@monkeytype/schemas/configs";
 import { PersonalBest, PersonalBests } from "@monkeytype/schemas/shared";
@@ -1055,6 +1055,51 @@ describe("UserDal", () => {
         expect(streak).toBe(expectedStreak);
       }
     });
+  });
+
+  describe("setStreakHourOffset", () => {
+    const day = 24 * 60 * 60 * 1000;
+    const now = new Date("2023/06/07 21:00:00 UTC").getTime();
+
+    beforeEach(() => {
+      Date.now = vi.fn(() => now);
+    });
+
+    it.each([0, 4])("can only be set to %i once", async (hourOffset) => {
+      const { uid } = await UserTestData.createUser();
+      await UserDAL.updateStreak(uid, now);
+
+      await UserDAL.setStreakHourOffset(uid, hourOffset);
+      await UserDAL.updateStreak(uid, now);
+
+      await expect(UserDAL.setStreakHourOffset(uid, 0)).rejects.toThrow(
+        "Streak hour offset already set",
+      );
+      const { streak } = await UserDAL.getUser(uid, "test");
+      expect(streak?.hourOffset).toEqual(hourOffset);
+    });
+
+    it.each([
+      { daysAgo: 0, expectedStreak: 5 },
+      { daysAgo: 1, expectedStreak: 5 },
+      { daysAgo: 2, expectedStreak: 1 },
+      { daysAgo: 60, expectedStreak: 1 },
+    ])(
+      "streak is $expectedStreak with the last result $daysAgo days ago",
+      async ({ daysAgo, expectedStreak }) => {
+        const { uid } = await UserTestData.createUser({
+          streak: {
+            length: 5,
+            maxLength: 5,
+            lastResultTimestamp: now - daysAgo * day,
+          },
+        });
+
+        await UserDAL.setStreakHourOffset(uid, 0);
+
+        expect(await UserDAL.updateStreak(uid, now)).toEqual(expectedStreak);
+      },
+    );
   });
 
   describe("incrementTestActivity", () => {
