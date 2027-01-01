@@ -1,6 +1,7 @@
 import type { AdminUser } from "@monkeytype/contracts/admin";
 
 import { FaSolidIcon } from "@frontend/types/font-awesome";
+import { cn } from "@frontend/utils/cn";
 import { AllRewards } from "@monkeytype/schemas/users";
 import { useNavigate } from "@tanstack/solid-router";
 import { For, JSXElement } from "solid-js";
@@ -65,26 +66,6 @@ export function UserActions(props: { user: AdminUser }): JSXElement {
 
   const actions = (): Action[] => [
     {
-      needs: "setBanned",
-      group: "moderation",
-      text: props.user.banned ? "unban" : "ban",
-      icon: "fa-gavel",
-      danger: !props.user.banned,
-      onClick: () =>
-        confirm(
-          props.user.banned ? "unban" : "ban",
-          props.user.banned
-            ? `${props.user.name} will show up on leaderboards again.`
-            : `${props.user.name} will be removed from all leaderboards.`,
-          async () =>
-            api.setBanned({
-              params: params(),
-              body: { banned: !props.user.banned },
-            }),
-          !props.user.banned,
-        ),
-    },
-    {
       needs: "setNote",
       group: "moderation",
       text: "edit note",
@@ -146,6 +127,26 @@ export function UserActions(props: { user: AdminUser }): JSXElement {
               params: params(),
               body: { canReport: !props.user.canReport },
             }),
+        ),
+    },
+    {
+      needs: "setBanned",
+      group: "moderation",
+      text: props.user.banned ? "unban" : "ban",
+      icon: "fa-gavel",
+      danger: !props.user.banned,
+      onClick: () =>
+        confirm(
+          props.user.banned ? "unban" : "ban",
+          props.user.banned
+            ? `${props.user.name} will show up on leaderboards again.`
+            : `${props.user.name} will be removed from all leaderboards.`,
+          async () =>
+            api.setBanned({
+              params: params(),
+              body: { banned: !props.user.banned },
+            }),
+          !props.user.banned,
         ),
     },
     {
@@ -309,23 +310,27 @@ export function UserActions(props: { user: AdminUser }): JSXElement {
     );
 
   return (
-    <div class="flex flex-wrap gap-x-8 gap-y-4">
+    <div class="grid grid-cols-1 gap-4 rounded border-2 border-sub-alt p-2 sm:grid-cols-[repeat(auto-fit,minmax(14rem,1fr))]">
       <For each={GROUPS.filter((group) => inGroup(group).length > 0)}>
         {(group) => (
-          <div class="grid content-start gap-1">
-            <div class="text-xs text-sub">{group}</div>
-            <div class="flex flex-wrap gap-2">
-              <For each={inGroup(group)}>
-                {(action) => (
-                  <Button
-                    fa={{ icon: action.icon }}
-                    text={action.text}
-                    danger={action.danger}
-                    onClick={() => action.onClick()}
-                  />
-                )}
-              </For>
-            </div>
+          <div class="grid min-w-0 grid-cols-1 content-start">
+            <div class="px-3 py-1 text-xs text-sub">{group}</div>
+            <For each={inGroup(group)}>
+              {(action) => (
+                <Button
+                  variant="text"
+                  fa={{ icon: action.icon, fixedWidth: true }}
+                  text={action.text}
+                  class={cn(
+                    "justify-start px-3 text-left hover:bg-sub-alt",
+                    action.danger
+                      ? "[--themable-button-text:var(--error-color)]"
+                      : "[--themable-button-text:var(--text-color)]",
+                  )}
+                  onClick={() => action.onClick()}
+                />
+              )}
+            </For>
           </div>
         )}
       </For>
