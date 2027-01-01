@@ -37,7 +37,7 @@ export function HomePage(): JSXElement {
   return (
     <Page title="home" fa={{ icon: "fa-home" }}>
       <Show when={can("deploy") || can("getConfiguration")}>
-        <div class="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(12rem,1fr))]">
+        <div class="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))]">
           <Show when={can("deploy")}>
             <Button
               to="/deploy"
