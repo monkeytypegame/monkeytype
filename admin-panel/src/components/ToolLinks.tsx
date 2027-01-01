@@ -1,6 +1,5 @@
 import AsyncContent from "@frontend/components/common/AsyncContent";
 import { FaProps } from "@frontend/components/common/Fa";
-import { cn } from "@frontend/utils/cn";
 import { For, JSXElement, Show } from "solid-js";
 
 import { api, load } from "../lib/api";
@@ -11,7 +10,7 @@ import { openDialog } from "./Dialog";
 
 const RELOAD = [["getTools"]];
 
-const TILE = "min-w-0 flex-col py-5 sm:flex-row sm:text-lg";
+const TILE = "min-w-0 flex-col px-2 py-5 sm:flex-row sm:text-lg";
 
 type Tool = { name: string; url: string; fa?: FaProps };
 
@@ -85,22 +84,23 @@ export function ToolLinks(): JSXElement {
 
   return (
     <div class="grid gap-2">
-      <div class="flex flex-col gap-2 sm:flex-row sm:gap-4">
+      <div class="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(12rem,1fr))]">
         <Show when={can("deploy")}>
-          <Button
-            to="/deploy"
-            fa={{ icon: "fa-rocket" }}
-            class={TILE}
-            text="deploy"
-          />
-          <div class="h-0.5 rounded bg-sub-alt sm:h-auto sm:w-0.5" />
+          <div class="relative grid">
+            <Button
+              to="/deploy"
+              fa={{ icon: "fa-rocket" }}
+              class={TILE}
+              text="deploy"
+            />
+            {/* in the middle of the gap, so every button is equally wide */}
+            <div class="absolute inset-y-0 -right-[7px] w-0.5 rounded bg-sub" />
+          </div>
         </Show>
-        <div class="grid min-w-0 flex-1 grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-          <ToolButtons tools={BUILT_IN} />
-          <AsyncContent queries={{ tools }}>
-            {({ toolsData }) => <ToolButtons tools={toolsData()} />}
-          </AsyncContent>
-        </div>
+        <ToolButtons tools={BUILT_IN} />
+        <AsyncContent queries={{ tools }}>
+          {({ toolsData }) => <ToolButtons tools={toolsData()} />}
+        </AsyncContent>
       </div>
       <Show when={tools.isSuccess}>
         <div class="flex flex-wrap gap-2">
@@ -133,7 +133,7 @@ function ToolButtons(props: { tools: Tool[] }): JSXElement {
         <Button
           href={tool.url}
           fa={{ icon: "fa-external-link-alt", ...tool.fa }}
-          class={cn(TILE, "grow")}
+          class={TILE}
           text={tool.name}
         />
       )}
