@@ -140,7 +140,6 @@ function Target(props: {
   return (
     <section class="grid min-w-0 grid-cols-1 gap-4 rounded border-2 border-sub-alt p-4">
       <div class="text-xl">{props.preview.target}</div>
-      <Changes preview={props.preview} />
       <Button
         class="py-3"
         fa={{
@@ -151,6 +150,7 @@ function Target(props: {
         disabled={props.isRunning}
         onClick={() => props.onDeploy()}
       />
+      <Changes preview={props.preview} />
     </section>
   );
 }
