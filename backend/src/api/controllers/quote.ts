@@ -1,5 +1,5 @@
 import { v4 as uuidv4 } from "uuid";
-import { getPartialUser, updateQuoteRatings } from "../../dal/user";
+import { getPartialUser, setQuoteRating } from "../../dal/user";
 import * as ReportDAL from "../../dal/report";
 import * as NewQuotesDAL from "../../dal/new-quotes";
 import * as QuoteRatingsDAL from "../../dal/quote-ratings";
@@ -110,28 +110,11 @@ export async function submitRating(
   const { uid } = req.ctx.decodedToken;
   const { quoteId, rating, language } = req.body;
 
-  const user = await getPartialUser(uid, "submit rating", ["quoteRatings"]);
-
-  const userQuoteRatings = user.quoteRatings ?? {};
-  const currentRating = userQuoteRatings[language]?.[quoteId] ?? 0;
-
-  const newRating = rating - currentRating;
-  const shouldUpdateRating = currentRating !== 0;
-
-  await QuoteRatingsDAL.submit(
-    quoteId,
-    language,
-    newRating,
-    shouldUpdateRating,
-  );
-
-  userQuoteRatings[language] ??= {};
-  userQuoteRatings[language][quoteId] = rating;
-
-  await updateQuoteRatings(uid, userQuoteRatings);
+  const previousRating = await setQuoteRating(uid, language, quoteId, rating);
+  await QuoteRatingsDAL.submit(quoteId, language, rating, previousRating);
 
   const responseMessage = `Rating ${
-    shouldUpdateRating ? "updated" : "submitted"
+    previousRating !== undefined ? "updated" : "submitted"
   }`;
   return new MonkeyResponse(responseMessage, null);
 }

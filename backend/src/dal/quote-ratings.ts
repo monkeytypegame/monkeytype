@@ -14,35 +14,51 @@ export async function submit(
   quoteId: number,
   language: Language,
   rating: number,
-  update: boolean,
+  previousRating: number | undefined,
 ): Promise<void> {
-  if (update) {
-    await getQuoteRatingCollection().updateOne(
-      { quoteId, language },
-      { $inc: { totalRating: rating } },
-      { upsert: true },
-    );
-  } else {
-    await getQuoteRatingCollection().updateOne(
-      { quoteId, language },
-      { $inc: { ratings: 1, totalRating: rating } },
-      { upsert: true },
-    );
-  }
-
-  const quoteRating = await get(quoteId, language);
-  if (quoteRating === null) {
-    throw new Error("Quote rating is null after adding rating?");
-  }
-  const average = parseFloat(
-    (
-      Math.round((quoteRating.totalRating / quoteRating.ratings) * 10) / 10
-    ).toFixed(1),
-  );
+  const addedRatings = previousRating === undefined ? 1 : 0;
+  const addedTotal = rating - (previousRating ?? 0);
 
   await getQuoteRatingCollection().updateOne(
     { quoteId, language },
-    { $set: { average } },
+    [
+      {
+        $set: {
+          ratings: { $add: [{ $ifNull: ["$ratings", 0] }, addedRatings] },
+          totalRating: { $add: [{ $ifNull: ["$totalRating", 0] }, addedTotal] },
+        },
+      },
+      {
+        $set: {
+          average: {
+            $cond: [
+              { $gt: ["$ratings", 0] },
+              // not $round, it rounds halves to even
+              {
+                $divide: [
+                  {
+                    $floor: {
+                      $add: [
+                        {
+                          $multiply: [
+                            { $divide: ["$totalRating", "$ratings"] },
+                            10,
+                          ],
+                        },
+                        0.5,
+                      ],
+                    },
+                  },
+                  10,
+                ],
+              },
+              0,
+            ],
+          },
+        },
+      },
+    ],
+    { upsert: true },
   );
 }
 
