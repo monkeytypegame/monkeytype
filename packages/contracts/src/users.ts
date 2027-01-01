@@ -302,7 +302,7 @@ export type UpdateUserInboxRequest = z.infer<
 
 export const ReportUserCommentSchema = z
   .string()
-  .regex(/^([.]|[^/<>])+$/)
+  .regex(/^[^/<>]+$/)
   .max(250)
   .optional()
   .or(z.string().length(0));

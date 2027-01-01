@@ -598,6 +598,8 @@ describe("result controller test", () => {
       //a prior result exists so incomplete-test time is credited (not zeroed)
       resultGetLastTimestampMock.mockResolvedValue(0);
       userIncrementXpMock.mockResolvedValue();
+      userUpdateTypingStatsMock.mockResolvedValue();
+      publicUpdateStatsMock.mockResolvedValue(true);
     });
 
     it("should add result", async () => {
