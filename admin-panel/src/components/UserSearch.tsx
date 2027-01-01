@@ -37,7 +37,7 @@ export function UserSearch(): JSXElement {
   const onSubmit = async (event: SubmitEvent): Promise<void> => {
     event.preventDefault();
     const data = new FormData(event.currentTarget as HTMLFormElement);
-    const value = (data.get("value") as string).trim();
+    const value = (data.get("search") as string).trim();
     if (value === "") return;
     if (isEmail(value) && !can("findUsersByEmail")) {
       showNoticeNotification("Your level can't search by email");
@@ -65,15 +65,22 @@ export function UserSearch(): JSXElement {
     >
       <input
         ref={(element) => queueMicrotask(() => element.focus())}
-        name="value"
+        // browsers fill a field that mentions names and emails even with
+        // autocomplete off, but not a search
+        type="search"
+        name="search"
         aria-label="search"
         placeholder={
           can("findUsersByEmail")
             ? "name, email, discord id or uid"
             : "name, discord id or uid"
         }
-        class="min-w-0 flex-1 basis-48"
+        class="min-w-0 flex-1 basis-48 [&::-webkit-search-cancel-button]:appearance-none"
         autocomplete="off"
+        data-bwignore=""
+        data-1p-ignore=""
+        data-lpignore="true"
+        data-form-type="other"
         value={getSearch()?.value ?? ""}
       />
       <label class="flex items-center gap-2 text-sub">
