@@ -169,6 +169,22 @@ export function incrementDailyLeaderboard(
   dailyLb.inc({ mode, mode2, language });
 }
 
+// `clientVersion` in frontend/vite.config.ts
+const CLIENT_VERSION_PATTERN =
+  /^(?:\d{4}\.\d{2}\.\d{2}_\d{2}\.\d{2}_(?:[0-9a-f]{7,40}|unknown-hash)|DEVELOPMENT_CLIENT|unknown)$/;
+const MAX_CLIENT_VERSIONS = 500;
+const seenClientVersions = new Set<string>();
+
+/** Keeps the number of label values limited. */
+function toClientVersionLabel(version: string | undefined): string {
+  if (version === undefined) return "unknown";
+  if (seenClientVersions.has(version)) return version;
+  if (!CLIENT_VERSION_PATTERN.test(version)) return "invalid";
+  if (seenClientVersions.size >= MAX_CLIENT_VERSIONS) return "other";
+  seenClientVersions.add(version);
+  return version;
+}
+
 const clientVersionsCounter = new Counter({
   name: "api_client_versions",
   help: "Records frequency of client versions",
@@ -176,7 +192,7 @@ const clientVersionsCounter = new Counter({
 });
 
 export function recordClientVersion(version: string): void {
-  clientVersionsCounter.inc({ version });
+  clientVersionsCounter.inc({ version: toClientVersionLabel(version) });
 }
 
 const serverVersionCounter = new Counter({
@@ -195,8 +211,8 @@ const clientErrorByVersion = new Counter({
   labelNames: ["version"],
 });
 
-export function recordClientErrorByVersion(version: string): void {
-  clientErrorByVersion.inc({ version });
+export function recordClientErrorByVersion(version: string | undefined): void {
+  clientErrorByVersion.inc({ version: toClientVersionLabel(version) });
 }
 
 const serverErrorByVersion = new Counter({

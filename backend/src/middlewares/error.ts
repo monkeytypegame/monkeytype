@@ -134,7 +134,9 @@ async function errorHandlingMiddleware(
     await incrementBadAuth(req, res, status);
 
     if (status >= 400 && status < 500) {
-      recordClientErrorByVersion(req.headers["x-client-version"] as string);
+      recordClientErrorByVersion(
+        req.headers["x-client-version"] as string | undefined,
+      );
     }
 
     const line = formatLogLine(error, req, res, status, data);

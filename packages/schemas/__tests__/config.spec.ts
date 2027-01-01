@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { CustomBackgroundSchema } from "@monkeytype/schemas/configs";
+import { CustomBackgroundSchema } from "../src/configs";
+import { Mode2Schema } from "../src/shared";
 
 describe("config schema", () => {
   describe("CustomBackgroundSchema", () => {
@@ -79,5 +80,14 @@ describe("config schema", () => {
         expect(parsed.success).toEqual(true);
       }
     });
+  });
+});
+
+describe("Mode2Schema", () => {
+  it("limits the length of mode2", () => {
+    expect(Mode2Schema.safeParse("86400").success).toBe(true);
+    expect(Mode2Schema.safeParse(60).success).toBe(true);
+    expect(Mode2Schema.safeParse("custom").success).toBe(true);
+    expect(Mode2Schema.safeParse("1".repeat(21)).success).toBe(false);
   });
 });

@@ -68,8 +68,14 @@ export const QuoteLengthSchema = z.union([
 export const ModeSchema = PersonalBestsSchema.keyof();
 export type Mode = z.infer<typeof ModeSchema>;
 
+const MAX_MODE2_LENGTH = 20;
+
 export const Mode2Schema = z.union(
-  [StringNumberSchema, literal("zen"), literal("custom")],
+  [
+    StringNumberSchema.refine((it) => it.length <= MAX_MODE2_LENGTH),
+    literal("zen"),
+    literal("custom"),
+  ],
   {
     errorMap: () => ({
       message: 'Needs to be either a number, "zen" or "custom".',

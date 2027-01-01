@@ -79,7 +79,7 @@ export const ReportQuoteRequestSchema = z.object({
   reason: QuoteReportReasonSchema,
   comment: z
     .string()
-    .regex(/^([.]|[^/<>])+$/)
+    .regex(/^[^/<>]+$/)
     .max(250)
     .optional()
     .or(z.string().length(0)),

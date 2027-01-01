@@ -170,6 +170,19 @@ function fromColumns(columns: ColumnEventLog): EventLog {
   if (columns.types.length !== columns.deltaCentiMs.length) {
     throw new Error("types and deltaCentiMs differ in length");
   }
+  const totals = { keydown: 0, keyup: 0, timer: 0, input: 0, composition: 0 };
+  for (const char of columns.types) {
+    totals[TYPE_BY_CHAR[char] as TestEventType]++;
+  }
+  for (const type of TYPES) {
+    for (const [key, column] of Object.entries(columns[type])) {
+      if (column.length !== totals[type]) {
+        throw new Error(
+          `${type}.${key} has ${column.length} values, expected ${totals[type]}`,
+        );
+      }
+    }
+  }
   const counts = { keydown: 0, keyup: 0, timer: 0, input: 0, composition: 0 };
   let centiMs = 0;
   const events: unknown[] = [];
@@ -183,15 +196,6 @@ function fromColumns(columns: ColumnEventLog): EventLog {
       if (value !== null && value !== undefined) data[key] = value;
     }
     events.push({ type, testMs: centiMs / 100, data });
-  }
-  for (const type of TYPES) {
-    for (const [key, column] of Object.entries(columns[type])) {
-      if (column.length !== counts[type]) {
-        throw new Error(
-          `${type}.${key} has ${column.length} values, expected ${counts[type]}`,
-        );
-      }
-    }
   }
   return EventLogSchema.parse({
     version: columns.version,
