@@ -8,6 +8,7 @@ import {
 } from "../../utils/misc";
 import objectHash from "object-hash";
 import Logger from "../../utils/logger";
+import { withRedisLock } from "../../utils/redis-lock";
 import "dotenv/config";
 import { MonkeyResponse } from "../../utils/monkey-response";
 import MonkeyError, { getErrorMessage } from "../../utils/error";
@@ -199,6 +200,17 @@ export async function updateTags(
 }
 
 export async function addResult(
+  req: MonkeyRequest<undefined, AddResultRequest>,
+): Promise<AddResultResponse> {
+  // the spacing and duplicate checks need the previous result to be saved
+  return withRedisLock(
+    `add-result:${req.ctx.decodedToken.uid}`,
+    "Your previous result is still being saved",
+    async () => validateAndSaveResult(req),
+  );
+}
+
+async function validateAndSaveResult(
   req: MonkeyRequest<undefined, AddResultRequest>,
 ): Promise<AddResultResponse> {
   const { uid } = req.ctx.decodedToken;
