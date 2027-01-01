@@ -7,6 +7,7 @@ import type {
 
 import AsyncContent from "@frontend/components/common/AsyncContent";
 import { Fa } from "@frontend/components/common/Fa";
+import { typedKeys } from "@monkeytype/util/objects";
 import { useQuery } from "@tanstack/solid-query";
 import { createSignal, For, JSXElement, Show } from "solid-js";
 import { envConfig } from "virtual:env-config";
@@ -47,11 +48,11 @@ export function DeployPage(): JSXElement {
   const [startedAt, setStartedAt] = createSignal(0);
   const data = useQuery(() => ({
     queryKey: ["getDeploys"],
-    // AsyncContent shows nothing for null
-    queryFn: async () => (await load(api.getDeploys())) ?? (false as const),
-    refetchInterval: ({ state: { data: loaded = false } }) =>
+    // in an object because AsyncContent shows nothing for null
+    queryFn: async () => ({ loaded: await load(api.getDeploys()) }),
+    refetchInterval: ({ state }) =>
       Date.now() - startedAt() < STARTING_TIME ||
-      (loaded !== false && loaded.deploys.some((it) => it.status === "running"))
+      state.data?.loaded?.deploys.some((it) => it.status === "running") === true
         ? 5000
         : false,
   }));
@@ -99,38 +100,10 @@ export function DeployPage(): JSXElement {
       <AsyncContent queries={{ data }}>
         {({ dataData }) => (
           <Show
-            when={dataData()}
-            fallback={
-              envConfig.isDevelopment
-                ? "Disabled in dev."
-                : "The API has no GITHUB_DEPLOY_TOKEN, so it can't deploy."
-            }
+            when={dataData().loaded !== null || envConfig.isDevelopment}
+            fallback="The API has no GITHUB_DEPLOY_TOKEN, so it can't deploy."
           >
-            {(it) => (
-              <div class="grid gap-8">
-                <div class="grid grid-cols-1 items-start gap-4 xl:grid-cols-3">
-                  <For each={it().previews}>
-                    {(preview) => (
-                      <Target
-                        preview={preview}
-                        isRunning={it().deploys.some(
-                          (deploy) =>
-                            deploy.target === preview.target &&
-                            deploy.status === "running",
-                        )}
-                        onDeploy={() => ask(preview)}
-                      />
-                    )}
-                  </For>
-                </div>
-                <div class="grid gap-2">
-                  <div class="text-sub">last deploys</div>
-                  <For each={it().deploys} fallback="None yet.">
-                    {(deploy) => <Run deploy={deploy} />}
-                  </For>
-                </div>
-              </div>
-            )}
+            <Deploys data={dataData().loaded} onDeploy={ask} />
           </Show>
         )}
       </AsyncContent>
@@ -138,25 +111,72 @@ export function DeployPage(): JSXElement {
   );
 }
 
-function Target(props: {
-  preview: DeployPreview;
-  isRunning: boolean;
-  onDeploy: () => void;
+/** Without data it only shows the layout, because deploys are disabled in dev. */
+function Deploys(props: {
+  data: { deploys: Deploy[]; previews: DeployPreview[] } | null;
+  onDeploy: (preview: DeployPreview) => void;
 }): JSXElement {
   return (
+    <div class="grid gap-8">
+      <div class="grid grid-cols-1 items-start gap-4 xl:grid-cols-3">
+        <For each={typedKeys(TARGETS)}>
+          {(target) => (
+            <Target
+              target={target}
+              preview={props.data?.previews.find((it) => it.target === target)}
+              isRunning={
+                props.data?.deploys.some(
+                  (it) => it.target === target && it.status === "running",
+                ) ?? false
+              }
+              onDeploy={props.onDeploy}
+            />
+          )}
+        </For>
+      </div>
+      <div class="grid gap-2">
+        <div class="text-sub">last deploys</div>
+        <For each={props.data?.deploys} fallback="None yet.">
+          {(deploy) => <Run deploy={deploy} />}
+        </For>
+      </div>
+    </div>
+  );
+}
+
+function Target(props: {
+  target: DeployTarget;
+  preview: DeployPreview | undefined;
+  isRunning: boolean;
+  onDeploy: (preview: DeployPreview) => void;
+}): JSXElement {
+  const text = (): string => {
+    if (props.preview === undefined) return "disabled in dev";
+    return props.isRunning ? "deploying" : `deploy ${props.target}`;
+  };
+  return (
     <section class="grid min-w-0 grid-cols-1 gap-4 rounded border-2 border-sub-alt p-4">
-      <div class="text-xl">{props.preview.target}</div>
+      <div class="text-xl">{props.target}</div>
       <Button
         class="py-3"
         fa={{
           icon: props.isRunning ? "fa-circle-notch" : "fa-rocket",
           spin: props.isRunning,
         }}
-        text={props.isRunning ? "deploying" : `deploy ${props.preview.target}`}
-        disabled={props.isRunning}
-        onClick={() => props.onDeploy()}
+        text={text()}
+        disabled={props.isRunning || props.preview === undefined}
+        onClick={() => {
+          if (props.preview !== undefined) props.onDeploy(props.preview);
+        }}
       />
-      <Changes preview={props.preview} />
+      <Show
+        when={props.preview}
+        fallback={
+          <div class="text-sm text-sub">The new commits are listed here.</div>
+        }
+      >
+        {(preview) => <Changes preview={preview()} />}
+      </Show>
     </section>
   );
 }
