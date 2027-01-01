@@ -401,6 +401,21 @@ describe("AdminController", () => {
       },
     );
 
+    it("should only send positive xp", async () => {
+      signIn("owner");
+
+      for (const item of [0, -5]) {
+        const { body } = await mockApp
+          .post(`/admin/users/${uid}/rewards`)
+          .set("Authorization", "AdminSession 123")
+          .send({ subject: "a", body: "b", rewards: [{ type: "xp", item }] })
+          .expect(422);
+        expect(body.validationErrors).toEqual([
+          '"rewards" XP has to be more than 0',
+        ]);
+      }
+    });
+
     it("should not remove the only way to sign in", async () => {
       signIn("owner");
       const unlinkMock = vi

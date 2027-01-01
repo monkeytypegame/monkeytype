@@ -289,7 +289,14 @@ export const SendMailRequestSchema = z
 export type SendMailRequest = z.infer<typeof SendMailRequestSchema>;
 
 export const SendRewardsRequestSchema = SendMailRequestSchema.extend({
-  rewards: z.array(AllRewardsSchema).min(1).max(20),
+  rewards: z
+    .array(AllRewardsSchema)
+    .min(1)
+    .max(20)
+    .refine(
+      (rewards) => rewards.every((it) => it.type !== "xp" || it.item > 0),
+      "XP has to be more than 0",
+    ),
 }).strict();
 export type SendRewardsRequest = z.infer<typeof SendRewardsRequestSchema>;
 
