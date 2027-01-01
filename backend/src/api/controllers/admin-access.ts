@@ -89,7 +89,10 @@ export async function register(
   if (account === null) throw new MonkeyError(401, INVITE_INVALID);
 
   const challenge = await AdminAccountsDal.takeChallenge(challengeId);
-  if (!challenge?.accountId?.equals(account._id)) {
+  if (
+    !challenge?.accountId?.equals(account._id) ||
+    challenge.confirms !== undefined
+  ) {
     throw new MonkeyError(401, "This took too long, please try again");
   }
 
@@ -124,6 +127,48 @@ async function startSession(
 function getAdmin(req: Pick<MonkeyRequest, "ctx">): AdminSession {
   if (req.ctx.admin === undefined) throw new MonkeyError(401, "Please sign in");
   return req.ctx.admin;
+}
+
+/**
+ * For actions that a stolen session isn't enough for.
+ * @param action what exactly gets confirmed, like `deploy backend 895bc4c`
+ */
+export async function startConfirmation(
+  req: Pick<MonkeyRequest, "ctx">,
+  action: string,
+): Promise<PasskeyOptionsResponse> {
+  const account = await AdminAccountsDal.get(getAdmin(req).accountId);
+  const { challenge, options } = await Passkeys.buildLoginOptions(account);
+  const challengeId = await AdminAccountsDal.addChallenge(
+    challenge,
+    account._id,
+    action,
+  );
+  return new MonkeyResponse("Confirmation started", { challengeId, options });
+}
+
+/** Throws unless the admin's own passkey confirmed exactly this action. */
+export async function assertConfirmed(
+  req: Pick<MonkeyRequest, "ctx">,
+  action: string,
+  { challengeId, credential }: PasskeyLoginRequest,
+): Promise<void> {
+  const account = await AdminAccountsDal.get(getAdmin(req).accountId);
+  const challenge = await AdminAccountsDal.takeChallenge(challengeId);
+  const passkey = account.passkeys.find(
+    (it) => it.credentialId === credential["id"],
+  );
+  const counter =
+    passkey !== undefined &&
+    challenge?.confirms === action &&
+    challenge.accountId?.equals(account._id)
+      ? await Passkeys.verifyLogin(credential, challenge.challenge, passkey)
+      : null;
+  // not a 401, that would end the session
+  if (passkey === undefined || counter === null) {
+    throw new MonkeyError(403, "Could not confirm this with your passkey");
+  }
+  await AdminAccountsDal.updatePasskeyUse(passkey.credentialId, counter);
 }
 
 export async function getMe(req: MonkeyRequest): Promise<GetMeResponse> {

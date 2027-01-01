@@ -38,6 +38,7 @@ const PAGES = [
     icon: "fa-exclamation-triangle",
     needs: "updateConfiguration",
   },
+  { to: "/deploy", text: "deploy", icon: "fa-rocket", needs: "deploy" },
   {
     to: "/event-log-viewer",
     text: "event logs",

@@ -49,10 +49,17 @@ export async function buildRegistrationOptions(
   return { challenge: options.challenge, options: { ...options } };
 }
 
-export async function buildLoginOptions(): Promise<PasskeyOptions> {
+/** @param account only accepts its passkeys, otherwise any */
+export async function buildLoginOptions(
+  account?: DBAdminAccount,
+): Promise<PasskeyOptions> {
   const options = await generateAuthenticationOptions({
     rpID: getOrigin().rpID,
     userVerification: "required",
+    allowCredentials: account?.passkeys.map((it) => ({
+      id: it.credentialId,
+      transports: it.transports,
+    })),
   });
   return { challenge: options.challenge, options: { ...options } };
 }

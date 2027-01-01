@@ -14,6 +14,7 @@ import * as EventLogsDal from "../../../src/dal/event-logs";
 import * as LogsDal from "../../../src/dal/logs";
 import * as ReportDal from "../../../src/dal/report";
 import * as UserDal from "../../../src/dal/user";
+import * as Deploys from "../../../src/services/deploys";
 import * as UserBan from "../../../src/services/user-ban";
 import * as UserDeletion from "../../../src/services/user-deletion";
 import * as AuthUtils from "../../../src/utils/auth";
@@ -199,6 +200,79 @@ describe("AdminController", () => {
       await refused();
 
       expect(createSessionMock).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("deploy", () => {
+    const commit = "a".repeat(40);
+    const passkey = {
+      credentialId: "passkey",
+      publicKey: "key",
+      counter: 0,
+      transports: [],
+      createdAt: 1,
+    };
+    const challenge = {
+      challenge: "challenge",
+      accountId,
+      confirms: `deploy backend ${commit}`,
+      expiresAt: new Date(),
+    };
+    const takeChallengeMock = vi.spyOn(AdminAccountsDal, "takeChallenge");
+    const verifyLoginMock = vi.spyOn(Passkeys, "verifyLogin");
+    const startDeployMock = vi.spyOn(Deploys, "startDeploy");
+
+    const deploy = async (credentialId = "passkey"): Promise<number> => {
+      const { status } = await mockApp
+        .post("/admin/deploys")
+        .set("Authorization", "AdminSession 123")
+        .send({
+          target: "backend",
+          commit,
+          challengeId: "id",
+          credential: { id: credentialId },
+        });
+      return status;
+    };
+
+    beforeEach(() => {
+      signIn("owner");
+      vi.spyOn(AdminAccountsDal, "updatePasskeyUse").mockResolvedValue();
+      vi.spyOn(AdminAccountsDal, "get").mockResolvedValue({
+        _id: accountId,
+        name: "bob",
+        level: "owner",
+        createdAt: 1,
+        passkeys: [passkey],
+      });
+      takeChallengeMock.mockReset().mockResolvedValue(challenge);
+      verifyLoginMock.mockReset().mockResolvedValue(1);
+      startDeployMock.mockReset().mockResolvedValue();
+    });
+
+    it("should deploy what the passkey confirmed", async () => {
+      expect(await deploy()).toBe(200);
+      expect(startDeployMock).toHaveBeenCalledWith("backend", commit);
+      expect(auditMock).toHaveBeenCalledWith(
+        expect.objectContaining({ action: "deploy", target: ["backend"] }),
+      );
+    });
+
+    it("should refuse everything else, without ending the session", async () => {
+      expect(await deploy("of somebody else")).toBe(403);
+      verifyLoginMock.mockResolvedValueOnce(null);
+      expect(await deploy()).toBe(403);
+
+      for (const other of [
+        null,
+        { ...challenge, confirms: undefined },
+        { ...challenge, confirms: `deploy tribe ${commit}` },
+        { ...challenge, accountId: new ObjectId() },
+      ]) {
+        takeChallengeMock.mockResolvedValueOnce(other);
+        expect(await deploy()).toBe(403);
+      }
+      expect(startDeployMock).not.toHaveBeenCalled();
     });
   });
 

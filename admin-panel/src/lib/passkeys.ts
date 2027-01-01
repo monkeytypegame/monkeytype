@@ -1,15 +1,27 @@
+import type { PasskeyLoginRequest } from "@monkeytype/contracts/admin";
+
 import { api, load } from "./api";
 import { startSession } from "./session";
 
-export async function signIn(): Promise<void> {
-  const { challengeId, options } = await load(api.getLoginOptions());
+type Started = { challengeId: string; options: Record<string, unknown> };
+
+/** Asks for a passkey, and returns its answer for the server. */
+export async function answerWithPasskey({
+  challengeId,
+  options,
+}: Started): Promise<PasskeyLoginRequest> {
   const credential = await navigator.credentials.get({
     publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(
       options as unknown as PublicKeyCredentialRequestOptionsJSON,
     ),
   });
+  return { challengeId, credential: toJson(credential) };
+}
+
+export async function signIn(): Promise<void> {
+  const started = await load(api.getLoginOptions());
   const { session, expiresAt } = await load(
-    api.login({ body: { challengeId, credential: toJson(credential) } }),
+    api.login({ body: await answerWithPasskey(started) }),
   );
   startSession({ token: session, expiresAt });
 }

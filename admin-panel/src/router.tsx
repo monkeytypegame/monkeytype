@@ -11,6 +11,7 @@ import { UserTabSchema } from "./lib/user-tab";
 import { AccessPage } from "./pages/AccessPage";
 import { AuditLogPage } from "./pages/AuditLogPage";
 import { ConfigurationPage } from "./pages/ConfigurationPage";
+import { DeployPage } from "./pages/DeployPage";
 import { ErrorsPage } from "./pages/ErrorsPage";
 import { HomePage } from "./pages/HomePage";
 import { LinksPage } from "./pages/LinksPage";
@@ -85,6 +86,11 @@ const panicRoute = createRoute({
   path: "/panic",
   component: PanicPage,
 });
+const deployRoute = createRoute({
+  getParentRoute: () => layoutRoute,
+  path: "/deploy",
+  component: DeployPage,
+});
 const eventLogViewerRoute = createRoute({
   getParentRoute: () => layoutRoute,
   path: "/event-log-viewer",
@@ -115,6 +121,7 @@ const routeTree = rootRoute.addChildren([
     errorsRoute,
     configurationRoute,
     panicRoute,
+    deployRoute,
     eventLogViewerRoute,
     auditLogRoute,
     accessRoute,

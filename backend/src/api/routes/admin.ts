@@ -109,6 +109,22 @@ export default s.router(adminContract, {
   getSystem: {
     handler: async (r) => callController(AdminController.getSystem)(r),
   },
+  getDeploys: {
+    handler: async (r) => callController(AdminController.getDeploys)(r),
+  },
+  getDeployOptions: {
+    handler: async (r) => callController(AdminController.getDeployOptions)(r),
+  },
+  deploy: {
+    handler: async (r) =>
+      callController(
+        withAuditLog(
+          "deploy",
+          (req) => req.body.target,
+          AdminController.deploy,
+        ),
+      )(r),
+  },
   getTools: {
     handler: async (r) => callController(AdminController.getTools)(r),
   },

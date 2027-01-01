@@ -37,6 +37,11 @@ import {
   SetCanReportRequest,
   SetEmailRequest,
   SetNoteRequest,
+  DeployOptionsRequest,
+  DeployRequest,
+  DeployTargetSchema,
+  GetDeploysResponse,
+  PasskeyOptionsResponse,
 } from "@monkeytype/contracts/admin";
 import { PatchConfigurationRequest } from "@monkeytype/contracts/configuration";
 import { isCompressedEventLog } from "@monkeytype/event-log/compress";
@@ -74,7 +79,9 @@ import { RecordChanges } from "../admin-audit";
 import { MonkeyRequest } from "../types";
 import { applyConfiguration } from "./configuration";
 import { version } from "../../version";
+import * as Deploys from "../../services/deploys";
 import * as SystemStatus from "../../services/system-status";
+import { assertConfirmed, startConfirmation } from "./admin-access";
 
 // --- users ---
 
@@ -733,6 +740,45 @@ export async function getSystem(
     site,
     jobs,
   });
+}
+
+export async function getDeploys(
+  _req: MonkeyRequest,
+): Promise<GetDeploysResponse> {
+  if (!Deploys.isSetUp()) return new MonkeyResponse("Not set up", null);
+
+  const deploys = await Deploys.getDeploys();
+  const previews = await Promise.all(
+    DeployTargetSchema.options.map(async (target) => {
+      const live = await Deploys.getLiveCommit(target, deploys);
+      const [latest, changes] = await Promise.all([
+        Deploys.getLatestCommit(target),
+        Deploys.getNewCommits(target, live),
+      ]);
+      return { target, live, latest, changes };
+    }),
+  );
+  return new MonkeyResponse("Deploys retrieved", { deploys, previews });
+}
+
+const describeDeploy = ({ target, commit }: DeployOptionsRequest): string =>
+  `deploy ${target} ${commit}`;
+
+export async function getDeployOptions(
+  req: MonkeyRequest<undefined, DeployOptionsRequest>,
+): Promise<PasskeyOptionsResponse> {
+  return await startConfirmation(req, describeDeploy(req.body));
+}
+
+export async function deploy(
+  req: MonkeyRequest<undefined, DeployRequest>,
+  recordChanges: RecordChanges,
+): Promise<MonkeyResponse> {
+  const { target, commit } = req.body;
+  await assertConfirmed(req, describeDeploy(req.body), req.body);
+  await Deploys.startDeploy(target, commit);
+  recordChanges([{ field: "commit", to: commit }]);
+  return new MonkeyResponse(`Deploying the ${target}`, null);
 }
 
 export async function getTools(_req: MonkeyRequest): Promise<GetToolsResponse> {

@@ -12,6 +12,7 @@ const APE_KEY = Buffer.from(
   `6a3afa2a61e093d47b520d71.${"aB3-".repeat(8)}`,
 ).toString("base64url");
 const ADMIN_TOKEN = `mtadmin_${"aB3-_".repeat(8)}`;
+const GITHUB_TOKEN = `github_pat_${"aB3_".repeat(8)}`;
 const PASSWORD = 'hun"ter\\2 secret';
 
 describe("redact", () => {
@@ -24,6 +25,7 @@ describe("redact", () => {
     ["bare ape key", `key ${APE_KEY} is invalid`],
     ["admin session header", `failed for AdminSession ${ADMIN_TOKEN}`],
     ["bare admin invite", `invite ${ADMIN_TOKEN} is invalid`],
+    ["github token", `token ${GITHUB_TOKEN} is invalid`],
     ["json", JSON.stringify({ a: 1, newPassword: PASSWORD, b: 2 })],
     ["nested json", JSON.stringify({ body: JSON.stringify({ token: JWT }) })],
     ["inspected object", `{ password: 'secret', b: 2 }`],
@@ -37,6 +39,7 @@ describe("redact", () => {
       JWT.slice(0, 20),
       APE_KEY,
       ADMIN_TOKEN.slice(0, 20),
+      GITHUB_TOKEN.slice(0, 20),
       "secr",
       "ter",
     ]) {

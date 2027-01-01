@@ -20,3 +20,5 @@ the panel only shows what the signed in admin's level allows.
   has to be allowed to read and write it.
 - `node dist/cli/admin-invite.js <name>` creates the first owner, or a new one
   if every owner lost their passkey or got locked out.
+- The deploy page needs `GITHUB_DEPLOY_TOKEN`. The keys of the servers are in the
+  infrastructure repo, whose readme has the setup.

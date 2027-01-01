@@ -507,6 +507,66 @@ export const GetSystemResponseSchema = responseWithData(
 );
 export type GetSystemResponse = z.infer<typeof GetSystemResponseSchema>;
 
+/** What the panel can deploy. */
+export const DeployTargetSchema = z.enum(["backend", "frontend", "tribe"]);
+export type DeployTarget = z.infer<typeof DeployTargetSchema>;
+
+const CommitHashSchema = z.string().regex(/^[0-9a-f]{40}$/);
+
+export const DeployCommitSchema = z.object({
+  hash: z.string(),
+  title: z.string(),
+  author: z.string(),
+  timestamp: TimestampSchema,
+});
+export type DeployCommit = z.infer<typeof DeployCommitSchema>;
+
+export const DeploySchema = z.object({
+  id: z.number(),
+  target: DeployTargetSchema,
+  commit: z.string(),
+  status: z.enum(["running", "succeeded", "failed"]),
+  startedAt: TimestampSchema,
+  finishedAt: TimestampSchema.optional(),
+  /** of the run on GitHub */
+  url: z.string().url(),
+});
+export type Deploy = z.infer<typeof DeploySchema>;
+
+export const DeployPreviewSchema = z.object({
+  target: DeployTargetSchema,
+  /** missing if it's not known */
+  live: z.string().optional(),
+  latest: DeployCommitSchema,
+  /** What would go live, newest first. Null if it's not known. */
+  changes: z
+    .object({
+      count: z.number().int().nonnegative(),
+      commits: z.array(DeployCommitSchema),
+    })
+    .nullable(),
+});
+export type DeployPreview = z.infer<typeof DeployPreviewSchema>;
+
+/** Null if the server has no token for GitHub. */
+export const GetDeploysResponseSchema = responseWithNullableData(
+  z.object({
+    deploys: z.array(DeploySchema),
+    previews: z.array(DeployPreviewSchema),
+  }),
+);
+export type GetDeploysResponse = z.infer<typeof GetDeploysResponseSchema>;
+
+export const DeployOptionsRequestSchema = z
+  .object({ target: DeployTargetSchema, commit: CommitHashSchema })
+  .strict();
+export type DeployOptionsRequest = z.infer<typeof DeployOptionsRequestSchema>;
+
+export const DeployRequestSchema = DeployOptionsRequestSchema.merge(
+  PasskeyLoginRequestSchema,
+).strict();
+export type DeployRequest = z.infer<typeof DeployRequestSchema>;
+
 export const ServerErrorSchema = z.object({
   _id: z.string(),
   timestamp: TimestampSchema,
@@ -1003,6 +1063,31 @@ export const adminContract = c.router(
       path: "/tools/:id",
       pathParams: IdParamsSchema,
       body: c.noBody(),
+      responses: { 200: MonkeyResponseSchema },
+      metadata: owner,
+    },
+    getDeploys: {
+      summary: "get deploys and what could be deployed",
+      method: "GET",
+      path: "/deploys",
+      responses: { 200: GetDeploysResponseSchema },
+      metadata: owner,
+    },
+    getDeployOptions: {
+      summary: "start to confirm a hotfix with a passkey",
+      method: "POST",
+      path: "/deploys/options",
+      body: DeployOptionsRequestSchema,
+      responses: { 200: PasskeyOptionsResponseSchema },
+      metadata: owner,
+    },
+    deploy: {
+      summary: "deploy a hotfix",
+      description:
+        "Deploys the latest master, without a new version or changelog. Only with a passkey's answer to the deploy options",
+      method: "POST",
+      path: "/deploys",
+      body: DeployRequestSchema,
       responses: { 200: MonkeyResponseSchema },
       metadata: owner,
     },

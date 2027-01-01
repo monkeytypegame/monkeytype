@@ -44,6 +44,8 @@ type DBChallenge = {
   challenge: string;
   /** who a passkey is created for, missing for logins */
   accountId?: ObjectId;
+  /** the only action that it can confirm, missing for logins and new passkeys */
+  confirms?: string;
   expiresAt: Date;
 };
 
@@ -292,12 +294,14 @@ export async function deleteSession(token: string): Promise<void> {
 export async function addChallenge(
   challenge: string,
   accountId?: ObjectId,
+  confirms?: string,
 ): Promise<string> {
   const _id = new ObjectId();
   await getChallenges().insertOne({
     _id,
     challenge,
     ...(accountId !== undefined && { accountId }),
+    ...(confirms !== undefined && { confirms }),
     expiresAt: new Date(Date.now() + CHALLENGE_DURATION),
   });
   return _id.toHexString();
