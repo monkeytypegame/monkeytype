@@ -74,7 +74,7 @@ export function DeployPage(): JSXElement {
 
   const ask = (preview: DeployPreview): void =>
     openDialog({
-      title: `hotfix ${preview.target}`,
+      title: `deploy ${preview.target}`,
       text: `${TARGETS[preview.target].warning}\n\nDeploys the latest master, without a new version or changelog.`,
       details: () => <Changes preview={preview} />,
       submit: "confirm with passkey",
@@ -123,7 +123,7 @@ export function DeployPage(): JSXElement {
                   </For>
                 </div>
                 <div class="grid gap-2">
-                  <div class="text-sub">last hotfixes</div>
+                  <div class="text-sub">last deploys</div>
                   <For each={it().deploys} fallback="None yet.">
                     {(deploy) => <Run deploy={deploy} />}
                   </For>
@@ -151,7 +151,7 @@ function Target(props: {
           icon: props.isRunning ? "fa-circle-notch" : "fa-rocket",
           spin: props.isRunning,
         }}
-        text={props.isRunning ? "deploying" : `hotfix ${props.preview.target}`}
+        text={props.isRunning ? "deploying" : `deploy ${props.preview.target}`}
         disabled={props.isRunning}
         onClick={() => props.onDeploy()}
       />
@@ -160,7 +160,7 @@ function Target(props: {
   );
 }
 
-/** What a hotfix would change. */
+/** What a deploy would change. */
 function Changes(props: { preview: DeployPreview }): JSXElement {
   const changes = () => props.preview.changes;
   const more = () => (changes()?.count ?? 0) - SHOWN;
