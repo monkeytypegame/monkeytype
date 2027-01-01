@@ -7,6 +7,7 @@ import {
 import * as Configuration from "../../../src/init/configuration";
 import type { Configuration as ConfigurationType } from "@monkeytype/schemas/configuration";
 import * as Misc from "../../../src/utils/misc";
+import * as AdminAccountsDal from "../../../src/dal/admin-accounts";
 import * as AdminUuids from "../../../src/dal/admin-uids";
 import * as LogsDal from "../../../src/dal/logs";
 
@@ -168,7 +169,7 @@ describe("Configuration Controller", () => {
       //THEN
       expect(patchConfigurationMock).not.toHaveBeenCalled();
     });
-    it("should update with authentication on prod", async () => {
+    it("should not update on prod, not even for admins", async () => {
       //GIVEN
       isDevEnvironmentMock.mockReturnValue(false);
 
@@ -177,11 +178,30 @@ describe("Configuration Controller", () => {
         .patch("/configuration")
         .set("Authorization", "Bearer 123456789")
         .send({ configuration: {} })
+        .expect(503);
+
+      //THEN
+      expect(patchConfigurationMock).not.toHaveBeenCalled();
+    });
+
+    it("should update from the admin panel on prod", async () => {
+      //GIVEN
+      isDevEnvironmentMock.mockReturnValue(false);
+      vi.spyOn(AdminAccountsDal, "getSession").mockResolvedValueOnce({
+        accountId: "account",
+        name: "bob",
+        level: "owner",
+      });
+
+      //WHEN
+      await mockApp
+        .patch("/admin/configuration")
+        .set("Authorization", "AdminSession 123")
+        .send({ configuration: {} })
         .expect(200);
 
       //THEN
       expect(patchConfigurationMock).toHaveBeenCalled();
-      mockAuth.expectToHaveBeenCalled();
     });
 
     it("should fail for non admin users on prod", async () => {
@@ -203,7 +223,6 @@ describe("Configuration Controller", () => {
 
     it("should log who changed what", async () => {
       //GIVEN
-      isDevEnvironmentMock.mockReturnValue(false);
       const updated = structuredClone(BASE_CONFIGURATION);
       updated.users.signUp = true;
       updated.rateLimiting.badAuthentication.flaggedStatusCodes = [401];
