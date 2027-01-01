@@ -6,7 +6,6 @@ import {
   replaceObjectId,
   replaceObjectIds,
 } from "../../utils/misc";
-import { runInBackground } from "../../utils/background";
 import objectHash from "object-hash";
 import Logger from "../../utils/logger";
 import "dotenv/config";
@@ -242,10 +241,13 @@ export async function addResult(
     ]);
   }
 
-  updateBananasAndDiscordRole(completedEvent, user, isPb);
+  await updateBananasAndDiscordRole(completedEvent, user, isPb);
   handleChallenge(completedEvent, user);
 
-  const totalDurationTypedSeconds = updateTypingStats(uid, completedEvent);
+  const totalDurationTypedSeconds = await updateTypingStats(
+    uid,
+    completedEvent,
+  );
 
   const stopOnLetterAndInperfectAcc =
     completedEvent.stopOnLetter && completedEvent.acc < 100;
@@ -727,16 +729,13 @@ async function checkDuplicateResult(
   await UserDAL.updateLastHashes(user.uid, lastHashes);
 }
 
-function updateBananasAndDiscordRole(
+async function updateBananasAndDiscordRole(
   completedEvent: CompletedEvent,
   user: DBUser,
   isPb: boolean,
-): void {
+): Promise<void> {
   if (completedEvent.mode !== "time" || completedEvent.mode2 !== "60") return;
-  runInBackground(
-    "Incrementing bananas",
-    UserDAL.incrementBananas(user.uid, completedEvent.wpm),
-  );
+  await UserDAL.incrementBananas(user.uid, completedEvent.wpm);
   if (
     isPb &&
     user.discordId !== undefined &&
@@ -763,28 +762,24 @@ function handleChallenge(completedEvent: CompletedEvent, user: DBUser): void {
 }
 
 /** Updates user and public typing stats; returns seconds typed (incl. incomplete tests, minus afk). */
-function updateTypingStats(
+async function updateTypingStats(
   uid: string,
   completedEvent: CompletedEvent,
-): number {
+): Promise<number> {
   const afk = completedEvent.afkDuration ?? 0;
   const totalDurationTypedSeconds =
     completedEvent.testDuration + completedEvent.incompleteTestSeconds - afk;
-  runInBackground(
-    "Updating the user's typing stats",
+  await Promise.all([
     UserDAL.updateTypingStats(
       uid,
       completedEvent.restartCount,
       totalDurationTypedSeconds,
     ),
-  );
-  runInBackground(
-    "Updating the public typing stats",
     PublicDAL.updateStats(
       completedEvent.restartCount,
       totalDurationTypedSeconds,
     ),
-  );
+  ]);
   return totalDurationTypedSeconds;
 }
 

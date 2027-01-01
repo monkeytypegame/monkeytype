@@ -14,7 +14,6 @@ import {
   replaceObjectIds,
   sanitizeString,
 } from "../../utils/misc";
-import { runInBackground } from "../../utils/background";
 import GeorgeQueue from "../../queues/george-queue";
 import { deleteAllApeKeys } from "../../dal/ape-keys";
 import { deleteAllPresets } from "../../dal/preset";
@@ -545,10 +544,7 @@ export async function getUser(req: MonkeyRequest): Promise<GetUserResponse> {
 
   const agentLog = buildAgentLog(req);
   void addLog("user_data_requested", agentLog, uid);
-  runInBackground(
-    "Logging the ip address",
-    UserDAL.logIpAddress(uid, agentLog.ip, userInfo),
-  );
+  await UserDAL.logIpAddress(uid, agentLog.ip, userInfo);
 
   let inboxUnreadSize = 0;
   if (req.ctx.configuration.users.inbox.enabled) {
