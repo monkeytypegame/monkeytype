@@ -20,9 +20,6 @@ function buildApp(): express.Application {
   const app = express();
 
   app.use(requestTimingMiddleware);
-  // our clients never compress request bodies
-  app.use(urlencoded({ extended: true, inflate: false }));
-  app.use(json({ inflate: false }));
   app.use(
     cors({
       exposedHeaders: [COMPATIBILITY_CHECK_HEADER],
@@ -39,6 +36,9 @@ function buildApp(): express.Application {
 
   app.use(badAuthRateLimiterHandler);
   app.use(rootRateLimiter);
+  // our clients never compress request bodies
+  app.use(urlencoded({ extended: true, inflate: false }));
+  app.use(json({ inflate: false }));
   app.use(v4RequestBody);
 
   app.set("etag", etagFn);

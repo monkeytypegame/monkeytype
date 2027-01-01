@@ -6,6 +6,7 @@ import {
   replaceObjectId,
   replaceObjectIds,
 } from "../../utils/misc";
+import { runInBackground } from "../../utils/background";
 import objectHash from "object-hash";
 import Logger from "../../utils/logger";
 import "dotenv/config";
@@ -732,7 +733,10 @@ function updateBananasAndDiscordRole(
   isPb: boolean,
 ): void {
   if (completedEvent.mode !== "time" || completedEvent.mode2 !== "60") return;
-  void UserDAL.incrementBananas(user.uid, completedEvent.wpm);
+  runInBackground(
+    "Incrementing bananas",
+    UserDAL.incrementBananas(user.uid, completedEvent.wpm),
+  );
   if (
     isPb &&
     user.discordId !== undefined &&
@@ -766,14 +770,20 @@ function updateTypingStats(
   const afk = completedEvent.afkDuration ?? 0;
   const totalDurationTypedSeconds =
     completedEvent.testDuration + completedEvent.incompleteTestSeconds - afk;
-  void UserDAL.updateTypingStats(
-    uid,
-    completedEvent.restartCount,
-    totalDurationTypedSeconds,
+  runInBackground(
+    "Updating the user's typing stats",
+    UserDAL.updateTypingStats(
+      uid,
+      completedEvent.restartCount,
+      totalDurationTypedSeconds,
+    ),
   );
-  void PublicDAL.updateStats(
-    completedEvent.restartCount,
-    totalDurationTypedSeconds,
+  runInBackground(
+    "Updating the public typing stats",
+    PublicDAL.updateStats(
+      completedEvent.restartCount,
+      totalDurationTypedSeconds,
+    ),
   );
   return totalDurationTypedSeconds;
 }

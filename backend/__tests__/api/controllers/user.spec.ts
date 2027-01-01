@@ -2549,6 +2549,22 @@ describe("user controller test", () => {
         validationErrors: ["Unrecognized key(s) in object: 'extra'"],
       });
     });
+
+    it.for([
+      { mode: "time", mode2: "61", language: "english" },
+      { mode: "words", mode2: "15", language: "english" },
+      { mode: "time", mode2: "60", language: "german" },
+    ])("should reject a leaderboard that doesn't exist %j", async (body) => {
+      updateLbMemoryMock.mockClear();
+
+      await mockApp
+        .patch("/users/leaderboardMemory")
+        .set("Authorization", `Bearer ${uid}`)
+        .send({ ...body, rank: 7 })
+        .expect(404);
+
+      expect(updateLbMemoryMock).not.toHaveBeenCalled();
+    });
   });
   describe("get custom themes", () => {
     const getThemesMock = vi.spyOn(UserDal, "getThemes");
