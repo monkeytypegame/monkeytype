@@ -36,7 +36,7 @@ export function HomePage(): JSXElement {
   const cards = () => CARDS.filter((it) => can(it.needs));
   return (
     <Page title="home" fa={{ icon: "fa-home" }}>
-      <Show when={can("deploy") || can("updateConfiguration")}>
+      <Show when={can("deploy") || can("getConfiguration")}>
         <div class="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(12rem,1fr))]">
           <Show when={can("deploy")}>
             <Button
@@ -49,12 +49,22 @@ export function HomePage(): JSXElement {
               text="deploy"
             />
           </Show>
+          <Show when={can("getConfiguration")}>
+            <Button
+              to="/configuration"
+              fa={{ icon: "fa-cog" }}
+              class={TILE}
+              text="configuration"
+            />
+          </Show>
           <Show when={can("updateConfiguration")}>
             <Button
               to="/panic"
               fa={{ icon: "fa-exclamation-triangle" }}
               class={cn(
                 TILE,
+                // fills the second row on phones
+                "max-sm:last:odd:col-span-2",
                 "[--themable-button-bg:var(--error-color)] [--themable-button-text:var(--bg-color)]",
               )}
               text="panic"
