@@ -1,4 +1,4 @@
-import { format } from "date-fns";
+import { format, formatDuration, intervalToDuration } from "date-fns";
 import { createSignal, For, Show } from "solid-js";
 
 import type { AuthMethodInfo } from "../../../auth/providers/types";
@@ -12,7 +12,6 @@ import {
   supportsPassword,
 } from "../../../auth/state";
 import { getUserData } from "../../../queries/user";
-import { formatAge } from "../../../utils/date-and-time";
 import { Balloon } from "../../common/Balloon";
 import { Button } from "../../common/Button";
 import { showAddPasswordAuthModal } from "../../modals/account-settings/AddPasswordAuthModal";
@@ -84,6 +83,14 @@ function PasswordAuthentication() {
 function PasswordLastChanged() {
   const updatedAt = () => getUserData()?.passwordUpdatedAt;
   const neverChanged = () => getUserData()?.passwordNeverChanged === true;
+  // years/months/days only: sub-day durations have no unit left to show
+  const relative = (ts: number): string => {
+    const formatted = formatDuration(
+      intervalToDuration({ start: ts, end: Date.now() }),
+      { format: ["years", "months", "days"] },
+    );
+    return formatted !== "" ? formatted : "less than a day";
+  };
 
   return (
     <Show when={updatedAt()}>
@@ -96,7 +103,7 @@ function PasswordLastChanged() {
                 inline
                 text={format(new Date(ts()), "dd MMM yyyy HH:mm")}
               >
-                password last changed {formatAge(ts())} ago
+                password last changed {relative(ts())} ago
               </Balloon>
             }
           >
