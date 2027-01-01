@@ -18,6 +18,7 @@ import { AdminSession } from "../../middlewares/context";
 import MonkeyError from "../../utils/error";
 import { MonkeyResponse } from "../../utils/monkey-response";
 import * as Passkeys from "../../utils/passkeys";
+import { addImportantLog } from "../../dal/logs";
 import { addAuditEntry, RecordChanges } from "../admin-audit";
 import { MonkeyRequest } from "../types";
 
@@ -109,10 +110,10 @@ export async function register(
 
   const { _id, name, level } = account;
   const admin = { accountId: _id.toHexString(), name, level };
-  void addAuditEntry(
-    { ...req.ctx, admin },
-    { action: "addPasskey", success: true, target: name, changes: [] },
-  );
+  const entry = { action: "addPasskey", success: true, target: name };
+  // there is an alert for this, like for the actions in withAuditLog
+  void addImportantLog("admin_action", entry, admin.accountId);
+  void addAuditEntry({ ...req.ctx, admin }, { ...entry, changes: [] });
   return await startSession(_id);
 }
 

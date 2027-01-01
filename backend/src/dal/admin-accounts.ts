@@ -1,6 +1,6 @@
 import { AdminAccount, AdminLevel } from "@monkeytype/schemas/admin";
 import { createHash, randomBytes } from "crypto";
-import { Collection, ObjectId } from "mongodb";
+import { Collection, Filter, ObjectId } from "mongodb";
 import * as db from "../init/db";
 import { AdminSession } from "../middlewares/context";
 import MonkeyError from "../utils/error";
@@ -199,6 +199,14 @@ export async function lockAllExcept(id: string): Promise<string[]> {
   const others = { _id: { $ne: new ObjectId(id) }, locked: { $ne: true } };
   const accounts = await getAccounts().find(others).toArray();
   await getAccounts().updateMany(others, { $set: { locked: true } });
+  // another owner could have taken away the access of this one at the same time
+  if (!(await hasOwner({ _id: new ObjectId(id) }))) {
+    await getAccounts().updateMany(
+      { _id: { $in: accounts.map((it) => it._id) } },
+      { $unset: { locked: "" } },
+    );
+    throw new MonkeyError(409, "You're not an owner with a passkey anymore");
+  }
   await getSessions().deleteMany({});
   await getAccounts().updateMany({}, { $unset: { invite: "" } });
   return accounts.map((it) => it.name);
@@ -213,14 +221,15 @@ export async function unlock(id: string): Promise<void> {
 
 /** Somebody always has to be able to manage access. */
 async function assertOtherOwner(id: string): Promise<void> {
-  if (!(await hasOtherOwner(id))) {
+  if (!(await hasOwner({ _id: { $ne: new ObjectId(id) } }))) {
     throw new MonkeyError(409, "There has to be another owner with a passkey");
   }
 }
 
-async function hasOtherOwner(id: string): Promise<boolean> {
+/** Whether an owner can sign in. */
+async function hasOwner(filter: Filter<DBAdminAccount> = {}): Promise<boolean> {
   const owner = await getAccounts().findOne({
-    _id: { $ne: new ObjectId(id) },
+    ...filter,
     level: "owner",
     locked: { $ne: true },
     "passkeys.0": { $exists: true },
@@ -233,17 +242,19 @@ export async function removePasskey(
   id: string,
   credentialId: string,
 ): Promise<void> {
-  const { _id, level, passkeys } = await get(id);
-  if (!passkeys.some((it) => it.credentialId === credentialId)) {
-    throw new MonkeyError(404, "Passkey not found");
-  }
-
-  const needsAnother = level === "owner" && !(await hasOtherOwner(id));
-  const { matchedCount } = await getAccounts().updateOne(
-    { _id, ...(needsAnother && { "passkeys.1": { $exists: true } }) },
+  const _id = new ObjectId(id);
+  const previous = await getAccounts().findOneAndUpdate(
+    { _id, "passkeys.credentialId": credentialId },
     { $pull: { passkeys: { credentialId } } },
   );
-  if (matchedCount === 0) {
+  const passkey = previous?.passkeys.find(
+    (it) => it.credentialId === credentialId,
+  );
+  if (passkey === undefined) throw new MonkeyError(404, "Passkey not found");
+
+  // checked afterwards, two owners could do this to each other at the same time
+  if (previous?.level === "owner" && !(await hasOwner())) {
+    await getAccounts().updateOne({ _id }, { $push: { passkeys: passkey } });
     throw new MonkeyError(
       409,
       "This is the last passkey of the last owner, add another one first",

@@ -180,6 +180,12 @@ describe("AdminController", () => {
       expect(auditMock).toHaveBeenCalledWith(
         expect.objectContaining({ actor: "bob", action: "addPasskey" }),
       );
+      // for the alert
+      expect(importantLogMock).toHaveBeenCalledWith(
+        "admin_action",
+        { action: "addPasskey", success: true, target: "bob" },
+        accountId.toHexString(),
+      );
     });
 
     it("should refuse a used invite and a challenge of somebody else", async () => {

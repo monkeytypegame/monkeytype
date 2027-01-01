@@ -24,6 +24,11 @@ async function givenAdmin(
   return _id;
 }
 
+const ownersWhoCanSignIn = async (): Promise<number> =>
+  (await AdminAccountsDal.getAll()).filter(
+    (it) => it.level === "owner" && !it.locked && it.passkeys.length > 0,
+  ).length;
+
 describe("AdminAccountsDal", () => {
   beforeAll(async () => {
     await AdminAccountsDal.createIndicies();
@@ -108,6 +113,49 @@ describe("AdminAccountsDal", () => {
         (it) => it.level === "owner",
       );
       expect(owners.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("should keep an owner if two remove each other's passkey at once", async () => {
+    // it's a race, so try it more than once
+    for (let i = 0; i < 10; i++) {
+      await db.adminPanelCollection("admin-accounts").deleteMany({});
+      await givenAdmin("owner");
+      await givenAdmin("owner");
+
+      await Promise.allSettled(
+        (await AdminAccountsDal.getAll()).map(async ({ _id, passkeys }) =>
+          AdminAccountsDal.removePasskey(
+            _id,
+            passkeys[0]?.credentialId as string,
+          ),
+        ),
+      );
+      expect(await ownersWhoCanSignIn()).toBeGreaterThan(0);
+    }
+  });
+
+  it("should keep an owner if one locks the other out while losing access", async () => {
+    for (const attack of [
+      async (id: string) => AdminAccountsDal.setLevel(id, "moderator"),
+      async (id: string) => {
+        const { passkeys } = await AdminAccountsDal.get(id);
+        await AdminAccountsDal.removePasskey(
+          id,
+          passkeys[0]?.credentialId as string,
+        );
+      },
+    ]) {
+      await db.adminPanelCollection("admin-accounts").deleteMany({});
+      const me = (await givenAdmin("owner")).toHexString();
+      await givenAdmin("owner");
+
+      // the check of who is allowed to lock happens before this
+      await attack(me);
+      await expect(AdminAccountsDal.lockAllExcept(me)).rejects.toThrow(
+        "not an owner",
+      );
+      expect(await ownersWhoCanSignIn()).toBe(1);
     }
   });
 
