@@ -198,7 +198,37 @@ export async function updateTags(
   });
 }
 
+/**
+ * When the result that is being saved for a user was received.
+ *
+ * In memory because the API is a single process. If it ever runs as several,
+ * this needs to be a lock in redis, as they wouldn't see each other's saves.
+ */
+const savingSince = new Map<string, number>();
+/** A save taking longer than this is stuck and doesn't block the next one. */
+const STUCK_SAVE_MS = 10_000;
+
 export async function addResult(
+  req: MonkeyRequest<undefined, AddResultRequest>,
+): Promise<AddResultResponse> {
+  const { uid } = req.ctx.decodedToken;
+  const now = performance.now();
+
+  // the spacing and duplicate checks need the previous result to be saved
+  const previous = savingSince.get(uid);
+  if (previous !== undefined && now - previous < STUCK_SAVE_MS) {
+    throw new MonkeyError(429, "Your previous result is still being saved");
+  }
+
+  savingSince.set(uid, now);
+  try {
+    return await validateAndSaveResult(req);
+  } finally {
+    if (savingSince.get(uid) === now) savingSince.delete(uid);
+  }
+}
+
+async function validateAndSaveResult(
   req: MonkeyRequest<undefined, AddResultRequest>,
 ): Promise<AddResultResponse> {
   const { uid } = req.ctx.decodedToken;

@@ -20,7 +20,6 @@ import {
   MonkeyMail,
   UserInventory,
   UserProfileDetails,
-  UserQuoteRatings,
   UserStreak,
   ResultFilters,
   UserTag,
@@ -35,6 +34,7 @@ import {
   PersonalBests,
 } from "@monkeytype/schemas/shared";
 import { addImportantLog } from "./logs";
+import { Language } from "@monkeytype/schemas/languages";
 import { Result as ResultType } from "@monkeytype/schemas/results";
 import { Configuration } from "@monkeytype/schemas/configuration";
 import { tryCatch } from "@monkeytype/util/trycatch";
@@ -229,16 +229,22 @@ export async function optOutOfLeaderboards(uid: string): Promise<void> {
   );
 }
 
-export async function updateQuoteRatings(
+/** @returns the rating it replaced, undefined if there was none */
+export async function setQuoteRating(
   uid: string,
-  quoteRatings: UserQuoteRatings,
-): Promise<boolean> {
-  await updateUser(
+  language: Language,
+  quoteId: number,
+  rating: number,
+): Promise<number | undefined> {
+  const previous = await getUsersCollection().findOneAndUpdate(
     { uid },
-    { $set: { quoteRatings } },
-    { stack: "update quote ratings" },
+    [{ $set: { [`quoteRatings.${language}.${quoteId}`]: rating } }],
+    { projection: { quoteRatings: 1 }, returnDocument: "before" },
   );
-  return true;
+  if (previous === null) {
+    throw new MonkeyError(404, "User not found", "set quote rating");
+  }
+  return previous.quoteRatings?.[language]?.[quoteId];
 }
 
 export async function updateEmail(
@@ -1148,11 +1154,6 @@ export async function updateStreak(
 
   streak.lastResultTimestamp = timestamp;
 
-  if (user.streak?.hourOffset === 0) {
-    // todo this needs to be removed after a while
-    delete streak.hourOffset;
-  }
-
   await getUsersCollection().updateOne({ uid }, { $set: { streak } });
 
   return streak.length;
@@ -1162,15 +1163,27 @@ export async function setStreakHourOffset(
   uid: string,
   hourOffset: number,
 ): Promise<void> {
-  await getUsersCollection().updateOne(
-    { uid },
+  const { streak } = await getPartialUser(uid, "set streak hour offset", [
+    "streak",
+  ]);
+  const lastResultTimestamp = streak?.lastResultTimestamp ?? 0;
+  // the days shift with the offset, which must not end a streak that is going
+  const isOngoing =
+    isToday(lastResultTimestamp) || isYesterday(lastResultTimestamp);
+
+  const { matchedCount } = await getUsersCollection().updateOne(
+    // saving a result stores null while there is no offset
+    { uid, "streak.hourOffset": { $not: { $type: "number" } } },
     {
       $set: {
         "streak.hourOffset": hourOffset,
-        "streak.lastResultTimestamp": Date.now(),
+        ...(isOngoing && { "streak.lastResultTimestamp": Date.now() }),
       },
     },
   );
+  if (matchedCount === 0) {
+    throw new MonkeyError(403, "Streak hour offset already set");
+  }
 }
 
 export async function setBanned(uid: string, banned: boolean): Promise<void> {
