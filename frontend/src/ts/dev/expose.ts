@@ -14,7 +14,7 @@ import {
 } from "../states/event-log-viewer";
 import { getRoutePage } from "../states/router";
 import { hideModal, showModal } from "../states/modals";
-import * as CustomText from "../test/engine/custom-text";
+import { setCustomTextSettings } from "../test/engine/custom-text";
 import { getCurrentInput } from "../test/engine/events/data";
 import { restartTest } from "../test/test-logic";
 import { quickLogin, signOut, whenUserDataLoaded } from "./auth";
@@ -93,13 +93,14 @@ async function setCustomText(text: string): Promise<void> {
     .replace(/( *(\r\n|\r|\n) *)/g, "\n ")
     .split(" ")
     .filter((word) => word !== "");
-  CustomText.setMode("repeat");
-  CustomText.setPipeDelimiter(false);
-  CustomText.setText(words);
-  CustomText.setLimitMode("word");
-  CustomText.setLimitValue(words.length);
+  // the writes restart the test
+  setCustomTextSettings({
+    text: words,
+    mode: "repeat",
+    limit: { mode: "word", value: words.length },
+    pipeDelimiter: false,
+  });
   setConfig("mode", "custom");
-  await restartTest();
 }
 
 /**

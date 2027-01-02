@@ -5,7 +5,10 @@ import * as UpdateConfig from "../../src/ts/config/setters";
 import * as Notifications from "../../src/ts/states/notifications";
 import * as TestLogic from "../../src/ts/test/test-logic";
 import * as TestState from "../../src/ts/states/test";
-import * as CustomText from "../../src/ts/test/engine/custom-text";
+import {
+  getCustomTextSettings,
+  setCustomTextSettings,
+} from "../../src/ts/test/engine/custom-text";
 import { FunboxName } from "@monkeytype/schemas/configs";
 import { CustomTextSettings } from "@monkeytype/schemas/results";
 import { readUrlAction } from "../../src/ts/url-actions/action";
@@ -151,11 +154,6 @@ describe("testSettingsAction", () => {
   const setSelectedQuoteIdMock = vi.spyOn(TestState, "setSelectedQuoteId");
   const restartTestMock = vi.spyOn(TestLogic, "restartTest");
   const notifySuccessMock = vi.spyOn(Notifications, "showSuccessNotification");
-  const setTextMock = vi.spyOn(CustomText, "setText");
-  const setModeMock = vi.spyOn(CustomText, "setMode");
-  const setLimitModeMock = vi.spyOn(CustomText, "setLimitMode");
-  const setLimitValueMock = vi.spyOn(CustomText, "setLimitValue");
-  const setPipeDelimiterMock = vi.spyOn(CustomText, "setPipeDelimiter");
 
   beforeEach(() => {
     [
@@ -163,15 +161,17 @@ describe("testSettingsAction", () => {
       setSelectedQuoteIdMock,
       restartTestMock,
       notifySuccessMock,
-      setTextMock,
-      setModeMock,
-      setLimitModeMock,
-      setLimitValueMock,
-      setPipeDelimiterMock,
     ].forEach((it) => it.mockClear());
 
     url = "";
+    setCustomTextSettings({
+      text: ["x"],
+      mode: "shuffle",
+      limit: { mode: "section", value: 1 },
+      pipeDelimiter: false,
+    });
   });
+  const customText = (): CustomTextSettings => getCustomTextSettings();
 
   it("handles mode2 as number", async () => {
     //GIVEN
@@ -329,11 +329,12 @@ describe("testSettingsAction", () => {
     await applyTestSettings(url);
 
     //THEN
-    expect(setTextMock).toHaveBeenCalledWith(["hello", "world"]);
-    expect(setModeMock).toHaveBeenCalledWith("random");
-    expect(setLimitModeMock).toHaveBeenCalledWith("word");
-    expect(setLimitValueMock).toHaveBeenCalledWith(5);
-    expect(setPipeDelimiterMock).toHaveBeenCalledWith(true);
+    expect(customText()).toStrictEqual({
+      text: ["hello", "world"],
+      mode: "random",
+      limit: { mode: "word", value: 5 },
+      pipeDelimiter: true,
+    });
     expect(restartTestMock).toHaveBeenCalled();
   });
   it("sets custom text with pipeDelimiter to false", async () => {
@@ -351,11 +352,12 @@ describe("testSettingsAction", () => {
     await applyTestSettings(url);
 
     //THEN
-    expect(setTextMock).toHaveBeenLastCalledWith(["a b c"]);
-    expect(setModeMock).toHaveBeenCalledWith("repeat");
-    expect(setLimitModeMock).toHaveBeenCalledWith("word");
-    expect(setLimitValueMock).toHaveBeenLastCalledWith(10);
-    expect(setPipeDelimiterMock).toHaveBeenCalledWith(false);
+    expect(customText()).toStrictEqual({
+      text: ["a b c"],
+      mode: "repeat",
+      limit: { mode: "word", value: 10 },
+      pipeDelimiter: false,
+    });
     expect(restartTestMock).toHaveBeenCalled();
   });
   it("sets custom text mode to 'repeat' when undefined", async () => {
@@ -371,10 +373,10 @@ describe("testSettingsAction", () => {
     await applyTestSettings(url);
 
     //THEN
-    expect(setModeMock).toHaveBeenCalledWith("repeat");
+    expect(customText().mode).toBe("repeat");
     expect(restartTestMock).toHaveBeenCalled();
   });
-  it("does not call limit setters when limit is undefined", async () => {
+  it("limits to the text's length, keeping the limit mode, when limit is undefined", async () => {
     //GIVEN
     url = urlData({
       customText: {
@@ -387,8 +389,7 @@ describe("testSettingsAction", () => {
     await applyTestSettings(url);
 
     //THEN
-    expect(setLimitModeMock).not.toHaveBeenCalled();
-    expect(setLimitValueMock).not.toHaveBeenCalled();
+    expect(customText().limit).toStrictEqual({ mode: "section", value: 2 });
     expect(restartTestMock).toHaveBeenCalled();
   });
   it("sets pipeDelimiter to true when delimiter is '|' (legacy)", async () => {
@@ -405,7 +406,7 @@ describe("testSettingsAction", () => {
     await applyTestSettings(url);
 
     //THEN
-    expect(setPipeDelimiterMock).toHaveBeenCalledWith(true);
+    expect(customText().pipeDelimiter).toBe(true);
     expect(restartTestMock).toHaveBeenCalled();
   });
   it("handles legacy isWordRandom", async () => {
@@ -423,8 +424,7 @@ describe("testSettingsAction", () => {
     await applyTestSettings(url);
 
     //THEN
-    expect(setLimitModeMock).toHaveBeenCalledWith("word");
-    expect(setLimitValueMock).toHaveBeenCalledWith(10);
+    expect(customText().limit).toStrictEqual({ mode: "word", value: 10 });
     expect(restartTestMock).toHaveBeenCalled();
   });
   it("handles legacy isTimeRandom", async () => {
@@ -442,8 +442,7 @@ describe("testSettingsAction", () => {
     await applyTestSettings(url);
 
     //THEN
-    expect(setLimitModeMock).toHaveBeenCalledWith("time");
-    expect(setLimitValueMock).toHaveBeenCalledWith(60);
+    expect(customText().limit).toStrictEqual({ mode: "time", value: 60 });
     expect(restartTestMock).toHaveBeenCalled();
   });
   it("adds notification", async () => {

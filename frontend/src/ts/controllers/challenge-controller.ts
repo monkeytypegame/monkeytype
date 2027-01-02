@@ -4,7 +4,7 @@ import {
   showNoticeNotification,
   showSuccessNotification,
 } from "../states/notifications";
-import * as CustomText from "../test/engine/custom-text";
+import { setCustomTextSettings } from "../test/engine/custom-text";
 import * as Funbox from "../test/engine/funbox/funbox";
 
 import { setConfig } from "../config/setters";
@@ -240,11 +240,15 @@ export async function setup(challengeName: ChallengeName): Promise<boolean> {
         nosave: true,
       });
     } else if (settings.type === "customText") {
-      CustomText.setText(settings.parameters.text.split(" "));
-      CustomText.setMode(settings.parameters.mode);
-      CustomText.setLimitValue(settings.parameters.limit);
-      CustomText.setLimitMode(settings.parameters.limitMode);
-      CustomText.setPipeDelimiter(settings.parameters.isPipeDelimiter);
+      setCustomTextSettings({
+        text: settings.parameters.text.split(" "),
+        mode: settings.parameters.mode,
+        limit: {
+          value: settings.parameters.limit,
+          mode: settings.parameters.limitMode,
+        },
+        pipeDelimiter: settings.parameters.isPipeDelimiter,
+      });
       setConfig("mode", "custom", {
         nosave: true,
       });
@@ -262,10 +266,12 @@ export async function setup(challengeName: ChallengeName): Promise<boolean> {
       let text = scriptdata.trim();
       text = text.replace(/[\n\r\t ]/gm, " ");
       text = text.replace(/ +/gm, " ");
-      CustomText.setText(text.split(" "));
-      CustomText.setMode("repeat");
-      CustomText.setLimitMode("word");
-      CustomText.setPipeDelimiter(false);
+      setCustomTextSettings({
+        text: text.split(" "),
+        mode: "repeat",
+        limit: { mode: "word" },
+        pipeDelimiter: false,
+      });
       setConfig("mode", "custom", {
         nosave: true,
       });

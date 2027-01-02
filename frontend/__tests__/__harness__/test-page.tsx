@@ -73,7 +73,7 @@ import { __testing as configTesting } from "../../src/ts/config/testing";
 import { compose, deleteWord, typeText } from "../../src/ts/dev/typing-driver";
 import { setRouter } from "../../src/ts/router/instance";
 import { isRestartAnimating, isTestFadedOut } from "../../src/ts/states/test";
-import * as CustomText from "../../src/ts/test/engine/custom-text";
+import { setCustomTextSettings } from "../../src/ts/test/engine/custom-text";
 import { paceCaretTarget } from "../../src/ts/test/engine/pace-caret";
 import {
   isResultPending,
@@ -168,11 +168,12 @@ export async function renderTestPage(
 ): Promise<TestPageHarness> {
   if (options.words !== undefined) {
     // as the custom text modal's simple mode
-    CustomText.setMode("repeat");
-    CustomText.setPipeDelimiter(false);
-    CustomText.setText(options.words);
-    CustomText.setLimitMode("word");
-    CustomText.setLimitValue(options.words.length);
+    setCustomTextSettings({
+      text: options.words,
+      mode: "repeat",
+      limit: { mode: "word", value: options.words.length },
+      pipeDelimiter: false,
+    });
   }
   configTesting.replaceConfig({
     ...(options.words !== undefined ? { mode: "custom" } : {}),

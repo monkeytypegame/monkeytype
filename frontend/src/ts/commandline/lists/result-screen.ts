@@ -24,9 +24,6 @@ const practiceSubgroup: CommandsSubgroup = {
       display: "missed",
       exec: (): void => {
         PractiseWords.init("words", false);
-        void TestLogic.restartTest({
-          practiseMissed: true,
-        });
       },
     },
     {
@@ -34,9 +31,6 @@ const practiceSubgroup: CommandsSubgroup = {
       display: "slow",
       exec: (): void => {
         PractiseWords.init("off", true);
-        void TestLogic.restartTest({
-          practiseMissed: true,
-        });
       },
     },
     {
@@ -44,9 +38,6 @@ const practiceSubgroup: CommandsSubgroup = {
       display: "both",
       exec: (): void => {
         PractiseWords.init("words", true);
-        void TestLogic.restartTest({
-          practiseMissed: true,
-        });
       },
     },
     {

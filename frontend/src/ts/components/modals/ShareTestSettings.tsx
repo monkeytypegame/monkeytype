@@ -4,7 +4,7 @@ import { JSXElement, Show } from "solid-js";
 import { getConfig } from "../../config/store";
 import { showSuccessNotification } from "../../states/notifications";
 import { getCurrentQuote } from "../../states/test";
-import * as CustomText from "../../test/engine/custom-text";
+import { getCustomTextSettings } from "../../test/engine/custom-text";
 import { buildTestSettingsLink } from "../../url-actions/actions/test-settings";
 import { cn } from "../../utils/cn";
 import { getMode2 } from "../../utils/misc";
@@ -30,12 +30,17 @@ export function ShareTestSettings(): JSXElement {
 
   const formValues = form.useSelector((s) => s.values);
 
+  const customTextSummary = (): string => {
+    const { text, pipeDelimiter, mode, limit } = getCustomTextSettings();
+    return `${text.length} ${pipeDelimiter ? "sections" : "words"}, ${mode} mode, ${limit.value} ${limit.mode} limit`;
+  };
+
   const url = () => {
     const values = formValues();
     return buildTestSettingsLink({
       mode: values.mode ? getConfig.mode : undefined,
       mode2: values.mode2 ? getMode2(getConfig, getCurrentQuote()) : undefined,
-      customText: values.customText ? CustomText.getData() : undefined,
+      customText: values.customText ? getCustomTextSettings() : undefined,
       punctuation: values.punctuation ? getConfig.punctuation : undefined,
       numbers: values.numbers ? getConfig.numbers : undefined,
       language: values.language ? getConfig.language : undefined,
@@ -104,13 +109,7 @@ export function ShareTestSettings(): JSXElement {
               label={
                 <div>
                   <div>Custom text</div>
-                  <div class="text-em-xs text-sub">
-                    {CustomText.getData().text.length}{" "}
-                    {CustomText.getData().pipeDelimiter ? "sections" : "words"},{" "}
-                    {CustomText.getData().mode} mode,{" "}
-                    {CustomText.getData().limit.value}{" "}
-                    {CustomText.getData().limit.mode} limit
-                  </div>
+                  <div class="text-em-xs text-sub">{customTextSummary()}</div>
                 </div>
               }
             />
