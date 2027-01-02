@@ -111,15 +111,17 @@ export async function getLatestCommit(
 
 /** Newest first. */
 export async function getDeploys(): Promise<Deploy[]> {
-  const response = await github(`${WORKFLOW}/runs?per_page=20`);
+  // the most that GitHub allows, to also find the last one of each target
+  const response = await github(`${WORKFLOW}/runs?per_page=100`);
   const { workflow_runs: runs } = RunsSchema.parse(await response.json());
 
   return runs.flatMap((run) => {
-    // like `Deploy Backend · 895bc4c88119d2ddfccce25df14ac37986429c74`
-    const [name = "", commit = ""] = run.display_title
-      .toLowerCase()
-      .replace(/^deploy /, "")
-      .split(" · ");
+    // like `Deploy Backend · 895bc4c88119d2ddfccce25df14ac37986429c74`, the
+    // first ones were only `backend 895bc4c88119d2ddfccce25df14ac37986429c74`
+    const [, name = "", commit = ""] =
+      /^(?:deploy )?(.+?) (?:· )?(\S+)$/.exec(
+        run.display_title.toLowerCase(),
+      ) ?? [];
     const target = DeployTargetSchema.safeParse(name.replace(" ", "-"));
     if (!target.success) return [];
 

@@ -77,6 +77,18 @@ describe("deploys", () => {
     expect(await Deploys.getLiveCommit("admin-panel", deploys)).toBe("abc");
   });
 
+  it("should know the first runs, which had another name", async () => {
+    runs = [
+      run("Deploy Backend · def", "completed", "success"),
+      run("tribe abc", "completed", "success"),
+      run("something else", "completed", "success"),
+    ];
+    const deploys = await Deploys.getDeploys();
+
+    expect(deploys).toHaveLength(2);
+    expect(await Deploys.getLiveCommit("tribe", deploys)).toBe("abc");
+  });
+
   it("should not start twice before GitHub lists the first one", async () => {
     const start = async (): Promise<void> =>
       Deploys.startDeploy("tribe", "0123456789abcdef");
