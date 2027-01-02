@@ -234,6 +234,36 @@ export const FavoriteQuotesSchema = z.record(
 );
 export type FavoriteQuotes = z.infer<typeof FavoriteQuotesSchema>;
 
+export const WEAKSPOT_MAX_LANGUAGES = 20;
+export const WEAKSPOT_MAX_CHARS = 150;
+
+/**
+ * One character's weakspot score: [character, average ms (speed plus error
+ * penalty), sample count]. A tuple, not a record keyed by character: a key
+ * like "." or "$" would break a mongo field path.
+ */
+export const WeakspotCharScoreSchema = z.tuple([
+  z.string().min(1).max(4),
+  z.number().nonnegative().finite(),
+  z.number().int().min(1).max(50),
+]);
+export type WeakspotCharScore = z.infer<typeof WeakspotCharScoreSchema>;
+
+export const WeakspotLanguageScoresSchema = z
+  .array(WeakspotCharScoreSchema)
+  .max(WEAKSPOT_MAX_CHARS);
+export type WeakspotLanguageScores = z.infer<
+  typeof WeakspotLanguageScoresSchema
+>;
+
+//Record<language, weakspot scores>
+export const UserWeakspotSchema = z
+  .record(LanguageSchema, WeakspotLanguageScoresSchema)
+  .refine((it) => Object.keys(it).length <= WEAKSPOT_MAX_LANGUAGES, {
+    message: `Weakspot scores are limited to ${WEAKSPOT_MAX_LANGUAGES} languages`,
+  });
+export type UserWeakspot = z.infer<typeof UserWeakspotSchema>;
+
 export const UserEmailSchema = z.string().email();
 
 /**
@@ -284,6 +314,7 @@ export const UserSchema = z.object({
   quoteMod: QuoteModSchema.optional(),
   resultFilterPresets: z.array(ResultFiltersSchema).optional(),
   testActivity: TestActivitySchema.optional(),
+  weakspot: UserWeakspotSchema.optional(),
 });
 export type User = z.infer<typeof UserSchema>;
 

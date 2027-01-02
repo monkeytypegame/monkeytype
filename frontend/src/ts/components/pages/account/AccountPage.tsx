@@ -22,6 +22,7 @@ import { MyProfile } from "./MyProfile";
 import { Table } from "./Table";
 import { TestStats } from "./TestStats";
 import { VerifyNotice } from "./VerifyNotice";
+import { WeakspotStats } from "./WeakspotStats";
 
 export function AccountPage(): JSXElement {
   const [limit, setLimit] = createSignal(10);
@@ -84,6 +85,7 @@ export function AccountPage(): JSXElement {
             }}
           />
           <TestStats queryState={queryState} />
+          <WeakspotStats />
 
           <div class="grid grid-cols-3">
             <Button

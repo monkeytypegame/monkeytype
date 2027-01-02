@@ -26,6 +26,9 @@ export default s.router(usersContract, {
   updateLeaderboardMemory: {
     handler: async (r) => callController(UserController.updateLbMemory)(r),
   },
+  updateWeakspot: {
+    handler: async (r) => callController(UserController.updateWeakspot)(r),
+  },
   updateEmail: {
     handler: async (r) => callController(UserController.updateEmail)(r),
   },

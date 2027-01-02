@@ -8,7 +8,11 @@ import {
   PersonalBest,
   PersonalBests,
 } from "@monkeytype/schemas/shared";
-import { Badge, UserProfileDetails } from "@monkeytype/schemas/users";
+import {
+  Badge,
+  UserProfileDetails,
+  WeakspotLanguageScores,
+} from "@monkeytype/schemas/users";
 import { Result } from "@monkeytype/util/trycatch";
 
 import Ape from "../ape";
@@ -82,6 +86,7 @@ async function fetchUser(): Promise<UserData> {
     },
     quoteMod: userData.quoteMod,
     favoriteQuotes: userData.favoriteQuotes ?? {},
+    weakspot: userData.weakspot ?? {},
     quoteRatings: userData.quoteRatings,
     details: userData.profileDetails,
     inventory: userData.inventory,
@@ -233,6 +238,29 @@ export async function updateLbMemory<M extends Mode>(
       body: { mode, mode2, language, rank },
     });
   }
+}
+
+/**
+ * Saves one language's weakspot scores in the user's account data. Skipped
+ * when they didn't change; not rolled back if the request fails: the next
+ * completed test sends them again.
+ */
+export async function saveWeakspotScores(
+  language: Language,
+  scores: WeakspotLanguageScores,
+): Promise<void> {
+  const userData = getUserData();
+  if (userData === undefined) return;
+
+  const current = userData.weakspot?.[language];
+  if (JSON.stringify(current) === JSON.stringify(scores)) return;
+
+  userQuery.update((user) => {
+    user.weakspot ??= {};
+    user.weakspot[language] = scores;
+  });
+
+  await Ape.users.updateWeakspot({ body: { language, scores } });
 }
 
 // --- Optimistic actions: user changes, rolled back if the request fails ---

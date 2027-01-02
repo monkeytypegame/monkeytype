@@ -87,6 +87,7 @@ import {
   UpdateEmailRequest,
   UpdateLeaderboardMemoryRequest,
   UpdatePasswordRequest,
+  UpdateWeakspotRequest,
   UpdateUserInboxRequest,
   UpdateUserNameRequest,
   UpdateUserProfileRequest,
@@ -801,6 +802,16 @@ export async function updateLbMemory(
 
   await UserDAL.updateLbMemory(uid, mode, mode2, language, rank);
   return new MonkeyResponse("Leaderboard memory updated", null);
+}
+
+export async function updateWeakspot(
+  req: MonkeyRequest<undefined, UpdateWeakspotRequest>,
+): Promise<MonkeyResponse> {
+  const { uid } = req.ctx.decodedToken;
+  const { language, scores } = req.body;
+
+  await UserDAL.updateWeakspot(uid, language, scores);
+  return new MonkeyResponse("Weakspot scores updated", null);
 }
 
 export async function getCustomThemes(

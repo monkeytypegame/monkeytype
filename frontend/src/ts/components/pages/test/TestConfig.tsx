@@ -15,6 +15,7 @@ import { FaObject } from "../../../types/font-awesome";
 import { cn } from "../../../utils/cn";
 import { Anime } from "../../common/anime";
 import { Button } from "../../common/Button";
+import { WeakspotSwitch } from "./WeakspotSwitch";
 
 const variables = cn(
   "[--card-gap:0.25em] [--font-size:0.5em] [--horizontal-padding:0.4em] [--vertical-padding:0.5rem]",
@@ -115,6 +116,7 @@ function PuncAndNum(): JSXElement {
             />
           )}
         </For>
+        <WeakspotSwitch class={buttonClass} />
       </div>
     </Anime>
   );

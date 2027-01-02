@@ -130,6 +130,7 @@ import { getLiveCachedAccuracy } from "./engine/events/live-cache";
 import { resetModifierState } from "../states/modifiers";
 import { nthElementFromArray } from "../utils/arrays";
 import { appendRenderedWord } from "../states/words-render";
+import * as WeakSpot from "./weak-spot";
 
 let slowTimerNotificationIds: number[] = [];
 
@@ -143,6 +144,7 @@ export function startTest(now: number): boolean {
   }
 
   Engine.start();
+  WeakSpot.snapshotScores();
   for (const id of slowTimerNotificationIds) {
     removeNotification(id, "clear");
   }
@@ -860,6 +862,13 @@ function onResult({
   const uid = getUserId();
   if (uid !== null) {
     // logged in
+    if (!malformed) {
+      // every completed test trains weakspot, on or off: save it in the
+      // user's account data, without failing the result if that fails
+      WeakSpot.saveScores().catch((e: unknown) => {
+        console.error("Failed to save weakspot scores", e);
+      });
+    }
     if (dontSave) {
       void logAnalyticsEvent("testCompletedInvalid");
     } else {

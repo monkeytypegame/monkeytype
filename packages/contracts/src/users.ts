@@ -27,6 +27,7 @@ import {
   UserEmailSchema,
   UserNameSchema,
   FriendSchema,
+  WeakspotLanguageScoresSchema,
 } from "@monkeytype/schemas/users";
 import {
   Mode2Schema,
@@ -81,6 +82,12 @@ export const UpdateLeaderboardMemoryRequestSchema = z.object({
 export type UpdateLeaderboardMemoryRequest = z.infer<
   typeof UpdateLeaderboardMemoryRequestSchema
 >;
+
+export const UpdateWeakspotRequestSchema = z.object({
+  language: LanguageSchema,
+  scores: WeakspotLanguageScoresSchema,
+});
+export type UpdateWeakspotRequest = z.infer<typeof UpdateWeakspotRequestSchema>;
 
 export const UpdateEmailRequestSchema = z.object({
   newEmail: UserEmailSchema,
@@ -443,6 +450,19 @@ export const usersContract = c.router(
       },
       metadata: meta({
         rateLimit: "userUpdateLBMemory",
+      }),
+    },
+    updateWeakspot: {
+      summary: "update weakspot scores",
+      description: "Replaces a user's weakspot letter scores for one language",
+      method: "PATCH",
+      path: "/weakspot",
+      body: UpdateWeakspotRequestSchema.strict(),
+      responses: {
+        200: MonkeyResponseSchema,
+      },
+      metadata: meta({
+        rateLimit: "userUpdateWeakspot",
       }),
     },
     updateEmail: {

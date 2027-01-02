@@ -25,6 +25,7 @@ import { ResultChart } from "./ResultChart";
 import { ResultMainStats } from "./ResultMainStats";
 import { ResultReplay } from "./ResultReplay";
 import { ResultSecondaryStats } from "./ResultSecondaryStats";
+import { ResultWeakLetters } from "./ResultWeakLetters";
 import { ResultWordsHistory } from "./ResultWordsHistory";
 
 // clicks on these keep their own focus
@@ -95,6 +96,7 @@ export function TestResult(props: {
                 />
               </div>
               <ResultSecondaryStats result={test().completedEvent} />
+              <ResultWeakLetters />
               <ResultWordsHistory eventLog={test().eventLog} />
               <ResultReplay />
               <RetrySavingButton />
