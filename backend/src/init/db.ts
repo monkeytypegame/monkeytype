@@ -9,10 +9,12 @@ import {
 import MonkeyError, { getErrorMessage } from "../utils/error";
 import Logger from "../utils/logger";
 import { trackMongoCommands } from "../utils/database-timing";
+import { isDevEnvironment } from "../utils/misc";
 
 let db: Db;
-let adminPanelDb: Db;
+let adminPanelDb: Db | undefined;
 let mongoClient: MongoClient;
+let adminPanelClient: MongoClient | undefined;
 
 export async function connect(): Promise<void> {
   const {
@@ -60,13 +62,44 @@ export async function connect(): Promise<void> {
   try {
     await mongoClient.connect();
     db = mongoClient.db(DB_NAME);
-    adminPanelDb = mongoClient.db(`${DB_NAME}-admin-panel`);
   } catch (error) {
     Logger.error(getErrorMessage(error) ?? "Unknown error");
     Logger.error(
       "Failed to connect to database. Exiting with exit status code 1.",
     );
     process.exit(1);
+  }
+
+  connectAdminPanel(`${DB_NAME}-admin-panel`);
+}
+
+/**
+ * Only the admin panel needs this one, so a problem with it doesn't stop the
+ * API. The driver connects with the first command, and tries again if it fails.
+ */
+function connectAdminPanel(name: string): void {
+  const uri = process.env["ADMIN_DB_URI"];
+
+  if (uri === undefined || uri === "") {
+    if (isDevEnvironment()) {
+      adminPanelDb = mongoClient.db(name);
+    } else {
+      // never the normal user, it shouldn't have access
+      Logger.error("The admin panel doesn't work, ADMIN_DB_URI is missing");
+    }
+    return;
+  }
+
+  try {
+    adminPanelClient = new MongoClient(uri, {
+      connectTimeoutMS: 2000,
+      serverSelectionTimeoutMS: 2000,
+    });
+    adminPanelDb = adminPanelClient.db(name);
+  } catch (error) {
+    Logger.error(
+      `The admin panel doesn't work, ADMIN_DB_URI is wrong: ${getErrorMessage(error)}`,
+    );
   }
 }
 
@@ -82,18 +115,19 @@ export function collection<T>(collectionName: string): Collection<WithId<T>> {
 
 /**
  * For what belongs to the admin panel itself, like its accounts. It's in a
- * database of its own, next to the main one: `monkeytype-admin-panel`.
+ * database of its own, next to the main one: `monkeytype-admin-panel`. In
+ * production only the user in ADMIN_DB_URI can access it.
  */
 export function adminPanelCollection<T>(
   collectionName: string,
 ): Collection<WithId<T>> {
   if (adminPanelDb === undefined) {
-    throw new MonkeyError(500, "Database is not initialized.");
+    throw new MonkeyError(503, "The admin panel has no database");
   }
 
   return adminPanelDb.collection<WithId<T>>(collectionName);
 }
 
 export async function close(): Promise<void> {
-  await mongoClient?.close();
+  await Promise.all([mongoClient?.close(), adminPanelClient?.close()]);
 }

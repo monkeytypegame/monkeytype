@@ -44,6 +44,11 @@ const PATTERNS: [RegExp, string][] = [
   ],
   // authorization headers
   [/\b(Bearer|ApeKey|AdminSession|Basic) +[\w.~+/=-]{12,}/gi, `$1 ${REMOVED}`],
+  // passwords in connection strings, which could contain an unescaped @ or /
+  [
+    /\b((?:mongodb(?:\+srv)?|rediss?):\/\/[^:@/\s]*:)[^\s"']*@/gi,
+    `$1${REMOVED}@`,
+  ],
   // admin panel sessions and invites
   [/\bmtadmin_[\w-]*/g, REMOVED],
   // github tokens, used to deploy

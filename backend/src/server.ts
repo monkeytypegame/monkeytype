@@ -93,7 +93,9 @@ async function bootServer(port: number): Promise<Server> {
     );
     if (adminPanelError) {
       // the site works without it
-      Logger.error(`Admin panel has no database: ${adminPanelError.message}`);
+      Logger.error(
+        `Could not set up the admin panel's database: ${adminPanelError.message}`,
+      );
     }
 
     recordServerVersion(version);

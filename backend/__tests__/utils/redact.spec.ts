@@ -13,10 +13,12 @@ const APE_KEY = Buffer.from(
 ).toString("base64url");
 const ADMIN_TOKEN = `mtadmin_${"aB3-_".repeat(8)}`;
 const GITHUB_TOKEN = `github_pat_${"aB3_".repeat(8)}`;
+const DB_URI = `mongodb://panel:${"pa@ss/w0rd"}@mongo:27017`;
 const PASSWORD = 'hun"ter\\2 secret';
 
 describe("redact", () => {
   it.each([
+    ["database login", `Invalid connection string "${DB_URI}"`],
     ["bearer header", `failed for Bearer ${JWT}`],
     ["ape key header", `failed for ApeKey ${APE_KEY}`],
     ["lowercase header", `authorization=bearer ${JWT}`],

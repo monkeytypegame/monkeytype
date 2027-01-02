@@ -1,6 +1,7 @@
 import { AuditChange } from "@monkeytype/contracts/admin";
 import { Collection, ObjectId } from "mongodb";
 import * as db from "../init/db";
+import { isDevEnvironment } from "../utils/misc";
 import { redact } from "../utils/redact";
 
 export type DBAuditEntry = {
@@ -39,5 +40,8 @@ export async function getPage(offset: number): Promise<DBAuditEntry[]> {
 }
 
 export async function createIndicies(): Promise<void> {
+  // In production its user can only read and add entries. With a unique index it
+  // could block new ones. The admin panel's readme has the command for it.
+  if (!isDevEnvironment()) return;
   await getCollection().createIndex({ timestamp: -1, _id: -1 });
 }
