@@ -52,11 +52,6 @@ export type RedisConnectionWithCustomMethods = Redis & {
     uid: string,
     namespace: string,
   ) => Promise<void>;
-  releaseLock: (
-    keyCount: number,
-    lockKey: string,
-    token: string,
-  ) => Promise<number>;
 };
 
 let connection: IORedis.Redis;

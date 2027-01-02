@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { CompletedEvent } from "@monkeytype/schemas/results";
 import { AddResultRequest } from "@monkeytype/contracts/results";
 import * as ResultController from "../../../src/api/controllers/result";
@@ -7,13 +7,8 @@ import { BASE_CONFIGURATION } from "../../../src/constants/base-configuration";
 import * as ResultDal from "../../../src/dal/result";
 import * as UserDal from "../../../src/dal/user";
 import { createUser } from "../../__testData__/users";
-import { redisSetup } from "../redis";
 
 describe("saving results", () => {
-  beforeAll(async () => {
-    await redisSetup();
-  });
-
   it("saves one result at a time for each user", async () => {
     //GIVEN
     const { uid } = await createUser({ addedAt: 0 });
@@ -41,6 +36,27 @@ describe("saving results", () => {
 
     //WHEN / THEN
     await addResult(uid, "b");
+    expect(await ResultDal.getResults(uid)).toHaveLength(1);
+  });
+
+  it("saves the next result when one is stuck for a minute", async () => {
+    //GIVEN
+    const { uid } = await createUser({ addedAt: 0 });
+    vi.spyOn(UserDal, "getUser").mockReturnValueOnce(
+      Promise.race([]), // never settles
+    );
+    void addResult(uid, "a");
+    const now = performance.now();
+    const nowMock = vi.spyOn(performance, "now");
+
+    //WHEN / THEN
+    nowMock.mockReturnValue(now + 50_000);
+    await expect(addResult(uid, "b")).rejects.toThrow(
+      "Your previous result is still being saved",
+    );
+    nowMock.mockReturnValue(now + 61_000);
+    await addResult(uid, "b");
+    nowMock.mockRestore();
     expect(await ResultDal.getResults(uid)).toHaveLength(1);
   });
 });
