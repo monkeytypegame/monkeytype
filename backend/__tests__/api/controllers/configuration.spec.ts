@@ -8,6 +8,7 @@ import * as Configuration from "../../../src/init/configuration";
 import type { Configuration as ConfigurationType } from "@monkeytype/schemas/configuration";
 import * as Misc from "../../../src/utils/misc";
 import * as AdminAccountsDal from "../../../src/dal/admin-accounts";
+import * as AdminAuditDal from "../../../src/dal/admin-audit";
 import * as AdminUuids from "../../../src/dal/admin-uids";
 import * as LogsDal from "../../../src/dal/logs";
 
@@ -258,8 +259,10 @@ describe("Configuration Controller", () => {
       expect(addImportantLogMock).not.toHaveBeenCalled();
     });
 
-    it("should not log if the update failed", async () => {
+    it("should only add to the audit log if the update failed", async () => {
       //GIVEN
+      const auditMock = vi.spyOn(AdminAuditDal, "add").mockResolvedValue();
+      auditMock.mockClear();
       patchConfigurationMock.mockResolvedValue(false);
 
       //WHEN
@@ -271,6 +274,13 @@ describe("Configuration Controller", () => {
 
       //THEN
       expect(addImportantLogMock).not.toHaveBeenCalled();
+      expect(auditMock).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          actor: uid,
+          action: "updateConfiguration",
+          success: false,
+        }),
+      );
     });
   });
 });

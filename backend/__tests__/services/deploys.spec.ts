@@ -21,9 +21,13 @@ const run = (title: string, status: string, conclusion?: string): object => ({
 describe("deploys", () => {
   const fetchMock = vi.fn();
   let runs: object[];
+  let now = Date.now();
 
   beforeEach(() => {
     runs = [];
+    // later than the previous test, which could have started a deploy
+    now += 60 * 60 * 1000;
+    vi.useFakeTimers({ toFake: ["Date"], now });
     vi.stubEnv("GITHUB_DEPLOY_TOKEN", "github_pat_secret");
     vi.stubEnv("MODE", "production");
     vi.stubGlobal("fetch", fetchMock);
@@ -41,6 +45,7 @@ describe("deploys", () => {
     });
   });
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
   });
@@ -62,6 +67,30 @@ describe("deploys", () => {
         inputs: { target: "backend", commit: "0123456789abcdef" },
       },
     ]);
+  });
+
+  it("should not start twice before GitHub lists the first one", async () => {
+    const start = async (): Promise<void> =>
+      Deploys.startDeploy("tribe", "0123456789abcdef");
+
+    const results = await Promise.allSettled([start(), start()]);
+    expect(results.map((it) => it.status)).toEqual(["fulfilled", "rejected"]);
+    await expect(start()).rejects.toThrow("already");
+    expect(dispatches()).toHaveLength(1);
+
+    vi.setSystemTime(now + 61_000);
+    await start();
+    expect(dispatches()).toHaveLength(2);
+  });
+
+  it("should be able to try again after a failed start", async () => {
+    fetchMock.mockResolvedValueOnce(new Response("", { status: 500 }));
+    const start = async (): Promise<void> =>
+      Deploys.startDeploy("backend", "0123456789abcdef");
+
+    await expect(start()).rejects.toMatchObject({ status: 503 });
+    await start();
+    expect(dispatches()).toHaveLength(1);
   });
 
   it("should never deploy in dev, even with a token", async () => {
@@ -103,14 +132,15 @@ describe("deploys", () => {
   });
 
   it("should list new commits, newest first and only their titles", async () => {
-    const changes = await Deploys.getNewCommits("tribe", "a");
+    const changes = await Deploys.getNewCommits("tribe", "a", "new");
+    expect(fetchMock.mock.lastCall?.[0]).toContain("/compare/a...new");
     expect(changes?.commits.map((it) => it.title)).toEqual([
       "fix new",
       "fix old",
     ]);
 
     fetchMock.mockResolvedValueOnce(new Response("", { status: 404 }));
-    expect(await Deploys.getNewCommits("tribe", "gone")).toBeNull();
+    expect(await Deploys.getNewCommits("tribe", "gone", "new")).toBeNull();
   });
 
   it("should not leak the token in errors", async () => {

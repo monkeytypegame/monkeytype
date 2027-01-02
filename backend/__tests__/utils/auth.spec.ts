@@ -30,15 +30,13 @@ describe("auth utils", () => {
     expect(revokeRefreshTokens).not.toHaveBeenCalled();
   });
 
-  it("signs the user out after an email change, but not if it is refused", async () => {
+  it("leaves signing out after an email change to the caller", async () => {
     await updateUserEmail("uid", "new@example.com");
-    expect(revokeRefreshTokens).toHaveBeenCalledExactlyOnceWith("uid");
 
-    revokeRefreshTokens.mockClear();
-    updateUser.mockRejectedValue(new Error("refused"));
-    await expect(updateUserEmail("uid", "used@example.com")).rejects.toThrow(
-      "refused",
-    );
+    expect(updateUser).toHaveBeenCalledWith("uid", {
+      email: "new@example.com",
+      emailVerified: false,
+    });
     expect(revokeRefreshTokens).not.toHaveBeenCalled();
   });
 });

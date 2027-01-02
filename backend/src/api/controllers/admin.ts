@@ -47,6 +47,7 @@ import { PatchConfigurationRequest } from "@monkeytype/contracts/configuration";
 import { isCompressedEventLog } from "@monkeytype/event-log/compress";
 import { Language } from "@monkeytype/schemas/languages";
 import { median } from "@monkeytype/util/numbers";
+import { tryCatch } from "@monkeytype/util/trycatch";
 import { randomBytes } from "crypto";
 import { UserRecord } from "firebase-admin/auth";
 import * as AdminAuditDal from "../../dal/admin-audit";
@@ -67,7 +68,7 @@ import { setUserBanned } from "../../services/user-ban";
 import { deleteUserAccount } from "../../services/user-deletion";
 import * as AuthUtil from "../../utils/auth";
 import MonkeyError, { isFirebaseError } from "../../utils/error";
-import { replaceObjectId, replaceObjectIds } from "../../utils/misc";
+import { omit, replaceObjectId, replaceObjectIds } from "../../utils/misc";
 import { buildMonkeyMail } from "../../utils/monkey-mail";
 import {
   canSeePrivateData,
@@ -176,7 +177,7 @@ export async function getUser(
       ...profileDetails?.socialProfiles,
     },
     canReport: canReport !== false,
-    note: note ?? "",
+    note: hidePrivateData(req.ctx, note ?? ""),
     nameHistory: showPrivate ? (nameHistory ?? []) : [],
     eventLogs,
   });
@@ -303,6 +304,13 @@ export async function setNote(
   const { uid } = req.params;
   const { note } = req.body;
   const user = await UserDal.getPartialUser(uid, "set note", ["note"]);
+  // they edit what they see, which would overwrite what is hidden
+  if (hidePrivateData(req.ctx, user.note) !== user.note) {
+    throw new MonkeyError(
+      409,
+      "This note has private details, only an owner can edit it",
+    );
+  }
 
   await UserDal.setNote(uid, note);
   recordChanges([{ field: "note", from: user.note ?? "", to: note }]);
@@ -422,6 +430,7 @@ export async function setEmail(
     `changed email from ${user.email} to ${email}`,
     uid,
   );
+  await AuthUtil.revokeTokensByUid(uid);
   return new MonkeyResponse("Email changed", null);
 }
 
@@ -444,7 +453,7 @@ export async function sendPasswordReset(
   const { email } = await getExistingAuthUser(req.params.uid);
   if (email === undefined) throw new MonkeyError(409, "User has no email");
 
-  await AuthUtil.sendForgotPasswordEmail(email);
+  await AuthUtil.sendPasswordResetEmail(email);
   return new MonkeyResponse("Password reset email sent", null);
 }
 
@@ -459,7 +468,16 @@ export async function addPassword(
   }
 
   await AuthUtil.addRandomPassword(uid);
-  await AuthUtil.sendForgotPasswordEmail(email);
+  const { error } = await tryCatch(AuthUtil.sendPasswordResetEmail(email));
+  if (error) {
+    throw new MonkeyError(
+      500,
+      "Password added, but the email failed. Send a password reset",
+      // a stack would hide the message
+      undefined,
+      uid,
+    );
+  }
   return new MonkeyResponse("Password added and reset email sent", null);
 }
 
@@ -567,7 +585,8 @@ export async function inspectResult(
 
   return new MonkeyResponse("Result retrieved", {
     userName: name,
-    result: replaceObjectId(result),
+    // the name at the time, which can be an old one
+    result: omit(replaceObjectId(result), ["name"]),
     typical:
       similar.length === 0
         ? null
@@ -756,11 +775,11 @@ export async function getDeploys(
   const deploys = await Deploys.getDeploys();
   const previews = await Promise.all(
     DeployTargetSchema.options.map(async (target) => {
-      const live = await Deploys.getLiveCommit(target, deploys);
-      const [latest, changes] = await Promise.all([
+      const [live, latest] = await Promise.all([
+        Deploys.getLiveCommit(target, deploys),
         Deploys.getLatestCommit(target),
-        Deploys.getNewCommits(target, live),
       ]);
+      const changes = await Deploys.getNewCommits(target, live, latest.hash);
       return { target, live, latest, changes };
     }),
   );

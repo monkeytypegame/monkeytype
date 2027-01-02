@@ -13,6 +13,7 @@ import * as ErrorsDal from "../../../src/dal/errors";
 import * as EventLogsDal from "../../../src/dal/event-logs";
 import * as LogsDal from "../../../src/dal/logs";
 import * as ReportDal from "../../../src/dal/report";
+import * as ResultDal from "../../../src/dal/result";
 import * as UserDal from "../../../src/dal/user";
 import MonkeyError from "../../../src/utils/error";
 import * as Deploys from "../../../src/services/deploys";
@@ -152,7 +153,7 @@ describe("AdminController", () => {
         .expect(200);
 
       expect(body.data).toEqual({ session: "session", expiresAt: 5 });
-      expect(createSessionMock).toHaveBeenCalledWith(accountId);
+      expect(createSessionMock).toHaveBeenCalledWith(accountId, "passkey");
       expect(auditMock).toHaveBeenCalledWith(
         expect.objectContaining({
           actor: "bob",
@@ -388,11 +389,12 @@ describe("AdminController", () => {
         email: "bob@example.com",
         streak: { length: 5, maxLength: 6, hourOffset: 7 },
         nameHistory: ["realname"],
+        note: "ask alice@example.com",
       } as never);
       vi.spyOn(EventLogsDal, "getSlots").mockResolvedValue([]);
       await expectOnlyForOwners(
         `/users/${uid}`,
-        ["realname", "hourOffset", "bob@example.com"],
+        ["realname", "hourOffset", "bob@example.com", "alice@example.com"],
         ["moderator", "admin"],
       );
 
@@ -425,6 +427,26 @@ describe("AdminController", () => {
         "b%40example.com",
       ]);
     });
+  });
+
+  it("should not return the name that a result was saved with", async () => {
+    signIn("moderator");
+    getPartialUserMock.mockResolvedValue({ name: "bob" } as never);
+    vi.spyOn(ResultDal, "getResult").mockResolvedValue({
+      _id: new ObjectId(),
+      name: "realname",
+      wpm: 100,
+    } as never);
+    vi.spyOn(ResultDal, "getSimilarResults").mockResolvedValue([]);
+    vi.spyOn(EventLogsDal, "getByResultId").mockResolvedValue(null);
+
+    const { body } = await mockApp
+      .get(`/admin/users/${uid}/results/${new ObjectId().toHexString()}`)
+      .set("Authorization", "AdminSession 123")
+      .expect(200);
+
+    expect(body.data).toMatchObject({ userName: "bob", result: { wpm: 100 } });
+    expect(JSON.stringify(body)).not.toContain("realname");
   });
 
   it("should log email searches without the email", async () => {
@@ -589,13 +611,59 @@ describe("AdminController", () => {
       } as any);
       vi.spyOn(AuthUtils, "addRandomPassword").mockResolvedValue();
       const resetMock = vi
-        .spyOn(AuthUtils, "sendForgotPasswordEmail")
+        .spyOn(AuthUtils, "sendPasswordResetEmail")
         .mockResolvedValue();
 
       const { body } = await post("post", "/add-password").expect(200);
 
       expect(body.data).toBeNull();
       expect(resetMock).toHaveBeenCalledWith("alice@example.com");
+
+      resetMock.mockRejectedValueOnce(new Error("queue is down"));
+      const failed = await post("post", "/add-password").expect(500);
+      expect(failed.body.message).toContain("Password added, but");
+    });
+
+    it("should only let owners edit a note with private details", async () => {
+      getPartialUserMock.mockResolvedValue({ note: "a@example.com" } as any);
+      const noteMock = vi.spyOn(UserDal, "setNote").mockResolvedValue();
+
+      signIn("moderator");
+      await post("put", "/note", { note: "[hidden] hi" }).expect(409);
+      expect(noteMock).not.toHaveBeenCalled();
+
+      signIn("owner");
+      await post("put", "/note", { note: "a@example.com hi" }).expect(200);
+
+      signIn("moderator");
+      getPartialUserMock.mockResolvedValue({ note: "fine" } as any);
+      await post("put", "/note", { note: "hi" }).expect(200);
+    });
+
+    it("should sign out only after the new email is saved", async () => {
+      signIn("owner");
+      getPartialUserMock.mockResolvedValue({ email: "a@example.com" } as any);
+      vi.spyOn(UserDal, "findUsers").mockResolvedValue([]);
+      vi.spyOn(AuthUtils, "getAuthUser").mockResolvedValue({} as any);
+      vi.spyOn(AuthUtils, "updateUserEmail").mockResolvedValue({} as any);
+      const updateMock = vi
+        .spyOn(UserDal, "updateEmail")
+        .mockResolvedValue(true);
+      vi.spyOn(AuthUtils, "revokeTokensByUid").mockRejectedValueOnce(
+        new Error("no answer"),
+      );
+
+      await post("put", "/email", { email: "b@example.com" }).expect(500);
+
+      expect(updateMock).toHaveBeenCalledWith(uid, "b@example.com");
+      expect(auditMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          success: false,
+          changes: [
+            { field: "email", from: "a@example.com", to: "b@example.com" },
+          ],
+        }),
+      );
     });
   });
 });

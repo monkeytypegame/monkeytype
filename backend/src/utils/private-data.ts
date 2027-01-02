@@ -16,7 +16,8 @@ const PRIVATE_FIELDS = new Set(["email", "ip", "ips", "agent", "device"]);
 const EMAIL =
   /(?<![^\s@"'<>(),;:=&?/\\])[^\s@"'<>(),;:=&?/\\]+(?:@|%40)[a-z0-9-]+(?:\.[a-z0-9-]+)+/gi;
 const IPV4 = /(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.]*\d)/g;
-const MAYBE_IPV6 = /(?<![\w:])[\da-f:]*:[\da-f:]+/gi;
+const WITH_COLONS = /(?<![\w:])[\w:]*:[\w:]+/g;
+const MAX_IPV6_LENGTH = 39;
 
 export const canSeePrivateData = ({ admin }: Context): boolean =>
   admin !== undefined && hasAdminLevel(admin.level, "owner");
@@ -26,12 +27,29 @@ export function hidePrivateData<T>(ctx: Context, data: T): T {
   return canSeePrivateData(ctx) ? data : (hide(data) as T);
 }
 
+/** Also behind a label and in front of a colon, like `ip:2001:db8::1:` */
+function hideIPv6(text: string): string {
+  const end = text.endsWith(":") && !text.endsWith("::") ? -1 : text.length;
+  const address = text.slice(0, end);
+  for (
+    let start = Math.max(0, address.length - MAX_IPV6_LENGTH);
+    start < address.length;
+    start++
+  ) {
+    const isStart = start === 0 || address[start - 1] === ":";
+    if (isStart && isIPv6(address.slice(start))) {
+      return address.slice(0, start) + HIDDEN + text.slice(address.length);
+    }
+  }
+  return text;
+}
+
 function hide(value: unknown): unknown {
   if (typeof value === "string") {
     return value
       .replace(EMAIL, HIDDEN)
       .replace(IPV4, HIDDEN)
-      .replace(MAYBE_IPV6, (it) => (isIPv6(it) ? HIDDEN : it));
+      .replace(WITH_COLONS, hideIPv6);
   }
   if (Array.isArray(value)) return value.map(hide);
   if (typeof value !== "object" || value === null) return value;

@@ -67,8 +67,10 @@ export async function login(
   }
 
   await AdminAccountsDal.updatePasskeyUse(passkey.credentialId, counter);
-  const { data: session, error } = await tryCatch(startSession(account._id));
-  // fails if they're locked out
+  const { data: session, error } = await tryCatch(
+    startSession(account._id, passkey.credentialId),
+  );
+  // fails if they're locked out or the passkey was just removed
   logAccess(req, account, "signIn", error === null);
   if (error !== null) throw error;
   return session;
@@ -117,7 +119,7 @@ export async function register(
   if (!added) throw new MonkeyError(401, INVITE_INVALID);
 
   logAccess(req, account, "addPasskey", true);
-  return await startSession(account._id);
+  return await startSession(account._id, passkey.credentialId);
 }
 
 /** Like withAuditLog, for those who don't have a session yet. */
@@ -141,8 +143,12 @@ function logAccess(
 
 async function startSession(
   accountId: ObjectId,
+  credentialId: string,
 ): Promise<AdminSessionResponse> {
-  const { token, expiresAt } = await AdminAccountsDal.createSession(accountId);
+  const { token, expiresAt } = await AdminAccountsDal.createSession(
+    accountId,
+    credentialId,
+  );
   return new MonkeyResponse("Signed in", { session: token, expiresAt });
 }
 

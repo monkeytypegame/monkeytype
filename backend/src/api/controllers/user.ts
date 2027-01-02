@@ -414,6 +414,7 @@ export async function updateEmail(
   try {
     await AuthUtil.updateUserEmail(uid, newEmail);
     await UserDAL.updateEmail(uid, newEmail);
+    await AuthUtil.revokeTokensByUid(uid);
   } catch (e) {
     if (isFirebaseError(e)) {
       if (e.code === "auth/email-already-exists") {

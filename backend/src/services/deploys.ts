@@ -160,12 +160,13 @@ export async function getLiveCommit(
 export async function getNewCommits(
   target: DeployTarget,
   live: string | undefined,
+  latest: string,
 ): Promise<{ count: number; commits: DeployCommit[] } | null> {
   if (live === undefined) return null;
   const { data } = await tryCatch(
     (async () => {
       const response = await github(
-        `/repos/${REPOS[target]}/compare/${live}...master`,
+        `/repos/${REPOS[target]}/compare/${live}...${latest}`,
       );
       return ComparisonSchema.parse(await response.json());
     })(),
@@ -180,10 +181,27 @@ export async function getNewCommits(
   };
 }
 
+const START_DURATION = 60 * 1000;
+/** GitHub takes a moment to list a new run */
+const startedAt = new Map<DeployTarget, number>();
+
 export async function startDeploy(
   target: DeployTarget,
   commit: string,
 ): Promise<void> {
+  if (Date.now() - (startedAt.get(target) ?? 0) < START_DURATION) {
+    throw new MonkeyError(409, `The ${target} is already being deployed`);
+  }
+  startedAt.set(target, Date.now());
+  try {
+    await dispatch(target, commit);
+  } catch (e) {
+    startedAt.delete(target);
+    throw e;
+  }
+}
+
+async function dispatch(target: DeployTarget, commit: string): Promise<void> {
   const [latest, deploys] = await Promise.all([
     getLatestCommit(target),
     getDeploys(),

@@ -61,6 +61,18 @@ describe("system status", () => {
     expect(await getJob("daily-leaderboard-results")).not.toMatchObject(
       isOverdue,
     );
+    const { dailyLeaderboards } = BASE_CONFIGURATION;
+    const rule = { language: "english", mode: "time", mode2: "15" };
+    const getRewards = async (rules: (typeof rule)[]): Promise<unknown> =>
+      getJob("daily-leaderboard-results", {
+        dailyLeaderboards: {
+          ...dailyLeaderboards,
+          enabled: true,
+          scheduleRewardsModeRules: rules,
+        },
+      });
+    expect(await getRewards([])).not.toMatchObject(isOverdue);
+    expect(await getRewards([rule])).toMatchObject(isOverdue);
     expect(await getJob("send-emails")).not.toMatchObject(isOverdue);
     // never recorded
     expect(await getJob("update-leaderboards")).toMatchObject({

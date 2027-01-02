@@ -9,6 +9,8 @@ import MonkeyError from "../utils/error";
 import * as db from "../init/db";
 import { getUser, getTags } from "./user";
 import { DBResult, replaceLegacyValues } from "../utils/result";
+import { Language } from "@monkeytype/schemas/languages";
+import { Mode, Mode2 } from "@monkeytype/schemas/shared";
 import { tryCatch } from "@monkeytype/util/trycatch";
 import { createLimiter } from "../utils/concurrency";
 
@@ -137,9 +139,13 @@ export async function getSimilarResults(
       uid,
       _id: { $ne: result._id },
       mode: result.mode,
-      mode2: result.mode2,
+      // old results can be stored the way replaceLegacyValues finds them
+      mode2: { $in: [result.mode2, Number(result.mode2)] as Mode2<Mode>[] },
       // stored results omit english
-      language: result.language ?? { $exists: false },
+      language:
+        result.language === "english_1k"
+          ? { $in: ["english_1k", "english_expanded" as Language] }
+          : (result.language ?? { $exists: false }),
     })
     .project<Pick<DBResult, "wpm" | "acc" | "consistency" | "keyConsistency">>({
       _id: 0,

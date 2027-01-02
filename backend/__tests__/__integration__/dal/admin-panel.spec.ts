@@ -77,9 +77,15 @@ describe("database access of the admin panel", () => {
     await add(90);
     await add(80, { mode2: "15" });
     await add(70, { language: "german" });
+    // how old ones are stored
+    await add(60, { mode2: 60 });
+    await add(50, { language: "english_expanded" });
+    const english1k = await add(40, { language: "english_1k" });
 
-    const similar = await ResultDal.getSimilarResults(uid, result);
-    expect(similar.map((it) => it.wpm)).toEqual([90]);
+    const compared = async (to: DBResult): Promise<number[]> =>
+      (await ResultDal.getSimilarResults(uid, to)).map((it) => it.wpm);
+    expect(await compared(result)).toEqual([90, 60]);
+    expect(await compared(english1k)).toEqual([50]);
   });
 
   it("should only delete the event log of the given result", async () => {
@@ -136,7 +142,15 @@ describe("database access of the admin panel", () => {
 
   it("should not overwrite a short link", async () => {
     const link = { path: "test", target: "https://a.com", serverSide: true };
-    await ShortLinksDal.add(link);
+    // also if two add it at once
+    const results = await Promise.allSettled([
+      ShortLinksDal.add(link),
+      ShortLinksDal.add(link),
+    ]);
+    expect(results.map((it) => it.status).sort()).toEqual([
+      "fulfilled",
+      "rejected",
+    ]);
     await expect(
       ShortLinksDal.add({ ...link, target: "https://b.com" }),
     ).rejects.toThrow("already exists");

@@ -13,6 +13,9 @@ describe("hidePrivateData", () => {
     ["<A@B.CO>", "<[hidden]>"],
     ["from 203.0.113.9:443", "from [hidden]:443"],
     ["from 2001:db8::1", "from [hidden]"],
+    ["ip:2001:db8::1", "ip:[hidden]"],
+    ["2001:db8::1: spam", "[hidden]: spam"],
+    ["client_ip:::1", "client_ip:[hidden]"],
     ["at 10:30:15, v1.2.3", "at 10:30:15, v1.2.3"],
   ])("should hide what identifies a person in %s", (text, expected) => {
     expect(hidePrivateData(as("admin"), { text })).toEqual({ text: expected });
@@ -21,7 +24,7 @@ describe("hidePrivateData", () => {
 
   it("should handle long texts quickly", () => {
     const start = performance.now();
-    for (const part of ["a", "%40", "a@", "1.", "f:", "a%40b."]) {
+    for (const part of ["a", "%40", "a@", "1.", "f:", "x:", "::", "a%40b."]) {
       hidePrivateData(as("admin"), part.repeat(20_000));
     }
     expect(performance.now() - start).toBeLessThan(1000);

@@ -1269,13 +1269,17 @@ describe("user controller test", () => {
   });
   describe("update email", () => {
     const authUpdateEmailMock = vi.spyOn(AuthUtils, "updateUserEmail");
+    const revokeTokensMock = vi.spyOn(AuthUtils, "revokeTokensByUid");
     const userUpdateEmailMock = vi.spyOn(UserDal, "updateEmail");
     const addImportantLogMock = vi.spyOn(LogDal, "addImportantLog");
 
     beforeEach(() => {
-      [authUpdateEmailMock, userUpdateEmailMock, addImportantLogMock].forEach(
-        (it) => it.mockClear().mockResolvedValue(null as never),
-      );
+      [
+        authUpdateEmailMock,
+        revokeTokensMock,
+        userUpdateEmailMock,
+        addImportantLogMock,
+      ].forEach((it) => it.mockClear().mockResolvedValue(null as never));
     });
     it("should update users email", async () => {
       //GIVEN
@@ -1302,6 +1306,9 @@ describe("user controller test", () => {
         uid,
         newEmail.toLowerCase(),
       );
+      // last, so that a failure can't leave two different emails
+      expect(revokeTokensMock).toHaveBeenCalledExactlyOnceWith(uid);
+      expect(revokeTokensMock).toHaveBeenCalledAfter(userUpdateEmailMock);
       expect(addImportantLogMock).toHaveBeenCalledWith(
         "user_email_updated",
         "changed email from previousemail@example.com to newemail@example.com",
@@ -1336,6 +1343,7 @@ describe("user controller test", () => {
       );
 
       expect(userUpdateEmailMock).not.toHaveBeenCalled();
+      expect(revokeTokensMock).not.toHaveBeenCalled();
     });
 
     it("should fail for invalid email", async () => {

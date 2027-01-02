@@ -53,17 +53,18 @@ export async function verifyIdToken(
   return decoded;
 }
 
+/**
+ * Doesn't sign the user out. Do that with revokeTokensByUid once the email is
+ * saved everywhere, so that a failure there can't leave two different emails.
+ */
 export async function updateUserEmail(
   uid: string,
   email: string,
 ): Promise<UserRecord> {
-  // revoke last, a refused email must not sign the user out
-  const user = await FirebaseAdmin().auth().updateUser(uid, {
+  return await FirebaseAdmin().auth().updateUser(uid, {
     email,
     emailVerified: false,
   });
-  await revokeTokensByUid(uid);
-  return user;
 }
 
 export async function updateUserPassword(
@@ -92,26 +93,32 @@ export async function revokeTokensByUid(uid: string): Promise<void> {
   }
 }
 
+/** For anyone who asks, so it doesn't tell if the email couldn't be sent. */
 export async function sendForgotPasswordEmail(email: string): Promise<void> {
   try {
-    const uid = (await FirebaseAdmin().auth().getUserByEmail(email)).uid;
-    const { name } = await UserDAL.getPartialUser(
-      uid,
-      "request forgot password email",
-      ["name"],
-    );
-
-    const link = await FirebaseAdmin()
-      .auth()
-      .generatePasswordResetLink(email, { url: getFrontendUrl() });
-
-    await emailQueue.sendForgotPasswordEmail(email, name, link);
+    await sendPasswordResetEmail(email);
   } catch (err) {
     if (isFirebaseError(err) && err.errorInfo.code !== "auth/user-not-found") {
       // oxlint-disable-next-line only-throw-error
       throw err;
     }
   }
+}
+
+/** @throws if the email couldn't be sent */
+export async function sendPasswordResetEmail(email: string): Promise<void> {
+  const uid = (await FirebaseAdmin().auth().getUserByEmail(email)).uid;
+  const { name } = await UserDAL.getPartialUser(
+    uid,
+    "request forgot password email",
+    ["name"],
+  );
+
+  const link = await FirebaseAdmin()
+    .auth()
+    .generatePasswordResetLink(email, { url: getFrontendUrl() });
+
+  await emailQueue.sendForgotPasswordEmail(email, name, link);
 }
 
 /** @returns null if the user doesn't exist in firebase */

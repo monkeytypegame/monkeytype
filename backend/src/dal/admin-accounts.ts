@@ -36,6 +36,8 @@ type DBSession = {
   _id: ObjectId;
   tokenHash: string;
   accountId: ObjectId;
+  /** only valid as long as the account has this passkey */
+  credentialId: string;
   expiresAt: Date;
 };
 
@@ -186,7 +188,14 @@ export async function remove(id: string): Promise<void> {
   // also makes sure that an owner is left
   await setLevel(id, "moderator");
   const _id = new ObjectId(id);
-  await getAccounts().deleteOne({ _id });
+  // an owner could have made them one again at the same time
+  const { deletedCount } = await getAccounts().deleteOne({
+    _id,
+    level: { $ne: "owner" },
+  });
+  if (deletedCount === 0) {
+    throw new MonkeyError(409, "Somebody else just changed this account");
+  }
   await getSessions().deleteMany({ accountId: _id });
 }
 
@@ -253,23 +262,47 @@ export async function removePasskey(
   if (passkey === undefined) throw new MonkeyError(404, "Passkey not found");
 
   // checked afterwards, two owners could do this to each other at the same time
-  if (previous?.level === "owner" && !(await hasOwner())) {
-    await getAccounts().updateOne({ _id }, { $push: { passkeys: passkey } });
-    throw new MonkeyError(
-      409,
-      "This is the last passkey of the last owner, add another one first",
-    );
+  if (previous?.level === "owner") {
+    let isOwnerLeft = false;
+    try {
+      isOwnerLeft = await hasOwner();
+    } finally {
+      // also if the check failed
+      if (!isOwnerLeft) {
+        await getAccounts().updateOne(
+          { _id },
+          { $push: { passkeys: passkey } },
+        );
+      }
+    }
+    if (!isOwnerLeft) {
+      throw new MonkeyError(
+        409,
+        "This is the last passkey of the last owner, add another one first",
+      );
+    }
   }
   await getSessions().deleteMany({ accountId: _id });
 }
 
-export async function createSession(accountId: ObjectId): Promise<Token> {
+/** @param credentialId the passkey that they sign in with */
+export async function createSession(
+  accountId: ObjectId,
+  credentialId: string,
+): Promise<Token> {
   const { matchedCount } = await getAccounts().updateOne(
-    { _id: accountId, locked: { $ne: true } },
+    {
+      _id: accountId,
+      locked: { $ne: true },
+      "passkeys.credentialId": credentialId,
+    },
     { $set: { lastLoginAt: Date.now() } },
   );
   if (matchedCount === 0) {
-    throw new MonkeyError(403, "You're locked out, ask an owner to unlock you");
+    throw new MonkeyError(
+      403,
+      "You're locked out or your passkey was removed, ask an owner",
+    );
   }
 
   const token = createToken();
@@ -278,12 +311,16 @@ export async function createSession(accountId: ObjectId): Promise<Token> {
     _id: new ObjectId(),
     tokenHash: hashToken(token),
     accountId,
+    credentialId,
     expiresAt: new Date(expiresAt),
   });
   return { token, expiresAt };
 }
 
-/** Reads the account every time, so that a changed level applies right away. */
+/**
+ * Reads the account every time, so that a changed level or a removed passkey
+ * applies right away.
+ */
 export async function getSession(token: string): Promise<AdminSession | null> {
   // mongodb can take a minute to delete expired documents
   const session = await getSessions().findOne({
@@ -292,7 +329,10 @@ export async function getSession(token: string): Promise<AdminSession | null> {
   });
   if (session === null) return null;
 
-  const account = await getAccounts().findOne({ _id: session.accountId });
+  const account = await getAccounts().findOne({
+    _id: session.accountId,
+    "passkeys.credentialId": session.credentialId,
+  });
   if (account === null || account.locked) return null;
   const { _id, name, level } = account;
   return { accountId: _id.toHexString(), name, level };

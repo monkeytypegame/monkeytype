@@ -47,6 +47,12 @@ export async function applyConfiguration(
   const success = await Configuration.patchConfiguration(configuration);
 
   if (!success) {
+    void addAuditEntry(ctx, {
+      action: "updateConfiguration",
+      success: false,
+      target: [],
+      changes: [],
+    });
     throw new MonkeyError(500, "Configuration update failed");
   }
 

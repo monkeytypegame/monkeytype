@@ -19,7 +19,9 @@ const JOBS: Record<JobRunsDal.JobName, Job> = {
   "update-leaderboards": { interval: 15 * MINUTE },
   "daily-leaderboard-results": {
     interval: DAY,
-    isEnabled: (it) => it.dailyLeaderboards.enabled,
+    isEnabled: ({ dailyLeaderboards }) =>
+      dailyLeaderboards.enabled &&
+      dailyLeaderboards.scheduleRewardsModeRules.length > 0,
   },
   "weekly-xp-leaderboard-results": {
     interval: 7 * DAY,

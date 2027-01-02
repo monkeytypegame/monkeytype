@@ -24,6 +24,17 @@ async function givenAdmin(
   return _id;
 }
 
+/** With their first passkey. */
+async function signIn(
+  id: ObjectId,
+): ReturnType<typeof AdminAccountsDal.createSession> {
+  const { passkeys } = await AdminAccountsDal.get(id.toHexString());
+  return AdminAccountsDal.createSession(
+    id,
+    passkeys[0]?.credentialId as string,
+  );
+}
+
 const ownersWhoCanSignIn = async (): Promise<number> =>
   (await AdminAccountsDal.getAll()).filter(
     (it) => it.level === "owner" && !it.locked && it.passkeys.length > 0,
@@ -40,7 +51,7 @@ describe("AdminAccountsDal", () => {
   it("should only store hashes of invites and sessions", async () => {
     const id = await givenAdmin("owner");
     const invite = await AdminAccountsDal.createInvite(id.toHexString());
-    const session = await AdminAccountsDal.createSession(id);
+    const session = await signIn(id);
 
     const stored = JSON.stringify([
       await db.adminPanelCollection("admin-accounts").find().toArray(),
@@ -61,9 +72,9 @@ describe("AdminAccountsDal", () => {
   });
 
   it("should expire invites and sessions", async () => {
-    const id = await givenAdmin("moderator", false);
+    const id = await givenAdmin("moderator");
     const invite = await AdminAccountsDal.createInvite(id.toHexString());
-    const session = await AdminAccountsDal.createSession(id);
+    const session = await signIn(id);
     expect(await AdminAccountsDal.getSession(session.token)).not.toBeNull();
 
     vi.useFakeTimers({ toFake: ["Date"], now: invite.expiresAt + 1 });
@@ -78,7 +89,7 @@ describe("AdminAccountsDal", () => {
   it("should apply a changed level and a removal to open sessions", async () => {
     await givenAdmin("owner");
     const id = await givenAdmin("moderator");
-    const { token } = await AdminAccountsDal.createSession(id);
+    const { token } = await signIn(id);
 
     await AdminAccountsDal.setLevel(id.toHexString(), "admin");
     expect((await AdminAccountsDal.getSession(token))?.level).toBe("admin");
@@ -105,6 +116,7 @@ describe("AdminAccountsDal", () => {
       async (id: string) => AdminAccountsDal.setLevel(id, "admin"),
       AdminAccountsDal.remove,
     ]) {
+      await db.adminPanelCollection("admin-accounts").deleteMany({});
       const ids = [await givenAdmin("owner"), await givenAdmin("owner")];
 
       await Promise.allSettled(ids.map(async (id) => change(id.toHexString())));
@@ -166,7 +178,7 @@ describe("AdminAccountsDal", () => {
     );
     const stolen = passkey();
     await AdminAccountsDal.addPasskey(id, invite, stolen);
-    const session = await AdminAccountsDal.createSession(id);
+    const session = await signIn(id);
     const remove = async (credentialId: string): Promise<void> =>
       AdminAccountsDal.removePasskey(id.toHexString(), credentialId);
 
@@ -185,13 +197,65 @@ describe("AdminAccountsDal", () => {
     expect((await AdminAccountsDal.get(id.toHexString())).passkeys).toEqual([]);
   });
 
+  it("should not accept a session of a removed passkey", async () => {
+    await givenAdmin("owner");
+    const id = await givenAdmin("moderator");
+    const [passkey] = (await AdminAccountsDal.get(id.toHexString())).passkeys;
+    const credentialId = passkey?.credentialId as string;
+    const { token } = await signIn(id);
+
+    // as if deleting the sessions had failed
+    await db
+      .adminPanelCollection<AdminAccountsDal.DBAdminAccount>("admin-accounts")
+      .updateOne({ _id: id }, { $set: { passkeys: [] } });
+
+    expect(await AdminAccountsDal.getSession(token)).toBeNull();
+    // a login that started before the passkey was removed
+    await expect(
+      AdminAccountsDal.createSession(id, credentialId),
+    ).rejects.toThrow("passkey was removed");
+  });
+
+  it("should put a passkey back if it can't tell whether an owner is left", async () => {
+    const id = (await givenAdmin("owner")).toHexString();
+    const [passkey] = (await AdminAccountsDal.get(id)).passkeys;
+    const accounts = db.adminPanelCollection("admin-accounts");
+    const findOne = vi
+      .spyOn(Object.getPrototypeOf(accounts), "findOne")
+      .mockRejectedValueOnce(new Error("no connection"));
+
+    await expect(
+      AdminAccountsDal.removePasskey(id, passkey?.credentialId as string),
+    ).rejects.toThrow("no connection");
+    findOne.mockRestore();
+
+    expect(await ownersWhoCanSignIn()).toBe(1);
+  });
+
+  it("should not remove somebody who was made an owner meanwhile", async () => {
+    const id = await givenAdmin("owner");
+    await givenAdmin("owner");
+    const accounts = db.adminPanelCollection("admin-accounts");
+    const prototype = Object.getPrototypeOf(accounts) as typeof accounts;
+    const deleteOne = prototype.deleteOne;
+    const spy = vi
+      .spyOn(prototype, "deleteOne")
+      .mockImplementationOnce(async function (this: typeof accounts, ...args) {
+        await AdminAccountsDal.setLevel(id.toHexString(), "owner");
+        return deleteOne.apply(this, args);
+      });
+
+    await expect(AdminAccountsDal.remove(id.toHexString())).rejects.toThrow(
+      "just changed",
+    );
+    spy.mockRestore();
+    expect(await ownersWhoCanSignIn()).toBe(2);
+  });
+
   it("should lock everybody except for one out", async () => {
     const me = await givenAdmin("owner");
     const other = await givenAdmin("owner");
-    const sessions = [
-      await AdminAccountsDal.createSession(me),
-      await AdminAccountsDal.createSession(other),
-    ];
+    const sessions = [await signIn(me), await signIn(other)];
     const invite = await AdminAccountsDal.createInvite(me.toHexString());
 
     expect(await AdminAccountsDal.lockAllExcept(me.toHexString())).toEqual([
@@ -204,10 +268,8 @@ describe("AdminAccountsDal", () => {
     }
     expect(await AdminAccountsDal.getByInvite(invite.token)).toBeNull();
 
-    await AdminAccountsDal.createSession(me);
-    await expect(AdminAccountsDal.createSession(other)).rejects.toThrow(
-      "locked out",
-    );
+    await signIn(me);
+    await expect(signIn(other)).rejects.toThrow("locked out");
     const late = await AdminAccountsDal.createInvite(other.toHexString());
     expect(await AdminAccountsDal.getByInvite(late.token)).toBeNull();
     // nobody could unlock the others anymore
@@ -216,7 +278,7 @@ describe("AdminAccountsDal", () => {
     );
 
     await AdminAccountsDal.unlock(other.toHexString());
-    const { token } = await AdminAccountsDal.createSession(other);
+    const { token } = await signIn(other);
     expect(await AdminAccountsDal.getSession(token)).not.toBeNull();
   });
 
