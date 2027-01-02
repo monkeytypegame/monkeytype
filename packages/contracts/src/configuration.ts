@@ -56,7 +56,7 @@ export const configurationContract = c.router(
     update: {
       summary: "update configuration",
       description:
-        "Update the server configuration. Only provided values will be updated while the missing values will be unchanged.",
+        "Update the server configuration, only in development. Only provided values will be updated while the missing values will be unchanged.",
       method: "PATCH",
       path: "",
       body: PatchConfigurationRequestSchema,

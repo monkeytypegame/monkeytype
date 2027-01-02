@@ -51,6 +51,7 @@ jobs:
               - 'frontend/**/*.{ts,tsx,js,scss,html}'
               - 'frontend/**/package.json'
               - 'docs/AGENT_BROWSER.md'
+              - 'admin-panel/**/*'
             pkg-src:
               - 'packages/**/*'
             anti-cheat:
@@ -247,6 +248,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           sparse-checkout: |
+            admin-panel
             frontend
             packages
             docs
@@ -290,6 +292,16 @@ jobs:
 
       - name: Test
         run: npm run test-fe
+
+      # built from the frontend's components, so it can break with them
+      - name: Lint admin panel
+        run: npm run lint-admin
+
+      - name: Build admin panel
+        run: npm run build-admin
+
+      - name: Test admin panel
+        run: npm run test-admin
 
   ci-assets:
     name: ci-assets

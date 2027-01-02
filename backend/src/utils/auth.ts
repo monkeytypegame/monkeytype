@@ -1,3 +1,4 @@
+import { randomBytes } from "crypto";
 import FirebaseAdmin from "./../init/firebase-admin";
 import { LRUCache } from "lru-cache";
 import {
@@ -52,11 +53,14 @@ export async function verifyIdToken(
   return decoded;
 }
 
+/**
+ * Doesn't sign the user out. Do that with revokeTokensByUid once the email is
+ * saved everywhere, so that a failure there can't leave two different emails.
+ */
 export async function updateUserEmail(
   uid: string,
   email: string,
 ): Promise<UserRecord> {
-  await revokeTokensByUid(uid);
   return await FirebaseAdmin().auth().updateUser(uid, {
     email,
     emailVerified: false,
@@ -89,24 +93,61 @@ export async function revokeTokensByUid(uid: string): Promise<void> {
   }
 }
 
+/** For anyone who asks, so it doesn't tell if the email couldn't be sent. */
 export async function sendForgotPasswordEmail(email: string): Promise<void> {
   try {
-    const uid = (await FirebaseAdmin().auth().getUserByEmail(email)).uid;
-    const { name } = await UserDAL.getPartialUser(
-      uid,
-      "request forgot password email",
-      ["name"],
-    );
-
-    const link = await FirebaseAdmin()
-      .auth()
-      .generatePasswordResetLink(email, { url: getFrontendUrl() });
-
-    await emailQueue.sendForgotPasswordEmail(email, name, link);
+    await sendPasswordResetEmail(email);
   } catch (err) {
     if (isFirebaseError(err) && err.errorInfo.code !== "auth/user-not-found") {
       // oxlint-disable-next-line only-throw-error
       throw err;
     }
   }
+}
+
+/** @throws if the email couldn't be sent */
+export async function sendPasswordResetEmail(email: string): Promise<void> {
+  const uid = (await FirebaseAdmin().auth().getUserByEmail(email)).uid;
+  const { name } = await UserDAL.getPartialUser(
+    uid,
+    "request forgot password email",
+    ["name"],
+  );
+
+  const link = await FirebaseAdmin()
+    .auth()
+    .generatePasswordResetLink(email, { url: getFrontendUrl() });
+
+  await emailQueue.sendForgotPasswordEmail(email, name, link);
+}
+
+/** @returns null if the user doesn't exist in firebase */
+export async function getAuthUser(uid: string): Promise<UserRecord | null> {
+  try {
+    return await FirebaseAdmin().auth().getUser(uid);
+  } catch (err) {
+    if (isFirebaseError(err) && err.errorInfo.code === "auth/user-not-found") {
+      return null;
+    }
+    throw err;
+  }
+}
+
+/** Nobody gets to see the password, the user has to reset it. */
+export async function addRandomPassword(uid: string): Promise<void> {
+  await FirebaseAdmin()
+    .auth()
+    .updateUser(uid, {
+      // the prefix has every kind of character a password needs
+      password: `aA1!${randomBytes(32).toString("base64url")}`,
+    });
+}
+
+export async function unlinkProvider(
+  uid: string,
+  providerId: string,
+): Promise<void> {
+  await FirebaseAdmin()
+    .auth()
+    .updateUser(uid, { providersToUnlink: [providerId] });
 }

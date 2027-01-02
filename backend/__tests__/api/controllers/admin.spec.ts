@@ -1,935 +1,727 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
-import { setup } from "../../__testData__/controller-test";
-import { Binary, ObjectId } from "mongodb";
+import { adminContract } from "@monkeytype/contracts/admin";
+import {
+  AdminLevel,
+  AdminLevelSchema,
+  hasAdminLevel,
+} from "@monkeytype/schemas/admin";
+import { ObjectId } from "mongodb";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import * as AdminAccountsDal from "../../../src/dal/admin-accounts";
+import * as AdminAuditDal from "../../../src/dal/admin-audit";
+import * as ConfigDal from "../../../src/dal/config";
+import * as ErrorsDal from "../../../src/dal/errors";
 import * as EventLogsDal from "../../../src/dal/event-logs";
-import * as ResultDal from "../../../src/dal/result";
-import { DBResult } from "../../../src/utils/result";
-import * as Configuration from "../../../src/init/configuration";
-import * as AdminUuidDal from "../../../src/dal/admin-uids";
-import * as UserDal from "../../../src/dal/user";
-import * as ReportDal from "../../../src/dal/report";
 import * as LogsDal from "../../../src/dal/logs";
-import GeorgeQueue from "../../../src/queues/george-queue";
-import * as AuthUtil from "../../../src/utils/auth";
-import * as DailyLeaderboards from "../../../src/utils/daily-leaderboards";
-import * as WeeklyXpLeaderboard from "../../../src/services/weekly-xp-leaderboard";
+import * as ReportDal from "../../../src/dal/report";
+import * as ResultDal from "../../../src/dal/result";
+import * as UserDal from "../../../src/dal/user";
+import MonkeyError from "../../../src/utils/error";
+import * as Deploys from "../../../src/services/deploys";
+import * as UserBan from "../../../src/services/user-ban";
 import * as UserDeletion from "../../../src/services/user-deletion";
+import * as AuthUtils from "../../../src/utils/auth";
+import * as Passkeys from "../../../src/utils/passkeys";
+import { setup } from "../../__testData__/controller-test";
 
-import { enableRateLimitExpects } from "../../__testData__/rate-limit";
-import Test from "supertest/lib/test";
+const { mockApp } = setup();
+const uid = new ObjectId().toHexString();
+const accountId = new ObjectId();
 
-const { mockApp, uid } = setup();
-const configuration = Configuration.getCachedConfiguration();
-enableRateLimitExpects();
+const routes = Object.entries(adminContract).map(([name, route]) => ({
+  name,
+  method: route.method.toLowerCase() as "get" | "post" | "put",
+  path: route.path
+    .replace(":uid", uid)
+    .replace(/:(id|resultId)/, accountId.toHexString())
+    .replace(":path", "path"),
+  metadata: route.metadata,
+}));
+const SIGN_IN = [
+  "getLoginOptions",
+  "login",
+  "getRegistrationOptions",
+  "register",
+];
 
 describe("AdminController", () => {
-  const isAdminMock = vi.spyOn(AdminUuidDal, "isAdmin");
-  const logsAddImportantLog = vi.spyOn(LogsDal, "addImportantLog");
+  const getSessionMock = vi.spyOn(AdminAccountsDal, "getSession");
+  const auditMock = vi.spyOn(AdminAuditDal, "add");
+  const getPartialUserMock = vi.spyOn(UserDal, "getPartialUser");
+  const importantLogMock = vi
+    .spyOn(LogsDal, "addImportantLog")
+    .mockResolvedValue();
 
-  beforeEach(async () => {
-    isAdminMock.mockClear();
-    await enableAdminEndpoints(true);
-    isAdminMock.mockResolvedValue(true);
-    logsAddImportantLog.mockClear().mockResolvedValue();
+  const signIn = (level: AdminLevel): void => {
+    getSessionMock.mockResolvedValue({
+      accountId: accountId.toHexString(),
+      name: "bob",
+      level,
+    });
+  };
+
+  beforeEach(() => {
+    getSessionMock.mockReset().mockResolvedValue(null);
+    auditMock.mockReset().mockResolvedValue();
+    getPartialUserMock.mockReset();
+    importantLogMock.mockClear();
   });
 
-  describe("check for admin", () => {
-    it("should succeed if user is admin", async () => {
-      //GIVEN
-
-      //WHEN
-      const { body } = await mockApp
-        .get("/admin")
-        .set("Authorization", `Bearer ${uid}`)
-        .expect(200);
-
-      //THEN
-      expect(body).toEqual({
-        message: "OK",
-        data: null,
-      });
-
-      expect(isAdminMock).toHaveBeenCalledWith(uid);
-    });
-    it("should fail if user is no admin", async () => {
-      await expectFailForNonAdmin(
-        mockApp.get("/admin").set("Authorization", `Bearer ${uid}`),
+  describe("levels", () => {
+    it("should be declared by every endpoint except for signing in", () => {
+      const withoutLevel = routes.filter(
+        (it) => it.metadata.requireAdminLevel === undefined,
       );
+      expect(withoutLevel.map((it) => it.name)).toEqual(SIGN_IN);
     });
-    it("should fail if admin endpoints are disabled", async () => {
-      await expectFailForDisabledEndpoint(
-        mockApp.get("/admin").set("Authorization", `Bearer ${uid}`),
-      );
-    });
-    it("should be rate limited", async () => {
-      await expect(
-        mockApp.get("/admin").set("Authorization", `Bearer ${uid}`),
-      ).toBeRateLimited({ max: 1, windowMs: 5000 });
-    });
-  });
 
-  describe("toggle ban", () => {
-    const userBannedMock = vi.spyOn(UserDal, "setBanned");
-    const georgeBannedMock = vi.spyOn(GeorgeQueue, "userBanned");
-    const getUserMock = vi.spyOn(UserDal, "getPartialUser");
-    const purgeUserFromDailyLeaderboardsMock = vi.spyOn(
-      DailyLeaderboards,
-      "purgeUserFromDailyLeaderboards",
-    );
-    const purgeUserFromXpLeaderboardsMock = vi.spyOn(
-      WeeklyXpLeaderboard,
-      "purgeUserFromXpLeaderboards",
+    it.each(routes.filter((it) => !SIGN_IN.includes(it.name)))(
+      "should be enforced for $name",
+      async ({ method, path, metadata }) => {
+        const required = metadata.requireAdminLevel as AdminLevel;
+        // refused before a handler or its validation is reached
+        await mockApp[method](path).expect(401);
+        await mockApp[method](path)
+          .set("Authorization", "Bearer 123456789")
+          .expect(401);
+        await mockApp[method](path)
+          .set("Authorization", "AdminSession unknown")
+          .expect(401);
+
+        for (const level of AdminLevelSchema.options) {
+          if (hasAdminLevel(level, required)) continue;
+          signIn(level);
+          await mockApp[method](path)
+            .set("Authorization", "AdminSession 123")
+            .expect(403);
+        }
+      },
     );
 
-    beforeEach(() => {
-      [
-        userBannedMock,
-        georgeBannedMock,
-        getUserMock,
-        purgeUserFromDailyLeaderboardsMock,
-        purgeUserFromXpLeaderboardsMock,
-      ].forEach((it) => it.mockClear());
-      userBannedMock.mockResolvedValue();
-      purgeUserFromDailyLeaderboardsMock.mockResolvedValue();
-      purgeUserFromXpLeaderboardsMock.mockResolvedValue();
-    });
-
-    it("should ban user with discordId", async () => {
-      //GIVEN
-      const victimUid = new ObjectId().toHexString();
-      getUserMock.mockResolvedValue({
-        banned: false,
-        discordId: "discordId",
-      } as any);
-
-      //WHEN
-      const { body } = await mockApp
-        .post("/admin/toggleBan")
-        .send({ uid: victimUid })
-        .set("Authorization", `Bearer ${uid}`)
-        .expect(200);
-
-      //THEN
-      expect(body).toEqual({
-        message: "Ban toggled",
-        data: { banned: true },
-      });
-
-      expect(getUserMock).toHaveBeenCalledWith(victimUid, "toggle ban", [
-        "banned",
-        "discordId",
-      ]);
-      expect(userBannedMock).toHaveBeenCalledWith(victimUid, true);
-      expect(georgeBannedMock).toHaveBeenCalledWith("discordId", true);
-      expect(purgeUserFromDailyLeaderboardsMock).toHaveBeenCalledWith(
-        victimUid,
-        (await configuration).dailyLeaderboards,
-      );
-      expect(purgeUserFromXpLeaderboardsMock).toHaveBeenCalledWith(
-        victimUid,
-        (await configuration).leaderboards.weeklyXp,
-      );
-    });
-    it("should unban user without discordId", async () => {
-      //GIVEN
-      const victimUid = new ObjectId().toHexString();
-      getUserMock.mockResolvedValue({
-        banned: true,
-      } as any);
-
-      //WHEN
-      const { body } = await mockApp
-        .post("/admin/toggleBan")
-        .send({ uid: victimUid })
-        .set("Authorization", `Bearer ${uid}`)
-        .expect(200);
-
-      //THEN
-      expect(body).toEqual({
-        message: "Ban toggled",
-        data: { banned: false },
-      });
-
-      expect(getUserMock).toHaveBeenCalledWith(victimUid, "toggle ban", [
-        "banned",
-        "discordId",
-      ]);
-      expect(userBannedMock).toHaveBeenCalledWith(victimUid, false);
-      expect(georgeBannedMock).not.toHaveBeenCalled();
-      expect(purgeUserFromDailyLeaderboardsMock).not.toHaveBeenCalled();
-      expect(purgeUserFromXpLeaderboardsMock).not.toHaveBeenCalled();
-    });
-    it("should fail without mandatory properties", async () => {
-      //GIVEN
-
-      //WHEN
-      const { body } = await mockApp
-        .post("/admin/toggleBan")
-        .send({})
-        .set("Authorization", `Bearer ${uid}`)
-        .expect(422);
-
-      //THEN
-      expect(body).toEqual({
-        message: "Invalid request data schema",
-        validationErrors: ['"uid" Required'],
-      });
-    });
-    it("should fail with unknown properties", async () => {
-      //GIVEN
-
-      //WHEN
-      const { body } = await mockApp
-        .post("/admin/toggleBan")
-        .send({ uid: new ObjectId().toHexString(), extra: "value" })
-        .set("Authorization", `Bearer ${uid}`)
-        .expect(422);
-
-      //THEN
-      expect(body).toEqual({
-        message: "Invalid request data schema",
-        validationErrors: ["Unrecognized key(s) in object: 'extra'"],
-      });
-    });
-    it("should fail if user is no admin", async () => {
-      await expectFailForNonAdmin(
-        mockApp
-          .post("/admin/toggleBan")
-          .send({ uid: new ObjectId().toHexString() })
-          .set("Authorization", `Bearer ${uid}`),
-      );
-    });
-    it("should fail if admin endpoints are disabled", async () => {
-      //GIVEN
-      await expectFailForDisabledEndpoint(
-        mockApp
-          .post("/admin/toggleBan")
-          .send({ uid: new ObjectId().toHexString() })
-          .set("Authorization", `Bearer ${uid}`),
-      );
-    });
-    it("should be rate limited", async () => {
-      //GIVEN
-      const victimUid = new ObjectId().toHexString();
-      getUserMock.mockResolvedValue({
-        banned: false,
-        discordId: "discordId",
-      } as any);
-
-      //WHEN
-      await expect(
-        mockApp
-          .post("/admin/toggleBan")
-          .send({ uid: victimUid })
-          .set("Authorization", `Bearer ${uid}`),
-      ).toBeRateLimited({ max: 1, windowMs: 5000 });
+    it("should not accept a panel session on other endpoints", async () => {
+      signIn("owner");
+      await mockApp
+        .get("/users")
+        .set("Authorization", "AdminSession 123")
+        .expect(401);
     });
   });
 
-  describe("clear streak hour offset", () => {
-    const clearStreakHourOffset = vi.spyOn(UserDal, "clearStreakHourOffset");
+  describe("sign in", () => {
+    const takeChallengeMock = vi.spyOn(AdminAccountsDal, "takeChallenge");
+    const getByPasskeyMock = vi.spyOn(AdminAccountsDal, "getByPasskey");
+    const getByInviteMock = vi.spyOn(AdminAccountsDal, "getByInvite");
+    const addPasskeyMock = vi.spyOn(AdminAccountsDal, "addPasskey");
+    const createSessionMock = vi.spyOn(AdminAccountsDal, "createSession");
+    const verifyLoginMock = vi.spyOn(Passkeys, "verifyLogin");
+    const verifyRegistrationMock = vi.spyOn(Passkeys, "verifyRegistration");
+    vi.spyOn(AdminAccountsDal, "updatePasskeyUse").mockResolvedValue();
+
+    const passkey = {
+      credentialId: "passkey",
+      publicKey: "key",
+      counter: 0,
+      transports: [],
+      createdAt: 1,
+    };
+    const account: AdminAccountsDal.DBAdminAccount = {
+      _id: accountId,
+      name: "bob",
+      level: "moderator",
+      createdAt: 1,
+      passkeys: [passkey],
+    };
+    const loginChallenge = { challenge: "challenge", expiresAt: new Date() };
+    const login = { challengeId: "id", credential: { id: "passkey" } };
+    const registration = { ...login, invite: "invite" };
 
     beforeEach(() => {
-      clearStreakHourOffset.mockClear();
-      clearStreakHourOffset.mockResolvedValue();
+      takeChallengeMock.mockReset().mockResolvedValue(loginChallenge);
+      getByPasskeyMock.mockReset().mockResolvedValue(account);
+      getByInviteMock.mockReset().mockResolvedValue(account);
+      addPasskeyMock.mockReset().mockResolvedValue(true);
+      createSessionMock
+        .mockReset()
+        .mockResolvedValue({ token: "session", expiresAt: 5 });
+      verifyLoginMock.mockReset().mockResolvedValue(1);
+      verifyRegistrationMock.mockReset().mockResolvedValue(passkey);
     });
 
-    it("should clear streak hour offset for user", async () => {
-      //GIVEN
-      const victimUid = new ObjectId().toHexString();
-
-      //WHEN
+    it("should sign in with a passkey", async () => {
       const { body } = await mockApp
-        .post("/admin/clearStreakHourOffset")
-        .send({ uid: victimUid })
-        .set("Authorization", `Bearer ${uid}`)
+        .post("/admin/login")
+        .send(login)
         .expect(200);
 
-      //THEN
-      expect(body).toEqual({
-        message: "Streak hour offset cleared",
-        data: null,
-      });
-      expect(clearStreakHourOffset).toHaveBeenCalledWith(victimUid);
-    });
-    it("should fail without mandatory properties", async () => {
-      //GIVEN
-
-      //WHEN
-      const { body } = await mockApp
-        .post("/admin/clearStreakHourOffset")
-        .send({})
-        .set("Authorization", `Bearer ${uid}`)
-        .expect(422);
-
-      //THEN
-      expect(body).toEqual({
-        message: "Invalid request data schema",
-        validationErrors: ['"uid" Required'],
-      });
-    });
-    it("should fail with unknown properties", async () => {
-      //GIVEN
-
-      //WHEN
-      const { body } = await mockApp
-        .post("/admin/clearStreakHourOffset")
-        .send({ uid: new ObjectId().toHexString(), extra: "value" })
-        .set("Authorization", `Bearer ${uid}`)
-        .expect(422);
-
-      //THEN
-      expect(body).toEqual({
-        message: "Invalid request data schema",
-        validationErrors: ["Unrecognized key(s) in object: 'extra'"],
-      });
-    });
-    it("should fail if user is no admin", async () => {
-      await expectFailForNonAdmin(
-        mockApp
-          .post("/admin/clearStreakHourOffset")
-          .send({ uid: new ObjectId().toHexString() })
-          .set("Authorization", `Bearer ${uid}`),
+      expect(body.data).toEqual({ session: "session", expiresAt: 5 });
+      expect(createSessionMock).toHaveBeenCalledWith(accountId, "passkey");
+      expect(auditMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          actor: "bob",
+          action: "signIn",
+          success: true,
+        }),
       );
     });
-    it("should fail if admin endpoints are disabled", async () => {
-      //GIVEN
-      await expectFailForDisabledEndpoint(
-        mockApp
-          .post("/admin/clearStreakHourOffset")
-          .send({ uid: new ObjectId().toHexString() })
-          .set("Authorization", `Bearer ${uid}`),
+
+    it("should log who fails to sign in, but not unknown passkeys", async () => {
+      getByPasskeyMock.mockResolvedValueOnce(null);
+      await mockApp.post("/admin/login").send(login).expect(401);
+      expect(auditMock).not.toHaveBeenCalled();
+
+      const failed = expect.objectContaining({
+        actor: "bob",
+        action: "signIn",
+        success: false,
+      });
+      verifyLoginMock.mockResolvedValueOnce(null);
+      await mockApp.post("/admin/login").send(login).expect(401);
+      expect(auditMock).toHaveBeenLastCalledWith(failed);
+
+      createSessionMock.mockRejectedValueOnce(
+        new MonkeyError(403, "You're locked out"),
+      );
+      await mockApp.post("/admin/login").send(login).expect(403);
+      expect(auditMock).toHaveBeenCalledTimes(2);
+      expect(auditMock).toHaveBeenLastCalledWith(failed);
+    });
+
+    it("should refuse an unknown passkey, a wrong signature and a used or foreign challenge", async () => {
+      const refused = async (): Promise<void> => {
+        await mockApp.post("/admin/login").send(login).expect(401);
+      };
+
+      getByPasskeyMock.mockResolvedValueOnce(null);
+      await refused();
+      verifyLoginMock.mockResolvedValueOnce(null);
+      await refused();
+      takeChallengeMock.mockResolvedValueOnce(null);
+      await refused();
+      takeChallengeMock.mockResolvedValueOnce({ ...loginChallenge, accountId });
+      await refused();
+
+      expect(createSessionMock).not.toHaveBeenCalled();
+    });
+
+    it("should add a passkey with an invite", async () => {
+      takeChallengeMock.mockResolvedValue({ ...loginChallenge, accountId });
+
+      await mockApp.post("/admin/register").send(registration).expect(200);
+
+      expect(addPasskeyMock).toHaveBeenCalledWith(accountId, "invite", passkey);
+      expect(auditMock).toHaveBeenCalledWith(
+        expect.objectContaining({ actor: "bob", action: "addPasskey" }),
+      );
+      // for the alert
+      expect(importantLogMock).toHaveBeenCalledWith(
+        "admin_action",
+        { action: "addPasskey", success: true, target: "bob" },
+        accountId.toHexString(),
       );
     });
-    it("should be rate limited", async () => {
-      //GIVEN
-      const victimUid = new ObjectId().toHexString();
 
-      //WHEN
-      await expect(
-        mockApp
-          .post("/admin/clearStreakHourOffset")
-          .send({ uid: victimUid })
-          .set("Authorization", `Bearer ${uid}`),
-      ).toBeRateLimited({ max: 1, windowMs: 5000 });
+    it("should refuse a used invite and a challenge of somebody else", async () => {
+      const refused = async (): Promise<void> => {
+        await mockApp.post("/admin/register").send(registration).expect(401);
+      };
+
+      await refused(); // a login's challenge
+      takeChallengeMock.mockResolvedValue({
+        ...loginChallenge,
+        accountId: new ObjectId(),
+      });
+      await refused();
+      takeChallengeMock.mockResolvedValue({ ...loginChallenge, accountId });
+      getByInviteMock.mockResolvedValueOnce(null);
+      await refused();
+      addPasskeyMock.mockResolvedValueOnce(false);
+      await refused();
+
+      expect(createSessionMock).not.toHaveBeenCalled();
     });
   });
 
-  describe("accept reports", () => {
-    const getReportsMock = vi.spyOn(ReportDal, "getReports");
-    const deleteReportsMock = vi.spyOn(ReportDal, "deleteReports");
-    const addToInboxMock = vi.spyOn(UserDal, "addToInbox");
+  describe("deploy", () => {
+    const commit = "a".repeat(40);
+    const passkey = {
+      credentialId: "passkey",
+      publicKey: "key",
+      counter: 0,
+      transports: [],
+      createdAt: 1,
+    };
+    const challenge = {
+      challenge: "challenge",
+      accountId,
+      confirms: `deploy backend ${commit}`,
+      expiresAt: new Date(),
+    };
+    const takeChallengeMock = vi.spyOn(AdminAccountsDal, "takeChallenge");
+    const verifyLoginMock = vi.spyOn(Passkeys, "verifyLogin");
+    const startDeployMock = vi.spyOn(Deploys, "startDeploy");
 
-    beforeEach(() => {
-      [getReportsMock, deleteReportsMock, addToInboxMock].forEach((it) =>
-        it.mockClear(),
-      );
-      deleteReportsMock.mockResolvedValue();
-    });
-
-    it("should accept reports", async () => {
-      //GIVEN
-      const reportOne = {
-        id: "1",
-        reason: "one",
-      } as any as ReportDal.DBReport;
-      const reportTwo = {
-        id: "2",
-        reason: "two",
-      } as any as ReportDal.DBReport;
-      getReportsMock.mockResolvedValue([reportOne, reportTwo]);
-
-      //WHEN
-      const { body } = await mockApp
-        .post("/admin/report/accept")
+    const deploy = async (credentialId = "passkey"): Promise<number> => {
+      const { status } = await mockApp
+        .post("/admin/deploys")
+        .set("Authorization", "AdminSession 123")
         .send({
-          reports: [{ reportId: reportOne.id }, { reportId: reportTwo.id }],
-        })
-        .set("Authorization", `Bearer ${uid}`)
-        .expect(200);
-
-      expect(body).toEqual({
-        message: "Reports removed and users notified.",
-        data: null,
-      });
-
-      expect(addToInboxMock).toHaveBeenCalledTimes(2);
-      expect(deleteReportsMock).toHaveBeenCalledWith(["1", "2"]);
-    });
-    it("should fail wihtout mandatory properties", async () => {
-      //WHEN
-      const { body } = await mockApp
-        .post("/admin/report/accept")
-        .send({})
-        .set("Authorization", `Bearer ${uid}`)
-        .expect(422);
-
-      expect(body).toEqual({
-        message: "Invalid request data schema",
-        validationErrors: ['"reports" Required'],
-      });
-    });
-    it("should fail with empty reports", async () => {
-      //WHEN
-      const { body } = await mockApp
-        .post("/admin/report/accept")
-        .send({ reports: [] })
-        .set("Authorization", `Bearer ${uid}`)
-        .expect(422);
-
-      expect(body).toEqual({
-        message: "Invalid request data schema",
-        validationErrors: [
-          '"reports" Array must contain at least 1 element(s)',
-        ],
-      });
-    });
-    it("should fail with unknown properties", async () => {
-      //WHEN
-      const { body } = await mockApp
-        .post("/admin/report/accept")
-        .send({ reports: [{ reportId: "1", extra2: "value" }], extra: "value" })
-        .set("Authorization", `Bearer ${uid}`)
-        .expect(422);
-
-      expect(body).toEqual({
-        message: "Invalid request data schema",
-        validationErrors: [
-          `"reports.0" Unrecognized key(s) in object: 'extra2'`,
-          "Unrecognized key(s) in object: 'extra'",
-        ],
-      });
-    });
-    it("should fail if user is no admin", async () => {
-      await expectFailForNonAdmin(
-        mockApp
-          .post("/admin/report/accept")
-          .send({ reports: [] })
-          .set("Authorization", `Bearer ${uid}`),
-      );
-    });
-    it("should fail if admin endpoints are disabled", async () => {
-      //GIVEN
-      await expectFailForDisabledEndpoint(
-        mockApp
-          .post("/admin/report/accept")
-          .send({ reports: [] })
-          .set("Authorization", `Bearer ${uid}`),
-      );
-    });
-    it("should be rate limited", async () => {
-      //GIVEN
-      getReportsMock.mockResolvedValue([{ id: "1", reason: "one" } as any]);
-
-      //WHEN
-      await expect(
-        mockApp
-          .post("/admin/report/accept")
-          .send({ reports: [{ reportId: "1" }] })
-          .set("Authorization", `Bearer ${uid}`),
-      ).toBeRateLimited({ max: 1, windowMs: 5000 });
-    });
-  });
-  describe("reject reports", () => {
-    const getReportsMock = vi.spyOn(ReportDal, "getReports");
-    const deleteReportsMock = vi.spyOn(ReportDal, "deleteReports");
-    const addToInboxMock = vi.spyOn(UserDal, "addToInbox");
+          target: "backend",
+          commit,
+          challengeId: "id",
+          credential: { id: credentialId },
+        });
+      return status;
+    };
 
     beforeEach(() => {
-      [getReportsMock, deleteReportsMock, addToInboxMock].forEach((it) => {
-        it.mockClear();
-        deleteReportsMock.mockResolvedValue();
+      signIn("owner");
+      vi.spyOn(AdminAccountsDal, "updatePasskeyUse").mockResolvedValue();
+      vi.spyOn(AdminAccountsDal, "get").mockResolvedValue({
+        _id: accountId,
+        name: "bob",
+        level: "owner",
+        createdAt: 1,
+        passkeys: [passkey],
       });
+      takeChallengeMock.mockReset().mockResolvedValue(challenge);
+      verifyLoginMock.mockReset().mockResolvedValue(1);
+      startDeployMock.mockReset().mockResolvedValue();
     });
 
-    it("should reject reports", async () => {
-      //GIVEN
-      const reportOne = {
-        id: "1",
-        reason: "one",
-      } as any as ReportDal.DBReport;
-      const reportTwo = {
-        id: "2",
-        reason: "two",
-      } as any as ReportDal.DBReport;
-      getReportsMock.mockResolvedValue([reportOne, reportTwo]);
-
-      //WHEN
-      const { body } = await mockApp
-        .post("/admin/report/reject")
-        .send({
-          reports: [
-            { reportId: reportOne.id, reason: "test" },
-            { reportId: reportTwo.id },
-          ],
-        })
-        .set("Authorization", `Bearer ${uid}`)
-        .expect(200);
-
-      expect(body).toEqual({
-        message: "Reports removed and users notified.",
-        data: null,
-      });
-
-      expect(addToInboxMock).toHaveBeenCalledTimes(2);
-      expect(deleteReportsMock).toHaveBeenCalledWith(["1", "2"]);
-    });
-    it("should fail wihtout mandatory properties", async () => {
-      //WHEN
-      const { body } = await mockApp
-        .post("/admin/report/reject")
-        .send({})
-        .set("Authorization", `Bearer ${uid}`)
-        .expect(422);
-
-      expect(body).toEqual({
-        message: "Invalid request data schema",
-        validationErrors: ['"reports" Required'],
-      });
-    });
-    it("should fail with empty reports", async () => {
-      //WHEN
-      const { body } = await mockApp
-        .post("/admin/report/reject")
-        .send({ reports: [] })
-        .set("Authorization", `Bearer ${uid}`)
-        .expect(422);
-
-      expect(body).toEqual({
-        message: "Invalid request data schema",
-        validationErrors: [
-          '"reports" Array must contain at least 1 element(s)',
-        ],
-      });
-    });
-    it("should fail with unknown properties", async () => {
-      //WHEN
-      const { body } = await mockApp
-        .post("/admin/report/reject")
-        .send({ reports: [{ reportId: "1", extra2: "value" }], extra: "value" })
-        .set("Authorization", `Bearer ${uid}`)
-        .expect(422);
-
-      expect(body).toEqual({
-        message: "Invalid request data schema",
-        validationErrors: [
-          `"reports.0" Unrecognized key(s) in object: 'extra2'`,
-          "Unrecognized key(s) in object: 'extra'",
-        ],
-      });
-    });
-    it("should fail if user is no admin", async () => {
-      await expectFailForNonAdmin(
-        mockApp
-          .post("/admin/report/reject")
-          .send({ reports: [] })
-          .set("Authorization", `Bearer ${uid}`),
+    it("should deploy what the passkey confirmed", async () => {
+      expect(await deploy()).toBe(200);
+      expect(startDeployMock).toHaveBeenCalledWith("backend", commit);
+      expect(auditMock).toHaveBeenCalledWith(
+        expect.objectContaining({ action: "deploy", target: ["backend"] }),
       );
     });
-    it("should fail if admin endpoints are disabled", async () => {
-      //GIVEN
-      await expectFailForDisabledEndpoint(
-        mockApp
-          .post("/admin/report/reject")
-          .send({ reports: [] })
-          .set("Authorization", `Bearer ${uid}`),
-      );
-    });
-    it("should be rate limited", async () => {
-      //GIVEN
-      getReportsMock.mockResolvedValue([{ id: "1", reason: "one" } as any]);
 
-      //WHEN
-      await expect(
-        mockApp
-          .post("/admin/report/reject")
-          .send({ reports: [{ reportId: "1" }] })
-          .set("Authorization", `Bearer ${uid}`),
-      ).toBeRateLimited({ max: 1, windowMs: 5000 });
-    });
-  });
-  describe("delete user", () => {
-    const deleteUserAccountMock = vi.spyOn(UserDeletion, "deleteUserAccount");
+    it("should refuse everything else, without ending the session", async () => {
+      expect(await deploy("of somebody else")).toBe(403);
+      verifyLoginMock.mockResolvedValueOnce(null);
+      expect(await deploy()).toBe(403);
 
-    beforeEach(() => {
-      deleteUserAccountMock.mockClear().mockResolvedValue(undefined);
-    });
-
-    it("should delete user", async () => {
-      //GIVEN
-      const victimUid = new ObjectId().toHexString();
-      deleteUserAccountMock.mockResolvedValue({
-        banned: false,
-        name: "victim",
-        email: "victim@example.com",
-      });
-
-      //WHEN
-      const { body } = await mockApp
-        .post("/admin/deleteUser")
-        .send({ uid: victimUid })
-        .set("Authorization", `Bearer ${uid}`)
-        .expect(200);
-
-      //THEN
-      expect(body).toEqual({
-        message: "User deleted",
-        data: null,
-      });
-
-      expect(deleteUserAccountMock).toHaveBeenCalledWith(
-        victimUid,
-        expect.anything(),
-      );
-      expect(logsAddImportantLog).toHaveBeenCalledWith(
-        "user_deleted_by_admin",
-        "victim@example.com victim",
-        victimUid,
-      );
-    });
-    it("should fail for own account", async () => {
-      //WHEN
-      const { body } = await mockApp
-        .post("/admin/deleteUser")
-        .send({ uid })
-        .set("Authorization", `Bearer ${uid}`)
-        .expect(403);
-
-      //THEN
-      expect(body.message).toEqual(
-        "You cannot delete your own account with this endpoint",
-      );
-      expect(deleteUserAccountMock).not.toHaveBeenCalled();
-    });
-    it("should fail with unknown properties", async () => {
-      //WHEN
-      const { body } = await mockApp
-        .post("/admin/deleteUser")
-        .send({ uid: new ObjectId().toHexString(), extra: "value" })
-        .set("Authorization", `Bearer ${uid}`)
-        .expect(422);
-
-      //THEN
-      expect(body).toEqual({
-        message: "Invalid request data schema",
-        validationErrors: [`Unrecognized key(s) in object: 'extra'`],
-      });
-    });
-    it("should fail for non admin", async () => {
-      await expectFailForNonAdmin(
-        mockApp
-          .post("/admin/deleteUser")
-          .send({ uid: new ObjectId().toHexString() })
-          .set("Authorization", `Bearer ${uid}`),
-      );
-    });
-    it("should fail if admin endpoints are disabled", async () => {
-      await expectFailForDisabledEndpoint(
-        mockApp
-          .post("/admin/deleteUser")
-          .send({ uid: new ObjectId().toHexString() })
-          .set("Authorization", `Bearer ${uid}`),
-      );
-    });
-    it("should be rate limited", async () => {
-      await expect(
-        mockApp
-          .post("/admin/deleteUser")
-          .send({ uid: new ObjectId().toHexString() })
-          .set("Authorization", `Bearer ${uid}`),
-      ).toBeRateLimited({ max: 1, windowMs: 5000 });
+      for (const other of [
+        null,
+        { ...challenge, confirms: undefined },
+        { ...challenge, confirms: `deploy tribe ${commit}` },
+        { ...challenge, accountId: new ObjectId() },
+      ]) {
+        takeChallengeMock.mockResolvedValueOnce(other);
+        expect(await deploy()).toBe(403);
+      }
+      expect(startDeployMock).not.toHaveBeenCalled();
     });
   });
 
-  describe("send forgot password email", () => {
-    const sendForgotPasswordEmailMock = vi.spyOn(
-      AuthUtil,
-      "sendForgotPasswordEmail",
+  describe("private data", () => {
+    const get = async (level: AdminLevel, path: string): Promise<string> => {
+      signIn(level);
+      const { body } = await mockApp
+        .get(`/admin${path}`)
+        .set("Authorization", "AdminSession 123")
+        .expect(200);
+      return JSON.stringify(body.data);
+    };
+    const expectOnlyForOwners = async (
+      path: string,
+      values: string[],
+      levels: AdminLevel[] = ["admin"],
+    ): Promise<void> => {
+      for (const level of levels) {
+        const data = await get(level, path);
+        for (const value of values) expect(data).not.toContain(value);
+      }
+      const data = await get("owner", path);
+      for (const value of values) expect(data).toContain(value);
+    };
+
+    it("should be hidden in logs", async () => {
+      type Log = Awaited<ReturnType<typeof LogsDal.getUserLogs>>[number];
+      const log = (event: string, message: Log["message"]): Log => ({
+        _id: new ObjectId(),
+        timestamp: 1,
+        uid,
+        event,
+        message,
+      });
+      vi.spyOn(LogsDal, "getUserLogs").mockResolvedValue([
+        log("user_data_requested", {
+          ip: "2001:db8::1",
+          agent: "iOS 18",
+          device: "Apple iPhone",
+        }),
+        log("user_created", "bob bob+1@mail.example.com"),
+        log("user_name_updated", "changed name from realname to bob"),
+        log("other", "from 203.0.113.7 and 2001:db8::2, at 12:30:45"),
+      ]);
+      await expectOnlyForOwners(`/users/${uid}/logs`, [
+        "2001:db8",
+        "iOS 18",
+        "iPhone",
+        "mail.example.com",
+        "realname",
+        "203.0.113.7",
+      ]);
+      const data = await get("admin", `/users/${uid}/logs`);
+      expect(data).toContain("bob [hidden]");
+      expect(data).toContain("from [hidden] and [hidden], at 12:30:45");
+    });
+
+    it("should be hidden in the login", async () => {
+      getPartialUserMock.mockResolvedValue({ email: "a@example.com" } as never);
+      vi.spyOn(AuthUtils, "getAuthUser").mockResolvedValue({
+        email: "b@example.com",
+        metadata: {},
+        providerData: [{ providerId: "google.com", email: "c@example.com" }],
+      } as never);
+      await expectOnlyForOwners(`/users/${uid}/login`, [
+        "a@example.com",
+        "b@example.com",
+        "c@example.com",
+      ]);
+      expect(await get("admin", `/users/${uid}/login`)).toContain("google.com");
+    });
+
+    it("should be hidden in the user, their config, reports and errors", async () => {
+      getPartialUserMock.mockResolvedValue({
+        uid,
+        name: "bob",
+        email: "bob@example.com",
+        streak: { length: 5, maxLength: 6, hourOffset: 7 },
+        nameHistory: ["realname"],
+        note: "ask alice@example.com",
+      } as never);
+      vi.spyOn(EventLogsDal, "getSlots").mockResolvedValue([]);
+      await expectOnlyForOwners(
+        `/users/${uid}`,
+        ["realname", "hourOffset", "bob@example.com", "alice@example.com"],
+        ["moderator", "admin"],
+      );
+
+      vi.spyOn(ConfigDal, "getConfig").mockResolvedValue({
+        config: { theme: "dark", customBackground: "https://a.com/me.png" },
+      } as never);
+      await expectOnlyForOwners(`/users/${uid}/config`, ["me.png"]);
+
+      vi.spyOn(ReportDal, "getAllReports").mockResolvedValue([
+        { id: "1", type: "user", contentId: uid, comment: "is a@example.com" },
+      ] as never);
+      vi.spyOn(UserDal, "getNames").mockResolvedValue(new Map());
+      await expectOnlyForOwners(
+        "/reports",
+        ["a@example.com"],
+        ["moderator", "admin"],
+      );
+
+      vi.spyOn(ErrorsDal, "getPage").mockResolvedValue([
+        {
+          _id: "1",
+          message: "failed for a@example.com",
+          stack: "at 203.0.113.7",
+          endpoint: "/users?email=b%40example.com",
+        },
+      ] as never);
+      await expectOnlyForOwners("/errors", [
+        "a@example.com",
+        "203.0.113.7",
+        "b%40example.com",
+      ]);
+    });
+  });
+
+  it("should not return the name that a result was saved with", async () => {
+    signIn("moderator");
+    getPartialUserMock.mockResolvedValue({ name: "bob" } as never);
+    vi.spyOn(ResultDal, "getResult").mockResolvedValue({
+      _id: new ObjectId(),
+      name: "realname",
+      wpm: 100,
+    } as never);
+    vi.spyOn(ResultDal, "getSimilarResults").mockResolvedValue([]);
+    vi.spyOn(EventLogsDal, "getByResultId").mockResolvedValue(null);
+
+    const { body } = await mockApp
+      .get(`/admin/users/${uid}/results/${new ObjectId().toHexString()}`)
+      .set("Authorization", "AdminSession 123")
+      .expect(200);
+
+    expect(body.data).toMatchObject({ userName: "bob", result: { wpm: 100 } });
+    expect(JSON.stringify(body)).not.toContain("realname");
+  });
+
+  it("should log email searches without the email", async () => {
+    signIn("owner");
+    vi.spyOn(UserDal, "findUsers").mockResolvedValueOnce([
+      { uid: "uid1", name: "user" },
+    ] as never);
+
+    await mockApp
+      .post("/admin/users/find-by-email")
+      .set("Authorization", "AdminSession 123")
+      .send({ value: "user@example.com", partial: false })
+      .expect(200);
+
+    expect(auditMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "findUsersByEmail",
+        target: ["uid1"],
+      }),
     );
-
-    beforeEach(() => {
-      sendForgotPasswordEmailMock.mockClear();
-    });
-
-    it("should send forgot password link", async () => {
-      //GIVEN
-
-      //WHEN
-      const { body } = await mockApp
-        .post("/admin/sendForgotPasswordEmail")
-        .send({ email: "meowdec@example.com" })
-        .set("Authorization", `Bearer ${uid}`)
-        .expect(200);
-
-      //THEN
-      expect(body).toEqual({
-        message: "Password reset request email sent.",
-        data: null,
-      });
-
-      expect(sendForgotPasswordEmailMock).toHaveBeenCalledWith(
-        "meowdec@example.com",
-      );
-    });
-    it("should be rate limited", async () => {
-      //WHEN
-      await expect(
-        mockApp
-          .post("/admin/sendForgotPasswordEmail")
-          .send({ email: "meowdec@example.com" })
-          .set("Authorization", `Bearer ${uid}`),
-      ).toBeRateLimited({ max: 1, windowMs: 5000 });
-    });
+    expect(JSON.stringify(auditMock.mock.calls)).not.toContain("example.com");
   });
 
-  describe("audit log", () => {
-    const target = new ObjectId().toHexString();
+  describe("actions", () => {
+    const post = (
+      method: "post" | "put",
+      path: string,
+      body: object = {},
+    ): ReturnType<typeof mockApp.post> =>
+      mockApp[method](`/admin/users/${uid}${path}`)
+        .set("Authorization", "AdminSession 123")
+        .send(body);
 
-    it.each([
-      ["toggleBan", "/toggleBan", { uid: target }, target],
-      [
-        "clearStreakHourOffset",
-        "/clearStreakHourOffset",
-        { uid: target },
-        target,
-      ],
-      ["deleteUser", "/deleteUser", { uid: target }, target],
-      [
-        "acceptReports",
-        "/report/accept",
-        { reports: [{ reportId: "1" }, { reportId: "2" }] },
-        ["1", "2"],
-      ],
-      [
-        "rejectReports",
-        "/report/reject",
-        { reports: [{ reportId: "1" }] },
-        ["1"],
-      ],
-      [
-        "sendForgotPasswordEmail",
-        "/sendForgotPasswordEmail",
-        { email: "bob@example.com" },
-        "bob@example.com",
-      ],
-    ])(
-      "should log %s, also if it fails",
-      async (action, path, body, target) => {
-        //GIVEN
-        const fail = new Error("failed on purpose");
-        vi.spyOn(UserDal, "getPartialUser").mockRejectedValueOnce(fail);
-        vi.spyOn(UserDal, "clearStreakHourOffset").mockRejectedValueOnce(fail);
-        vi.spyOn(UserDeletion, "deleteUserAccount").mockRejectedValueOnce(fail);
-        vi.spyOn(ReportDal, "getReports").mockRejectedValueOnce(fail);
-        vi.spyOn(AuthUtil, "sendForgotPasswordEmail").mockRejectedValueOnce(
-          fail,
+    it("should ban as a moderator and add it to the audit log", async () => {
+      signIn("moderator");
+      getPartialUserMock.mockResolvedValue({ discordId: "1" } as any);
+      const banMock = vi
+        .spyOn(UserBan, "setUserBanned")
+        .mockImplementation(async (_user, _banned, _config, onSaved) =>
+          onSaved?.(),
         );
 
-        //WHEN
-        await mockApp
-          .post(`/admin${path}`)
-          .send(body)
-          .set("Authorization", `Bearer ${uid}`)
-          .expect(500);
+      await post("put", "/banned", { banned: true }).expect(200);
 
-        //THEN
-        expect(logsAddImportantLog).toHaveBeenCalledExactlyOnceWith(
-          "admin_action",
-          { action, success: false, target },
+      expect(banMock).toHaveBeenCalledWith(
+        { uid, discordId: "1" },
+        true,
+        expect.anything(),
+        expect.any(Function),
+      );
+      expect(auditMock).toHaveBeenCalledExactlyOnceWith({
+        actor: "bob",
+        action: "setBanned",
+        success: true,
+        target: [uid],
+        changes: [{ field: "banned", from: false, to: true }],
+      });
+    });
+
+    it("should only delete a user with the right name, and log failures", async () => {
+      signIn("owner");
+      getPartialUserMock.mockResolvedValue({ name: "alice" } as any);
+      const deleteMock = vi
+        .spyOn(UserDeletion, "deleteUserAccount")
+        .mockResolvedValue(undefined);
+
+      await post("post", "/delete", { confirmName: "bob" }).expect(409);
+      expect(deleteMock).not.toHaveBeenCalled();
+      expect(auditMock).toHaveBeenCalledWith(
+        expect.objectContaining({ action: "deleteUser", success: false }),
+      );
+      // the alerts for many bans and deletions read this
+      expect(importantLogMock).toHaveBeenCalledWith(
+        "admin_action",
+        { action: "deleteUser", success: false, target: uid },
+        accountId.toHexString(),
+      );
+
+      await post("post", "/delete", { confirmName: "alice" }).expect(200);
+      expect(deleteMock).toHaveBeenCalledWith(uid, expect.anything());
+
+      // trying again after it failed halfway
+      deleteMock.mockClear();
+      getPartialUserMock.mockRejectedValue(new MonkeyError(404, "not found"));
+      await post("post", "/delete", { confirmName: "alice" }).expect(200);
+      expect(deleteMock).toHaveBeenCalledTimes(1);
+
+      deleteMock.mockClear();
+      getPartialUserMock.mockRejectedValue(new Error("no connection"));
+      await post("post", "/delete", { confirmName: "alice" }).expect(500);
+      expect(deleteMock).not.toHaveBeenCalled();
+    });
+
+    it("should log a name change even if the rest of it fails", async () => {
+      signIn("admin");
+      getPartialUserMock.mockResolvedValue({ name: "alice" } as any);
+      vi.spyOn(UserDal, "updateName").mockResolvedValue();
+      vi.spyOn(UserDal, "flagForNameChange").mockRejectedValueOnce(
+        new Error("no connection"),
+      );
+
+      await post("post", "/reset-name").expect(500);
+
+      expect(auditMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          success: false,
+          changes: [{ field: "name", from: "alice", to: expect.any(String) }],
+        }),
+      );
+    });
+
+    it("should delete the event log of a result first", async () => {
+      signIn("admin");
+      const logMock = vi
+        .spyOn(EventLogsDal, "deleteByResultId")
+        .mockRejectedValueOnce(new Error("no connection"))
+        .mockResolvedValue();
+      const resultMock = vi
+        .spyOn(ResultDal, "deleteResult")
+        .mockResolvedValue({ wpm: 100 } as any);
+      const path = `/results/${new ObjectId().toHexString()}`;
+      const remove = (): ReturnType<typeof mockApp.delete> =>
+        mockApp
+          .delete(`/admin/users/${uid}${path}`)
+          .set("Authorization", "AdminSession 123");
+
+      await remove().expect(500);
+      expect(resultMock).not.toHaveBeenCalled();
+      await remove().expect(200);
+      expect(logMock).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([
+      [true, "approved"],
+      [false, "denied"],
+    ])(
+      "should delete handled reports and tell who sent them (accept: %s)",
+      async (accept, result) => {
+        signIn("moderator");
+        vi.spyOn(ReportDal, "getReports").mockResolvedValue([
+          { id: "1", uid, type: "user", contentId: "2", reason: "Cheating" },
+        ] as any);
+        const deleteMock = vi
+          .spyOn(ReportDal, "deleteReports")
+          .mockResolvedValue();
+        const inboxMock = vi.spyOn(UserDal, "addToInbox").mockResolvedValue();
+
+        await mockApp
+          .post("/admin/reports/handle")
+          .set("Authorization", "AdminSession 123")
+          .send({ reportIds: ["1"], accept })
+          .expect(200);
+
+        expect(deleteMock).toHaveBeenCalledWith(["1"]);
+        expect(inboxMock).toHaveBeenCalledWith(
           uid,
+          [expect.objectContaining({ subject: `Report ${result}` })],
+          expect.anything(),
         );
       },
     );
 
-    it("should log the admin and the user if it worked", async () => {
-      vi.spyOn(UserDal, "clearStreakHourOffset")
-        .mockReset()
+    it("should only send positive xp", async () => {
+      signIn("owner");
+
+      for (const item of [0, -5]) {
+        const { body } = await mockApp
+          .post(`/admin/users/${uid}/rewards`)
+          .set("Authorization", "AdminSession 123")
+          .send({ subject: "a", body: "b", rewards: [{ type: "xp", item }] })
+          .expect(422);
+        expect(body.validationErrors).toEqual([
+          '"rewards" XP has to be more than 0',
+        ]);
+      }
+    });
+
+    it("should not remove the only way to sign in", async () => {
+      signIn("owner");
+      const unlinkMock = vi
+        .spyOn(AuthUtils, "unlinkProvider")
+        .mockResolvedValue();
+      const getAuthUserMock = vi.spyOn(AuthUtils, "getAuthUser");
+      const google = { providerId: "google.com" };
+
+      getAuthUserMock.mockResolvedValue({ providerData: [google] } as any);
+      await post("post", "/remove-google").expect(409);
+      expect(unlinkMock).not.toHaveBeenCalled();
+
+      getAuthUserMock.mockResolvedValue({
+        providerData: [google, { providerId: "password" }],
+      } as any);
+      await post("post", "/remove-google").expect(200);
+      expect(unlinkMock).toHaveBeenCalledWith(uid, "google.com");
+    });
+
+    it("should not change the email or sign out without a login", async () => {
+      signIn("owner");
+      getPartialUserMock.mockResolvedValue({ email: "a@example.com" } as any);
+      vi.spyOn(UserDal, "findUsers").mockResolvedValue([]);
+      vi.spyOn(AuthUtils, "getAuthUser").mockResolvedValue(null);
+      const updateMock = vi.spyOn(UserDal, "updateEmail");
+      const revokeMock = vi.spyOn(AuthUtils, "revokeTokensByUid");
+
+      await post("put", "/email", { email: "b@example.com" }).expect(404);
+      await post("post", "/sign-out").expect(404);
+
+      expect(updateMock).not.toHaveBeenCalled();
+      expect(revokeMock).not.toHaveBeenCalled();
+    });
+
+    it("should never return an added password", async () => {
+      signIn("owner");
+      vi.spyOn(AuthUtils, "getAuthUser").mockResolvedValue({
+        email: "alice@example.com",
+        providerData: [{ providerId: "google.com" }],
+      } as any);
+      vi.spyOn(AuthUtils, "addRandomPassword").mockResolvedValue();
+      const resetMock = vi
+        .spyOn(AuthUtils, "sendPasswordResetEmail")
         .mockResolvedValue();
 
-      await mockApp
-        .post("/admin/clearStreakHourOffset")
-        .send({ uid: target })
-        .set("Authorization", `Bearer ${uid}`)
-        .expect(200);
+      const { body } = await post("post", "/add-password").expect(200);
 
-      expect(logsAddImportantLog).toHaveBeenCalledWith(
-        "admin_action",
-        { action: "clearStreakHourOffset", success: true, target },
-        uid,
+      expect(body.data).toBeNull();
+      expect(resetMock).toHaveBeenCalledWith("alice@example.com");
+
+      resetMock.mockRejectedValueOnce(new Error("queue is down"));
+      const failed = await post("post", "/add-password").expect(500);
+      expect(failed.body.message).toContain("Password added, but");
+    });
+
+    it("should only let owners edit a note with private details", async () => {
+      getPartialUserMock.mockResolvedValue({ note: "a@example.com" } as any);
+      const noteMock = vi.spyOn(UserDal, "setNote").mockResolvedValue();
+
+      signIn("moderator");
+      await post("put", "/note", { note: "[hidden] hi" }).expect(409);
+      expect(noteMock).not.toHaveBeenCalled();
+
+      signIn("owner");
+      await post("put", "/note", { note: "a@example.com hi" }).expect(200);
+
+      signIn("moderator");
+      getPartialUserMock.mockResolvedValue({ note: "fine" } as any);
+      await post("put", "/note", { note: "hi" }).expect(200);
+    });
+
+    it("should sign out only after the new email is saved", async () => {
+      signIn("owner");
+      getPartialUserMock.mockResolvedValue({ email: "a@example.com" } as any);
+      vi.spyOn(UserDal, "findUsers").mockResolvedValue([]);
+      vi.spyOn(AuthUtils, "getAuthUser").mockResolvedValue({} as any);
+      vi.spyOn(AuthUtils, "updateUserEmail").mockResolvedValue({} as any);
+      const updateMock = vi
+        .spyOn(UserDal, "updateEmail")
+        .mockResolvedValue(true);
+      vi.spyOn(AuthUtils, "revokeTokensByUid").mockRejectedValueOnce(
+        new Error("no answer"),
       );
-    });
 
-    it("should log opening a saved event log", async () => {
-      vi.spyOn(EventLogsDal, "get").mockResolvedValueOnce(null);
+      const { body } = await post("put", "/email", {
+        email: "b@example.com",
+      }).expect(500);
 
-      await mockApp
-        .get("/admin/eventLogs")
-        .query({ uid: target })
-        .set("Authorization", `Bearer ${uid}`)
-        .expect(404);
-
-      expect(logsAddImportantLog).toHaveBeenCalledExactlyOnceWith(
-        "admin_action",
-        { action: "getSavedEventLog", success: false, target },
-        uid,
-      );
-    });
-
-    it("should not log refused requests", async () => {
-      isAdminMock.mockResolvedValue(false);
-
-      await mockApp
-        .post("/admin/deleteUser")
-        .send({ uid: target })
-        .set("Authorization", `Bearer ${uid}`)
-        .expect(403);
-
-      expect(logsAddImportantLog).not.toHaveBeenCalled();
-    });
-  });
-
-  describe("get saved event log", () => {
-    const getMock = vi.spyOn(EventLogsDal, "get");
-    // the MTEVENTLOG// marker bytes, then gzip bytes
-    const stored = Buffer.from([
-      ...[0x31, 0x31, 0x15, 0x10, 0xd4, 0xcb, 0x38, 0x6f, 0xff],
-      0x1f,
-      0x8b,
-      1,
-      2,
-      3,
-    ]);
-    const getResultMock = vi.spyOn(ResultDal, "getResult");
-    const saved = {
-      _id: new ObjectId(),
-      uid: "someUid",
-      slot: "time60",
-      wpm: 150,
-      resultId: new ObjectId().toHexString(),
-      eventLog: new Binary(stored),
-    };
-    // stored results omit default values: english, no punctuation
-    const result = {
-      wpm: 150,
-      acc: 98,
-      timestamp: 1000,
-      numbers: true,
-    } as DBResult;
-
-    beforeEach(() => {
-      getMock.mockClear().mockResolvedValue(saved);
-      getResultMock.mockClear().mockResolvedValue(result);
-    });
-
-    it("should return the compressed log with its metadata", async () => {
-      //WHEN
-      const { body } = await mockApp
-        .get("/admin/eventLogs?uid=someUid")
-        .set("Authorization", `Bearer ${uid}`)
-        .expect(200);
-
-      //THEN
-      expect(body).toEqual({
-        message: "Saved event log retrieved",
-        data: {
-          uid: "someUid",
-          slot: "time60",
-          wpm: 150,
-          acc: 98,
-          timestamp: 1000,
-          resultId: saved.resultId,
-          language: "english",
-          punctuation: false,
-          numbers: true,
-          eventLog: `MTEVENTLOG//H4sBAgM=`,
-        },
-      });
-      expect(getMock).toHaveBeenCalledWith("someUid", "time60");
-      expect(getResultMock).toHaveBeenCalledWith("someUid", saved.resultId);
-    });
-    it("should fail when the user has none", async () => {
-      //GIVEN
-      getMock.mockResolvedValue(null);
-
-      //WHEN
-      const { body } = await mockApp
-        .get("/admin/eventLogs?uid=someUid")
-        .set("Authorization", `Bearer ${uid}`)
-        .expect(404);
-
-      //THEN
-      expect(body.message).toEqual("No saved event log");
-    });
-    it("should fail on a stored log without the marker", async () => {
-      //GIVEN
-      getMock.mockResolvedValue({
-        ...saved,
-        eventLog: new Binary(Buffer.from([0x1f, 0x8b, 1, 2, 3])),
-      });
-
-      //WHEN
-      const { body } = await mockApp
-        .get("/admin/eventLogs?uid=someUid")
-        .set("Authorization", `Bearer ${uid}`)
-        .expect(500);
-
-      //THEN
-      expect(body.message).toMatch(/^Saved event log has no marker/);
-    });
-    it("should get the requested slot", async () => {
-      //WHEN
-      await mockApp
-        .get("/admin/eventLogs?uid=someUid&slot=englishtime60")
-        .set("Authorization", `Bearer ${uid}`)
-        .expect(200);
-
-      //THEN
-      expect(getMock).toHaveBeenCalledWith("someUid", "englishtime60");
-    });
-    it("should fail without a uid", async () => {
-      await mockApp
-        .get("/admin/eventLogs")
-        .set("Authorization", `Bearer ${uid}`)
-        .expect(422);
-    });
-    it("should fail for an empty slot", async () => {
-      await mockApp
-        .get("/admin/eventLogs?uid=someUid&slot=")
-        .set("Authorization", `Bearer ${uid}`)
-        .expect(422);
-    });
-    it("should fail if user is no admin", async () => {
-      await expectFailForNonAdmin(
-        mockApp
-          .get("/admin/eventLogs?uid=someUid")
-          .set("Authorization", `Bearer ${uid}`),
-      );
-    });
-    it("should fail if admin endpoints are disabled", async () => {
-      await expectFailForDisabledEndpoint(
-        mockApp
-          .get("/admin/eventLogs?uid=someUid")
-          .set("Authorization", `Bearer ${uid}`),
+      expect(body.message).toContain("Email changed, but");
+      expect(updateMock).toHaveBeenCalledWith(uid, "b@example.com");
+      expect(auditMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          success: false,
+          changes: [
+            { field: "email", from: "a@example.com", to: "b@example.com" },
+          ],
+        }),
       );
     });
   });
-
-  async function expectFailForNonAdmin(call: Test): Promise<void> {
-    isAdminMock.mockResolvedValue(false);
-    const { body } = await call.expect(403);
-    expect(body.message).toEqual("You don't have permission to do this.");
-  }
-  async function expectFailForDisabledEndpoint(call: Test): Promise<void> {
-    await enableAdminEndpoints(false);
-    const { body } = await call.expect(503);
-    expect(body.message).toEqual("Admin endpoints are currently disabled.");
-  }
 });
-async function enableAdminEndpoints(enabled: boolean): Promise<void> {
-  const mockConfig = await configuration;
-  mockConfig.admin = { ...mockConfig.admin, endpointsEnabled: enabled };
-
-  vi.spyOn(Configuration, "getCachedConfiguration").mockResolvedValue(
-    mockConfig,
-  );
-}

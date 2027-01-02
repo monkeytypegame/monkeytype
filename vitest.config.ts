@@ -10,6 +10,7 @@ export default defineConfig({
     projects: [
       ...convertTests(backendProjects, "backend"),
       ...convertTests(frontendProjects, "frontend"),
+      "admin-panel/vitest.config.ts",
       "packages/**/vitest.config.ts",
     ],
   },
@@ -37,7 +38,7 @@ function convertTests(
         root,
         name: updatedName,
       },
-    } as UserWorkspaceConfig;
+    };
   });
 }
 

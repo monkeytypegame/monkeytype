@@ -7,6 +7,8 @@ import {
 import * as Configuration from "../../../src/init/configuration";
 import type { Configuration as ConfigurationType } from "@monkeytype/schemas/configuration";
 import * as Misc from "../../../src/utils/misc";
+import * as AdminAccountsDal from "../../../src/dal/admin-accounts";
+import * as AdminAuditDal from "../../../src/dal/admin-audit";
 import * as AdminUuids from "../../../src/dal/admin-uids";
 import * as LogsDal from "../../../src/dal/logs";
 
@@ -168,7 +170,7 @@ describe("Configuration Controller", () => {
       //THEN
       expect(patchConfigurationMock).not.toHaveBeenCalled();
     });
-    it("should update with authentication on prod", async () => {
+    it("should not update on prod, not even for admins", async () => {
       //GIVEN
       isDevEnvironmentMock.mockReturnValue(false);
 
@@ -177,11 +179,30 @@ describe("Configuration Controller", () => {
         .patch("/configuration")
         .set("Authorization", "Bearer 123456789")
         .send({ configuration: {} })
+        .expect(503);
+
+      //THEN
+      expect(patchConfigurationMock).not.toHaveBeenCalled();
+    });
+
+    it("should update from the admin panel on prod", async () => {
+      //GIVEN
+      isDevEnvironmentMock.mockReturnValue(false);
+      vi.spyOn(AdminAccountsDal, "getSession").mockResolvedValueOnce({
+        accountId: "account",
+        name: "bob",
+        level: "owner",
+      });
+
+      //WHEN
+      await mockApp
+        .patch("/admin/configuration")
+        .set("Authorization", "AdminSession 123")
+        .send({ configuration: {} })
         .expect(200);
 
       //THEN
       expect(patchConfigurationMock).toHaveBeenCalled();
-      mockAuth.expectToHaveBeenCalled();
     });
 
     it("should fail for non admin users on prod", async () => {
@@ -203,7 +224,6 @@ describe("Configuration Controller", () => {
 
     it("should log who changed what", async () => {
       //GIVEN
-      isDevEnvironmentMock.mockReturnValue(false);
       const updated = structuredClone(BASE_CONFIGURATION);
       updated.users.signUp = true;
       updated.rateLimiting.badAuthentication.flaggedStatusCodes = [401];
@@ -229,6 +249,43 @@ describe("Configuration Controller", () => {
       );
     });
 
+    it("should not mix up the changes of two updates at once", async () => {
+      //GIVEN
+      let current = structuredClone(BASE_CONFIGURATION);
+      vi.spyOn(Configuration, "getCachedConfiguration").mockImplementation(
+        async () => current,
+      );
+      patchConfigurationMock.mockImplementation(async (changes) => {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        current = structuredClone(current);
+        Object.assign(current.users, changes.users);
+        current.maintenance = changes.maintenance ?? current.maintenance;
+        return true;
+      });
+      const patch = async (configuration: object): Promise<unknown> =>
+        mockApp
+          .patch("/configuration")
+          .set("Authorization", "Bearer 123456789")
+          .send({ configuration })
+          .expect(200);
+
+      //WHEN
+      await Promise.all([
+        patch({ users: { signUp: true } }),
+        patch({ maintenance: true }),
+      ]);
+
+      //THEN
+      const logged = addImportantLogMock.mock.calls.map(([, it]) => it);
+      expect(logged).toHaveLength(2);
+      expect(logged).toContainEqual({
+        changes: ["users.signUp: false -> true"],
+      });
+      expect(logged).toContainEqual({
+        changes: ["maintenance: false -> true"],
+      });
+    });
+
     it("should not log if nothing changed", async () => {
       await mockApp
         .patch("/configuration")
@@ -239,8 +296,10 @@ describe("Configuration Controller", () => {
       expect(addImportantLogMock).not.toHaveBeenCalled();
     });
 
-    it("should not log if the update failed", async () => {
+    it("should only add to the audit log if the update failed", async () => {
       //GIVEN
+      const auditMock = vi.spyOn(AdminAuditDal, "add").mockResolvedValue();
+      auditMock.mockClear();
       patchConfigurationMock.mockResolvedValue(false);
 
       //WHEN
@@ -252,6 +311,13 @@ describe("Configuration Controller", () => {
 
       //THEN
       expect(addImportantLogMock).not.toHaveBeenCalled();
+      expect(auditMock).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          actor: uid,
+          action: "updateConfiguration",
+          success: false,
+        }),
+      );
     });
   });
 });

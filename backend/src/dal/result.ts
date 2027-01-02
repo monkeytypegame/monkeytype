@@ -9,6 +9,8 @@ import MonkeyError from "../utils/error";
 import * as db from "../init/db";
 import { getUser, getTags } from "./user";
 import { DBResult, replaceLegacyValues } from "../utils/result";
+import { Language } from "@monkeytype/schemas/languages";
+import { Mode, Mode2 } from "@monkeytype/schemas/shared";
 import { tryCatch } from "@monkeytype/util/trycatch";
 import { createLimiter } from "../utils/concurrency";
 
@@ -47,6 +49,15 @@ export async function addResult(
 
 export async function deleteAll(uid: string): Promise<DeleteResult> {
   return await getResultCollection().deleteMany({ uid });
+}
+
+export async function deleteResult(uid: string, id: string): Promise<DBResult> {
+  const result = await getResultCollection().findOneAndDelete({
+    _id: new ObjectId(id),
+    uid,
+  });
+  if (!result) throw new MonkeyError(404, "Result not found");
+  return result;
 }
 
 export async function updateTags(
@@ -114,6 +125,38 @@ export async function getResultByTimestamp(
   const result = await getResultCollection().findOne({ uid, timestamp });
   if (result === null) return null;
   return replaceLegacyValues(result);
+}
+
+const MAX_SIMILAR_RESULTS = 1000;
+
+/** The user's latest other results in the same mode and language. */
+export async function getSimilarResults(
+  uid: string,
+  result: DBResult,
+): Promise<Pick<DBResult, "wpm" | "acc" | "consistency" | "keyConsistency">[]> {
+  return await getResultCollection()
+    .find({
+      uid,
+      _id: { $ne: result._id },
+      mode: result.mode,
+      // old results can be stored the way replaceLegacyValues finds them
+      mode2: { $in: [result.mode2, Number(result.mode2)] as Mode2<Mode>[] },
+      // stored results omit english
+      language:
+        result.language === "english_1k"
+          ? { $in: ["english_1k", "english_expanded" as Language] }
+          : (result.language ?? { $exists: false }),
+    })
+    .project<Pick<DBResult, "wpm" | "acc" | "consistency" | "keyConsistency">>({
+      _id: 0,
+      wpm: 1,
+      acc: 1,
+      consistency: 1,
+      keyConsistency: 1,
+    })
+    .sort({ timestamp: -1 })
+    .limit(MAX_SIMILAR_RESULTS)
+    .toArray();
 }
 
 type GetResultsOpts = {

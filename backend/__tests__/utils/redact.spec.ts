@@ -11,6 +11,9 @@ const JWT = `eyJhbGciOiJSUzI1NiJ9.${"eyJzdWIiOiIxMjMifQ"}.c2lnbmF0dXJl-_x`;
 const APE_KEY = Buffer.from(
   `6a3afa2a61e093d47b520d71.${"aB3-".repeat(8)}`,
 ).toString("base64url");
+const ADMIN_TOKEN = `mtadmin_${"aB3-_".repeat(8)}`;
+const GITHUB_TOKEN = `github_pat_${"aB3_".repeat(8)}`;
+const DB_URI = `mongodb://panel:${"pa@ss/w0rd"}@mongo:27017`;
 const PASSWORD = 'hun"ter\\2 secret';
 
 describe("redact", () => {
@@ -21,6 +24,9 @@ describe("redact", () => {
     ["bare token", `token ${JWT} is invalid`],
     ["token in a url", `/users?t=${JWT}&x=1`],
     ["bare ape key", `key ${APE_KEY} is invalid`],
+    ["admin session header", `failed for AdminSession ${ADMIN_TOKEN}`],
+    ["bare admin invite", `invite ${ADMIN_TOKEN} is invalid`],
+    ["github token", `token ${GITHUB_TOKEN} is invalid`],
     ["json", JSON.stringify({ a: 1, newPassword: PASSWORD, b: 2 })],
     ["nested json", JSON.stringify({ body: JSON.stringify({ token: JWT }) })],
     ["inspected object", `{ password: 'secret', b: 2 }`],
@@ -29,9 +35,23 @@ describe("redact", () => {
     const result = redactText(text);
 
     expect(result).toContain("[removed]");
-    for (const secret of [JWT, JWT.slice(0, 20), APE_KEY, "secr", "ter"]) {
+    for (const secret of [
+      JWT,
+      JWT.slice(0, 20),
+      APE_KEY,
+      ADMIN_TOKEN.slice(0, 20),
+      GITHUB_TOKEN.slice(0, 20),
+      "secr",
+      "ter",
+    ]) {
       expect(result).not.toContain(secret);
     }
+  });
+
+  it("should remove the whole password from a connection string", () => {
+    expect(redactText(`Invalid connection string "${DB_URI}"`)).toBe(
+      'Invalid connection string "mongodb://panel:[removed]@mongo:27017"',
+    );
   });
 
   it("should remove a password from json inside of json", () => {

@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as FirebaseAdmin from "../../src/init/firebase-admin";
-import { updateUserPassword } from "../../src/utils/auth";
+import { updateUserEmail, updateUserPassword } from "../../src/utils/auth";
 
-describe("updateUserPassword", () => {
+describe("auth utils", () => {
   const updateUser = vi.fn();
   const revokeRefreshTokens = vi.fn();
 
@@ -27,6 +27,16 @@ describe("updateUserPassword", () => {
     await expect(updateUserPassword("uid", "sw0rdf1sh")).rejects.toThrow(
       "refused",
     );
+    expect(revokeRefreshTokens).not.toHaveBeenCalled();
+  });
+
+  it("leaves signing out after an email change to the caller", async () => {
+    await updateUserEmail("uid", "new@example.com");
+
+    expect(updateUser).toHaveBeenCalledWith("uid", {
+      email: "new@example.com",
+      emailVerified: false,
+    });
     expect(revokeRefreshTokens).not.toHaveBeenCalled();
   });
 });

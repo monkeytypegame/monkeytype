@@ -58,6 +58,36 @@
       "env": ["BACKEND_URL", "RECAPTCHA_SITE_KEY", "SERVER_OPEN"],
       "persistent": true
     },
+    // uses the frontend's source
+    "@monkeytype/admin-panel#lint": {
+      "dependsOn": ["^parallel", "^build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/frontend/src/**",
+        "$TURBO_ROOT$/frontend/vite-plugins/**"
+      ]
+    },
+    "@monkeytype/admin-panel#build": {
+      "dependsOn": ["^build"],
+      "env": ["BACKEND_URL"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/frontend/src/**",
+        "$TURBO_ROOT$/frontend/vite-plugins/**",
+        // ignored by git
+        ".env*",
+        // copied by admin-panel/vite.config.ts
+        "$TURBO_ROOT$/frontend/static/layouts/qwerty.json",
+        "$TURBO_ROOT$/frontend/static/webfonts/LexendDeca-Regular.woff2",
+        "$TURBO_ROOT$/frontend/static/webfonts/RobotoMono-Regular.woff2"
+      ],
+      "outputs": ["dist/**"]
+    },
+    "@monkeytype/admin-panel#dev": {
+      "dependsOn": ["^build"],
+      "env": ["BACKEND_URL"],
+      "persistent": true
+    },
     "@monkeytype/backend#dev": {
       "dependsOn": ["^build"],
       "env": ["DB_URI", "REDIS_URI", "PORT"],

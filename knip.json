@@ -1,7 +1,11 @@
 {
   "workspaces": {
+    "admin-panel": {
+      "entry": "src/main.tsx",
+      "project": "src/**/*.{ts,tsx}"
+    },
     "backend": {
-      "entry": "src/server.ts",
+      "entry": ["src/server.ts", "src/cli/*.ts"],
       "project": "src/**/*.ts"
     },
     "frontend": {

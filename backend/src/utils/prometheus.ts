@@ -84,7 +84,7 @@ const leaderboardUpdate = new Gauge({
 });
 
 export function incrementAuth(
-  type: "Bearer" | "ApeKey" | "None" | "GithubWebhook",
+  type: "Bearer" | "ApeKey" | "None" | "GithubWebhook" | "AdminSession",
 ): void {
   auth.inc({ type });
 }

@@ -55,6 +55,35 @@ export async function get(
   return await getCollection().findOne({ uid, slot });
 }
 
+export async function getByResultId(
+  uid: string,
+  resultId: string,
+): Promise<DBEventLog | null> {
+  return await getCollection().findOne({ uid, resultId });
+}
+
+/** What is saved, without the logs themselves. */
+export async function getSlots(
+  uid: string,
+): Promise<Pick<DBEventLog, "slot" | "resultId" | "wpm">[]> {
+  return await getCollection()
+    .find({ uid })
+    .project<Pick<DBEventLog, "slot" | "resultId" | "wpm">>({
+      _id: 0,
+      slot: 1,
+      resultId: 1,
+      wpm: 1,
+    })
+    .toArray();
+}
+
+export async function deleteByResultId(
+  uid: string,
+  resultId: string,
+): Promise<void> {
+  await getCollection().deleteMany({ uid, resultId });
+}
+
 export async function deleteAll(uid: string): Promise<void> {
   await getCollection().deleteMany({ uid });
 }

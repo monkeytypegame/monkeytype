@@ -3,6 +3,7 @@ import { Worker, Job, type ConnectionOptions } from "bullmq";
 import Logger from "../utils/logger";
 import EmailQueue, { EmailTask, type EmailType } from "../queues/email-queue";
 import { sendEmail } from "../init/email-client";
+import { recordJobRun } from "../dal/job-runs";
 import { recordTimeToCompleteJob } from "../utils/prometheus";
 import { addLog } from "../dal/logs";
 
@@ -33,7 +34,9 @@ async function jobHandler(job: Job<EmailTask<EmailType>>): Promise<void> {
 }
 
 export default (redisConnection?: IORedis.Redis): Worker => {
-  const worker = new Worker(EmailQueue.queueName, jobHandler, {
+  const run = async (job: Job<EmailTask<EmailType>>): Promise<void> =>
+    recordJobRun("send-emails", async () => jobHandler(job));
+  const worker = new Worker(EmailQueue.queueName, run, {
     autorun: false,
     connection: redisConnection as ConnectionOptions,
   });
