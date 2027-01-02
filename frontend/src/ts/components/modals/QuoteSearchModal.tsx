@@ -15,7 +15,7 @@ import { setConfig } from "../../config/setters";
 import { getConfig } from "../../config/store";
 import { getLanguageQuotes, Quote } from "../../constants/quotes";
 import { createTrigger } from "../../hooks/createTrigger";
-import { createDebouncedEffectOn } from "../../hooks/effects";
+import { createDebouncedEffectOn, createEffectOn } from "../../hooks/effects";
 import {
   getUserData,
   isQuoteFavorite,
@@ -126,37 +126,38 @@ function Item(props: {
   };
 
   return (
-    <div
-      class="grid cursor-pointer gap-2 rounded p-4 transition-[background-color] duration-125 select-none hover:bg-sub-alt"
-      onClick={() => props.onSelect()}
-    >
-      <div
-        class="text-text [&_.highlight]:text-main"
-        dir="auto"
-        // oxlint-disable-next-line solid/no-innerhtml
-        innerHTML={highlightMatches(
-          Misc.escapeHTML(props.quote.text),
-          props.matchedTerms,
-        )}
-      ></div>
-      <div class="grid grid-cols-2 gap-2 sm:grid-cols-[1fr_1fr_3fr]">
-        <div class="text-xs text-sub">
-          <div class="opacity-50">id</div>
-          <span
-            class="[&_.highlight]:text-main"
-            // oxlint-disable-next-line solid/no-innerhtml
-            innerHTML={highlightMatches(
-              Misc.escapeHTML(props.quote.id.toString()),
-              props.matchedTerms,
-            )}
-          ></span>
-        </div>
-        <div class="text-xs text-sub">
-          <div class="opacity-50">length</div>
-          {getLengthDesc(props.quote)}
-        </div>
-        <div class="col-span-2 flex sm:col-span-1">
-          <div class="grow text-xs text-sub">
+    <div class="grid gap-2 rounded p-4 transition-[background-color] duration-125 select-none hover:bg-sub-alt">
+      <button
+        type="button"
+        class="grid w-full cursor-pointer gap-2 text-left focus-visible:rounded focus-visible:shadow-[0_0_0_0.1rem_var(--bg-color),_0_0_0_0.2rem_var(--text-color)] focus-visible:outline-none"
+        onClick={() => props.onSelect()}
+      >
+        <div
+          class="text-text [&_.highlight]:text-main"
+          dir="auto"
+          // oxlint-disable-next-line solid/no-innerhtml
+          innerHTML={highlightMatches(
+            Misc.escapeHTML(props.quote.text),
+            props.matchedTerms,
+          )}
+        ></div>
+        <div class="grid grid-cols-2 gap-2 sm:grid-cols-[1fr_1fr_3fr]">
+          <div class="text-xs text-sub">
+            <div class="opacity-50">id</div>
+            <span
+              class="[&_.highlight]:text-main"
+              // oxlint-disable-next-line solid/no-innerhtml
+              innerHTML={highlightMatches(
+                Misc.escapeHTML(props.quote.id.toString()),
+                props.matchedTerms,
+              )}
+            ></span>
+          </div>
+          <div class="text-xs text-sub">
+            <div class="opacity-50">length</div>
+            {getLengthDesc(props.quote)}
+          </div>
+          <div class="col-span-2 grow text-xs text-sub sm:col-span-1">
             <div class="opacity-50">source</div>
             <span
               class="[&_.highlight]:text-main"
@@ -167,39 +168,33 @@ function Item(props: {
               )}
             ></span>
           </div>
-          <Show when={!loggedOut()}>
-            <div class="flex shrink">
-              <Button
-                variant="text"
-                fa={{ icon: "fa-flag" }}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  props.onReport();
-                }}
-                balloon={{
-                  text: "Report quote",
-                  position: props.isRtl ? "right" : "left",
-                }}
-              />
-              <Button
-                variant="text"
-                fa={{
-                  icon: "fa-heart",
-                  variant: isFav() ? "solid" : "regular",
-                }}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  void handleToggleFavorite();
-                }}
-                balloon={{
-                  text: "Favorite quote",
-                  position: props.isRtl ? "right" : "left",
-                }}
-              />
-            </div>
-          </Show>
         </div>
-      </div>
+      </button>
+      <Show when={!loggedOut()}>
+        <div class="flex justify-end gap-1">
+          <Button
+            variant="text"
+            fa={{ icon: "fa-flag" }}
+            onClick={() => props.onReport()}
+            balloon={{
+              text: "Report quote",
+              position: props.isRtl ? "right" : "left",
+            }}
+          />
+          <Button
+            variant="text"
+            fa={{
+              icon: "fa-heart",
+              variant: isFav() ? "solid" : "regular",
+            }}
+            onClick={() => void handleToggleFavorite()}
+            balloon={{
+              text: "Favorite quote",
+              position: props.isRtl ? "right" : "left",
+            }}
+          />
+        </div>
+      </Show>
     </div>
   );
 }
@@ -217,6 +212,7 @@ export function QuoteSearchModal(): JSXElement {
   const [customFilterMin, setCustomFilterMin] = createSignal(0);
   const [customFilterMax, setCustomFilterMax] = createSignal(0);
   const [hasCustomFilter, setHasCustomFilter] = createSignal(false);
+  const [awaitingCustomFilter, setAwaitingCustomFilter] = createSignal(false);
   const [quotes, setQuotes] = createSignal<Quote[]>([]);
   const [searchResults, setSearchResults] = createSignal<{
     quotes: Quote[];
@@ -358,7 +354,9 @@ export function QuoteSearchModal(): JSXElement {
     on(lengthFilter, (lengths) => {
       if (!lengths.includes("4")) {
         setHasCustomFilter(false);
+        setAwaitingCustomFilter(false);
       } else if (!hasCustomFilter()) {
+        setAwaitingCustomFilter(true);
         showSimpleModal({
           title: "Enter minimum and maximum number of words",
           buttonText: "save",
@@ -372,14 +370,33 @@ export function QuoteSearchModal(): JSXElement {
           },
 
           execFn: async ({ min, max }) => {
+            if (min > max) {
+              return {
+                status: "notice",
+                message: "Minimum length cannot be greater than maximum length",
+              };
+            }
             setCustomFilterMin(min);
             setCustomFilterMax(max);
             setHasCustomFilter(true);
+            setAwaitingCustomFilter(false);
             return { status: "success", showNotification: false };
           },
         });
       }
     }),
+  );
+
+  createEffectOn(
+    () => isModalOpen("SimpleModal"),
+    (open, prevOpen) => {
+      if (prevOpen === true && !open && awaitingCustomFilter()) {
+        setAwaitingCustomFilter(false);
+        if (!hasCustomFilter()) {
+          setLengthFilter((prev) => prev.filter((v) => v !== "4"));
+        }
+      }
+    },
   );
 
   const handleBeforeShow = (isChained: boolean): void => {
@@ -390,6 +407,7 @@ export function QuoteSearchModal(): JSXElement {
     setLengthFilter([]);
     setShowFavoritesOnly(false);
     setHasCustomFilter(false);
+    setAwaitingCustomFilter(false);
   };
 
   const handleAfterShow = async (): Promise<void> => {
