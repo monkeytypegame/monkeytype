@@ -1,23 +1,34 @@
-import { Accessor, createEffect, createResource, Resource } from "solid-js";
-import { promiseWithResolvers } from "../utils/misc";
+import {
+  Accessor,
+  createEffect,
+  createResource,
+  createRoot,
+  Resource,
+} from "solid-js";
 
 export function useResourceWithPromise<TSource, TData>(
   source: Accessor<TSource>,
   loader: (source: TSource) => Promise<TData>,
-): [Resource<TData>, { promise: Promise<void>; reset: () => void }] {
+): [Resource<TData>, () => Promise<TData | undefined>] {
   const [resource] = createResource(source, loader);
-  const { promise, reset, resolve, reject } = promiseWithResolvers();
 
-  createEffect(() => {
-    const state = resource.state;
-    reset();
-    if (state === "ready") {
-      resolve();
-    }
-    if (state === "errored") {
-      reject(new Error("failed to fetch resource"));
-    }
-  });
+  const waitForReady = async (): Promise<TData | undefined> =>
+    new Promise((resolve, reject) => {
+      createRoot((dispose) => {
+        createEffect(() => {
+          // A newer request can supersede an in-flight load. Keep waiting
+          // until Solid settles the current resource.
+          if (resource.state === "ready") {
+            const value = resource();
+            dispose();
+            resolve(value);
+          } else if (resource.state === "errored") {
+            dispose();
+            reject(new Error("failed to fetch resource"));
+          }
+        });
+      });
+    });
 
-  return [resource, { promise, reset }];
+  return [resource, waitForReady];
 }

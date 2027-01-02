@@ -286,7 +286,7 @@ const getInputLayout = createRoot(() =>
   }),
 );
 
-const [inputLayoutObject, inputLayoutPromise] = createRoot(() =>
+const [, waitForInputLayout] = createRoot(() =>
   useResourceWithPromise(getInputLayout, async (layout) => {
     const result = await getLayout(layout.layout);
     if (layout.isMirrored) {
@@ -296,7 +296,7 @@ const [inputLayoutObject, inputLayoutPromise] = createRoot(() =>
   }),
 );
 
-const [keymapLayoutObject, keymapLayoutPromise] = createRoot(() =>
+const [keymapLayoutObject, waitForKeymapLayout] = createRoot(() =>
   useResourceWithPromise(getKeymapLayout, async (layout) => {
     const result = await getLayout(layout.layout);
     if (layout.isMirrored) {
@@ -309,8 +309,7 @@ export { keymapLayoutObject };
 
 /** The keymap layout, once loaded. Throws if loading failed. */
 export async function loadKeymapLayout(): Promise<LayoutObject> {
-  await keymapLayoutPromise.promise;
-  const result = keymapLayoutObject();
+  const result = await waitForKeymapLayout();
   if (result === undefined) {
     throw new Error("Failed to load keymap layout");
   }
@@ -319,8 +318,7 @@ export async function loadKeymapLayout(): Promise<LayoutObject> {
 
 /** The layout typed with, once loaded. Throws if loading failed. */
 export async function loadInputLayout(): Promise<LayoutObject> {
-  await inputLayoutPromise.promise;
-  const result = inputLayoutObject();
+  const result = await waitForInputLayout();
   if (result === undefined) {
     throw new Error("Failed to load input layout");
   }
