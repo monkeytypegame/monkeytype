@@ -45,7 +45,7 @@
     "ioredis": "4.28.5",
     "jose": "6.3.1",
     "lru-cache": "11.5.1",
-    "mjml": "4.15.0",
+    "mjml": "5.0.0",
     "mongodb": "6.3.0",
     "mustache": "4.2.0",
     "nodemailer": "9.0.1",
