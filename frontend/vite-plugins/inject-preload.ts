@@ -6,7 +6,8 @@ export function injectPreload(): Plugin {
   const base = UnpluginInjectPreload({
     files: [
       {
-        outputMatch: /css\/.*\.css$/,
+        // skip stylesheets that belong only to standalone html entries
+        outputMatch: /css\/(?!email\.|standalone\.).*\.css$/,
         attributes: {
           as: "style",
           type: "text/css",
