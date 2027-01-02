@@ -640,7 +640,10 @@ function calcTimeTyping(result: ResultMinified): number {
   } else if (result.restartCount !== undefined && result.restartCount > 0) {
     tt += (tt / 4) * result.restartCount;
   }
-  return tt;
+  if (result.afkDuration !== undefined) {
+    tt -= result.afkDuration;
+  }
+  return Math.max(0, tt);
 }
 
 // oxlint-disable-next-line typescript/explicit-function-return-type
@@ -831,3 +834,5 @@ export async function getSecondsTypedSinceOnce(since: number): Promise<number> {
     totals.testDuration + totals.incompleteTestSeconds - totals.afkDuration
   );
 }
+
+export const __testing = { calcTimeTyping };
