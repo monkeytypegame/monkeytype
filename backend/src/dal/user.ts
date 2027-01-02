@@ -1152,11 +1152,6 @@ export async function updateStreak(
 
   streak.lastResultTimestamp = timestamp;
 
-  if (user.streak?.hourOffset === 0) {
-    // todo this needs to be removed after a while
-    delete streak.hourOffset;
-  }
-
   await getUsersCollection().updateOne({ uid }, { $set: { streak } });
 
   return streak.length;
@@ -1166,15 +1161,27 @@ export async function setStreakHourOffset(
   uid: string,
   hourOffset: number,
 ): Promise<void> {
-  await getUsersCollection().updateOne(
-    { uid },
+  const { streak } = await getPartialUser(uid, "set streak hour offset", [
+    "streak",
+  ]);
+  const lastResultTimestamp = streak?.lastResultTimestamp ?? 0;
+  // the days shift with the offset, which must not end a streak that is going
+  const isOngoing =
+    isToday(lastResultTimestamp) || isYesterday(lastResultTimestamp);
+
+  const { matchedCount } = await getUsersCollection().updateOne(
+    // saving a result stores null while there is no offset
+    { uid, "streak.hourOffset": { $not: { $type: "number" } } },
     {
       $set: {
         "streak.hourOffset": hourOffset,
-        "streak.lastResultTimestamp": Date.now(),
+        ...(isOngoing && { "streak.lastResultTimestamp": Date.now() }),
       },
     },
   );
+  if (matchedCount === 0) {
+    throw new MonkeyError(403, "Streak hour offset already set");
+  }
 }
 
 export async function setBanned(uid: string, banned: boolean): Promise<void> {
