@@ -161,6 +161,7 @@ export type FindUsersResponse = z.infer<typeof FindUsersResponseSchema>;
 export const FindUsersQuerySchema = z
   .object({
     value: z.string().trim().min(1).max(128),
+    /** also finds a part of the name or email, but not of an id */
     partial: z.boolean().default(false),
   })
   .strict();

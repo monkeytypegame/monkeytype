@@ -1,3 +1,5 @@
+import type { AdminUserSummary } from "@monkeytype/contracts/admin";
+
 import AsyncContent from "@frontend/components/common/AsyncContent";
 import { DiscordAvatar } from "@frontend/components/common/DiscordAvatar";
 import { JSXElement, Show } from "solid-js";
@@ -13,6 +15,17 @@ import {
   UserSearch,
 } from "../components/UserSearch";
 import { useLoad } from "../lib/query";
+
+// the same way as the search, which ignores case and accents
+const startsWith = (users: AdminUserSummary[]): boolean => {
+  const value = getSearch() ?? "";
+  return users.every(
+    ({ name }) =>
+      name
+        .slice(0, value.length)
+        .localeCompare(value, "en", { sensitivity: "base" }) === 0,
+  );
+};
 
 export function UsersPage(): JSXElement {
   const users = useLoad(
@@ -30,7 +43,7 @@ export function UsersPage(): JSXElement {
             <>
               <Show when={!usersData().isExact && usersData().users.length > 0}>
                 <div class="text-sub">
-                  {`No exact match. These contain "${getSearch()}":`}
+                  {`No exact match. These ${startsWith(usersData().users) ? "start with" : "contain"} "${getSearch()}":`}
                 </div>
               </Show>
               <DataTable

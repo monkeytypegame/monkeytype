@@ -89,13 +89,12 @@ import { assertConfirmed, startConfirmation } from "./admin-access";
 export async function findUsers(
   req: MonkeyRequest<FindUsersQuery>,
 ): Promise<FindUsersResponse> {
+  const { value, partial } = req.query;
   return new MonkeyResponse(
     "Users retrieved",
-    await UserDal.findUsers(
-      ["name", "discordId", "uid"],
-      req.query.value,
-      req.query.partial,
-    ),
+    partial
+      ? await UserDal.findUsersByPartOfName(value)
+      : await UserDal.findUsers(["name", "discordId", "uid"], value),
   );
 }
 
@@ -103,7 +102,9 @@ export async function findUsersByEmail(
   req: MonkeyRequest<undefined, FindUsersByEmailRequest>,
 ): Promise<FindUsersResponse> {
   const { value, partial } = req.body;
-  const users = await UserDal.findUsers(["email"], value, partial);
+  const users = partial
+    ? await UserDal.findUsersByPartOfEmail(value)
+    : await UserDal.findUsers(["email"], value);
   // tells whose email it is, so it's logged, but without the email
   void addAuditEntry(req.ctx, {
     action: "findUsersByEmail",
@@ -411,7 +412,7 @@ export async function setEmail(
   const email = req.body.email.toLowerCase();
   const user = await UserDal.getPartialUser(uid, "set email", ["email"]);
 
-  const sameEmail = await UserDal.findUsers(["email"], email, false);
+  const sameEmail = await UserDal.findUsers(["email"], email);
   if (sameEmail.some((it) => it.uid !== uid)) throw emailInUse();
   await getExistingAuthUser(uid);
 

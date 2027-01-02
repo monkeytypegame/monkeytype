@@ -20,5 +20,17 @@ the panel only shows what the signed in admin's level allows.
   has to be allowed to read and write it.
 - `node dist/cli/admin-invite.js <name>` creates the first owner, or a new one
   if every owner lost their passkey or got locked out.
+- Searching for users needs these indexes, or it reads every user. Create them in
+  `mongosh`, on the main database:
+  ```js
+  // the search asks for this one by its name
+  db.users.createIndex({ name: 1 }, { name: "name_plain" });
+  db.users.createIndex(
+    { discordId: 1 },
+    { partialFilterExpression: { discordId: { $exists: true } } },
+  );
+  ```
+  It also uses the ones on `uid`, `email` and `name` with the collation
+  `{ locale: "en", strength: 1 }`.
 - The deploy page needs `GITHUB_DEPLOY_TOKEN`. The keys of the servers are in the
   infrastructure repo, whose readme has the setup.

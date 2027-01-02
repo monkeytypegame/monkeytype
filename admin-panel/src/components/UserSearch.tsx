@@ -41,7 +41,7 @@ const findExact = async (value: string): Promise<AdminUserSummary[]> =>
     staleTime: 10_000,
   });
 
-/** Exact matches, or if there are none, everyone who contains it. */
+/** Exact matches, or if there are none, the API looks for a part of a name. */
 export async function loadUsers(): Promise<{
   users: AdminUserSummary[];
   isExact: boolean;

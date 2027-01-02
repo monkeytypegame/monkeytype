@@ -22,8 +22,9 @@ describe("database access of the admin panel", () => {
     await UserTestData.createUser({ name: `${prefix}xb` });
 
     const find = async (value: string, partial: boolean): Promise<string[]> =>
-      (
-        await UserDal.findUsers(["name", "discordId", "uid"], value, partial)
+      (partial
+        ? await UserDal.findUsersByPartOfName(value)
+        : await UserDal.findUsers(["name", "discordId", "uid"], value)
       ).map((it) => it.name);
 
     expect(await find(`${prefix.toUpperCase()}.A`, false)).toEqual([a.name]);
@@ -31,12 +32,29 @@ describe("database access of the admin panel", () => {
     expect(await find(prefix.toUpperCase(), true)).toHaveLength(2);
     expect(await find(a.uid, false)).toEqual([a.name]);
     expect(await find(discordId, false)).toEqual([a.name]);
-    expect(await find(discordId.slice(0, -2), true)).toEqual([a.name]);
+    // people paste whole ids
+    expect(await find(discordId.slice(0, -2), true)).toEqual([]);
     // only when asked for
     expect(await find(`${prefix}@example.com`, false)).toEqual([]);
     expect(
-      await UserDal.findUsers(["email"], `${prefix}@example.com`, false),
+      await UserDal.findUsers(["email"], `${prefix}@example.com`),
     ).toMatchObject([{ uid: a.uid, discordAvatar: "avatar" }]);
+    expect(
+      await UserDal.findUsersByPartOfEmail(`${prefix.toUpperCase()}@ex`),
+    ).toMatchObject([{ uid: a.uid }]);
+    // only in the middle of the name, if none starts with it
+    expect(await find(`${prefix.slice(1)}.`, true)).toEqual([a.name]);
+    // also with the index that it has on prod
+    const index = await UserDal.getUsersCollection().createIndex(
+      { name: 1 },
+      { name: "name_plain" },
+    );
+    expect(await find(`${prefix.slice(1)}.`, true)).toEqual([a.name]);
+    await UserDal.getUsersCollection().dropIndex(index);
+    await UserTestData.createUser({ name: `${prefix.slice(1)}.b` });
+    expect(await find(`${prefix.slice(1)}.`, true)).toEqual([
+      `${prefix.slice(1)}.b`,
+    ]);
     // not a pattern
     expect(await find(`${prefix}.`, true)).toEqual([a.name]);
   });

@@ -7,7 +7,9 @@ import {
   Long,
   type UpdateFilter,
   type Filter,
-  type FindCursor,
+  type CollationOptions,
+  type FindOptions,
+  MongoServerError,
 } from "mongodb";
 import { flattenObjectDeep, isPlainObject, WithObjectId } from "../utils/misc";
 import { getCachedConfiguration } from "../init/configuration";
@@ -288,10 +290,13 @@ export async function getPartialUser<K extends keyof DBUser>(
   return partialUser;
 }
 
+// same as the index
+const NAME_COLLATION: CollationOptions = { locale: "en", strength: 1 };
+
 export async function findByName(name: string): Promise<DBUser | undefined> {
   const found = await getUsersCollection().findOne(
     { name },
-    { collation: { locale: "en", strength: 1 } },
+    { collation: NAME_COLLATION },
   );
 
   return found ?? undefined;
@@ -1404,16 +1409,86 @@ type FoundUser = Pick<
 const MAX_FOUND_USERS = 25;
 const MAX_TIME_EXPIRED = 50;
 
-/**
- * Finds users by the value of any of the fields.
- * @param partial also finds users that only have it somewhere in a field
- */
+/** Finds users who have exactly this value in any of the fields. */
 export async function findUsers(
   fields: UserSearchField[],
   value: string,
-  partial: boolean,
 ): Promise<FoundUser[]> {
-  const { data, error } = await tryCatch(queryUsers(fields, value, partial));
+  // one query each, because only the name's index has a collation
+  const found = await Promise.all(
+    possibleFields(fields, value).map(async (field) =>
+      queryUsers(
+        { [field]: value },
+        field === "name" ? { collation: NAME_COLLATION } : {},
+      ),
+    ),
+  );
+  return [...new Map(found.flat().map((it) => [it.uid, it])).values()];
+}
+
+/**
+ * Finds users whose name starts with the value, or if there are none, contains
+ * it. Looking for the start is a lot faster, because the index is sorted.
+ */
+export async function findUsersByPartOfName(
+  value: string,
+): Promise<FoundUser[]> {
+  const starting = await queryUsers(
+    // nothing sorts after \uffff
+    { name: { $gte: value, $lt: `${value}\uffff` } },
+    { collation: NAME_COLLATION },
+  );
+  return starting.length > 0 ? starting : await findUsersByMiddleOfName(value);
+}
+
+/** see the readme of the admin panel */
+const PLAIN_NAME_INDEX = "name_plain";
+const BAD_HINT = 2;
+
+async function findUsersByMiddleOfName(value: string): Promise<FoundUser[]> {
+  const filter = { name: contains(value) };
+  try {
+    // mongo prefers the one with the collation, which has to open every user
+    return await queryUsers(filter, { hint: PLAIN_NAME_INDEX });
+  } catch (e) {
+    if (e instanceof MongoServerError && e.code === BAD_HINT) {
+      // there is no such index, like on a local database
+      return await queryUsers(filter);
+    }
+    throw e;
+  }
+}
+
+export async function findUsersByPartOfEmail(
+  value: string,
+): Promise<FoundUser[]> {
+  return queryUsers({ email: contains(value) });
+}
+
+/** Reads the whole index of the field, or every user if it has none. */
+const contains = (value: string): { $regex: string; $options: string } => ({
+  $regex: value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+  $options: "i",
+});
+
+async function queryUsers(
+  filter: Filter<DBUser>,
+  options: Pick<FindOptions, "collation" | "hint"> = {},
+): Promise<FoundUser[]> {
+  const query = getUsersCollection()
+    .find(filter, options)
+    .project<FoundUser>({
+      _id: 0,
+      uid: 1,
+      name: 1,
+      banned: 1,
+      discordId: 1,
+      discordAvatar: 1,
+      addedAt: 1,
+    })
+    .limit(MAX_FOUND_USERS)
+    .maxTimeMS(10_000);
+  const { data, error } = await tryCatch(query.toArray());
   if (error === null) return data;
   if ("code" in error && error.code === MAX_TIME_EXPIRED) {
     throw new MonkeyError(503, "The search took too long, try the full name");
@@ -1421,49 +1496,7 @@ export async function findUsers(
   throw error;
 }
 
-async function queryUsers(
-  fields: UserSearchField[],
-  value: string,
-  partial: boolean,
-): Promise<FoundUser[]> {
-  const find = (filter: Filter<DBUser>): FindCursor<FoundUser> =>
-    getUsersCollection()
-      .find(filter)
-      .project<FoundUser>({
-        _id: 0,
-        uid: 1,
-        name: 1,
-        banned: 1,
-        discordId: 1,
-        discordAvatar: 1,
-        addedAt: 1,
-      })
-      .limit(MAX_FOUND_USERS)
-      .maxTimeMS(10_000);
-
-  if (partial) {
-    const condition = {
-      $regex: value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
-      $options: "i",
-    };
-    return await find({
-      $or: fields.map((field) => ({ [field]: condition })),
-    }).toArray();
-  }
-
-  // one query each, because only the name's index has a collation
-  const found = await Promise.all(
-    possibleFields(fields, value).map(async (field) => {
-      const query = find({ [field]: value });
-      // same as the index, see findByName
-      if (field === "name") query.collation({ locale: "en", strength: 1 });
-      return query.toArray();
-    }),
-  );
-  return [...new Map(found.flat().map((it) => [it.uid, it])).values()];
-}
-
-/** Discord ids have no index, so only look for them if it could be one. */
+/** Only look for a discord id if it could be one. */
 function possibleFields(
   fields: UserSearchField[],
   value: string,
