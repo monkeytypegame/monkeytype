@@ -388,6 +388,7 @@ export const LanguageGroups: Record<string, Language[]> = {
   kokanu: ["kokanu", "likanu"],
   lao: ["lao"],
   sindhi: ["sindhi"],
+  somali: ["somali"],
 };
 
 export type LanguageGroupName = keyof typeof LanguageGroups;
