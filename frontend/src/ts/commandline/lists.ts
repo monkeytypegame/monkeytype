@@ -15,6 +15,7 @@ import ThemesCommands from "./lists/themes";
 import LoadChallengeCommands from "./lists/load-challenge";
 
 import { getConfig } from "../config/store";
+import { toggleCleanMode } from "../states/clean-mode";
 import { setConfig } from "../config/setters";
 import { randomizeTheme } from "../theme";
 import { showModal } from "../states/modals";
@@ -43,6 +44,13 @@ const adsCommands = buildCommands("ads");
 export const commands: CommandsSubgroup = {
   title: "",
   list: [
+    {
+      id: "toggleCleanMode",
+      display: "Toggle clean test view",
+      alias: "minimal focus",
+      fa: { icon: "fa-eye-slash" },
+      exec: toggleCleanMode,
+    },
     //result
     ...ResultScreenCommands,
 
