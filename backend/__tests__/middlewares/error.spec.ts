@@ -120,6 +120,25 @@ describe("error middleware", () => {
     expect(insertOneMock).not.toHaveBeenCalled();
   });
 
+  it("handles a too large body as client error and logs its size", async () => {
+    const error = Object.assign(new Error("request entity too large"), {
+      name: "PayloadTooLargeError",
+      type: "entity.too.large",
+      length: 146298,
+    });
+
+    await errorHandlingMiddleware(error, request(), res, vi.fn());
+
+    expect(res.status).toHaveBeenCalledWith(413);
+    expect(warningMock).toHaveBeenCalledExactlyOnceWith(
+      expect.stringMatching(
+        /^Error: PayloadTooLargeError: request entity too large \(146298 bytes\)\t413 GET /,
+      ),
+    );
+    expect(errorMock).not.toHaveBeenCalled();
+    expect(insertOneMock).not.toHaveBeenCalled();
+  });
+
   it("logs 503 as error", async () => {
     await errorHandlingMiddleware(
       new MonkeyError(503, "Down"),
