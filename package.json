@@ -43,6 +43,7 @@
     "hotfix-fe": "monkeytype-release --hotfix --fe",
     "hotfix-be": "monkeytype-release --hotfix --be",
     "hotfix-dry": "monkeytype-release --hotfix --dry",
+    "deploy-anticheat": "./packages/release/bin/deployAnticheat.sh",
     "format-check": "oxfmt . --check",
     "format-fix": "oxfmt .",
     "lint-styles": "stylelint \"**/*.{scss,css}\"",

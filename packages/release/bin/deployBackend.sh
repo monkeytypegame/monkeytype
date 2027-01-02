@@ -6,10 +6,13 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # Source the .env file from the parent directory of the script's directory
 source "$SCRIPT_DIR/../.env"
 
-echo "Running $BE_SCRIPT_PATH on $BE_HOST with user $BE_USER"
+# Pass any arguments on to the remote script
+BE_COMMAND="$BE_SCRIPT_PATH${*:+ $*}"
+
+echo "Running $BE_COMMAND on $BE_HOST with user $BE_USER"
 
 # Connect to SSH and execute remote script
-ssh_output=$(ssh "$BE_USER@$BE_HOST" "$BE_SCRIPT_PATH")
+ssh_output=$(ssh "$BE_USER@$BE_HOST" "$BE_COMMAND")
 
 # Capture the exit code of the SSH command
 exit_code=$?
