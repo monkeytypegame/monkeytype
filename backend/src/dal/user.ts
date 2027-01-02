@@ -19,7 +19,6 @@ import {
   MonkeyMail,
   UserInventory,
   UserProfileDetails,
-  UserQuoteRatings,
   UserStreak,
   ResultFilters,
   UserTag,
@@ -34,6 +33,7 @@ import {
   PersonalBests,
 } from "@monkeytype/schemas/shared";
 import { addImportantLog } from "./logs";
+import { Language } from "@monkeytype/schemas/languages";
 import { Result as ResultType } from "@monkeytype/schemas/results";
 import { Configuration } from "@monkeytype/schemas/configuration";
 import { isToday, isYesterday } from "@monkeytype/util/date-and-time";
@@ -227,16 +227,22 @@ export async function optOutOfLeaderboards(uid: string): Promise<void> {
   );
 }
 
-export async function updateQuoteRatings(
+/** @returns the rating it replaced, undefined if there was none */
+export async function setQuoteRating(
   uid: string,
-  quoteRatings: UserQuoteRatings,
-): Promise<boolean> {
-  await updateUser(
+  language: Language,
+  quoteId: number,
+  rating: number,
+): Promise<number | undefined> {
+  const previous = await getUsersCollection().findOneAndUpdate(
     { uid },
-    { $set: { quoteRatings } },
-    { stack: "update quote ratings" },
+    [{ $set: { [`quoteRatings.${language}.${quoteId}`]: rating } }],
+    { projection: { quoteRatings: 1 }, returnDocument: "before" },
   );
-  return true;
+  if (previous === null) {
+    throw new MonkeyError(404, "User not found", "set quote rating");
+  }
+  return previous.quoteRatings?.[language]?.[quoteId];
 }
 
 export async function updateEmail(

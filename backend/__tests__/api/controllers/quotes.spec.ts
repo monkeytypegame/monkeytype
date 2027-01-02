@@ -570,15 +570,11 @@ describe("QuotesController", () => {
     });
   });
   describe("submitRating", () => {
-    const updateQuotesRatingsMock = vi.spyOn(UserDal, "updateQuoteRatings");
+    const setQuoteRatingMock = vi.spyOn(UserDal, "setQuoteRating");
     const submitQuoteRating = vi.spyOn(QuoteRatingsDal, "submit");
 
     beforeEach(() => {
-      getPartialUserMock
-        .mockClear()
-        .mockResolvedValue({ quoteRatings: null } as any);
-
-      updateQuotesRatingsMock.mockClear().mockResolvedValue({} as any);
+      setQuoteRatingMock.mockClear().mockResolvedValue(undefined);
       submitQuoteRating.mockClear().mockResolvedValue();
     });
     it("should submit new rating", async () => {
@@ -601,18 +597,19 @@ describe("QuotesController", () => {
         data: null,
       });
 
-      expect(submitQuoteRating).toHaveBeenCalledWith(23, "english", 4, false);
+      expect(submitQuoteRating).toHaveBeenCalledWith(
+        23,
+        "english",
+        4,
+        undefined,
+      );
 
-      expect(updateQuotesRatingsMock).toHaveBeenCalledWith(uid, {
-        english: { "23": 4 },
-      });
+      expect(setQuoteRatingMock).toHaveBeenCalledWith(uid, "english", 23, 4);
     });
     it("should update existing rating", async () => {
       //GIVEN
 
-      getPartialUserMock.mockClear().mockResolvedValue({
-        quoteRatings: { german: { "4": 1 }, english: { "5": 5, "23": 4 } },
-      } as any);
+      setQuoteRatingMock.mockResolvedValue(4);
 
       //WHEN
       const { body } = await mockApp
@@ -631,20 +628,15 @@ describe("QuotesController", () => {
         data: null,
       });
 
-      expect(submitQuoteRating).toHaveBeenCalledWith(23, "english", -2, true);
+      expect(submitQuoteRating).toHaveBeenCalledWith(23, "english", 2, 4);
 
-      expect(updateQuotesRatingsMock).toHaveBeenCalledWith(uid, {
-        german: { "4": 1 },
-        english: { "5": 5, "23": 2 },
-      });
+      expect(setQuoteRatingMock).toHaveBeenCalledWith(uid, "english", 23, 2);
     });
 
     it("should update existing rating with same rating", async () => {
       //GIVEN
 
-      getPartialUserMock.mockClear().mockResolvedValue({
-        quoteRatings: { german: { "4": 1 }, english: { "5": 5, "23": 4 } },
-      } as any);
+      setQuoteRatingMock.mockResolvedValue(4);
 
       //WHEN
       const { body } = await mockApp
@@ -663,12 +655,9 @@ describe("QuotesController", () => {
         data: null,
       });
 
-      expect(submitQuoteRating).toHaveBeenCalledWith(23, "english", 0, true);
+      expect(submitQuoteRating).toHaveBeenCalledWith(23, "english", 4, 4);
 
-      expect(updateQuotesRatingsMock).toHaveBeenCalledWith(uid, {
-        german: { "4": 1 },
-        english: { "5": 5, "23": 4 },
-      });
+      expect(setQuoteRatingMock).toHaveBeenCalledWith(uid, "english", 23, 4);
     });
 
     it("should fail with missing mandatory parameter", async () => {
