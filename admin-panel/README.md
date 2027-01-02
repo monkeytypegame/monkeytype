@@ -54,6 +54,8 @@ the panel only shows what the signed in admin's level allows.
   ```js
   db.getSiblingDB("monkeytype-admin-panel").getCollection("admin-accounts").findOne();
   ```
+- If the user in `DB_URI` is limited to single collections, the panel needs two more in
+  the main database: `job-runs` (find, insert, update) and `links` (also remove).
 - `node dist/cli/admin-invite.js <name>` creates the first owner, or a new one
   if every owner lost their passkey or got locked out.
 - Searching for users needs these indexes, or it reads every user. Create them in
