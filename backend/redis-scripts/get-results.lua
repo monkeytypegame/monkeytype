@@ -64,7 +64,8 @@ if user_ids_csv ~= "" then
 
 else
 -- global leaderboard
-    local scores_in_range = redis_call('ZRANGE', leaderboard_scores_key, min_rank, max_rank, 'REV')
+    -- not min_rank and max_rank: Lua writes big numbers as 1e+17, which redis rejects
+    local scores_in_range = redis_call('ZRANGE', leaderboard_scores_key, ARGV[1], ARGV[2], 'REV')
     min_score = redis_call('ZRANGE', leaderboard_scores_key, 0, 0, 'WITHSCORES')
     count = redis_call('ZCARD', leaderboard_scores_key)
 

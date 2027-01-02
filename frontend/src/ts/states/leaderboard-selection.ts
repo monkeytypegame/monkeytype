@@ -1,5 +1,6 @@
 import { LanguageSchema } from "@monkeytype/schemas/languages";
 import { ModeSchema } from "@monkeytype/schemas/shared";
+import { MAX_PAGE_NUMBER } from "@monkeytype/schemas/util";
 import { z } from "zod";
 import { createLocalStorageSignal } from "../hooks/createLocalStorageSignal";
 
@@ -42,8 +43,14 @@ export const LeaderboardSearchSchema = z.object({
   yesterday: SearchFlagSchema,
   lastWeek: SearchFlagSchema,
   friendsOnly: SearchFlagSchema,
-  /** 1-based */
-  page: z.coerce.number().int().min(1).optional().catch(undefined),
+  /** 1-based, capped so that the api accepts it and the page after it */
+  page: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .transform((page) => Math.min(page, MAX_PAGE_NUMBER))
+    .optional()
+    .catch(undefined),
   /** jump to the page containing the user once their rank is known */
   goToUserPage: SearchFlagSchema,
 });

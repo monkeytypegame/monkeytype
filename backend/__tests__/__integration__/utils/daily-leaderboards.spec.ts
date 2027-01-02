@@ -211,6 +211,21 @@ describe("Daily Leaderboards", () => {
         });
       });
 
+      it("gets no results for a huge page", async () => {
+        //GIVEN
+        await givenResult({ wpm: 20 });
+
+        //WHEN
+        const results = await lb.getResults(
+          Number.MAX_SAFE_INTEGER,
+          50,
+          dailyLeaderboardsConfig,
+          true,
+        );
+        //THEN
+        expect(results).toEqual({ count: 1, minWpm: 20, entries: [] });
+      });
+
       it("gets result without premium", async () => {
         //GIVEN
         const user1 = await givenResult({ wpm: 50, isPremium: true });
