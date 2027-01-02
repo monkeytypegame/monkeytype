@@ -9,6 +9,11 @@ import { createMemo, For, JSXElement, Show } from "solid-js";
 import { getConfig } from "../../../config/store";
 import { showPbTablesModal } from "../../../states/pb-tables-modal";
 import {
+  getTestActivity,
+  toTestActivityDays,
+  TestActivityDay,
+} from "../../../states/test-activity";
+import {
   formatAccuracy,
   formatPercentage,
   formatRank,
@@ -24,6 +29,15 @@ export function UserProfile(props: {
   profile: DeepReadonly<UserProfileType>;
   isAccountPage?: true;
 }): JSXElement {
+  // the account page follows the live activity state (this session's tests,
+  // past years merged in on demand); a profile uses its downloaded days
+  const days = createMemo<TestActivityDay[] | undefined>(() =>
+    props.isAccountPage
+      ? getTestActivity()
+      : props.profile.testActivity !== undefined
+        ? toTestActivityDays(props.profile.testActivity)
+        : undefined,
+  );
   return (
     <div class="grid w-full gap-8">
       <UserDetails
@@ -58,12 +72,7 @@ export function UserProfile(props: {
         </span>
       </Show>
 
-      <ActivityCalendar
-        testActivity={
-          props.isAccountPage ? undefined : props.profile.testActivity
-        }
-        isAccountPage={props.isAccountPage}
-      />
+      <ActivityCalendar days={days()} isAccountPage={props.isAccountPage} />
     </div>
   );
 }

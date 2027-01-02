@@ -1,21 +1,10 @@
 import { UTCDateMini } from "@date-fns/utc/date/mini";
 import {
   addDays,
-  Day,
   differenceInDays,
-  differenceInWeeks,
-  eachMonthOfInterval,
-  endOfMonth,
-  endOfYear,
-  format,
   isBefore,
   isSameDay,
-  nextDay,
-  previousDay,
   startOfDay,
-  startOfMonth,
-  startOfYear,
-  subWeeks,
 } from "date-fns";
 import { TestActivity } from "@monkeytype/schemas/users";
 import { createMemo, createRoot, createSignal } from "solid-js";
@@ -31,27 +20,6 @@ import { showErrorNotification } from "./notifications";
 export type TestActivityDay = {
   date: Date;
   tests: number;
-};
-
-/** The days shown by one calendar, from `start` to `end` (UTC days). */
-export type TestActivityCalendar = {
-  start: Date;
-  end: Date;
-  firstDayOfWeek: Day;
-  /** One entry per day from `start` to `end`. */
-  days: TestActivityDay[];
-};
-
-export type TestActivityLevel = "filler" | "0" | "1" | "2" | "3" | "4";
-
-export type TestActivityCell = {
-  level: TestActivityLevel;
-  label?: string;
-};
-
-export type TestActivityMonth = {
-  text: string;
-  weeks: number;
 };
 
 // --- State ---
@@ -163,7 +131,7 @@ createRoot(() => {
   });
 });
 
-// --- Calendars ---
+// --- Helpers ---
 
 /** The current year in UTC, the timezone of the activity days. */
 export function getCurrentYear(): number {
@@ -180,148 +148,4 @@ export function toTestActivityDays({
     date: addDays(end, i - testsByDays.length + 1),
     tests: tests ?? 0,
   }));
-}
-
-/** The last 52 weeks up to today (UTC), starting on `firstDayOfWeek`. */
-export function getLast12MonthsCalendar(
-  days: readonly TestActivityDay[],
-  firstDayOfWeek: Day,
-): TestActivityCalendar {
-  const end = startOfDay(new UTCDateMini());
-  //show the last 52 weeks. Not using one year to avoid the graph to show 54 weeks
-  let start = addDays(subWeeks(end, 52), 1);
-  if (start.getDay() !== firstDayOfWeek) {
-    start = previousDay(start, firstDayOfWeek);
-  }
-  return buildCalendar(days, start, end, firstDayOfWeek);
-}
-
-/**
- * The full UTC `year`. Undefined for past years without data; the current year
- * has a calendar before its first test.
- */
-export function getYearCalendar(
-  days: readonly TestActivityDay[],
-  year: number,
-  firstDayOfWeek: Day,
-): TestActivityCalendar | undefined {
-  const start = startOfYear(new UTCDateMini(Date.UTC(year, 0, 1)));
-  const end = startOfDay(endOfYear(start));
-  const isCurrentYear = year === getCurrentYear();
-  if (!isCurrentYear && !days.some((it) => it.date.getFullYear() === year)) {
-    return undefined;
-  }
-  return buildCalendar(days, start, end, firstDayOfWeek);
-}
-
-function buildCalendar(
-  days: readonly TestActivityDay[],
-  start: Date,
-  end: Date,
-  firstDayOfWeek: Day,
-): TestActivityCalendar {
-  const tests = new Map(days.map((it) => [it.date.valueOf(), it.tests]));
-  const result: TestActivityDay[] = [];
-  for (let date = start; !isBefore(end, date); date = addDays(date, 1)) {
-    result.push({ date, tests: tests.get(date.valueOf()) ?? 0 });
-  }
-  return { start, end, firstDayOfWeek, days: result };
-}
-
-export function getMonths(calendar: TestActivityCalendar): TestActivityMonth[] {
-  const { firstDayOfWeek } = calendar;
-  const lastDayOfWeek = ((firstDayOfWeek + 6) % 7) as Day;
-  const months = eachMonthOfInterval({
-    start: calendar.start,
-    end: calendar.end,
-  });
-  const results: TestActivityMonth[] = [];
-
-  for (let i = 0; i < months.length; i++) {
-    const month = months[i] as Date;
-    let start = i === 0 ? calendar.start : startOfMonth(month);
-    let end = i === months.length - 1 ? calendar.end : endOfMonth(start);
-
-    if (start.getDay() !== firstDayOfWeek) {
-      start =
-        i === 0
-          ? previousDay(start, firstDayOfWeek)
-          : nextDay(start, firstDayOfWeek);
-    }
-    if (end.getDay() !== lastDayOfWeek) {
-      end = nextDay(end, lastDayOfWeek);
-    }
-
-    const weeks = differenceInWeeks(end, start, { roundingMethod: "ceil" });
-    if (weeks > 2) {
-      results.push({
-        text: format(month, "MMM").toLowerCase(),
-        weeks: weeks,
-      });
-    } else if (i === 0) {
-      results.push({ text: "", weeks: weeks });
-    }
-  }
-  return results;
-}
-
-/** The calendar's cells, with fillers to complete the first and last week. */
-export function getCells(calendar: TestActivityCalendar): TestActivityCell[] {
-  const { start, end, firstDayOfWeek } = calendar;
-  const result: TestActivityCell[] = [];
-  const buckets = getBuckets(calendar);
-  const levels = ["1", "2", "3", "4"] as const;
-  const getLevel = (tests: number): TestActivityLevel => {
-    if (tests === 0) return "0";
-    for (let b = 0; b < 4; b++) {
-      if (tests <= (buckets[b] ?? 0)) return levels[b] ?? "4";
-    }
-    return "4";
-  };
-
-  // position of a day in the week, 0 for `firstDayOfWeek`
-  const weekdayIndex = (date: Date): number =>
-    (date.getDay() - firstDayOfWeek + 7) % 7;
-
-  //skip weekdays in the previous month
-  for (let i = 0; i < weekdayIndex(start); i++) {
-    result.push({ level: "filler" });
-  }
-
-  for (const { date, tests } of calendar.days) {
-    const day = format(date, "EEEE dd MMM yyyy");
-    result.push({
-      level: getLevel(tests),
-      label:
-        tests > 0
-          ? `${tests} ${tests === 1 ? "test" : "tests"} on ${day}`
-          : `no activity on ${day}`,
-    });
-  }
-
-  //add weekdays missing
-  for (let i = weekdayIndex(end); i < 6; i++) {
-    result.push({ level: "filler" });
-  }
-
-  return result;
-}
-
-export function getTotalTests(calendar: TestActivityCalendar): number {
-  return calendar.days.reduce((sum, it) => sum + it.tests, 0);
-}
-
-function getBuckets(calendar: TestActivityCalendar): number[] {
-  const sorted = calendar.days
-    .map((it) => it.tests)
-    .filter((it) => it > 0)
-    .sort((a, b) => a - b);
-
-  const trimmed = sorted.slice(
-    Math.round(sorted.length * 0.1),
-    sorted.length - Math.round(sorted.length * 0.1),
-  );
-  const sum = trimmed.reduce((a, c) => a + c, 0);
-  const mid = sum / trimmed.length;
-  return [Math.floor(mid / 2), Math.round(mid), Math.round(mid * 1.5)];
 }
