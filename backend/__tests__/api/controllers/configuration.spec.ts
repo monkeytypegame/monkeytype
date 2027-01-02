@@ -259,7 +259,7 @@ describe("Configuration Controller", () => {
         await new Promise((resolve) => setTimeout(resolve, 20));
         current = structuredClone(current);
         Object.assign(current.users, changes.users);
-        Object.assign(current, { maintenance: changes.maintenance ?? false });
+        current.maintenance = changes.maintenance ?? current.maintenance;
         return true;
       });
       const patch = async (configuration: object): Promise<unknown> =>

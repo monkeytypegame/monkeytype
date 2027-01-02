@@ -27,7 +27,8 @@ export function startSession(session: Session): void {
 export function endSession(token: string): void {
   const stored = readStored();
   if (stored !== null && stored.token !== token) {
-    setSession(stored);
+    // already there if it was started in this tab
+    if (getSession()?.token !== stored.token) setSession(stored);
     return;
   }
   localStorage.removeItem(STORAGE_KEY);
