@@ -18,7 +18,6 @@ const PASSWORD = 'hun"ter\\2 secret';
 
 describe("redact", () => {
   it.each([
-    ["database login", `Invalid connection string "${DB_URI}"`],
     ["bearer header", `failed for Bearer ${JWT}`],
     ["ape key header", `failed for ApeKey ${APE_KEY}`],
     ["lowercase header", `authorization=bearer ${JWT}`],
@@ -47,6 +46,12 @@ describe("redact", () => {
     ]) {
       expect(result).not.toContain(secret);
     }
+  });
+
+  it("should remove the whole password from a connection string", () => {
+    expect(redactText(`Invalid connection string "${DB_URI}"`)).toBe(
+      'Invalid connection string "mongodb://panel:[removed]@mongo:27017"',
+    );
   });
 
   it("should remove a password from json inside of json", () => {

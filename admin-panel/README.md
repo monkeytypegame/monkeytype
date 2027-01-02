@@ -23,7 +23,8 @@ the panel only shows what the signed in admin's level allows.
   a leaked `DB_URI` isn't enough to become an admin. That user can't change or delete
   the audit log. Without `ADMIN_DB_URI` only the panel stops working, not the API.
 
-  Create the role in `mongosh`, as a user who can manage users:
+  Create the role in `mongosh`, as a user who can manage users. `panelDb` has to be
+  `<DB_NAME>-admin-panel`:
   ```js
   const panelDb = "monkeytype-admin-panel";
   const admin = db.getSiblingDB("admin");
@@ -52,10 +53,12 @@ the panel only shows what the signed in admin's level allows.
   The user in `DB_URI` must not have access. Signed in as that one, this has to fail
   with "not authorized":
   ```js
-  db.getSiblingDB("monkeytype-admin-panel").getCollection("admin-accounts").findOne();
+  const panelDb = "monkeytype-admin-panel";
+  db.getSiblingDB(panelDb).getCollection("admin-accounts").findOne();
   ```
-- If the user in `DB_URI` is limited to single collections, the panel needs two more in
-  the main database: `job-runs` (find, insert, update) and `links` (also remove).
+- If the user in `DB_URI` is limited to single collections, the panel also needs
+  these in the main database: `job-runs` (find, insert, update), `links` (find,
+  insert, update, remove), `psa` (find, insert, remove), `errors` and `logs` (find).
 - `node dist/cli/admin-invite.js <name>` creates the first owner, or a new one
   if every owner lost their passkey or got locked out.
 - Searching for users needs these indexes, or it reads every user. Create them in

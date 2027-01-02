@@ -70,14 +70,17 @@ export async function connect(): Promise<void> {
     process.exit(1);
   }
 
-  connectAdminPanel(`${DB_NAME}-admin-panel`);
+  await connectAdminPanel(`${DB_NAME}-admin-panel`);
 }
+
+const ADMIN_PANEL_RETRY_DELAY = 30_000;
 
 /**
  * Only the admin panel needs this one, so a problem with it doesn't stop the
- * API. The driver connects with the first command, and tries again if it fails.
+ * API. It tries again until it's connected, because the driver only does that
+ * by itself after it was connected once.
  */
-function connectAdminPanel(name: string): void {
+async function connectAdminPanel(name: string, isRetry = false): Promise<void> {
   const uri = process.env["ADMIN_DB_URI"];
 
   if (uri === undefined || uri === "") {
@@ -90,16 +93,35 @@ function connectAdminPanel(name: string): void {
     return;
   }
 
+  let client: MongoClient;
   try {
-    adminPanelClient = new MongoClient(uri, {
+    client = new MongoClient(uri, {
       connectTimeoutMS: 2000,
       serverSelectionTimeoutMS: 2000,
     });
-    adminPanelDb = adminPanelClient.db(name);
   } catch (error) {
     Logger.error(
       `The admin panel doesn't work, ADMIN_DB_URI is wrong: ${getErrorMessage(error)}`,
     );
+    return;
+  }
+
+  try {
+    await client.connect();
+    adminPanelClient = client;
+    adminPanelDb = client.db(name);
+    if (isRetry) Logger.success("Connected to the admin panel's database");
+  } catch (error) {
+    if (!isRetry) {
+      Logger.error(
+        `The admin panel doesn't work, its database can't be reached: ${getErrorMessage(error)}`,
+      );
+    }
+    await client.close();
+    setTimeout(
+      () => void connectAdminPanel(name, true),
+      ADMIN_PANEL_RETRY_DELAY,
+    ).unref();
   }
 }
 
