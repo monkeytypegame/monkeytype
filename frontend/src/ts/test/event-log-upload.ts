@@ -1,9 +1,12 @@
+import * as ServerConfiguration from "../ape/server-configuration";
+import { compressEventLog } from "@monkeytype/event-log/compress";
 import {
   getSavedEventLogSlot,
   needsBotCheck,
 } from "@monkeytype/event-log/util";
 import { getFunbox } from "@monkeytype/funbox";
 import type { Configuration } from "@monkeytype/schemas/configuration";
+import type { EventLog } from "@monkeytype/schemas/event-log";
 import type { CompletedEvent } from "@monkeytype/schemas/results";
 
 /**
@@ -24,4 +27,29 @@ export function mayNeedEventLog(
     getSavedEventLogSlot(result, funboxCanGetPb, savedEventLogConfig) !==
     undefined
   );
+}
+/** The compressed event log to send with the result, if the server may need it. */
+export async function getEventLogUpload(
+  result: CompletedEvent,
+  eventLog: EventLog,
+): Promise<string | undefined> {
+  let config = ServerConfiguration.get()?.results.savedEventLog;
+  if (config === undefined && !needsBotCheck(result)) {
+    try {
+      await ServerConfiguration.configurationPromise;
+      config = ServerConfiguration.get()?.results.savedEventLog;
+    } catch (e) {
+      // Without the saved log rules, avoid uploading a potentially oversized log.
+      console.error("Failed to load configuration for the event log", e);
+      return undefined;
+    }
+  }
+  if (!mayNeedEventLog(result, config)) return undefined;
+  try {
+    return await compressEventLog(eventLog);
+  } catch (e) {
+    // the server rejects a qualifying result without it, with a message
+    console.error("Failed to encode the event log", e);
+    return undefined;
+  }
 }

@@ -5,9 +5,7 @@ import {
   getPrefersArabicLazyMode,
 } from "../states/lazy-mode";
 import Ape from "../ape";
-import * as ServerConfiguration from "../ape/server-configuration";
-import { compressEventLog } from "@monkeytype/event-log/compress";
-import { mayNeedEventLog } from "./event-log-upload";
+import { getEventLogUpload } from "./event-log-upload";
 import { describeSaveFailure } from "./result-save-failure";
 import { createEffect, createMemo, createRoot, on, untrack } from "solid-js";
 import * as Strings from "../utils/strings";
@@ -93,7 +91,6 @@ import { canStartTest } from "../states/router";
 import objectHash from "object-hash";
 import { logAnalyticsEvent } from "../integrations/analytics";
 import { Mode } from "@monkeytype/schemas/shared";
-import type { EventLog } from "@monkeytype/schemas/event-log";
 import { CompletedEvent } from "@monkeytype/schemas/results";
 import {
   findSingleActiveFunboxWithFunction,
@@ -870,7 +867,7 @@ function onResult({
 
       completedEvent.uid = uid;
 
-      // encoded now: the log is the finished test's, retries resend it
+      // Keep the finished test's log for saving and retries.
       const eventLogUpload = getEventLogUpload(completedEvent, eventLog);
 
       Engine.save(async (isRetrying) => {
@@ -968,22 +965,6 @@ createRoot(() => {
     ),
   );
 });
-
-/** The compressed event log to send with the result, if the server may need it. */
-async function getEventLogUpload(
-  result: CompletedEvent,
-  eventLog: EventLog,
-): Promise<string | undefined> {
-  const config = ServerConfiguration.get()?.results.savedEventLog;
-  if (!mayNeedEventLog(result, config)) return undefined;
-  try {
-    return await compressEventLog(eventLog);
-  } catch (e) {
-    // the server rejects a qualifying result without it, with a message
-    console.error("Failed to encode the event log", e);
-    return undefined;
-  }
-}
 
 async function saveResult(
   completedEvent: CompletedEvent,
