@@ -1,6 +1,7 @@
 import { gzipSync } from "node:zlib";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createMockApp } from "./__testData__/controller-test";
+import * as Prometheus from "../src/utils/prometheus";
 
 describe("app", () => {
   const mockApp = createMockApp();
@@ -31,5 +32,17 @@ describe("app", () => {
 
     const remaining = await send();
     expect(await send()).toBe(remaining - 1);
+  });
+
+  it("counts validation errors by client version", async () => {
+    const record = vi.spyOn(Prometheus, "recordClientErrorByVersion");
+
+    await mockApp
+      .get("/public/speedHistogram")
+      .set("x-client-version", "2027.01.01_19.31_170c6d2")
+      .expect(422);
+
+    expect(record).toHaveBeenCalledExactlyOnceWith("2027.01.01_19.31_170c6d2");
+    record.mockRestore();
   });
 });
