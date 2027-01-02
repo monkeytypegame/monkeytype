@@ -12,8 +12,11 @@ the panel only shows what the signed in admin's level allows.
 
 ## Production
 
-- `BACKEND_URL=... pnpm turbo build --filter @monkeytype/admin-panel` creates static
-  files in `dist`. The host has to serve `index.html` for unknown paths.
+- It's hosted on Firebase, in the same project as the site. `firebase.json` has the
+  site, and a Content-Security-Policy that only allows what the panel loads now: add
+  new hosts there.
+- "Deploy" in the infrastructure repo's GitHub Actions deploys it, which is also what
+  the button on the deploy page starts.
 - The backend needs `ADMIN_PANEL_ORIGIN`, see `backend/example.env`.
 - The panel's own data, like accounts and the audit log, is in a database next
   to the main one, called `<DB_NAME>-admin-panel`. The backend's database user

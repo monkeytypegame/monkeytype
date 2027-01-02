@@ -35,11 +35,17 @@ const TARGETS: Record<DeployTarget, { repo: string; warning: string }> = {
     repo: "monkeytype",
     warning: "Everybody gets the new site the next time they load it.",
   },
+  "admin-panel": {
+    repo: "monkeytype",
+    warning: "Every admin gets the new panel the next time they load it.",
+  },
   tribe: {
     repo: "monkeytype-tribe",
     warning: "Ends all races, after players saw a warning for 60 seconds.",
   },
 };
+
+const getName = (target: DeployTarget): string => target.replace("-", " ");
 
 // GitHub needs a moment until it lists a new run
 const STARTING_TIME = 30_000;
@@ -76,7 +82,7 @@ export function DeployPage(): JSXElement {
 
   const ask = (preview: DeployPreview): void =>
     openDialog({
-      title: `deploy ${preview.target}`,
+      title: `deploy ${getName(preview.target)}`,
       text: `${TARGETS[preview.target].warning}\n\nDeploys the latest master, without a new version or changelog.`,
       details: () => <Changes preview={preview} />,
       submit: "confirm with passkey",
@@ -118,7 +124,7 @@ function Deploys(props: {
 }): JSXElement {
   return (
     <div class="grid gap-8">
-      <div class="grid grid-cols-1 items-start gap-4 xl:grid-cols-3">
+      <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 2xl:grid-cols-4">
         <For each={typedKeys(TARGETS)}>
           {(target) => (
             <Target
@@ -152,11 +158,11 @@ function Target(props: {
 }): JSXElement {
   const text = (): string => {
     if (props.preview === undefined) return "disabled in dev";
-    return props.isRunning ? "deploying" : `deploy ${props.target}`;
+    return props.isRunning ? "deploying" : `deploy ${getName(props.target)}`;
   };
   return (
     <section class="grid min-w-0 grid-cols-1 gap-4 rounded border-2 border-sub-alt p-4">
-      <div class="text-xl">{props.target}</div>
+      <div class="text-xl">{getName(props.target)}</div>
       <Button
         class="py-3"
         fa={{
@@ -263,7 +269,7 @@ function Run(props: { deploy: Deploy }): JSXElement {
         />{" "}
         {props.deploy.status}
       </span>
-      <span>{props.deploy.target}</span>
+      <span>{getName(props.deploy.target)}</span>
       <span class="text-sub">{props.deploy.commit.slice(0, 7)}</span>
       <span class="text-sub">
         <Time value={props.deploy.startedAt} age />

@@ -21,8 +21,11 @@ const WORKFLOW =
 const REPOS: Record<DeployTarget, string> = {
   backend: "monkeytypegame/monkeytype",
   frontend: "monkeytypegame/monkeytype",
+  "admin-panel": "monkeytypegame/monkeytype",
   tribe: "monkeytypegame/monkeytype-tribe",
 };
+
+const getName = (target: DeployTarget): string => target.replace("-", " ");
 
 const CommitSchema = z.object({
   sha: z.string(),
@@ -117,7 +120,7 @@ export async function getDeploys(): Promise<Deploy[]> {
       .toLowerCase()
       .replace(/^deploy /, "")
       .split(" · ");
-    const target = DeployTargetSchema.safeParse(name);
+    const target = DeployTargetSchema.safeParse(name.replace(" ", "-"));
     if (!target.success) return [];
 
     const isFinished = run.status === "completed";
@@ -144,8 +147,8 @@ export async function getLiveCommit(
   target: DeployTarget,
   deploys: Deploy[],
 ): Promise<string | undefined> {
-  if (target === "tribe") {
-    // doesn't tell its commit
+  if (target === "tribe" || target === "admin-panel") {
+    // they don't tell their commit
     return deploys.find(
       (it) => it.target === target && it.status === "succeeded",
     )?.commit;
@@ -190,7 +193,10 @@ export async function startDeploy(
   commit: string,
 ): Promise<void> {
   if (Date.now() - (startedAt.get(target) ?? 0) < START_DURATION) {
-    throw new MonkeyError(409, `The ${target} is already being deployed`);
+    throw new MonkeyError(
+      409,
+      `The ${getName(target)} is already being deployed`,
+    );
   }
   startedAt.set(target, Date.now());
   try {
@@ -210,7 +216,10 @@ async function dispatch(target: DeployTarget, commit: string): Promise<void> {
     throw new MonkeyError(409, "There is a newer commit now, look at it first");
   }
   if (deploys.some((it) => it.target === target && it.status === "running")) {
-    throw new MonkeyError(409, `The ${target} is already being deployed`);
+    throw new MonkeyError(
+      409,
+      `The ${getName(target)} is already being deployed`,
+    );
   }
   await github(`${WORKFLOW}/dispatches`, {
     ref: "main",

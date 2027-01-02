@@ -69,6 +69,14 @@ describe("deploys", () => {
     ]);
   });
 
+  it("should know the runs of the admin panel, which has a space", async () => {
+    runs = [run("Deploy Admin Panel · abc", "completed", "success")];
+    const deploys = await Deploys.getDeploys();
+
+    expect(deploys).toMatchObject([{ target: "admin-panel", commit: "abc" }]);
+    expect(await Deploys.getLiveCommit("admin-panel", deploys)).toBe("abc");
+  });
+
   it("should not start twice before GitHub lists the first one", async () => {
     const start = async (): Promise<void> =>
       Deploys.startDeploy("tribe", "0123456789abcdef");

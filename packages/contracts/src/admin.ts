@@ -512,7 +512,12 @@ export const GetSystemResponseSchema = responseWithData(
 export type GetSystemResponse = z.infer<typeof GetSystemResponseSchema>;
 
 /** What the panel can deploy. */
-export const DeployTargetSchema = z.enum(["backend", "frontend", "tribe"]);
+export const DeployTargetSchema = z.enum([
+  "backend",
+  "frontend",
+  "admin-panel",
+  "tribe",
+]);
 export type DeployTarget = z.infer<typeof DeployTargetSchema>;
 
 const CommitHashSchema = z.string().regex(/^[0-9a-f]{40}$/);
