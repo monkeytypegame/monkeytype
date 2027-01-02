@@ -24,6 +24,7 @@ const mockDecodedToken: DecodedIdToken = {
   uid: "123456789",
   email: "newuser@mail.com",
   iat: 0,
+  auth_time: 0,
 } as DecodedIdToken;
 
 vi.spyOn(AuthUtils, "verifyIdToken").mockResolvedValue(mockDecodedToken);
@@ -97,9 +98,17 @@ describe("middlewares/auth", () => {
       );
     });
 
-    it("should fail if token is not fresh", async () => {
+    it.each([
+      ["is too long ago", { iat: 0, auth_time: 0 }],
+      ["is too long ago for a new token", { iat: 300, auth_time: 0 }],
+      ["is unknown", { iat: 300, auth_time: undefined }],
+    ])("should fail if the last login %s", async (_name, token) => {
       //GIVEN
-      Date.now = vi.fn(() => 60001);
+      Date.now = vi.fn(() => 300_001);
+      vi.mocked(AuthUtils.verifyIdToken).mockResolvedValueOnce({
+        ...mockDecodedToken,
+        ...token,
+      } as DecodedIdToken);
       const expectedError = new MonkeyError(
         401,
         "Unauthorized\nStack: This endpoint requires a fresh token",
@@ -118,9 +127,9 @@ describe("middlewares/auth", () => {
       expect(prometheusIncrementAuthMock).not.toHaveBeenCalled();
       expect(prometheusRecordAuthTimeMock).toHaveBeenCalledOnce();
     });
-    it("should allow the request if token is fresh", async () => {
+    it("should allow the request if the last login is recent", async () => {
       //GIVEN
-      Date.now = vi.fn(() => 10000);
+      Date.now = vi.fn(() => 300_000);
 
       //WHEN
       const result = await authenticate({}, { requireFreshToken: true });

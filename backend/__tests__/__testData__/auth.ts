@@ -65,7 +65,8 @@ export function mockBearerAuthentication(
   const mockDecodedToken = {
     uid,
     email: "newuser@mail.com",
-    iat: Date.now(),
+    iat: Math.floor(Date.now() / 1000),
+    auth_time: Math.floor(Date.now() / 1000),
   } as DecodedIdToken;
   const verifyIdTokenMock = vi.spyOn(AuthUtils, "verifyIdToken");
 
