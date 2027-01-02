@@ -702,13 +702,12 @@ export function CommandlineModal(): JSXElement {
     }),
   );
 
-  // keep the active command in view when navigating with the keyboard
-  createEffect(() => {
-    const index = activeIndex();
-    void list();
-
-    if (mouseMode || index === lastScrolledIndex) return;
-
+  /**
+   * Centres the row at `index` in the suggestion list. scrollIntoView would
+   * scroll every scrollable ancestor, which drags the input out of view
+   * whenever the modal itself overflows, so only the suggestion list moves.
+   */
+  const scrollRowToCenter = (index: number): void => {
     const container = suggestionsEl;
     const element = container?.querySelector<HTMLElement>(
       `[data-index="${index}"]`,
@@ -717,9 +716,6 @@ export function CommandlineModal(): JSXElement {
       return;
     }
 
-    // scrollIntoView would scroll every scrollable ancestor, which drags the
-    // input out of view whenever the modal itself overflows. Centre the row by
-    // hand so only the suggestion list moves.
     const containerRect = container.getBoundingClientRect();
     const elementRect = element.getBoundingClientRect();
     container.scrollTop +=
@@ -728,6 +724,27 @@ export function CommandlineModal(): JSXElement {
       (container.clientHeight - elementRect.height) / 2;
 
     lastScrolledIndex = index;
+  };
+
+  let scrollFrame: number | undefined;
+
+  // keep the active command in view when navigating with the keyboard, and
+  // scroll to it on open. While `beforeShow` runs the modal is still hidden
+  // and has no layout, so wait a frame for it to be displayed before
+  // measuring - otherwise the scroll silently lands at the top.
+  createEffect(() => {
+    const index = activeIndex();
+    void list();
+
+    if (mouseMode || index === lastScrolledIndex) return;
+
+    if (scrollFrame !== undefined) {
+      cancelAnimationFrame(scrollFrame);
+    }
+    scrollFrame = requestAnimationFrame(() => {
+      scrollFrame = undefined;
+      scrollRowToCenter(index);
+    });
   });
 
   return (
