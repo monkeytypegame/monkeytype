@@ -544,7 +544,7 @@ export async function getUser(req: MonkeyRequest): Promise<GetUserResponse> {
 
   const agentLog = buildAgentLog(req);
   void addLog("user_data_requested", agentLog, uid);
-  void UserDAL.logIpAddress(uid, agentLog.ip, userInfo);
+  await UserDAL.logIpAddress(uid, agentLog.ip, userInfo);
 
   let inboxUnreadSize = 0;
   if (req.ctx.configuration.users.inbox.enabled) {
@@ -790,6 +790,14 @@ export async function updateLbMemory(
   const { uid } = req.ctx.decodedToken;
   const { mode, language, rank } = req.body;
   const mode2 = req.body.mode2;
+
+  if (
+    mode !== "time" ||
+    (mode2 !== "15" && mode2 !== "60") ||
+    language !== "english"
+  ) {
+    throw new MonkeyError(404, "There is no leaderboard for this mode");
+  }
 
   await UserDAL.updateLbMemory(uid, mode, mode2, language, rank);
   return new MonkeyResponse("Leaderboard memory updated", null);

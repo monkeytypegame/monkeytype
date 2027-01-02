@@ -18,4 +18,18 @@ describe("app", () => {
 
     expect(status).toBe(415);
   });
+
+  it("includes requests with an invalid body in the rate limit", async () => {
+    const send = async (): Promise<number> => {
+      const { status, headers } = await mockApp
+        .post("/")
+        .set("Content-Type", "application/json")
+        .send("{");
+      expect(status).toBe(400);
+      return Number(headers["x-ratelimit-remaining"]);
+    };
+
+    const remaining = await send();
+    expect(await send()).toBe(remaining - 1);
+  });
 });
