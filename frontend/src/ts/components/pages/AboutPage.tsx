@@ -36,7 +36,7 @@ export function AboutPage(): JSXElement {
   };
 
   return (
-    <div class="content-grid grid gap-8">
+    <div class="flex min-w-0 flex-col gap-8">
       <section class="text-center text-sub">
         Created with love by Miodec.
         <br />
@@ -202,30 +202,30 @@ export function AboutPage(): JSXElement {
       </section>
       <section>
         <H3 fa={{ icon: "fa-list-ol" }} text="stats" />
-        <dl class="grid">
-          <dt class="col-1 mr-4">wpm</dt>
-          <dd class="col-2">
+        <dl class="grid grid-cols-1 gap-y-2 sm:grid-cols-[auto_1fr] sm:gap-y-0">
+          <dt class="sm:col-1 sm:mr-4">wpm</dt>
+          <dd class="sm:col-2">
             - total number of characters in the correctly typed words (including
             spaces), divided by 5 and normalised to 60 seconds.
           </dd>
 
-          <dt class="col-1 mr-4">raw wpm</dt>
-          <dd class="col-2">
+          <dt class="sm:col-1 sm:mr-4">raw wpm</dt>
+          <dd class="sm:col-2">
             {" "}
             - calculated just like wpm, but also includes incorrect words.
           </dd>
 
-          <dt class="col-1 mr-4">acc</dt>
-          <dd class="col-2"> - percentage of correctly pressed keys.</dd>
+          <dt class="sm:col-1 sm:mr-4">acc</dt>
+          <dd class="sm:col-2"> - percentage of correctly pressed keys.</dd>
 
-          <dt class="col-1 mr-4">char</dt>
-          <dd class="col-2">
+          <dt class="sm:col-1 sm:mr-4">char</dt>
+          <dd class="sm:col-2">
             - correct characters / incorrect characters. Calculated after the
             test has ended.
           </dd>
 
-          <dt class="col-1 mr-4">consistency</dt>
-          <dd class="col-2">
+          <dt class="sm:col-1 sm:mr-4">consistency</dt>
+          <dd class="sm:col-2">
             - based on the variance of your raw wpm. Closer to 100% is better.
             Calculated using the coefficient of variation of raw wpm and mapped
             onto a scale from 0 to 100.
