@@ -206,7 +206,7 @@ export async function updateTags(
  */
 const savingSince = new Map<string, number>();
 /** A save taking longer than this is stuck and doesn't block the next one. */
-const STUCK_SAVE_MS = 60_000;
+const STUCK_SAVE_MS = 10_000;
 
 export async function addResult(
   req: MonkeyRequest<undefined, AddResultRequest>,

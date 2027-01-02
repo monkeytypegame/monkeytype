@@ -39,7 +39,7 @@ describe("saving results", () => {
     expect(await ResultDal.getResults(uid)).toHaveLength(1);
   });
 
-  it("saves the next result when one is stuck for a minute", async () => {
+  it("saves the next result when one is stuck", async () => {
     //GIVEN
     const { uid } = await createUser({ addedAt: 0 });
     vi.spyOn(UserDal, "getUser").mockReturnValueOnce(
@@ -50,11 +50,11 @@ describe("saving results", () => {
     const nowMock = vi.spyOn(performance, "now");
 
     //WHEN / THEN
-    nowMock.mockReturnValue(now + 50_000);
+    nowMock.mockReturnValue(now + 9_000);
     await expect(addResult(uid, "b")).rejects.toThrow(
       "Your previous result is still being saved",
     );
-    nowMock.mockReturnValue(now + 61_000);
+    nowMock.mockReturnValue(now + 11_000);
     await addResult(uid, "b");
     nowMock.mockRestore();
     expect(await ResultDal.getResults(uid)).toHaveLength(1);
