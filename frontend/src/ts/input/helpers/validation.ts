@@ -15,7 +15,15 @@ export function isCharCorrect(options: {
   targetWord: string;
   correctShiftUsed: boolean | null; //null means disabled
 }): boolean {
-  const { data, inputValue, targetWord, correctShiftUsed } = options;
+  const {
+    data: rawData,
+    inputValue: rawInputValue,
+    targetWord: rawTargetWord,
+    correctShiftUsed,
+  } = options;
+  const data = rawData.normalize("NFC");
+  const inputValue = rawInputValue.normalize("NFC");
+  const targetWord = rawTargetWord.normalize("NFC");
 
   if (getConfig.mode === "zen") return true;
   if (correctShiftUsed === false) return false;

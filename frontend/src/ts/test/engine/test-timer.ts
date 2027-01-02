@@ -129,6 +129,14 @@ type TimerStats = {
 
 let slowTimerCount = 0;
 let timer: NodeJS.Timeout | null = null;
+let timerWasSuspended = false;
+
+export function setTimerSuspended(suspended: boolean): void {
+  if (!suspended) return;
+  timerWasSuspended = true;
+  slowTimerCount = 0;
+  clearSlowTimer();
+}
 const interval = 1000;
 let expected = 0;
 
@@ -147,6 +155,7 @@ export function clear(logEnd = false, now = performance.now()): void {
   setTimerRunning(false);
   clearSlowTimer();
   slowTimerCount = 0;
+  timerWasSuspended = false;
   newTimer.reset();
   if (timer !== null) clearTimeout(timer);
   if (logEnd) {
@@ -261,6 +270,12 @@ function timerStep(now: number, catchingUp: boolean): void {
 }
 
 function checkIfTimerIsSlow(drift: number): void {
+  if (timerWasSuspended) {
+    timerWasSuspended = false;
+    slowTimerCount = 0;
+    clearSlowTimer();
+    return;
+  }
   if (!slowTimerFailEnabled) return;
   if (
     (getTestSettings().mode === "time" &&

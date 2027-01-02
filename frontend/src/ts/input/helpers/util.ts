@@ -15,7 +15,8 @@ export function getCommitCharacterType(options: {
   inputValue: string;
   targetWord: string;
 }): CommitCharacterType | false {
-  const { data, inputValue, targetWord } = options;
+  const { data: rawData, inputValue, targetWord } = options;
+  const data = rawData.normalize("NFC");
 
   if (isSpace(data)) {
     return "separator";
@@ -44,10 +45,13 @@ export function normalizeData(
   inputValue: string,
   targetWord: string,
 ): string {
-  const targetChar = targetWord[inputValue.length];
+  const targetChar =
+    targetWord.normalize("NFC")[inputValue.normalize("NFC").length];
   if (
     targetChar !== undefined &&
-    areCharactersVisuallyEqual(data, targetChar, getConfig.language)
+    (data === targetChar ||
+      data.normalize("NFC") === targetChar.normalize("NFC") ||
+      areCharactersVisuallyEqual(data, targetChar, getConfig.language))
   ) {
     return targetChar;
   }

@@ -35,8 +35,8 @@ import { isWordRendered } from "../../states/words-render";
 
 const charOverrides = new Map<string, string>([
   ["…", "..."],
-  // ["œ", "oe"],
-  // ["æ", "ae"],
+  ["œ", "oe"],
+  ["æ", "ae"],
 ]);
 
 const languageCharOverrides = new Map<string, [string, string][]>([
@@ -132,20 +132,26 @@ function handleDeleteOnError(now: number): void {
 }
 
 export async function onInsertText(options: OnInsertTextParams): Promise<void> {
+  const nfcData = options.data.normalize("NFC");
+  if (nfcData !== options.data) {
+    const { inputValue } = getInputElementValue();
+    setInputElementValue(inputValue.normalize("NFC"));
+    options = { ...options, data: nfcData };
+  }
+
   const { now, lastInMultiIndex, isCompositionEnding, automatic } = options;
   const { inputValue } = getInputElementValue();
 
   if (options.data.length > 1) {
+    const chars = Array.from(options.data);
     // remove the entire data from the input value
     setInputElementValue(inputValue.slice(0, -options.data.length));
-    for (let i = 0; i < options.data.length; i++) {
-      const char = options.data[i] as string;
-
+    for (const [i, char] of chars.entries()) {
       // then add it one by one
       await emulateInsertText({
         ...options,
         data: char,
-        lastInMultiIndex: i === options.data.length - 1,
+        lastInMultiIndex: i === chars.length - 1,
       });
     }
     return;
@@ -340,7 +346,10 @@ export async function onInsertText(options: OnInsertTextParams): Promise<void> {
     }, 0);
   }
 
-  if (!isComposing() && lastInMultiOrSingle) {
+  if (
+    (!isComposing() || isCompositionEnding === true) &&
+    (lastInMultiOrSingle || isCompositionEnding === true)
+  ) {
     if (
       checkIfFailedDueToDifficulty({
         data,

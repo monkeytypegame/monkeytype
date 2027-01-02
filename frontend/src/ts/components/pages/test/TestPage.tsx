@@ -49,6 +49,7 @@ import {
   getTestSettings,
   isLongTest,
 } from "../../../test/engine/test-settings";
+import { setTimerSuspended } from "../../../test/engine/test-timer";
 import * as TestWords from "../../../test/engine/test-words";
 import {
   leaveTestPage,
@@ -153,6 +154,7 @@ export function TestPage(): JSXElement {
       "visibilitychange",
       () => {
         if (document.visibilityState === "hidden") {
+          setTimerSuspended(true);
           setTestFocusState("unfocusedWindow");
         } else {
           restartIfNotStarted();
