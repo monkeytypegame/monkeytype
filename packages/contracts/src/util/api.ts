@@ -64,7 +64,7 @@ export type RequestAuthenticationOptions = {
   isPublic?: boolean;
   /** Endpoint is accessible with ape key authentication in  _addition_ to the bearer authentication. */
   acceptApeKeys?: boolean;
-  /** Endpoint requires an authentication token which is younger than one minute.  */
+  /** Endpoint requires the user to have logged in within the last five minutes. */
   requireFreshToken?: boolean;
   noCache?: boolean;
   /** Allow unauthenticated requests on dev  */

@@ -65,9 +65,12 @@ export function customEnumErrorHandler(message: string): ZodErrorMap {
   });
 }
 
+/** Far above any real page count, but small enough to calculate ranks with. */
+export const MAX_PAGE_NUMBER = 1_000_000;
+
 export const PageNumberSchema = z
   .number()
   .int()
-  .safe()
   .nonnegative()
+  .max(MAX_PAGE_NUMBER)
   .default(0);

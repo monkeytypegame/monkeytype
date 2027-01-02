@@ -1,7 +1,28 @@
 import { describe, it, expect } from "vitest";
-import { nameWithSeparators, slug } from "../src/util";
+import {
+  MAX_PAGE_NUMBER,
+  nameWithSeparators,
+  PageNumberSchema,
+  slug,
+} from "../src/util";
 
 describe("Schema Validation Tests", () => {
+  describe("PageNumberSchema", () => {
+    it("accepts pages up to the maximum", () => {
+      expect(PageNumberSchema.safeParse(0).success).toBe(true);
+      expect(PageNumberSchema.safeParse(MAX_PAGE_NUMBER).success).toBe(true);
+    });
+
+    it("rejects pages above the maximum", () => {
+      expect(PageNumberSchema.safeParse(MAX_PAGE_NUMBER + 1).success).toBe(
+        false,
+      );
+      expect(PageNumberSchema.safeParse(Number.MAX_SAFE_INTEGER).success).toBe(
+        false,
+      );
+    });
+  });
+
   describe("nameWithSeparators", () => {
     const schema = nameWithSeparators();
 

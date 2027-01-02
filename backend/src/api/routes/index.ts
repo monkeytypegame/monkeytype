@@ -26,6 +26,7 @@ import {
   static as expressStatic,
 } from "express";
 import { isDevEnvironment } from "../../utils/misc";
+import { recordClientErrorByVersion } from "../../utils/prometheus";
 import { getLiveConfiguration } from "../../init/configuration";
 import Logger from "../../utils/logger";
 import { createExpressEndpoints, initServer } from "@ts-rest/express";
@@ -110,6 +111,10 @@ function applyTsRestApiRoutes(app: IRouter): void {
         return;
       }
 
+      // these don't get to the error middleware, which counts all others
+      recordClientErrorByVersion(
+        req.headers["x-client-version"] as string | undefined,
+      );
       res.status(422).json({ message, validationErrors });
     },
     globalMiddleware: [

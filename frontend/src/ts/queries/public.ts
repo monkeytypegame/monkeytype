@@ -6,6 +6,7 @@ import {
   getReleasesFromGitHub,
   getSupportersList,
 } from "../utils/json-data";
+import { escapeHTML } from "../utils/misc";
 import { getNumberWithMagnitude, numberWithSpaces } from "../utils/numbers";
 import { baseKey } from "./utils/keys";
 import { format as dateFormat } from "date-fns/format";
@@ -179,7 +180,8 @@ async function fetchVersionHistory(options: { pageParam: number }): Promise<{
   for (const release of releases) {
     if (release.draft || release.prerelease) continue;
 
-    let body = release.body;
+    //escape first, so only the tags added below are treated as html
+    let body = escapeHTML(release.body);
 
     //releases may have CRLF or LF line endings
     body = body.replace(/\r\n|\n/g, "<br>");
@@ -193,9 +195,9 @@ async function fetchVersionHistory(options: { pageParam: number }): Promise<{
     body = body.replace(/^- /gm, "");
     //replace **bold** with bold
     body = body.replace(/\*\*(.*?)\*\*/g, "<b>$1</b>");
-    //replace links with a tags
+    //replace links with a tags (escapeHTML turns / into &#x2F;)
     body = body.replace(
-      /\[(.*?)\]\((.*?)\)/g,
+      /\[([^\]]*)\]\((https:&#x2F;&#x2F;.*?)\)/g,
       '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>',
     );
 
