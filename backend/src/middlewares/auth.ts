@@ -37,6 +37,8 @@ const DEFAULT_OPTIONS: RequestAuthenticationOptions = {
   isPublicOnDev: false,
 };
 
+const RECENT_LOGIN_MS = 5 * 60 * 1000;
+
 const AUTH_SCHEMES = ["Bearer", "ApeKey", "Uid"] as const;
 
 /**
@@ -188,10 +190,10 @@ async function authenticateWithBearerToken(
     );
 
     if (options.requireFreshToken) {
-      const now = Date.now();
-      const tokenIssuedAt = new Date(decodedToken.iat * 1000).getTime();
+      // not `iat`, refreshing a token renews it without a login
+      const timeSinceLogin = Date.now() - decodedToken.auth_time * 1000;
 
-      if (now - tokenIssuedAt > 60 * 1000) {
+      if (!(timeSinceLogin <= RECENT_LOGIN_MS)) {
         throw new MonkeyError(
           401,
           "Unauthorized",
