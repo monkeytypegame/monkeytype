@@ -37,8 +37,6 @@ const DEFAULT_OPTIONS: RequestAuthenticationOptions = {
   isPublicOnDev: false,
 };
 
-const RECENT_LOGIN_MS = 5 * 60 * 1000;
-
 const AUTH_SCHEMES = ["Bearer", "ApeKey", "Uid"] as const;
 
 /**
@@ -178,6 +176,8 @@ async function authenticateWithAuthHeader(
     "The authentication scheme is not implemented",
   );
 }
+
+const RECENT_LOGIN_MS = 5 * 60 * 1000;
 
 async function authenticateWithBearerToken(
   token: string,
