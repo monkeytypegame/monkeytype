@@ -17,6 +17,7 @@ import {
 } from "../../states/words-render";
 import { getCurrentInput } from "../../test/engine/events/data";
 import * as TestWords from "../../test/engine/test-words";
+import { spawnMotivationalBubble } from "../../test/motivational-bubbles";
 
 /** Dispatched after each typed character, with whether it was correct. */
 export const textInsertedEvent = createEvent<boolean>();
@@ -108,6 +109,8 @@ export function afterTestWordChange(direction: "forward" | "back"): void {
   setActiveWord(activeWordIndex, direction);
 
   highlightNextKey();
+
+  if (direction === "forward") spawnMotivationalBubble();
 
   if (direction === "back" && getConfig.mode === "zen") {
     truncateWords(activeWordIndex + 1);
