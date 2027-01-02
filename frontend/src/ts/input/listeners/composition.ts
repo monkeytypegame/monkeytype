@@ -3,6 +3,7 @@ import { setLastInsertCompositionTextData } from "../state";
 import { onInsertText } from "../handlers/insert-text";
 import { logTestEvent } from "../../test/engine/events/data";
 import {
+  isComposing,
   setComposing,
   setCompositionData,
   isRestartAnimating,
@@ -65,6 +66,11 @@ export async function onCompositionEnd(event: CompositionEvent): Promise<void> {
   });
 
   if (isTestRestarting() || isTestFinished() || isRestartAnimating()) {
+    return;
+  }
+  // Quick end can finish the composition before the browser's own
+  // compositionend arrives, even while onInsertText is still running.
+  if (!isComposing()) {
     return;
   }
   setComposing(false);
