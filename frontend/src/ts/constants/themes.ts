@@ -2320,6 +2320,32 @@ export const themes: Record<ThemeName, Theme> = {
     colorfulError: "#b29a91",
     colorfulErrorExtra: "#b29a91",
   },
+  clack: {
+    bg: "#efcbe4",
+    caret: "#d0405a",
+    main: "#7a2a6c",
+    sub: "#8d6581",
+    subAlt: "#e2b9d5",
+    text: "#21101f",
+    error: "#cf1d3d",
+    errorExtra: "#8f1530",
+    colorfulError: "#cf1d3d",
+    colorfulErrorExtra: "#8f1530",
+    hasCss: true,
+  },
+  clack_night: {
+    bg: "#263140",
+    caret: "#ff8f3d",
+    main: "#ffa65c",
+    sub: "#a3b4c8",
+    subAlt: "#3a485b",
+    text: "#f3f7fc",
+    error: "#ff7a8c",
+    errorExtra: "#ffa3b0",
+    colorfulError: "#ff7a8c",
+    colorfulErrorExtra: "#ffa3b0",
+    hasCss: true,
+  },
 };
 
 export type ThemeWithName = Theme & { name: ThemeName };

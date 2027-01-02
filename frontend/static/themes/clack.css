@@ -1,0 +1,290 @@
+[data-ui-element="testConfig"] {
+  --sub-color: #b9a9bd;
+  --text-color: #fff;
+  --main-color: #ff9a3d;
+
+  & .card {
+    background-image: linear-gradient(
+      #1a1320,
+      #5b5269 35%,
+      #352e41 62%,
+      #050307
+    );
+  }
+}
+
+.pageTest {
+  font-family: "Special Elite", var(--font);
+  --desk: #fff;
+  --shade: #d9b0cd;
+  --carriage: #f0cfe6;
+  --carriage-edge: #d3a8c8;
+  --slot: #1c0f1b;
+  --light-1: #7fa25c;
+  --light-2: #220d20;
+  --light-3: #7d4a5c;
+}
+
+/* the paper, and the rod below the words. 1em is the width of a letter at the default font size */
+.pageTest::before,
+.pageTest::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  translate: -50%;
+  width: min(100%, var(--content-max-width) + 8rem);
+}
+
+.pageTest::before {
+  inset-block: -1rem 0;
+  border-radius: 12.7% 12.7% 0 0 / 13rem 13rem 0 0;
+  background: linear-gradient(var(--shade), transparent 7rem);
+  box-shadow: 0 0 0 100vmax var(--desk);
+
+  /* carries the paper on below the footer without making the page longer */
+  border-image: linear-gradient(to top, var(--bg-color) 100vh, transparent 0)
+    fill 0 / 0 / 0 0 100vh;
+}
+
+/* keeps the logo above the desk while the page fades in */
+[data-ui-element="logo"] {
+  z-index: 1;
+}
+
+.customBackground:has(img) ~ #app .pageTest::before {
+  display: none;
+}
+
+/* this shadow only blends into a flat background */
+.pageTest [data-ui-state="typedIncorrectly"] {
+  text-shadow: none;
+}
+
+@supports (left: anchor(--caret center)) {
+  [data-ui-element="wordsWrapper"] {
+    anchor-name: --words;
+    margin-bottom: min(3.6rem, 9vw);
+  }
+
+  [data-ui-element="caret"] {
+    anchor-name: --caret;
+  }
+
+  .pageTest::after {
+    --clamp: linear-gradient(#1b1422, #2c2435 30%, #1a1320 60%, #07040a);
+    top: calc(anchor(--words bottom, -100vh) + 0.8em);
+    height: 2.2em;
+    font-size: min(1.2rem, 3vw);
+    background:
+      var(--clamp) 0.4em 0 / 1.35em 100%,
+      var(--clamp) calc(100% - 0.4em) 0 / 1.35em 100%,
+      linear-gradient(
+          #1a1320,
+          #2a2132 14%,
+          #8f86a2 34%,
+          #5b5269 46%,
+          #3b3347 62%,
+          #0d0812 88%,
+          #050307
+        )
+        0 50% / 100% 1.5em;
+    background-repeat: no-repeat;
+    filter: drop-shadow(0 0.3em 0.3em rgb(40 16 38 / 32%));
+  }
+
+  /* the hammer and the carriage follow the caret, up to the edge of the paper */
+  #typingTest::before,
+  #typingTest::after {
+    --edge: calc(50% - min(50vw, var(--content-max-width) / 2 + 4rem) + 4.3em);
+    content: "";
+    position: absolute;
+    left: clamp(var(--edge), anchor(--caret center, 0%), 100% - var(--edge));
+    translate: -50%;
+    font-size: min(1.2rem, 3vw);
+    background-repeat: no-repeat;
+  }
+
+  /* the hammer is as long as the way up to the line being typed. At rest it is pulled down, and cut off below the carriage */
+  #typingTest::before {
+    top: max(
+      anchor(--caret bottom, calc(anchor(--words bottom, -100vh) - 2.2em)) -
+        0.35em,
+      anchor(--words bottom, -100vh) - 14em
+    );
+    bottom: calc(anchor(--words bottom, 200vh) - 0.6em);
+    width: 1.55em;
+    transform: translateY(calc(100% - 1em));
+    clip-path: inset(0 0 calc(100% - 1em));
+    background-image:
+      linear-gradient(#1c0f1b 26%, transparent 26% 48%, #1c0f1b 48%),
+      linear-gradient(90deg, #5a3c5a99, #ffffff59 45%, #5a3c5a8c);
+    background-position:
+      0 0,
+      50% 0.42em;
+    background-size:
+      100% 0.42em,
+      0.4em 100%;
+  }
+
+  #typingTest::after {
+    top: calc(anchor(--words bottom, -100vh) + 0.15em);
+    width: 8.2em;
+    height: 3.5em;
+    border-radius: 1.7em;
+    background-color: var(--carriage);
+    background-image:
+      linear-gradient(var(--slot), var(--slot)),
+      radial-gradient(closest-side, var(--light-1) 92%, transparent),
+      radial-gradient(closest-side, var(--light-2) 92%, transparent),
+      radial-gradient(closest-side, var(--light-3) 92%, transparent);
+    background-position:
+      50% 0,
+      0.96em 50%,
+      1.92em 50%,
+      2.88em 50%;
+    background-size:
+      1.7em 0.2em,
+      0.54em 0.54em,
+      0.54em 0.54em,
+      0.54em 0.54em;
+    box-shadow:
+      inset 0 0.08em 0 rgb(255 255 255 / 25%),
+      inset 0 -0.16em 0.3em var(--carriage-edge),
+      0 0.5em 0.9em rgb(40 16 38 / 35%),
+      0 0 0 0.5px rgb(40 16 38 / 30%);
+  }
+
+  /* the first light is on while typing, the last one while the word has a mistake */
+  header[data-focused] ~ main #typingTest::after {
+    --light-1: #e8752f;
+  }
+
+  #typingTest:has(
+      [data-ui-element="words"]:not([data-ui-blind])
+        > [data-ui-active]
+        > :is([data-ui-state="incorrect"], [data-ui-state="extra"])
+    )::after {
+    --light-3: #ff3b4e;
+  }
+
+  /* the hammer strikes on every letter. Odd and even letters use two copies of the animation, so that it restarts */
+  @media (prefers-reduced-motion: no-preference) {
+    #typingTest:has(
+        [data-ui-element="words"]
+          > [data-ui-active]
+          > :nth-child(odd):nth-last-child(
+            1 of [data-ui-state]:not([data-ui-state="untyped"])
+          )
+      )::before {
+      animation: clack-odd 0.14s;
+    }
+
+    #typingTest:has(
+        [data-ui-element="words"]
+          > [data-ui-active]
+          > :nth-child(even):nth-last-child(
+            1 of [data-ui-state]:not([data-ui-state="untyped"])
+          )
+      )::before {
+      animation: clack-even 0.14s;
+    }
+  }
+}
+
+/* the paper rolls up to a new line. The finished line above is removed at once, so the number of the first word changes.
+   --line stands for the digits in it, --from keeps the old value until the end, and --roll glides to the new one */
+@property --from {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --roll {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+[data-ui-element="words"]:not(.tape) {
+  --line: calc(
+    var(--d0, 0) + var(--d1, 0) + var(--d2, 0) + var(--d3, 0) + var(--d4, 0) +
+      var(--d5, 0) + var(--d6, 0) + var(--d7, 0) + var(--d8, 0) + var(--d9, 0)
+  );
+  --from: var(--line);
+  --roll: var(--line);
+  translate: 0
+    calc(
+      1.5em * (var(--roll) - var(--line)) / (var(--from) - var(--line) + 0.001)
+    );
+
+  &:has(> :first-child[data-wordindex*="0"]) {
+    --d0: 1;
+  }
+
+  &:has(> :first-child[data-wordindex*="1"]) {
+    --d1: 2;
+  }
+
+  &:has(> :first-child[data-wordindex*="2"]) {
+    --d2: 4;
+  }
+
+  &:has(> :first-child[data-wordindex*="3"]) {
+    --d3: 8;
+  }
+
+  &:has(> :first-child[data-wordindex*="4"]) {
+    --d4: 16;
+  }
+
+  &:has(> :first-child[data-wordindex*="5"]) {
+    --d5: 32;
+  }
+
+  &:has(> :first-child[data-wordindex*="6"]) {
+    --d6: 64;
+  }
+
+  &:has(> :first-child[data-wordindex*="7"]) {
+    --d7: 128;
+  }
+
+  &:has(> :first-child[data-wordindex*="8"]) {
+    --d8: 256;
+  }
+
+  &:has(> :first-child[data-wordindex*="9"]) {
+    --d9: 512;
+  }
+
+  /* "smooth line scroll" already rolls it */
+  &[style*="margin-top: -"] {
+    --from: 1e9;
+    translate: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-ui-element="words"]:not(.blurred, [style*="margin-top: -"]) {
+    transition:
+      --from 0.17s step-end,
+      --roll 0.17s cubic-bezier(0.3, 0.1, 0.25, 1) !important;
+  }
+}
+
+@keyframes clack-odd {
+  35%,
+  55% {
+    transform: none;
+    clip-path: inset(0);
+  }
+}
+
+@keyframes clack-even {
+  35%,
+  55% {
+    transform: none;
+    clip-path: inset(0);
+  }
+}
