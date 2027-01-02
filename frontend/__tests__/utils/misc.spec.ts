@@ -3,6 +3,7 @@ import {
   isObject,
   escapeHTML,
   promiseWithResolvers,
+  formatTypingStatsRatio,
 } from "../../src/ts/utils/misc";
 import {
   getLanguageDisplayString,
@@ -448,6 +449,28 @@ describe("misc.ts", () => {
       //THEN
       await expect(final).rejects.toThrow("preserved error");
       expect(onFinally).toHaveBeenCalled();
+    });
+  });
+
+  describe("formatTypingStatsRatio", () => {
+    it.each([
+      { startedTests: undefined, completedTests: undefined },
+      { startedTests: 0, completedTests: 0 },
+      { startedTests: 5, completedTests: 0 },
+    ])(
+      "should return empty strings for $startedTests/$completedTests",
+      (stats) => {
+        expect(formatTypingStatsRatio(stats)).toEqual({
+          completedPercentage: "",
+          restartRatio: "",
+        });
+      },
+    );
+
+    it("should calculate completed percentage and restart ratio", () => {
+      expect(
+        formatTypingStatsRatio({ startedTests: 10, completedTests: 4 }),
+      ).toEqual({ completedPercentage: "40", restartRatio: "1.5" });
     });
   });
 });
