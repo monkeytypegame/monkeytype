@@ -1,3 +1,4 @@
+import { format, formatDuration, intervalToDuration } from "date-fns";
 import { createSignal, For, Show } from "solid-js";
 
 import type { AuthMethodInfo } from "../../../auth/providers/types";
@@ -10,6 +11,8 @@ import {
   isUsingAuthMethod,
   supportsPassword,
 } from "../../../auth/state";
+import { getUserData } from "../../../queries/user";
+import { Balloon } from "../../common/Balloon";
 import { Button } from "../../common/Button";
 import { showAddPasswordAuthModal } from "../../modals/account-settings/AddPasswordAuthModal";
 import { showRevokeAllTokensModal } from "../../modals/account-settings/ReauthConfirmModals";
@@ -70,9 +73,45 @@ function PasswordAuthentication() {
               }
             />
           </Show>
+          <PasswordLastChanged />
         </div>
       </Show>
     </Section>
+  );
+}
+
+function PasswordLastChanged() {
+  const updatedAt = () => getUserData()?.passwordUpdatedAt;
+  const neverChanged = () => getUserData()?.passwordNeverChanged === true;
+  // years/months/days only: sub-day durations have no unit left to show
+  const relative = (ts: number): string => {
+    const formatted = formatDuration(
+      intervalToDuration({ start: ts, end: Date.now() }),
+      { format: ["years", "months", "days"] },
+    );
+    return formatted !== "" ? formatted : "less than a day";
+  };
+
+  return (
+    <Show when={updatedAt()}>
+      {(ts) => (
+        <div class="text-center text-xs text-sub">
+          <Show
+            when={neverChanged()}
+            fallback={
+              <Balloon
+                inline
+                text={format(new Date(ts()), "dd MMM yyyy HH:mm")}
+              >
+                password last changed {relative(ts())} ago
+              </Balloon>
+            }
+          >
+            password never changed after account creation
+          </Show>
+        </div>
+      )}
+    </Show>
   );
 }
 
