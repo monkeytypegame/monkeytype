@@ -16,8 +16,10 @@ const PRIVATE_FIELDS = new Set(["email", "ip", "ips", "agent", "device"]);
 const EMAIL =
   /(?<![^\s@"'<>(),;:=&?/\\])[^\s@"'<>(),;:=&?/\\]+(?:@|%40)[a-z0-9-]+(?:\.[a-z0-9-]+)+/gi;
 const IPV4 = /(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.]*\d)/g;
+// an ipv6 whose end is written as an ipv4
+const IPV6_WITH_IPV4 = /(?:[\da-f]{0,4}:){2,7}(?:\d{1,3}\.){3}\d{1,3}/gi;
 const WITH_COLONS = /(?<![\w:])[\w:]*:[\w:]+/g;
-const MAX_IPV6_LENGTH = 39;
+const MAX_IPV6_LENGTH = 45;
 
 export const canSeePrivateData = ({ admin }: Context): boolean =>
   admin !== undefined && hasAdminLevel(admin.level, "owner");
@@ -48,6 +50,7 @@ function hide(value: unknown): unknown {
   if (typeof value === "string") {
     return value
       .replace(EMAIL, HIDDEN)
+      .replace(IPV6_WITH_IPV4, hideIPv6)
       .replace(IPV4, HIDDEN)
       .replace(WITH_COLONS, hideIPv6);
   }

@@ -95,6 +95,7 @@ import {
 import { MILLISECONDS_IN_DAY } from "@monkeytype/util/date-and-time";
 import { MonkeyRequest } from "../types";
 import { tryCatch } from "@monkeytype/util/trycatch";
+import Logger from "../../utils/logger";
 import * as ConnectionsDal from "../../dal/connections";
 import * as EventLogsDal from "../../dal/event-logs";
 import { PersonalBest } from "@monkeytype/schemas/shared";
@@ -414,7 +415,6 @@ export async function updateEmail(
   try {
     await AuthUtil.updateUserEmail(uid, newEmail);
     await UserDAL.updateEmail(uid, newEmail);
-    await AuthUtil.revokeTokensByUid(uid);
   } catch (e) {
     if (isFirebaseError(e)) {
       if (e.code === "auth/email-already-exists") {
@@ -445,6 +445,12 @@ export async function updateEmail(
     `changed email from ${previousEmail} to ${newEmail}`,
     uid,
   );
+
+  // the email is changed even if this fails, and the site signs out anyway
+  const { error } = await tryCatch(AuthUtil.revokeTokensByUid(uid));
+  if (error) {
+    Logger.error(`Could not revoke the tokens of ${uid}: ${error.message}`);
+  }
 
   return new MonkeyResponse("Email updated", null);
 }

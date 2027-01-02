@@ -167,7 +167,10 @@ export const FindUsersQuerySchema = z
   .strict();
 export type FindUsersQuery = z.infer<typeof FindUsersQuerySchema>;
 
-export const FindUsersByEmailRequestSchema = FindUsersQuerySchema;
+export const FindUsersByEmailRequestSchema = FindUsersQuerySchema.extend({
+  // the longest email there can be
+  value: z.string().trim().min(1).max(320),
+});
 export type FindUsersByEmailRequest = z.infer<
   typeof FindUsersByEmailRequestSchema
 >;

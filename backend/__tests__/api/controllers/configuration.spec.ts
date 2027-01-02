@@ -249,6 +249,43 @@ describe("Configuration Controller", () => {
       );
     });
 
+    it("should not mix up the changes of two updates at once", async () => {
+      //GIVEN
+      let current = structuredClone(BASE_CONFIGURATION);
+      vi.spyOn(Configuration, "getCachedConfiguration").mockImplementation(
+        async () => current,
+      );
+      patchConfigurationMock.mockImplementation(async (changes) => {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        current = structuredClone(current);
+        Object.assign(current.users, changes.users);
+        Object.assign(current, { maintenance: changes.maintenance ?? false });
+        return true;
+      });
+      const patch = async (configuration: object): Promise<unknown> =>
+        mockApp
+          .patch("/configuration")
+          .set("Authorization", "Bearer 123456789")
+          .send({ configuration })
+          .expect(200);
+
+      //WHEN
+      await Promise.all([
+        patch({ users: { signUp: true } }),
+        patch({ maintenance: true }),
+      ]);
+
+      //THEN
+      const logged = addImportantLogMock.mock.calls.map(([, it]) => it);
+      expect(logged).toHaveLength(2);
+      expect(logged).toContainEqual({
+        changes: ["users.signUp: false -> true"],
+      });
+      expect(logged).toContainEqual({
+        changes: ["maintenance: false -> true"],
+      });
+    });
+
     it("should not log if nothing changed", async () => {
       await mockApp
         .patch("/configuration")

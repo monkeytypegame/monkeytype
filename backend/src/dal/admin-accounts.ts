@@ -29,6 +29,8 @@ export type DBAdminAccount = {
   passkeys: DBPasskey[];
   /** can't sign in until an owner unlocks them */
   locked?: boolean;
+  /** the same for everyone who got locked at once */
+  lockId?: ObjectId;
   invite?: { tokenHash: string; expiresAt: number };
 };
 
@@ -205,17 +207,28 @@ export async function remove(id: string): Promise<void> {
  * @returns the names of who got locked
  */
 export async function lockAllExcept(id: string): Promise<string[]> {
-  const others = { _id: { $ne: new ObjectId(id) }, locked: { $ne: true } };
-  const accounts = await getAccounts().find(others).toArray();
-  await getAccounts().updateMany(others, { $set: { locked: true } });
+  const lockId = new ObjectId();
+  await getAccounts().updateMany(
+    { _id: { $ne: new ObjectId(id) }, locked: { $ne: true } },
+    { $set: { locked: true, lockId } },
+  );
   // another owner could have taken away the access of this one at the same time
-  if (!(await hasOwner({ _id: new ObjectId(id) }))) {
-    await getAccounts().updateMany(
-      { _id: { $in: accounts.map((it) => it._id) } },
-      { $unset: { locked: "" } },
-    );
+  let isOwner = false;
+  try {
+    isOwner = await hasOwner({ _id: new ObjectId(id) });
+  } finally {
+    // also if the check failed
+    if (!isOwner) {
+      await getAccounts().updateMany(
+        { lockId },
+        { $unset: { locked: "", lockId: "" } },
+      );
+    }
+  }
+  if (!isOwner) {
     throw new MonkeyError(409, "You're not an owner with a passkey anymore");
   }
+  const accounts = await getAccounts().find({ lockId }).toArray();
   await getSessions().deleteMany({});
   await getAccounts().updateMany({}, { $unset: { invite: "" } });
   return accounts.map((it) => it.name);
@@ -224,7 +237,7 @@ export async function lockAllExcept(id: string): Promise<string[]> {
 export async function unlock(id: string): Promise<void> {
   await getAccounts().updateOne(
     { _id: new ObjectId(id) },
-    { $unset: { locked: "" } },
+    { $unset: { locked: "", lockId: "" } },
   );
 }
 
@@ -261,26 +274,22 @@ export async function removePasskey(
   );
   if (passkey === undefined) throw new MonkeyError(404, "Passkey not found");
 
-  // checked afterwards, two owners could do this to each other at the same time
-  if (previous?.level === "owner") {
-    let isOwnerLeft = false;
-    try {
-      isOwnerLeft = await hasOwner();
-    } finally {
-      // also if the check failed
-      if (!isOwnerLeft) {
-        await getAccounts().updateOne(
-          { _id },
-          { $push: { passkeys: passkey } },
-        );
-      }
-    }
+  // checked afterwards, two owners could do this to each other at the same time.
+  // For every level, because an owner can be a moderator for a moment, see setLevel
+  let isOwnerLeft = false;
+  try {
+    isOwnerLeft = await hasOwner();
+  } finally {
+    // also if the check failed
     if (!isOwnerLeft) {
-      throw new MonkeyError(
-        409,
-        "This is the last passkey of the last owner, add another one first",
-      );
+      await getAccounts().updateOne({ _id }, { $push: { passkeys: passkey } });
     }
+  }
+  if (!isOwnerLeft) {
+    throw new MonkeyError(
+      409,
+      "This is the last passkey of the last owner, add another one first",
+    );
   }
   await getSessions().deleteMany({ accountId: _id });
 }

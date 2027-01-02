@@ -91,7 +91,7 @@ export async function getUserLogs(
         timestamp: { $gte: around - AROUND_RANGE, $lte: around + AROUND_RANGE },
       }),
     })
-    .sort({ timestamp: -1 })
+    .sort({ timestamp: -1, _id: -1 })
     .skip(offset)
     .limit(USER_LOGS_PAGE_SIZE)
     .toArray();

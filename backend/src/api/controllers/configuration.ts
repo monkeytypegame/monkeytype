@@ -38,8 +38,22 @@ export async function updateConfiguration(
   return new MonkeyResponse("Configuration updated", null);
 }
 
-/** Also logs what changed, and adds it to the admin panel's audit log. */
+let lastUpdate: Promise<void> = Promise.resolve();
+
+/**
+ * Also logs what changed, and adds it to the admin panel's audit log.
+ * One at a time, otherwise the changes of another one end up in the same log.
+ */
 export async function applyConfiguration(
+  configuration: PartialConfiguration,
+  ctx: Context,
+): Promise<void> {
+  const update = lastUpdate.then(async () => patchAndLog(configuration, ctx));
+  lastUpdate = update.catch(() => undefined);
+  return update;
+}
+
+async function patchAndLog(
   configuration: PartialConfiguration,
   ctx: Context,
 ): Promise<void> {

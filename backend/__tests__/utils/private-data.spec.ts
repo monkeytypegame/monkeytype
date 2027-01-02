@@ -16,6 +16,9 @@ describe("hidePrivateData", () => {
     ["ip:2001:db8::1", "ip:[hidden]"],
     ["2001:db8::1: spam", "[hidden]: spam"],
     ["client_ip:::1", "client_ip:[hidden]"],
+    ["2001:db8:1:2:3:4:192.0.2.1", "[hidden]"],
+    ["ip:::ffff:1.2.3.4, ok", "ip:[hidden], ok"],
+    ["10:30:15: 1.2.3.4:80", "10:30:15: [hidden]:80"],
     ["at 10:30:15, v1.2.3", "at 10:30:15, v1.2.3"],
   ])("should hide what identifies a person in %s", (text, expected) => {
     expect(hidePrivateData(as("admin"), { text })).toEqual({ text: expected });

@@ -273,8 +273,11 @@ export async function setBanned(
     { uid, discordId: user.discordId },
     banned,
     req.ctx.configuration,
+    () =>
+      recordChanges([
+        { field: "banned", from: user.banned ?? false, to: banned },
+      ]),
   );
-  recordChanges([{ field: "banned", from: user.banned ?? false, to: banned }]);
   return new MonkeyResponse(banned ? "User banned" : "User unbanned", null);
 }
 
@@ -327,10 +330,10 @@ export async function resetName(
   const name = `user${randomBytes(5).toString("hex")}`;
 
   await UserDal.updateName(uid, name, user.name);
+  recordChanges([{ field: "name", from: user.name, to: name }]);
   // updating the name clears it
   await UserDal.flagForNameChange(uid);
   await ConnectionsDal.updateName(uid, name);
-  recordChanges([{ field: "name", from: user.name, to: name }]);
   void addImportantLog(
     "user_name_updated",
     `name reset from ${user.name} to ${name}`,
@@ -431,7 +434,16 @@ export async function setEmail(
     `changed email from ${user.email} to ${email}`,
     uid,
   );
-  await AuthUtil.revokeTokensByUid(uid);
+  const { error } = await tryCatch(AuthUtil.revokeTokensByUid(uid));
+  if (error) {
+    throw new MonkeyError(
+      500,
+      "Email changed, but they're still signed in. Sign them out everywhere",
+      // a stack would hide the message
+      undefined,
+      uid,
+    );
+  }
   return new MonkeyResponse("Email changed", null);
 }
 
@@ -536,15 +548,24 @@ export async function deleteUser(
   recordChanges: RecordChanges,
 ): Promise<MonkeyResponse> {
   const { uid } = req.params;
-  const { name } = await UserDal.getPartialUser(uid, "delete user", ["name"]);
-  if (name !== req.body.confirmName) {
+  const { data: user, error } = await tryCatch(
+    UserDal.getPartialUser(uid, "delete user", ["name"]),
+  );
+  // it can fail halfway, when the user is already gone. Trying again then
+  // deletes what is left
+  const isGone = error instanceof MonkeyError && error.status === 404;
+  if (error && !isGone) throw error;
+  if (user && user.name !== req.body.confirmName) {
     throw new MonkeyError(409, "The name does not match");
   }
 
-  // it can fail halfway, when the user is already gone
-  recordChanges([{ field: "name", from: name }]);
+  if (user) recordChanges([{ field: "name", from: user.name }]);
   await deleteUserAccount(uid, req.ctx.configuration);
-  void addImportantLog("user_deleted_by_admin", name, uid);
+  void addImportantLog(
+    "user_deleted_by_admin",
+    user?.name ?? "already deleted in part",
+    uid,
+  );
   return new MonkeyResponse("User deleted", null);
 }
 
@@ -607,6 +628,8 @@ export async function deleteResult(
   recordChanges: RecordChanges,
 ): Promise<MonkeyResponse> {
   const { uid, resultId } = req.params;
+  // first, so that it can be tried again if something fails
+  await EventLogsDal.deleteByResultId(uid, resultId);
   const { wpm, acc, mode, mode2, timestamp } = await ResultDal.deleteResult(
     uid,
     resultId,
@@ -614,7 +637,6 @@ export async function deleteResult(
   recordChanges([
     { field: "result", from: { wpm, acc, mode, mode2, timestamp } },
   ]);
-  await EventLogsDal.deleteByResultId(uid, resultId);
   return new MonkeyResponse("Result deleted", null);
 }
 

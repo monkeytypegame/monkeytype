@@ -483,7 +483,11 @@ describe("AdminController", () => {
     it("should ban as a moderator and add it to the audit log", async () => {
       signIn("moderator");
       getPartialUserMock.mockResolvedValue({ discordId: "1" } as any);
-      const banMock = vi.spyOn(UserBan, "setUserBanned").mockResolvedValue();
+      const banMock = vi
+        .spyOn(UserBan, "setUserBanned")
+        .mockImplementation(async (_user, _banned, _config, onSaved) =>
+          onSaved?.(),
+        );
 
       await post("put", "/banned", { banned: true }).expect(200);
 
@@ -491,6 +495,7 @@ describe("AdminController", () => {
         { uid, discordId: "1" },
         true,
         expect.anything(),
+        expect.any(Function),
       );
       expect(auditMock).toHaveBeenCalledExactlyOnceWith({
         actor: "bob",
@@ -522,6 +527,56 @@ describe("AdminController", () => {
 
       await post("post", "/delete", { confirmName: "alice" }).expect(200);
       expect(deleteMock).toHaveBeenCalledWith(uid, expect.anything());
+
+      // trying again after it failed halfway
+      deleteMock.mockClear();
+      getPartialUserMock.mockRejectedValue(new MonkeyError(404, "not found"));
+      await post("post", "/delete", { confirmName: "alice" }).expect(200);
+      expect(deleteMock).toHaveBeenCalledTimes(1);
+
+      deleteMock.mockClear();
+      getPartialUserMock.mockRejectedValue(new Error("no connection"));
+      await post("post", "/delete", { confirmName: "alice" }).expect(500);
+      expect(deleteMock).not.toHaveBeenCalled();
+    });
+
+    it("should log a name change even if the rest of it fails", async () => {
+      signIn("admin");
+      getPartialUserMock.mockResolvedValue({ name: "alice" } as any);
+      vi.spyOn(UserDal, "updateName").mockResolvedValue();
+      vi.spyOn(UserDal, "flagForNameChange").mockRejectedValueOnce(
+        new Error("no connection"),
+      );
+
+      await post("post", "/reset-name").expect(500);
+
+      expect(auditMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          success: false,
+          changes: [{ field: "name", from: "alice", to: expect.any(String) }],
+        }),
+      );
+    });
+
+    it("should delete the event log of a result first", async () => {
+      signIn("admin");
+      const logMock = vi
+        .spyOn(EventLogsDal, "deleteByResultId")
+        .mockRejectedValueOnce(new Error("no connection"))
+        .mockResolvedValue();
+      const resultMock = vi
+        .spyOn(ResultDal, "deleteResult")
+        .mockResolvedValue({ wpm: 100 } as any);
+      const path = `/results/${new ObjectId().toHexString()}`;
+      const remove = (): ReturnType<typeof mockApp.delete> =>
+        mockApp
+          .delete(`/admin/users/${uid}${path}`)
+          .set("Authorization", "AdminSession 123");
+
+      await remove().expect(500);
+      expect(resultMock).not.toHaveBeenCalled();
+      await remove().expect(200);
+      expect(logMock).toHaveBeenCalledTimes(2);
     });
 
     it.each([
@@ -653,8 +708,11 @@ describe("AdminController", () => {
         new Error("no answer"),
       );
 
-      await post("put", "/email", { email: "b@example.com" }).expect(500);
+      const { body } = await post("put", "/email", {
+        email: "b@example.com",
+      }).expect(500);
 
+      expect(body.message).toContain("Email changed, but");
       expect(updateMock).toHaveBeenCalledWith(uid, "b@example.com");
       expect(auditMock).toHaveBeenCalledWith(
         expect.objectContaining({

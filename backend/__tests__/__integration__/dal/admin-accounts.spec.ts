@@ -282,6 +282,26 @@ describe("AdminAccountsDal", () => {
     expect(await AdminAccountsDal.getSession(token)).not.toBeNull();
   });
 
+  it("should unlock who it locked if the check fails", async () => {
+    const me = await givenAdmin("owner");
+    const locked = await givenAdmin("moderator");
+    await givenAdmin("owner");
+    const accounts = db.adminPanelCollection("admin-accounts");
+    await accounts.updateOne({ _id: locked }, { $set: { locked: true } });
+    const findOne = vi
+      .spyOn(Object.getPrototypeOf(accounts), "findOne")
+      .mockRejectedValueOnce(new Error("no connection"));
+
+    await expect(
+      AdminAccountsDal.lockAllExcept(me.toHexString()),
+    ).rejects.toThrow("no connection");
+    findOne.mockRestore();
+
+    expect(await ownersWhoCanSignIn()).toBe(2);
+    // was locked before
+    await expect(signIn(locked)).rejects.toThrow("locked out");
+  });
+
   it("should only take a challenge once", async () => {
     const id = await AdminAccountsDal.addChallenge("challenge");
 

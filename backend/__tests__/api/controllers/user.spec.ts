@@ -1315,6 +1315,17 @@ describe("user controller test", () => {
         uid,
       );
     });
+    it("should not fail if only the sign out fails", async () => {
+      revokeTokensMock.mockRejectedValue(new Error("no answer"));
+
+      await mockApp
+        .patch("/users/email")
+        .set("Authorization", `Bearer ${uid}`)
+        .send({ newEmail: "new@example.com", previousEmail: "old@example.com" })
+        .expect(200);
+
+      expect(userUpdateEmailMock).toHaveBeenCalledWith(uid, "new@example.com");
+    });
     it("should fail for duplicate email", async () => {
       //GIVEN
       const mockFirebaseError = {

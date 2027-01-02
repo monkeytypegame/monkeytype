@@ -26,7 +26,7 @@ export async function add(error: DBError): Promise<void> {
 export async function getPage(offset: number): Promise<DBError[]> {
   return await getCollection()
     .find()
-    .sort({ timestamp: -1 })
+    .sort({ timestamp: -1, _id: -1 })
     .skip(offset)
     // without an index, later pages don't fit into memory
     .allowDiskUse()
