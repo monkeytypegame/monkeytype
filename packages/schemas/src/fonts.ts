@@ -46,6 +46,7 @@ export const KnownFontNameSchema = z.enum(
     "Inter_Tight",
     "Space_Grotesk",
     "Noto_Sans_Lao",
+    "Special_Elite",
   ],
   {
     errorMap: customEnumErrorHandler("Must be a known font family"),

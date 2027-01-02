@@ -150,4 +150,7 @@ export const Fonts: Record<KnownFontName, FontConfig> = {
     display: "Noto Sans Lao (ລາວ)",
     fileName: "NotoSansLao-Regular.woff2",
   },
+  Special_Elite: {
+    fileName: "SpecialElite-Regular.woff2",
+  },
 };
