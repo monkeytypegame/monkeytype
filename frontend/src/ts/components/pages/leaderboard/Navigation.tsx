@@ -67,7 +67,7 @@ export function Navigation(props: {
             title: "Go to page",
             schema: z.object({
               //not using PageNumberSchema because we don't allow zero here
-              pageNumber: z.number().int().safe().min(1),
+              pageNumber: z.number().int().min(1),
             }),
             inputs: {
               pageNumber: {
@@ -77,7 +77,7 @@ export function Navigation(props: {
             },
             buttonText: "Go",
             execFn: async ({ pageNumber }) => {
-              changePage(pageNumber - 1);
+              changePage(Math.min(pageNumber, props.lastPage) - 1);
               return {
                 status: "success",
                 showNotification: false,

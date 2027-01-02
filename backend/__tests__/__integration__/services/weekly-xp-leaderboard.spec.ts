@@ -109,6 +109,22 @@ describe("Weekly XP Leaderboards", () => {
         });
       });
 
+      it("gets no results for a huge page", async () => {
+        //GIVEN
+        await givenResult(100);
+
+        //WHEN
+        const results = await lb.getResults(
+          Number.MAX_SAFE_INTEGER,
+          50,
+          leaderboardsConfig,
+          true,
+        );
+
+        //THEN
+        expect(results).toEqual({ count: 1, entries: [] });
+      });
+
       it("gets results without premium", async () => {
         //GIVEN
         const user1 = await givenResult(150, { isPremium: true });
