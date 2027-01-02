@@ -19,7 +19,7 @@ describe("describeSaveFailure", () => {
   });
 
   it("doesn't retry the existing rejections", () => {
-    for (const status of [460, 461, 463, 464, 465, 466]) {
+    for (const status of [413, 460, 461, 463, 464, 465, 466]) {
       expect(describeSaveFailure(status, "x").canRetry).toBe(false);
     }
   });

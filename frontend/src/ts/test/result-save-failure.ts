@@ -1,5 +1,5 @@
 // statuses where retrying sends the same rejected data
-const NO_RETRY_STATUSES = new Set([460, 461, 463, 464, 465, 466]);
+const NO_RETRY_STATUSES = new Set([413, 460, 461, 463, 464, 465, 466]);
 
 const REFRESH_HINT =
   "Please refresh the page to download the new update. If the problem persists, please contact support.";

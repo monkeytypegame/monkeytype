@@ -5,12 +5,7 @@ import {
   getPrefersArabicLazyMode,
 } from "../states/lazy-mode";
 import Ape from "../ape";
-import * as ServerConfiguration from "../ape/server-configuration";
-import {
-  getSavedEventLogSlot,
-  needsBotCheck,
-} from "@monkeytype/event-log/util";
-import { compressEventLog } from "@monkeytype/event-log/compress";
+import { getEventLogUpload } from "./event-log-upload";
 import { describeSaveFailure } from "./result-save-failure";
 import { createEffect, createMemo, createRoot, on, untrack } from "solid-js";
 import * as Strings from "../utils/strings";
@@ -872,29 +867,8 @@ function onResult({
 
       completedEvent.uid = uid;
 
-      // sent only when the bot check needs it or it may become a saved event
-      // log (the server decides whether it does); encoded now: the log is
-      // the finished test's, retries resend it
-      const savedEventLogConfig =
-        ServerConfiguration.get()?.results.savedEventLog;
-      const funboxCanGetPb = getFunbox(completedEvent.funbox).every(
-        (f) => f.canGetPb,
-      );
-      const mayBeSaved =
-        savedEventLogConfig !== undefined &&
-        getSavedEventLogSlot(
-          completedEvent,
-          funboxCanGetPb,
-          savedEventLogConfig,
-        ) !== undefined;
-      const eventLogUpload =
-        needsBotCheck(completedEvent) || mayBeSaved
-          ? compressEventLog(eventLog).catch((e: unknown) => {
-              // the server rejects a qualifying result without it, with a message
-              console.error("Failed to encode the event log", e);
-              return undefined;
-            })
-          : Promise.resolve(undefined);
+      // Keep the finished test's log for saving and retries.
+      const eventLogUpload = getEventLogUpload(completedEvent, eventLog);
 
       Engine.save(async (isRetrying) => {
         const outcome = await saveResult(
@@ -912,14 +886,10 @@ function onResult({
     // logged out
     void logAnalyticsEvent("testCompletedNoLogin");
     if (!dontSave) {
-      // if its valid save it for later; the log always goes with it: whether
-      // the server needs it depends on the user who signs in
+      // if its valid save it for later
       setLastSignedOutData({
         result: completedEvent,
-        compressedEventLog: compressEventLog(eventLog).catch((e: unknown) => {
-          console.error("Failed to encode the event log", e);
-          return undefined;
-        }),
+        compressedEventLog: getEventLogUpload(completedEvent, eventLog),
       });
     }
     dontSave = true;

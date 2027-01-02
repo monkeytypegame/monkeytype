@@ -20,6 +20,16 @@ describe("app", () => {
     expect(status).toBe(415);
   });
 
+  it("rejects bodies over the size limit, readable for browsers", async () => {
+    const { status, headers, body } = await mockApp
+      .post("/results")
+      .send({ text: "a".repeat(100 * 1024) });
+
+    expect(status).toBe(413);
+    expect(headers["access-control-allow-origin"]).toBe("*");
+    expect(body.message).toBe("Request is too large");
+  });
+
   it("includes requests with an invalid body in the rate limit", async () => {
     const send = async (): Promise<number> => {
       const { status, headers } = await mockApp

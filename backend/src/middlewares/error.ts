@@ -35,6 +35,13 @@ type ErrorData = {
   uid: string;
 };
 
+/** From the body parsers. `length` is the content length, if it was sent. */
+function isBodyTooLargeError(
+  error: Error,
+): error is Error & { length?: number } {
+  return "type" in error && error.type === "entity.too.large";
+}
+
 function getErrorDetails(error: Error): { message: string; stack: string } {
   let message = error.message;
   let stack = error.stack ?? "";
@@ -53,6 +60,9 @@ function getErrorDetails(error: Error): { message: string; stack: string } {
     const header = `${error.name}: ${message}`;
     if (stack.startsWith(header)) stack = stack.slice(header.length);
     if (error.name !== "Error") message = header;
+    if (isBodyTooLargeError(error) && error.length !== undefined) {
+      message += ` (${error.length} bytes)`;
+    }
   }
 
   return { message: message.replace(/\s+/g, " "), stack: stack.trim() };
@@ -136,6 +146,9 @@ async function errorHandlingMiddleware(
       // from the body parsers
       status = 415;
       message = "Unsupported content encoding";
+    } else if (isBodyTooLargeError(error)) {
+      status = 413;
+      message = "Request is too large";
     } else if (error instanceof MonkeyError) {
       message = error.message;
       status = error.status;
