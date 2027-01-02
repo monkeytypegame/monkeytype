@@ -2,6 +2,7 @@ import type { JobStatus } from "@monkeytype/contracts/admin";
 
 import AsyncContent from "@frontend/components/common/AsyncContent";
 import { Fa, FaProps } from "@frontend/components/common/Fa";
+import { bp } from "@frontend/states/breakpoints";
 import { cn } from "@frontend/utils/cn";
 import { Link } from "@tanstack/solid-router";
 import { For, JSXElement, ParentProps, Show } from "solid-js";
@@ -77,17 +78,14 @@ export function HomePage(): JSXElement {
         <ToolLinks />
       </Show>
       {/* stacked in columns, so a tall card leaves no gap next to it */}
-      <div class="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
-        <For each={[0, 1]}>
+      <div class="flex items-start gap-4">
+        <For each={bp().xl ? [0, 1] : [0]}>
           {(column) => (
-            <div class="contents xl:grid xl:min-w-0 xl:grid-cols-1 xl:gap-4">
+            <div class="grid min-w-0 flex-1 grid-cols-1 gap-4">
               <For each={cards()}>
                 {(card, index) => (
-                  <Show when={index() % 2 === column}>
-                    {/* keeps the order when there is only one column */}
-                    <div class="min-w-0" style={{ order: index() }}>
-                      <card.Content />
-                    </div>
+                  <Show when={index() % (bp().xl ? 2 : 1) === column}>
+                    <card.Content />
                   </Show>
                 )}
               </For>

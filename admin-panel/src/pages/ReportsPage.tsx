@@ -59,10 +59,20 @@ function ReportCard(props: { group: ReportGroup }): JSXElement {
   const language = () =>
     props.group.contentId.slice(0, props.group.contentId.lastIndexOf("-"));
 
+  const [isBusy, setIsBusy] = createSignal(false);
+  // a second click would tell everyone twice
+  const send = async (
+    request: () => Promise<{ status: number; body: unknown }>,
+  ): Promise<boolean> => {
+    if (isBusy()) return false;
+    setIsBusy(true);
+    const worked = await run(request(), RELOAD);
+    setIsBusy(false);
+    return worked;
+  };
   const handle = async (accept: boolean, reason?: string): Promise<boolean> =>
-    run(
+    send(async () =>
       api.handleReports({ body: { reportIds: reportIds(), accept, reason } }),
-      RELOAD,
     );
 
   return (
@@ -101,12 +111,14 @@ function ReportCard(props: { group: ReportGroup }): JSXElement {
             class="bg-bg"
             fa={{ icon: "fa-check" }}
             text="approve"
+            disabled={isBusy()}
             onClick={() => void handle(true)}
           />
           <Button
             class="bg-bg"
             fa={{ icon: "fa-times" }}
             text="deny"
+            disabled={isBusy()}
             onClick={() =>
               openDialog({
                 title: "deny reports",
@@ -126,6 +138,7 @@ function ReportCard(props: { group: ReportGroup }): JSXElement {
             class="bg-bg"
             fa={{ icon: "fa-trash" }}
             text="delete"
+            disabled={isBusy()}
             onClick={() =>
               openDialog({
                 title: "delete reports",
@@ -133,9 +146,8 @@ function ReportCard(props: { group: ReportGroup }): JSXElement {
                 submit: "delete",
                 danger: true,
                 onSubmit: async () =>
-                  run(
+                  send(async () =>
                     api.deleteReports({ body: { reportIds: reportIds() } }),
-                    RELOAD,
                   ),
               })
             }

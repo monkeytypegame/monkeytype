@@ -32,11 +32,6 @@ export async function run<T extends { status: number; body: unknown }>(
   try {
     const body = (await unwrap(request)) as { message: string };
     showSuccessNotification(body.message);
-    await Promise.all(
-      reload.map(async (queryKey) =>
-        queryClient.invalidateQueries({ queryKey }),
-      ),
-    );
     return true;
   } catch (error) {
     showErrorNotification(
@@ -44,5 +39,12 @@ export async function run<T extends { status: number; body: unknown }>(
       { durationMs: 8000 },
     );
     return false;
+  } finally {
+    // also if it failed, because it can fail halfway
+    await Promise.all(
+      reload.map(async (queryKey) =>
+        queryClient.invalidateQueries({ queryKey }),
+      ),
+    );
   }
 }

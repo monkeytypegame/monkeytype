@@ -23,7 +23,13 @@ export function startSession(session: Session): void {
   setSession(session);
 }
 
-export function endSession(): void {
+/** Keeps another session that was started meanwhile, also in another tab. */
+export function endSession(token: string): void {
+  const stored = readStored();
+  if (stored !== null && stored.token !== token) {
+    setSession(stored);
+    return;
+  }
   localStorage.removeItem(STORAGE_KEY);
   setSession(null);
 }

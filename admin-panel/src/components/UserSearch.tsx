@@ -78,7 +78,9 @@ export function UserSearch(props: { large?: boolean }): JSXElement {
     const [user] = exact;
     // unless they searched for something else or left in the meantime
     const isWaiting =
-      getSearch() === value && router.state.location.state.__TSR_key === visit;
+      getSearch() === value &&
+      router.state.location.pathname === "/users" &&
+      router.state.location.state.__TSR_key === visit;
     if (isWaiting && user !== undefined && exact.length === 1) {
       void navigate({ to: "/users/$uid", params: { uid: user.uid } });
     }

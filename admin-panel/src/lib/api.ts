@@ -20,9 +20,7 @@ export const api = initClient(adminContract, {
     }
 
     const response = await tsRestFetchApi(request);
-    // unless somebody signed in again meanwhile
-    const isCurrent = session !== null && getSession()?.token === session.token;
-    if (response.status === 401 && isCurrent) endSession();
+    if (response.status === 401 && session !== null) endSession(session.token);
     return response;
   },
 });

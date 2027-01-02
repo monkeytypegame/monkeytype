@@ -1,3 +1,4 @@
-@import "../../../frontend/src/styles/tailwind.css";
+/* static: keeps the variables that only scripts read, like the breakpoints */
+@import "../../../frontend/src/styles/tailwind.css" theme(static);
 
 @source "../../../frontend/src/ts/components";

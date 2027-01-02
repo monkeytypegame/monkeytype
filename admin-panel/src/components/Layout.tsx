@@ -103,8 +103,9 @@ export function Layout(): JSXElement {
   };
 
   const signOut = async (): Promise<void> => {
+    const session = getSession();
     await api.logout().catch(() => undefined);
-    endSession();
+    if (session !== null) endSession(session.token);
   };
 
   return (

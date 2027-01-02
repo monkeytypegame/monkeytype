@@ -60,7 +60,7 @@ export function UserSummary(props: { user: AdminUser }): JSXElement {
           class="text-xs"
           fa={{ icon: "fa-external-link-alt" }}
           text="profile"
-          href={`https://monkeytype.com/profile/${props.user.uid}?isUid`}
+          href={`https://monkeytype.com/profile/${encodeURIComponent(props.user.name)}`}
         />
       </div>
       <Show when={can("getUserLogin")}>
