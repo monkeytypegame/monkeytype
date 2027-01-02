@@ -15,7 +15,18 @@ import { TypingTimeline } from "./TypingTimeline";
 
 type SortBy = "timestamp" | "wpm" | "rawWpm" | "acc" | "consistency";
 
+type Filters = ReturnType<typeof createFilters>;
+
+function createFilters() {
+  const [getMode, setMode] = createSignal("");
+  const [getMinWpm, setMinWpm] = createSignal(0);
+  const [getSortBy, setSortBy] = createSignal<SortBy>("timestamp");
+  return { getMode, setMode, getMinWpm, setMinWpm, getSortBy, setSortBy };
+}
+
 export function UserResults(props: { user: AdminUser }): JSXElement {
+  // here, so that they stay when more results are loaded
+  const filters = createFilters();
   return (
     <LoadMore
       pageSizes={[100, 1000]}
@@ -29,25 +40,29 @@ export function UserResults(props: { user: AdminUser }): JSXElement {
       }
     >
       {(results, reload) => (
-        <ResultList user={props.user} results={results()} reload={reload} />
+        <ResultList
+          user={props.user}
+          filters={filters}
+          results={results()}
+          reload={reload}
+        />
       )}
     </LoadMore>
   );
 }
-
-// outside, so that they stay when more results are loaded
-const [getMode, setMode] = createSignal("");
-const [getMinWpm, setMinWpm] = createSignal(0);
-const [getSortBy, setSortBy] = createSignal<SortBy>("timestamp");
 
 const modeOf = (result: ResultMinified): string =>
   `${result.mode} ${result.mode2}`;
 
 function ResultList(props: {
   user: AdminUser;
+  filters: Filters;
   results: ResultMinified[];
   reload: () => void;
 }): JSXElement {
+  // oxlint-disable-next-line solid/reactivity -- always the same object
+  const { getMode, setMode, getMinWpm, setMinWpm, getSortBy, setSortBy } =
+    props.filters;
   const modes = createMemo(() =>
     [...new Set(props.results.map(modeOf))].sort(),
   );
@@ -82,6 +97,8 @@ function ResultList(props: {
           api.deleteResult({
             params: { uid: props.user.uid, resultId: result._id },
           }),
+          // has the saved event logs
+          [["getUser", props.user.uid]],
         );
         if (deleted) props.reload();
         return deleted;

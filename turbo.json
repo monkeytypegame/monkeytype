@@ -73,7 +73,11 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/frontend/src/**",
-        "$TURBO_ROOT$/frontend/vite-plugins/**"
+        "$TURBO_ROOT$/frontend/vite-plugins/**",
+        // copied by admin-panel/vite.config.ts
+        "$TURBO_ROOT$/frontend/static/layouts/qwerty.json",
+        "$TURBO_ROOT$/frontend/static/webfonts/LexendDeca-Regular.woff2",
+        "$TURBO_ROOT$/frontend/static/webfonts/RobotoMono-Regular.woff2"
       ],
       "outputs": ["dist/**"]
     },

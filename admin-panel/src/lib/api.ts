@@ -1,5 +1,6 @@
 import { adminContract } from "@monkeytype/contracts/admin";
 import { psasContract } from "@monkeytype/contracts/psas";
+import { EndpointMetadata } from "@monkeytype/contracts/util/api";
 import { initClient, tsRestFetchApi } from "@ts-rest/core";
 import { envConfig } from "virtual:env-config";
 
@@ -9,13 +10,19 @@ export const api = initClient(adminContract, {
   baseUrl: envConfig.backendUrl,
   jsonQuery: true,
   api: async (request) => {
-    const session = getSession();
+    // signing in and invites work without one, and refuse it
+    const needsSession =
+      (request.route.metadata as EndpointMetadata).requireAdminLevel !==
+      undefined;
+    const session = needsSession ? getSession() : null;
     if (session !== null) {
       request.headers["Authorization"] = `AdminSession ${session.token}`;
     }
 
     const response = await tsRestFetchApi(request);
-    if (response.status === 401 && session !== null) endSession();
+    // unless somebody signed in again meanwhile
+    const isCurrent = session !== null && getSession()?.token === session.token;
+    if (response.status === 401 && isCurrent) endSession();
     return response;
   },
 });

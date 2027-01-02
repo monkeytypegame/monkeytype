@@ -5,8 +5,19 @@ import { createSignal } from "solid-js";
 
 import type { GetMeResponse } from "@monkeytype/contracts/admin";
 
+import { api, load } from "./api";
+import { getSession } from "./session";
+
 const [getMe, setMe] = createSignal<GetMeResponse["data"] | null>(null);
 export { getMe, setMe };
+
+/** Who is signed in, also after their own level changed. */
+export async function loadMe(): Promise<void> {
+  const session = getSession();
+  const me = await load(api.getMe());
+  // another tab can sign somebody else in meanwhile
+  if (getSession()?.token === session?.token) setMe(me);
+}
 
 export type Endpoint = keyof typeof adminContract;
 

@@ -10,6 +10,9 @@ import { api } from "./api";
 import { buildPatch } from "./configuration";
 import { can } from "./me";
 
+/** What the audit log stores instead of a secret, see redact.ts */
+const REMOVED = "[removed]";
+
 type Undo = () => Promise<{ status: number; body: unknown }>;
 
 /**
@@ -20,6 +23,10 @@ export function getUndo(entry: AuditEntry): Undo | null {
   const [target = ""] = entry.target;
   const from = entry.changes[0]?.from;
   if (!entry.success || entry.changes.length === 0) return null;
+  // the old value isn't known anymore
+  if (JSON.stringify(entry.changes.map((it) => it.from)).includes(REMOVED)) {
+    return null;
+  }
 
   const params = { uid: target };
   switch (entry.action) {
@@ -73,9 +80,12 @@ export function getUndo(entry: AuditEntry): Undo | null {
         }),
       );
     case "deletePsa":
-      return allowed("addPsa", async () =>
-        api.addPsa({ body: from as AddPsaRequest }),
-      );
+      // old ones can lack a level, which shows them as a notice
+      return allowed("addPsa", async () => {
+        const psa = from as Omit<AddPsaRequest, "level"> &
+          Partial<AddPsaRequest>;
+        return api.addPsa({ body: { ...psa, level: psa.level ?? 0 } });
+      });
     default:
       return null;
   }

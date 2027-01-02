@@ -15,19 +15,27 @@ export function LoadMore<T>(props: {
   const [loading, setLoading] = createSignal(false);
   const [done, setDone] = createSignal(false);
 
+  // pages from before a reload don't belong to the new list
+  let reloads = 0;
+
   const loadPage = async (limit: number): Promise<void> => {
+    const startedIn = reloads;
     setLoading(true);
     try {
       const page = await props.load(rows()?.length ?? 0, limit);
+      if (startedIn !== reloads) return;
       setRows((it) => [...(it ?? []), ...page]);
       setDone(page.length < limit);
     } catch (error) {
+      if (startedIn !== reloads) return;
       showErrorNotification("Could not load", { error });
     }
     setLoading(false);
   };
   const reload = (): void => {
+    reloads++;
     setRows(null);
+    setDone(false);
     void loadPage(props.pageSizes[0]);
   };
   reload();

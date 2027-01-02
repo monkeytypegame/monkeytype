@@ -16,6 +16,10 @@ const isEmail = (value: string): boolean => value.includes("@");
 const [getSearch, setSearch] = createSignal<string | null>(null);
 export { getSearch };
 
+export function clearSearch(): void {
+  setSearch(null);
+}
+
 export const searchKey = (value = getSearch()): unknown[] => [
   "findUsers",
   value,
@@ -69,11 +73,12 @@ export function UserSearch(props: { large?: boolean }): JSXElement {
 
     // shows that it's searching, and the error if it fails
     await navigate({ to: "/users" });
+    const visit = router.state.location.state.__TSR_key;
     const exact = await findExact(value).catch(() => []);
     const [user] = exact;
     // unless they searched for something else or left in the meantime
     const isWaiting =
-      getSearch() === value && router.state.location.pathname === "/users";
+      getSearch() === value && router.state.location.state.__TSR_key === visit;
     if (isWaiting && user !== undefined && exact.length === 1) {
       void navigate({ to: "/users/$uid", params: { uid: user.uid } });
     }

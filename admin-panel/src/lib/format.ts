@@ -9,9 +9,10 @@ export function formatAge(timestamp: number): string {
 }
 
 export function formatDuration(seconds: number): string {
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-  return `${hours}h ${minutes}m ${Math.round(seconds % 60)}s`;
+  const total = Math.round(seconds);
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  return `${hours}h ${minutes}m ${total % 60}s`;
 }
 
 export function formatValue(value: unknown): string {

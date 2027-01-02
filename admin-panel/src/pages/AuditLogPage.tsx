@@ -10,6 +10,7 @@ import { Page } from "../components/Page";
 import { Time } from "../components/Time";
 import { api, load } from "../lib/api";
 import { describeAction, formatValue } from "../lib/format";
+import { loadMe } from "../lib/me";
 import { queryClient, run } from "../lib/query";
 import { getUndo } from "../lib/undo";
 
@@ -49,6 +50,8 @@ function Entry(props: { entry: AuditEntry; reload: () => void }): JSXElement {
       onSubmit: async () => {
         const undone = await run(request());
         if (undone) {
+          // could be their own
+          if (props.entry.action === "setAdminLevel") await loadMe();
           void queryClient.invalidateQueries();
           props.reload();
         }

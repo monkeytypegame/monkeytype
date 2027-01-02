@@ -3,8 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AuditEntry } from "@monkeytype/contracts/admin";
 
 vi.mock("../src/lib/api", () => ({
-  api: { setBanned: vi.fn(), updateConfiguration: vi.fn() },
+  api: { setBanned: vi.fn(), updateConfiguration: vi.fn(), addPsa: vi.fn() },
 }));
+vi.mock("../src/lib/session", () => ({ getSession: vi.fn() }));
 import { api } from "../src/lib/api";
 import { setMe } from "../src/lib/me";
 import { getUndo } from "../src/lib/undo";
@@ -48,5 +49,20 @@ describe("getUndo", () => {
     expect(
       getUndo(entry({ action: "updateConfiguration", target: [] })),
     ).toBeNull();
+  });
+
+  it("adds a level to an old psa", () => {
+    const from = { message: "hi" };
+    void getUndo(
+      entry({ action: "deletePsa", changes: [{ field: "psa", from }] }),
+    )?.();
+    expect(api.addPsa).toHaveBeenCalledWith({
+      body: { message: "hi", level: 0 },
+    });
+  });
+
+  it("isn't offered if the old value was removed from the log", () => {
+    const changes = [{ field: "note", from: "key [removed]", to: "" }];
+    expect(getUndo(entry({ action: "setNote", changes }))).toBeNull();
   });
 });

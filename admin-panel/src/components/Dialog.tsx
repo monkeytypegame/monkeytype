@@ -1,3 +1,4 @@
+import { showErrorNotification } from "@frontend/states/notifications";
 import {
   createSignal,
   For,
@@ -38,6 +39,10 @@ export function openDialog(options: DialogOptions): void {
   setDialog(options);
 }
 
+export function closeDialog(): void {
+  setDialog(null);
+}
+
 export function Dialog(): JSXElement {
   return (
     <Show when={getDialog()} keyed>
@@ -65,17 +70,22 @@ function DialogContent(props: { options: DialogOptions }): JSXElement {
     event.preventDefault();
     const { options } = props;
     setBusy(true);
-    const done = await options.onSubmit(readValues());
-    setBusy(false);
-    // it can open another one
-    if (done && getDialog() === options) setDialog(null);
+    try {
+      const done = await options.onSubmit(readValues());
+      // it can open another one
+      if (done && getDialog() === options) closeDialog();
+    } catch (error) {
+      showErrorNotification("That didn't work", { error });
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
     <dialog
       ref={(element) => queueMicrotask(() => element.showModal())}
       class="m-auto w-[min(40rem,calc(100vw-2rem))] overflow-hidden rounded-double bg-bg p-0 text-text backdrop:bg-[rgba(0,0,0,0.75)]"
-      onClose={() => setDialog(null)}
+      onClose={closeDialog}
     >
       <form
         ref={(element) => (form = element)}
@@ -97,7 +107,7 @@ function DialogContent(props: { options: DialogOptions }): JSXElement {
         </div>
         {/* stays in view however long the rest is */}
         <div class="grid grid-cols-2 gap-2 p-6 pt-2">
-          <Button text="cancel" onClick={() => setDialog(null)} />
+          <Button text="cancel" onClick={closeDialog} />
           <Button
             type="submit"
             text={props.options.submit}

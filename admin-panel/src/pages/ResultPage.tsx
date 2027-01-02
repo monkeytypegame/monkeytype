@@ -8,7 +8,7 @@ import { showErrorNotification } from "@frontend/states/notifications";
 import { getTheme } from "@frontend/theme/state";
 import { decompressEventLog } from "@monkeytype/event-log/compress";
 import { useNavigate, useParams } from "@tanstack/solid-router";
-import { createEffect, JSXElement, Show } from "solid-js";
+import { createSignal, JSXElement, onCleanup, onMount, Show } from "solid-js";
 
 import { Button } from "../components/Button";
 import { Details } from "../components/Details";
@@ -38,21 +38,24 @@ export function ResultPage(): JSXElement {
     async () => load(api.inspectResult({ params: params() })),
   );
 
-  const remove = (): void =>
+  const remove = (): void => {
+    // the dialog stays open if the page changes to another result
+    const target = params();
     openDialog({
       title: "delete result",
       text: "Personal bests stay. This can't be undone.",
       submit: "delete",
       danger: true,
       onSubmit: async () => {
-        const { uid } = params();
-        const deleted = await run(api.deleteResult({ params: params() }), [
+        const { uid } = target;
+        const deleted = await run(api.deleteResult({ params: target }), [
           ["getUser", uid],
         ]);
         if (deleted) void navigate({ to: "/users/$uid", params: { uid } });
         return deleted;
       },
     });
+  };
 
   return (
     <Page
@@ -268,12 +271,24 @@ function NearbyLogs(props: { uid: string; timestamp: number }): JSXElement {
 function ResultEventLog(props: {
   data: NonNullable<Inspected["eventLog"]>["data"];
 }): JSXElement {
-  createEffect(() => {
+  // the viewer reads a shared log once, so it has to be this result's by then
+  const [isReady, setIsReady] = createSignal(false);
+  let isGone = false;
+  onCleanup(() => (isGone = true));
+  onMount(() => {
     decompressEventLog(props.data).then(
-      showEventLogInViewer,
+      (log) => {
+        if (isGone) return;
+        showEventLogInViewer(log);
+        setIsReady(true);
+      },
       (error: unknown) =>
         showErrorNotification("Could not open the event log", { error }),
     );
   });
-  return <EventLogViewerPage />;
+  return (
+    <Show when={isReady()}>
+      <EventLogViewerPage />
+    </Show>
+  );
 }

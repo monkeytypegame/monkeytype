@@ -83,7 +83,9 @@ export function ConfigurationField(props: {
           hint={props.schema.hint}
           value={props.value === true}
           disabled={props.disabled}
-          onChange={(value) => props.onChange(value)}
+          onChange={(value) => {
+            if (value !== (props.value === true)) props.onChange(value);
+          }}
         />
       </Match>
       <Match when={true}>

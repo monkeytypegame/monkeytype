@@ -14,8 +14,9 @@ import { Page } from "../components/Page";
 import { Time } from "../components/Time";
 import { api, load } from "../lib/api";
 import { formatTime } from "../lib/format";
-import { getMe } from "../lib/me";
+import { getMe, loadMe } from "../lib/me";
 import { queryClient, run, useLoad } from "../lib/query";
+import { getSession } from "../lib/session";
 
 const RELOAD = [["getAdmins"]];
 const LEVEL_OPTIONS = AdminLevelSchema.options.map((value) => ({
@@ -27,6 +28,7 @@ const LEVEL_OPTIONS = AdminLevelSchema.options.map((value) => ({
 async function createInvite(
   request: Promise<{ status: number; body: unknown }>,
 ): Promise<boolean> {
+  const session = getSession();
   let invite = "";
   const created = await run(
     request.then((response) => {
@@ -37,7 +39,8 @@ async function createInvite(
     }),
     RELOAD,
   );
-  if (!created) return false;
+  // not for whoever signed in meanwhile
+  if (!created || getSession()?.token !== session?.token) return false;
 
   const link = `${window.location.origin}/register#${invite}`;
   openDialog({
@@ -218,14 +221,19 @@ function Admin(props: { admin: AdminAccount }): JSXElement {
                 <LevelAccess level={(level ?? "moderator") as AdminLevel} />
               ),
               submit: "save",
-              onSubmit: async ({ level }) =>
-                run(
+              onSubmit: async ({ level }) => {
+                const wasMe = isMe();
+                const changed = await run(
                   api.setAdminLevel({
                     params: params(),
                     body: { level: level as AdminLevel },
                   }),
-                  RELOAD,
-                ),
+                  wasMe ? [] : RELOAD,
+                );
+                // might not be allowed to see this page anymore
+                if (changed && wasMe) await loadMe();
+                return changed;
+              },
             })
           }
         />

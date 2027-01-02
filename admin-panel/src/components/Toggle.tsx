@@ -9,6 +9,7 @@ export function Toggle(props: {
   value: boolean;
   disabled?: boolean;
   big?: boolean;
+  /** Also if it already has the value, which can be outdated. */
   onChange: (value: boolean) => void;
 }): JSXElement {
   const size = () =>
@@ -22,20 +23,26 @@ export function Toggle(props: {
           <span class="block text-xs text-sub">{props.hint}</span>
         </Show>
       </span>
-      <div class="grid shrink-0 grid-cols-2 gap-2" role="group">
+      <div
+        class="grid shrink-0 grid-cols-2 gap-2"
+        role="group"
+        aria-label={props.label}
+      >
         <Button
           class={size()}
           text="off"
           active={!props.value}
           disabled={props.disabled}
-          onClick={() => props.value && props.onChange(false)}
+          dataset={{ "aria-pressed": `${!props.value}` }}
+          onClick={() => props.onChange(false)}
         />
         <Button
           class={size()}
           text="on"
           active={props.value}
           disabled={props.disabled}
-          onClick={() => !props.value && props.onChange(true)}
+          dataset={{ "aria-pressed": `${props.value}` }}
+          onClick={() => props.onChange(true)}
         />
       </div>
     </div>

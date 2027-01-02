@@ -11,13 +11,15 @@ import {
   Show,
 } from "solid-js";
 
-import { api, load } from "../lib/api";
-import { can, Endpoint, getMe, setMe } from "../lib/me";
+import { api } from "../lib/api";
+import { can, Endpoint, getMe, loadMe, setMe } from "../lib/me";
 import { queryClient } from "../lib/query";
 import { endSession, getSession } from "../lib/session";
 import { LoginPage } from "../pages/LoginPage";
 import { Button } from "./Button";
+import { closeDialog } from "./Dialog";
 import { Logo } from "./Logo";
+import { clearSearch } from "./UserSearch";
 
 const PAGES = [
   { to: "/", text: "home", icon: "fa-home", needs: "getMe" },
@@ -65,16 +67,22 @@ export function Layout(): JSXElement {
   const [failed, setFailed] = createSignal(false);
   const location = useLocation();
 
-  const loadMe = (): void => {
+  const tryToLoadMe = (): void => {
     setFailed(false);
-    load(api.getMe()).then(setMe, () => setFailed(true));
+    const session = getSession();
+    loadMe().catch(() => {
+      if (getSession()?.token === session?.token) setFailed(true);
+    });
   };
 
   createEffect(
     on(getSession, (session) => {
+      // the next one to sign in can have a lower level
       setMe(null);
       queryClient.clear();
-      if (session !== null) loadMe();
+      closeDialog();
+      clearSearch();
+      if (session !== null) tryToLoadMe();
     }),
   );
   createEffect(
@@ -110,7 +118,7 @@ export function Layout(): JSXElement {
           >
             <div class="grid h-screen place-content-center gap-4 text-center">
               Could not reach the server.
-              <Button text="try again" onClick={loadMe} />
+              <Button text="try again" onClick={tryToLoadMe} />
             </div>
           </Show>
         }
