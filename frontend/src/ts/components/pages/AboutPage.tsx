@@ -361,14 +361,15 @@ export function AboutPage(): JSXElement {
           errorMessage="Failed to get supporters"
         >
           {({ supportersData }) => (
-            <div
+            <ul
+              role="list"
               class="grid"
               style={{
                 "grid-template-columns": "repeat(auto-fill, minmax(13em, 1fr))",
               }}
             >
-              <For each={supportersData()}>{(name) => <div>{name}</div>}</For>
-            </div>
+              <For each={supportersData()}>{(name) => <li>{name}</li>}</For>
+            </ul>
           )}
         </AsyncContent>
       </section>
@@ -384,14 +385,15 @@ export function AboutPage(): JSXElement {
           errorMessage="Failed to get contributors"
         >
           {({ contributorsData }) => (
-            <div
+            <ul
+              role="list"
               class="grid"
               style={{
                 "grid-template-columns": "repeat(auto-fill, minmax(13em, 1fr))",
               }}
             >
-              <For each={contributorsData()}>{(name) => <div>{name}</div>}</For>
-            </div>
+              <For each={contributorsData()}>{(name) => <li>{name}</li>}</For>
+            </ul>
           )}
         </AsyncContent>
       </section>
