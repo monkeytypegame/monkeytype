@@ -50,7 +50,7 @@ onCapsLockChange((state) => setCapsLockOn(state));
 
 /** Tracks shift and alt. Called by TestPage on mount. */
 export function listenForModifierKeys(signal: AbortSignal): void {
-  listenForKeyState(signal, handleModifierState, resetModifierState);
+  listenForKeyState(signal, handleModifierState, resetModifierState, true);
 }
 
 function handleModifierState(e: KeyboardEvent, updateValue: boolean): void {
@@ -58,5 +58,12 @@ function handleModifierState(e: KeyboardEvent, updateValue: boolean): void {
   if (e.code === "ShiftRight") updateModifierState({ rightShift: updateValue });
   if (e.code === "AltRight" || e.code === "AltLeft") {
     updateModifierState({ alt: updateValue });
+  }
+
+  // Windows doesn't fire keyup for the first released shift while both are
+  // held, leaving it stuck. shiftKey is reliable, so resync from it.
+  const { leftShift, rightShift } = getModifierState();
+  if (!e.shiftKey && (leftShift || rightShift)) {
+    updateModifierState({ leftShift: false, rightShift: false });
   }
 }
