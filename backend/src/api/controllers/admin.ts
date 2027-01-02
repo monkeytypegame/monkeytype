@@ -790,6 +790,8 @@ export async function getSystem(
   });
 }
 
+const SHOWN_DEPLOYS = 20;
+
 export async function getDeploys(
   _req: MonkeyRequest,
 ): Promise<GetDeploysResponse> {
@@ -806,7 +808,10 @@ export async function getDeploys(
       return { target, live, latest, changes };
     }),
   );
-  return new MonkeyResponse("Deploys retrieved", { deploys, previews });
+  return new MonkeyResponse("Deploys retrieved", {
+    deploys: deploys.slice(0, SHOWN_DEPLOYS),
+    previews,
+  });
 }
 
 const describeDeploy = ({ target, commit }: DeployOptionsRequest): string =>
