@@ -2320,6 +2320,18 @@ export const themes: Record<ThemeName, Theme> = {
     colorfulError: "#b29a91",
     colorfulErrorExtra: "#b29a91",
   },
+  docs: {
+  bg: "#f9fbfd",
+  caret: "#4285f4",
+  main: "#1a73e8",
+  sub: "#bdc1c6",
+  subAlt: "#e8eaed",
+  text: "#202124",
+  error: "#d93025",
+  errorExtra: "#ea4335",
+  colorfulError: "#d93025",
+  colorfulErrorExtra: "#ea4335",
+  },
 };
 
 export type ThemeWithName = Theme & { name: ThemeName };
