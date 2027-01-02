@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import * as Notifications from "../../src/ts/states/notifications";
 import { applyUrlActions } from "../../src/ts/url-actions/apply";
+import { botDetectedHelpAction } from "../../src/ts/url-actions/actions/bot-detected-help";
 import { challengeAction } from "../../src/ts/url-actions/actions/challenge";
 import { customThemeAction } from "../../src/ts/url-actions/actions/custom-theme";
 import { discordTokenAction } from "../../src/ts/url-actions/actions/discord-oauth";
@@ -46,11 +47,23 @@ vi.mock("../../src/ts/url-actions/actions/test-settings", () => ({
     apply: vi.fn(),
   },
 }));
+vi.mock("../../src/ts/url-actions/actions/bot-detected-help", () => ({
+  botDetectedHelpAction: {
+    in: "search",
+    param: "botDetectedHelp",
+    failure: "Failed botDetectedHelp",
+    encoding: "plain",
+    valueless: true,
+    schema: z.string(),
+    apply: vi.fn(),
+  },
+}));
 
 const applyChallenge = vi.mocked(challengeAction.apply);
 const applyCustomTheme = vi.mocked(customThemeAction.apply);
 const applyDiscordToken = vi.mocked(discordTokenAction.apply);
 const applyTestSettings = vi.mocked(testSettingsAction.apply);
+const applyBotDetectedHelp = vi.mocked(botDetectedHelpAction.apply);
 
 describe("applyUrlActions", () => {
   beforeEach(() => {
@@ -73,6 +86,21 @@ describe("applyUrlActions", () => {
 
   it("returns undefined without actions", () => {
     expect(applyUrlActions(location("?foo=1", "top"))).toBeUndefined();
+  });
+
+  it("opens the bot detected help questionnaire for a valueless param", () => {
+    // with no value at all, and with one: both are the same link
+    for (const [searchStr, expected] of [
+      ["?botDetectedHelp&foo=1", { foo: "1" }],
+      ["?botDetectedHelp=1", {}],
+    ] as const) {
+      vi.mocked(applyBotDetectedHelp).mockClear();
+
+      const rest = applyUrlActions(location(searchStr));
+
+      expect(rest).toEqual({ search: expected, hash: "" });
+      expect(applyBotDetectedHelp).toHaveBeenCalledWith("");
+    }
   });
 
   it("drops the action params and keeps the rest", () => {

@@ -23,6 +23,7 @@ export function AccountTab() {
       <UpdateAccountName />
       <UpdateStreakOffset />
       <OptOutLeaderboard />
+      <BotDetectedHelp />
       <ResetPersonalBests />
     </>
   );
@@ -158,6 +159,25 @@ function OptOutLeaderboard() {
         <Fa icon="fa-exclamation-triangle" />
         You have opted out of leaderboards.
       </>
+    />
+  );
+}
+
+function BotDetectedHelp() {
+  return (
+    <Section
+      title="bot detected help"
+      fa={{ icon: "fa-user-shield" }}
+      description={
+        <>
+          Answers a few questions about your setup to find out why the anticheat
+          flags your results, and what to change about it.
+        </>
+      }
+      button={{
+        text: "open",
+        onClick: () => showModal("BotDetectedHelp"),
+      }}
     />
   );
 }
